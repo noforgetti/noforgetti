@@ -125,7 +125,7 @@
   const longPath = "C:\\Users\\Anna-Katharina Müller-Lüdenscheidt\\OneDrive - Beispiel Verwaltungsgesellschaft mbH & Co. KG\\Dokumente\\Besprechungen und Protokolle\\Noforgetti\\Transkripte 2026";
   const state = {
     app: {
-      version: "0.9.0", platform: params.get("platform") || "windows", language: lang,
+      version: "1.0.0", platform: params.get("platform") || "windows", language: lang,
       dark: darkParam === "1" ? true : darkParam === "0" ? false : matchMedia("(prefers-color-scheme: dark)").matches,
       firstRun, websiteUrl: "https://noforgetti.com/", projectUrl: "https://github.com/noforgetti/noforgetti",
       update: { status: "upToDate", version: null, text: T("You have the latest version (0.9.0). Checked at 09:12.", "Du hast die neueste Version (0.9.0). Geprüft um 09:12.") },

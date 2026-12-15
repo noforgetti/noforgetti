@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 The first release of Noforgetti. It grew out of Ed Andersen's teams-meeting-scribe and turns it into an app you can hand to anyone: one exe that installs and updates itself, a window with your call history and settings, six local speech models, optional summaries, and English and German throughout. An existing teams-meeting-scribe installation is taken over with its settings.
 
 ### Added
@@ -46,4 +48,5 @@ The original [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-
 
 Ed Andersen also published an upstream 1.1.0 on 2026-08-03 with better meeting title detection while a call is being joined and echo suppression for speaker bleed. This fork starts from that code and continues as Noforgetti 1.0.0, so its versions never collide with the upstream ones. See the [upstream releases](https://github.com/edandersen/teams-meeting-scribe/releases).
 
-[Unreleased]: https://github.com/noforgetti/noforgetti/commits/main
+[Unreleased]: https://github.com/noforgetti/noforgetti/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/noforgetti/noforgetti/releases/tag/v1.0.0

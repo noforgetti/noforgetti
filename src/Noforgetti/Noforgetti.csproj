@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -11,7 +11,7 @@
     <AssemblyName>Noforgetti</AssemblyName>
     <Product>Noforgetti</Product>
     <Description>Notices calls in Teams, Zoom, 3CX and 18 more apps, records them and transcribes them on your own PC. Free and open source.</Description>
-    <Version>0.9.0</Version>
+    <Version>1.0.0</Version>
     <Authors>Noforgetti contributors</Authors>
     <Company>Noforgetti</Company>
     <!-- ProductVersion is just the version ("1.2.0", not "1.2.0+<commit>"): SignPath only signs files
