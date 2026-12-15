@@ -49,7 +49,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read the version and look for an existing release
         id: detect
@@ -117,7 +117,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Fails before the slow build. Secrets are not allowed in `if:`, so their presence is
       # turned into a step output here; the secrets themselves are only visible to this step
@@ -170,7 +170,7 @@ jobs:
           "authenticode=$method" >> $env:GITHUB_OUTPUT
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -244,7 +244,7 @@ jobs:
       - name: Upload the unsigned executables for SignPath
         id: unsigned
         if: steps.signing.outputs.authenticode == 'signpath'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unsigned-${{ env.VERSION }}
           path: publish/*.exe
@@ -376,7 +376,7 @@ jobs:
       # A real release carries these files itself; only a test build needs them as an artifact.
       - name: Upload build artifact
         if: env.IS_DRAFT == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Noforgetti-${{ env.VERSION }}${{ env.IS_DRAFT == 'true' && '-test' || '' }}
           path: |
