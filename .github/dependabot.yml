@@ -22,6 +22,12 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # NAudio 3 deprecates the capture classes the recorder is built on (WasapiCapture,
+      # WasapiLoopbackCapture, WasapiOut). Moving to its new recorder is a change of its own, to be
+      # tested with real calls, not a dependency bump.
+      - dependency-name: NAudio
+        update-types: ["version-update:semver-major"]
 
   # The main window (web/app) and the note view (web/editor) share CodeMirror and markdown-it, and
   # web/app's build takes them from web/editor when it is installed, so both move in one pull request.
