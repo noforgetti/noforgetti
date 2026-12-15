@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Noforgetti</RootNamespace>
+    <AssemblyName>Noforgetti</AssemblyName>
+    <Product>Noforgetti</Product>
+    <Description>Notices calls in Teams, Zoom, 3CX and 18 more apps, records them and transcribes them on your own PC. Free and open source.</Description>
+    <Version>0.9.0</Version>
+    <Authors>Noforgetti contributors</Authors>
+    <Company>Noforgetti</Company>
+    <!-- ProductVersion is just the version ("1.2.0", not "1.2.0+<commit>"): SignPath only signs files
+         whose product version matches the release (CONTRIBUTING.md, "Authenticode signing"). -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Copyright>Copyright (c) 2026 Noforgetti contributors. Based on teams-meeting-scribe, Copyright (c) 2026 Ed Andersen.</Copyright>
+    <RepositoryUrl>https://github.com/noforgetti/noforgetti</RepositoryUrl>
+    <ApplicationIcon>Assets\Noforgetti.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableWindowsFormsHighDpiAutoResize>true</EnableWindowsFormsHighDpiAutoResize>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <!-- Single-file publish. Whisper.net and NAudio ship native DLLs, so they have to be
+       bundled into the host and unpacked at startup rather than left beside the exe. -->
+  <PropertyGroup>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noforgetti.Tests" />
+    <EmbeddedResource Include="Assets\Noforgetti.ico" LogicalName="Noforgetti.ico" />
+    <EmbeddedResource Include="Editor\index.html" LogicalName="Editor/index.html" />
+    <EmbeddedResource Include="Editor\editor.js" LogicalName="Editor/editor.js" />
+    <!-- The main window UI (built from web/app); served at https://app.noforgetti/<path>. -->
+    <EmbeddedResource Include="App\**\*" LogicalName="App/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Noforgetti.Core\Noforgetti.Core.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.1" />
+  </ItemGroup>
+
+<!-- WebView2 ships a WPF control too; Noforgetti is WinForms, and the WPF assembly only drags in a second WindowsBase. -->
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

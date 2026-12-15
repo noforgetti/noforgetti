@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Noforgetti.Core/Noforgetti.Core.csproj" />
+    <Project Path="src/Noforgetti/Noforgetti.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Noforgetti.Tests/Noforgetti.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,52 @@
+version: 2
+
+# Weekly and grouped, so a week of updates is at most one or two pull requests per ecosystem.
+# The only label is "dependencies", which the generated release notes group under its own heading.
+
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - /src/Noforgetti
+      - /src/Noforgetti.Core
+      - /tests/Noforgetti.Tests
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      # The managed package (Core) and its native runtimes (app) must stay on the same version.
+      whisper:
+        patterns:
+          - Whisper.net*
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The main window (web/app) and the note view (web/editor) share CodeMirror and markdown-it, and
+  # web/app's build takes them from web/editor when it is installed, so both move in one pull request.
+  # The bundles in src/Noforgetti/App and src/Noforgetti/Editor are committed: CI fails until
+  # someone rebuilds them on the Dependabot branch (see CONTRIBUTING.md, "Dependency updates").
+  - package-ecosystem: npm
+    directories:
+      - /web/app
+      - /web/editor
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      web:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns:
+          - "*"

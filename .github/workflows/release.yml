@@ -1,0 +1,469 @@
+name: Release
+
+# Publishes a release whenever a new version reaches main. The version is <Version> in
+# src/Noforgetti/Noforgetti.csproj; release.ps1 bumps it. If the tag v<Version> or a release
+# for it already exists, the run ends successfully without doing anything, so ordinary pushes
+# to main are no-ops. Otherwise it runs the tests, builds the single-file executables (x64 and arm64)
+# stamped with the version, optionally Authenticode-signs them (Azure Artifact Signing or SignPath), signs them for the in-app updater
+# (UPDATE_SIGNING_KEY, ECDSA P-256), writes latest.json and SHA256SUMS.txt, creates the
+# annotated tag at the built commit and publishes the release as the latest one. The release
+# text is the version's section of CHANGELOG.md plus .github/release-notes-template.md.
+#
+#   .\release.ps1 1.2.0 -FromUnreleased && git push origin main
+#
+# Run it manually from the Actions tab to produce a draft pre-release for testing. Drafts use
+# the tag v<Version>-test, never become the latest release and carry no latest.json, so
+# installed copies cannot see them.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to stamp into the test build, without the leading v (default: <Version> from the csproj)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# One release at a time. A queued run starts only after the running one has finished, so it
+# sees the tag that run created and skips. A release in progress is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Find the version to release
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.detect.outputs.release }}
+      version: ${{ steps.detect.outputs.version }}
+      tag: ${{ steps.detect.outputs.tag }}
+      draft: ${{ steps.detect.outputs.draft }}
+      # With RELEASE_TOKEN the release is published as the maintainer, and GitHub then starts
+      # winget.yml from the release event itself.
+      maintainer: ${{ steps.detect.outputs.maintainer }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Read the version and look for an existing release
+        id: detect
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $csproj = Get-Content src/Noforgetti/Noforgetti.csproj -Raw
+          if ($csproj -notmatch '<Version>\s*([^<\s]+)\s*</Version>') {
+            throw 'src/Noforgetti/Noforgetti.csproj has no <Version> element.'
+          }
+          $version = if ($env:INPUT_VERSION) { $env:INPUT_VERSION.Trim().TrimStart('v') } else { $Matches[1] }
+
+          # The version becomes the Win32 file version, and a malformed one silently produces a
+          # mislabelled release, so fail loudly.
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Version '$version' is not in the form MAJOR.MINOR.PATCH."
+          }
+
+          $draft = $env:EVENT_NAME -eq 'workflow_dispatch'
+          $tag = if ($draft) { "v$version-test" } else { "v$version" }
+          $release = $true
+
+          if (-not $draft) {
+            # Exit code 2 means "no such ref"; anything else but 0 is a real error.
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
+            if ($LASTEXITCODE -notin 0, 2) { throw "git ls-remote failed with exit code $LASTEXITCODE." }
+            $tagExists = $LASTEXITCODE -eq 0
+
+            gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName 2>$null | Out-Null
+            $releaseExists = $LASTEXITCODE -eq 0
+
+            if ($tagExists -or $releaseExists) {
+              Write-Host "::notice title=Nothing to release::$tag already exists. Bump <Version> with release.ps1 to publish a new release."
+              $release = $false
+            }
+          }
+
+          "release=$($release.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "draft=$($draft.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "maintainer=$env:HAS_RELEASE_TOKEN" >> $env:GITHUB_OUTPUT
+          if ($release) { Write-Host "Releasing $version as $tag$(if ($draft) { ' (draft test build)' })" }
+
+          # gh's "not found" exit code would otherwise become the step's result.
+          exit 0
+
+  release:
+    name: Build, sign and publish
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
+    # The app is Windows-only (WASAPI, WinForms, win-x64 single file), so this
+    # cannot be cross-compiled on a Linux runner.
+    runs-on: windows-latest
+    permissions:
+      contents: write   # push the tag and create the release
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      TAG: ${{ needs.detect.outputs.tag }}
+      IS_DRAFT: ${{ needs.detect.outputs.draft }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Fails before the slow build. Secrets are not allowed in `if:`, so their presence is
+      # turned into a step output here; the secrets themselves are only visible to this step
+      # and the steps that use them.
+      - name: Check signing configuration
+        id: signing
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          TRUSTED_SIGNING_ENDPOINT: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          TRUSTED_SIGNING_ACCOUNT: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          TRUSTED_SIGNING_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_KEY) {
+            if ($env:IS_DRAFT -ne 'true') {
+              throw 'The UPDATE_SIGNING_KEY secret is not set. Refusing to publish a release installed copies cannot verify. See CONTRIBUTING.md, "The update signing key".'
+            }
+            Write-Warning 'UPDATE_SIGNING_KEY is not set: this test build gets no .sig files and no latest.json.'
+          }
+
+          # Authenticode: Azure Artifact Signing (paid, publisher: the verified organisation) or SignPath Foundation
+          # (free for open source, publisher SignPath Foundation); one of them or none.
+          function Configured($label, [string[]] $names) {
+            $missing = @($names | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+            # Shipping unsigned because one value has a typo would go unnoticed, so stop.
+            if ($missing.Count -gt 0 -and $missing.Count -lt $names.Count) {
+              throw "$label is only partly configured. Missing: $($missing -join ', ')."
+            }
+            return $missing.Count -eq 0
+          }
+          $azure = Configured 'Azure Artifact Signing' 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET',
+            'TRUSTED_SIGNING_ENDPOINT', 'TRUSTED_SIGNING_ACCOUNT', 'TRUSTED_SIGNING_PROFILE'
+          $signpath = Configured 'SignPath' 'SIGNPATH_API_TOKEN', 'SIGNPATH_ORGANIZATION_ID'
+          if ($azure -and $signpath) { throw 'Both Azure Artifact Signing and SignPath are configured. Remove one of them.' }
+
+          $method = if ($azure) { 'azure' } elseif ($signpath) { 'signpath' } else { 'none' }
+          if ($method -eq 'signpath' -and $env:IS_DRAFT -eq 'true') {
+            # Every SignPath signing request waits for a person to approve it; that is for releases.
+            Write-Host '::notice title=Code signing skipped::Test builds are not sent to SignPath.'
+            $method = 'none'
+          }
+          elseif ($method -eq 'none') {
+            Write-Host '::notice title=Code signing skipped::No Authenticode signing is configured, so the executables have no Authenticode signature. See CONTRIBUTING.md, "Authenticode signing".'
+          }
+          "authenticode=$method" >> $env:GITHUB_OUTPUT
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Checked before the slow build: a release without changelog text is a mistake.
+      - name: Read release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $changelog = if (Test-Path CHANGELOG.md) { Get-Content CHANGELOG.md -Raw } else { '' }
+
+          # Body of "## [X.Y.Z] - date" up to the next "## [" heading, minus link definitions.
+          $pattern = "(?ms)^## \[$([regex]::Escape($env:VERSION))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          $section = if ($match.Success) { ($match.Groups[1].Value -replace '(?m)^\[[^\]]+\]:\s*\S+\s*$', '').Trim() } else { '' }
+
+          if (-not $section) {
+            if ($env:IS_DRAFT -ne 'true') {
+              throw "CHANGELOG.md has no '## [$env:VERSION]' section (or it is empty). Add the release notes there (release.ps1 -FromUnreleased does it) and push again."
+            }
+            Write-Warning "CHANGELOG.md has no [$env:VERSION] section; using a placeholder for this test build."
+            $section = "_Test build of $env:VERSION. CHANGELOG.md has no entry for this version yet._"
+          }
+
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'changelog-section.md') -Value $section -Encoding utf8
+
+      - name: Run tests
+        shell: pwsh
+        run: dotnet test tests/Noforgetti.Tests/Noforgetti.Tests.csproj --configuration Release --nologo
+
+      - name: Build the executables (x64 and arm64)
+        shell: pwsh
+        run: .\build.ps1 -Version $env:VERSION -Runtime all
+
+      - name: Verify the published executables
+        shell: pwsh
+        run: |
+          # build.ps1 already smoke-tests the x64 exe (the runner cannot start arm64). This confirms
+          # independently that exactly the two expected, correctly stamped files will ship.
+          $expected = @("Noforgetti-$env:VERSION-x64.exe", "Noforgetti-$env:VERSION-arm64.exe")
+          $found = @(Get-ChildItem publish -Recurse -File | ForEach-Object Name)
+          if (Compare-Object $expected $found) {
+            throw "publish holds $($found -join ', '); expected $($expected -join ', ')."
+          }
+          foreach ($name in $expected) {
+            $fileVersion = (Get-Item "publish\$name").VersionInfo.FileVersion
+            Write-Host "$name FileVersion: $fileVersion"
+            if (-not $fileVersion.StartsWith($env:VERSION)) {
+              throw "$name reports version '$fileVersion' but the release is $env:VERSION."
+            }
+          }
+
+      # Authenticode changes the files, so it must come before the hashes and the update signatures.
+      - name: Authenticode-sign the executables (Azure Trusted Signing)
+        if: steps.signing.outputs.authenticode == 'azure'
+        uses: azure/artifact-signing-action@v2   # formerly azure/trusted-signing-action
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\publish
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      # SignPath signs only what a run of this repository's workflow uploaded, and in its free
+      # open-source programme a person approves every release in SignPath first, so this waits for
+      # that click (the approvers get an email). Setup: CONTRIBUTING.md, "Authenticode signing".
+      - name: Upload the unsigned executables for SignPath
+        id: unsigned
+        if: steps.signing.outputs.authenticode == 'signpath'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-${{ env.VERSION }}
+          path: publish/*.exe
+          if-no-files-found: error
+
+      - name: Authenticode-sign the executables (SignPath, waits for approval)
+        if: steps.signing.outputs.authenticode == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Noforgetti' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          # docs/signing/signpath-artifact-configuration.xml only signs files of this product and version.
+          parameters: |
+            version: "${{ env.VERSION }}"
+          wait-for-completion: true
+          # Time to approve; GitHub ends any job after six hours.
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: signed
+
+      - name: Put the signed executables in place
+        if: steps.signing.outputs.authenticode == 'signpath'
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem publish -Filter *.exe) {
+            $signed = Get-ChildItem signed -Recurse -Filter $exe.Name | Select-Object -First 1
+            if (-not $signed) { throw "SignPath returned no $($exe.Name)." }
+            Copy-Item $signed.FullName $exe.FullName -Force
+          }
+
+      - name: Verify the Authenticode signatures
+        if: steps.signing.outputs.authenticode != 'none'
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem publish -Filter *.exe) {
+            $signature = Get-AuthenticodeSignature $exe.FullName
+            if ($signature.Status -ne 'Valid') {
+              throw "$($exe.Name): the Authenticode signature is $($signature.Status): $($signature.StatusMessage)"
+            }
+            # Artifact Signing certificates are valid for three days and SignPath's for a year; only
+            # the timestamp keeps a signature valid after that.
+            if (-not $signature.TimeStamperCertificate) { throw "$($exe.Name): the signature has no timestamp." }
+            Write-Host "$($exe.Name) signed by: $($signature.SignerCertificate.Subject)"
+          }
+
+          # Signing appends to the single-file bundle; prove the signed x64 exe still starts.
+          $out = Join-Path $env:RUNNER_TEMP 'version.txt'
+          $proc = Start-Process "publish\Noforgetti-$env:VERSION-x64.exe" -ArgumentList '--version' -WorkingDirectory $env:RUNNER_TEMP `
+            -RedirectStandardOutput $out -PassThru -NoNewWindow
+          if (-not $proc.WaitForExit(60000)) { $proc.Kill(); throw 'The signed executable did not exit within 60 s.' }
+          if ($proc.ExitCode -ne 0) { throw "The signed executable exited with code $($proc.ExitCode)." }
+          Write-Host "Signed exe runs: $((Get-Content $out -Raw).Trim())"
+
+      # Installed copies only run an update whose signature verifies against the public key
+      # compiled into them (docs/signing/noforgetti-update.pub.pem), found via latest.json.
+      - name: Hash, sign and write the update manifest
+        id: sign
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $publish = Join-Path $env:GITHUB_WORKSPACE 'publish'
+          $sha256 = [Security.Cryptography.HashAlgorithmName]::SHA256
+          $sums = ''
+          $platforms = [ordered]@{}
+
+          foreach ($arch in 'x64', 'arm64') {
+            $name = "Noforgetti-$env:VERSION-$arch.exe"
+            $exe = Join-Path $publish $name
+
+            # Hashed only now, after any Authenticode signature, so the hash is of the file that ships.
+            $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sizeMb = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+            "sha256_$arch=$sha" >> $env:GITHUB_OUTPUT
+            "sizeMb_$arch=$sizeMb" >> $env:GITHUB_OUTPUT
+            Write-Host "$name  SHA-256 $sha  $sizeMb MB"
+            $sums += "$sha  $name`n"
+
+            if (-not $env:UPDATE_SIGNING_KEY) { continue }
+
+            $bytes = [IO.File]::ReadAllBytes($exe)
+            # Default IEEE P1363 format (64-byte r||s), which is what the app verifies.
+            $key = [Security.Cryptography.ECDsa]::Create()
+            $key.ImportFromPem($env:UPDATE_SIGNING_KEY)
+            $signature = [Convert]::ToBase64String($key.SignData($bytes, $sha256))
+            $key.Dispose()
+
+            # Proves the secret is the private half of the committed public key before anything ships.
+            $public = [Security.Cryptography.ECDsa]::Create()
+            $public.ImportFromPem((Get-Content docs/signing/noforgetti-update.pub.pem -Raw))
+            if (-not $public.VerifyData($bytes, [Convert]::FromBase64String($signature), $sha256)) {
+              throw 'The signature does not verify against docs/signing/noforgetti-update.pub.pem. UPDATE_SIGNING_KEY is not the matching private key.'
+            }
+
+            $sigFile = "$exe.sig"
+            [IO.File]::WriteAllText($sigFile, $signature)
+            $sums += "$((Get-FileHash $sigFile -Algorithm SHA256).Hash.ToLowerInvariant())  $name.sig`n"
+            $platforms["win-$arch"] = [ordered]@{
+              url       = "https://github.com/$env:REPOSITORY/releases/download/$env:TAG/$name"
+              sha256    = $sha
+              signature = $signature
+            }
+          }
+
+          if ($env:UPDATE_SIGNING_KEY) {
+            # Installed copies fetch releases/latest/download/latest.json, so that asset name is
+            # fixed. Each copy takes the build for its architecture from "platforms"; the fields
+            # at the top level are the x64 build, for copies that predate "platforms".
+            $manifest = [ordered]@{
+              version   = $env:VERSION
+              notes     = (Get-Content (Join-Path $env:RUNNER_TEMP 'changelog-section.md') -Raw).Trim()
+              pub_date  = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+              url       = $platforms['win-x64'].url
+              sha256    = $platforms['win-x64'].sha256
+              signature = $platforms['win-x64'].signature
+              platforms = $platforms
+            }
+            [IO.File]::WriteAllText((Join-Path $publish 'latest.json'), ($manifest | ConvertTo-Json -Depth 4))
+            Write-Host 'Signed both builds and wrote latest.json.'
+          }
+
+          # Exactly sha256sum's format (LF, no BOM), so `sha256sum -c SHA256SUMS.txt` works.
+          [IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'SHA256SUMS.txt'), $sums)
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noforgetti-${{ env.VERSION }}${{ env.IS_DRAFT == 'true' && '-test' || '' }}
+          path: |
+            publish/*.exe
+            publish/*.sig
+            publish/latest.json
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          # RELEASE_TOKEN: a fine-grained token of the maintainer's account (Contents: read and
+          # write on this repository), so the release shows the maintainer, not github-actions.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+          SHA_X64: ${{ steps.sign.outputs.sha256_x64 }}
+          SIZE_X64: ${{ steps.sign.outputs.sizeMb_x64 }}
+          SHA_ARM64: ${{ steps.sign.outputs.sha256_arm64 }}
+          SIZE_ARM64: ${{ steps.sign.outputs.sizeMb_arm64 }}
+        run: |
+          # The changelog section goes on top; the standing download/verify text lives in its own
+          # file because a PowerShell here-string cannot be indented inside this YAML block scalar.
+          $changes = Get-Content (Join-Path $env:RUNNER_TEMP 'changelog-section.md') -Raw
+
+          # GitHub's own list: every merged pull request with its author, and "New Contributors"
+          # for first-timers, grouped by label (.github/release.yml). Between the changelog and
+          # the download text; a release still goes out if GitHub cannot make the list.
+          $generated = gh api "repos/$env:GITHUB_REPOSITORY/releases/generate-notes" -f tag_name=$env:TAG -f target_commitish=$env:COMMIT_SHA --jq .body 2>$null
+          if ($LASTEXITCODE -eq 0 -and $generated) { $changes = $changes.Trim() + "`n`n" + ($generated -join "`n") }
+
+          $template = (Get-Content '.github/release-notes-template.md' -Raw).
+            Replace('{{VERSION}}', $env:VERSION).
+            Replace('{{SIZE_X64}}', $env:SIZE_X64).
+            Replace('{{SHA_X64}}', $env:SHA_X64).
+            Replace('{{SIZE_ARM64}}', $env:SIZE_ARM64).
+            Replace('{{SHA_ARM64}}', $env:SHA_ARM64)
+          $notes = $changes.Trim() + "`n`n" + $template
+
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8
+
+          # One exe per architecture, named after the version; latest.json tells installed copies
+          # which one is theirs, the README links to the release page.
+          $assets = @(
+            "publish/Noforgetti-$env:VERSION-x64.exe#Noforgetti $env:VERSION for Windows (x64, most PCs)",
+            "publish/Noforgetti-$env:VERSION-arm64.exe#Noforgetti $env:VERSION for Windows on ARM",
+            'SHA256SUMS.txt')
+          $assets += @(Get-ChildItem publish -Filter *.sig | ForEach-Object { "publish/$($_.Name)" })
+
+          if ($env:IS_DRAFT -eq 'true') {
+            # A draft creates no git tag, is never served as releases/latest and gets no
+            # latest.json, so installed copies cannot pick it up. Replace the previous test
+            # build of this version so the drafts do not pile up.
+            gh release delete $env:TAG --yes --cleanup-tag 2>$null
+            gh release create $env:TAG @assets --target $env:COMMIT_SHA `
+              --title "Noforgetti $env:VERSION (test build)" --notes-file $notesFile `
+              --draft --prerelease --latest=false
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
+            Write-Host "Created draft $env:TAG"
+            exit 0
+          }
+
+          git config user.name 'Paul-Harald Katio'
+          git config user.email '346993729+paul-katio@users.noreply.github.com'
+          git tag --annotate $env:TAG --message "Noforgetti $env:VERSION" $env:COMMIT_SHA
+          git push origin "refs/tags/$env:TAG"
+          if ($LASTEXITCODE -ne 0) { throw "Pushing $env:TAG failed with exit code $LASTEXITCODE" }
+
+          gh release create $env:TAG @assets 'publish/latest.json' --verify-tag --latest `
+            --title "Noforgetti $env:VERSION" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) {
+            # The next run skips any version whose tag exists, so leave nothing behind and let a
+            # re-run of this workflow try again.
+            gh release delete $env:TAG --yes 2>$null
+            git push origin --delete "refs/tags/$env:TAG"
+            throw "gh release create failed; removed $env:TAG again. Re-run the workflow to retry."
+          }
+
+          Write-Host "Published $env:TAG"
+
+  # Releases created with GITHUB_TOKEN do not start other workflows, so winget.yml's release
+  # trigger would never fire for them. Call it directly instead; with RELEASE_TOKEN the release
+  # event starts it, and a second submission here would collide with it.
+  winget:
+    name: Submit to WinGet
+    needs: [detect, release]
+    if: needs.detect.outputs.draft == 'false' && needs.detect.outputs.maintainer != 'true'
+    uses: ./.github/workflows/winget.yml
+    with:
+      tag: ${{ needs.detect.outputs.tag }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}

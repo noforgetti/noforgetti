@@ -1,0 +1,45 @@
+# Publishes the one-page website (site/) to GitHub Pages, together with the banner and the link
+# preview picture from docs/images. Runs when the page or those pictures change. Enable once: Settings > Pages > Source:
+# GitHub Actions; the custom domain noforgetti.com is set there too.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/images/banner*.mp4"
+      - "docs/images/banner-poster*.jpg"
+      - "docs/images/social-preview.png"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          # English page at /, German page at de/ (site/build.mjs).
+          node site/build.mjs _site
+          mkdir -p _site/images
+          cp docs/images/banner.mp4 docs/images/banner-de.mp4 docs/images/banner-poster.jpg docs/images/banner-poster-de.jpg docs/images/social-preview.png _site/images/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,23 @@
+{
+  "name": "noforgetti-app",
+  "private": true,
+  "description": "Noforgetti main window (history, notes, settings, first start), bundled into src/Noforgetti/App/",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "dev": "node dev/serve.mjs"
+  },
+  "dependencies": {
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/theme-one-dark": "6.1.3",
+    "@codemirror/view": "6.44.3",
+    "codemirror": "6.0.2",
+    "markdown-it": "15.0.3",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

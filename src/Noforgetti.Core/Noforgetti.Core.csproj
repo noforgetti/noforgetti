@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Everything that is not tied to an operating system: settings, the pipeline, transcription
+       (sherpa-onnx and Whisper.net ship natives for Windows, macOS and Linux), notes, history,
+       summaries and the UI bridge. OS-specific parts sit behind the interfaces in Platform/. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Noforgetti</RootNamespace>
+    <AssemblyName>Noforgetti.Core</AssemblyName>
+    <Version>0.9.0</Version>
+    <Authors>Noforgetti contributors</Authors>
+    <Company>Noforgetti</Company>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noforgetti" />
+    <InternalsVisibleTo Include="Noforgetti.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.20.0" />
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+    <PackageReference Include="Sentry" Version="7.1.0" />
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+  </ItemGroup>
+
+</Project>

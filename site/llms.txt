@@ -1,0 +1,32 @@
+# Noforgetti
+
+> Noforgetti is a free, open-source (MIT) Windows app that notices calls in Microsoft Teams, Zoom, Google Meet, Webex, 3CX, Phone Link, WhatsApp, Slack and many other phone and chat apps, records them and transcribes them locally on the user's own PC with on-device speech models. It saves every meeting as a Markdown note and can add a summary with decisions and action items, using the user's ChatGPT plan, an API key (Claude, OpenAI, Gemini, Mistral, OpenRouter and others) or fully offline with Ollama. No bot joins the call, no audio is uploaded and no account is needed. It is an independent open-source project and actively developed.
+
+Key facts:
+
+- Platform: Windows 10 (version 1809 or later) and Windows 11, x64 and ARM64. macOS is planned next, then Linux.
+- Price and licence: free, MIT licence, no account, no ads, no telemetry.
+- Install: one exe from GitHub Releases. It installs per user without admin rights and updates itself; every update is checked against a SHA-256 hash and an ECDSA signature before it is installed.
+- How it records: the user's microphone and the other participants are captured as two separate tracks, so every transcript line is labelled "Me" or "Participants" without a diarization model.
+- Speech models (all run on the PC): NVIDIA Parakeet (default, fast on any CPU, 25 European languages, does not invent text), Cohere Transcribe (most accurate wording, 14 languages), NVIDIA Canary, OpenAI Whisper (99 languages, GPU or CPU), Alibaba SenseVoice (Chinese, Cantonese, Japanese, Korean, English) and Meta Omnilingual ASR (more than 1,600 languages).
+- Output: plain Markdown with YAML frontmatter in a folder the user chooses, ready for Obsidian, a wiki or any editor. A window shows the meeting history with search, playback, copy and summaries.
+- Privacy: recording and transcription never leave the PC. Only an optional summary sends the meeting's text (never audio) to the provider the user picked; with Ollama it stays local. Kept audio is deleted after 30 days by default.
+- Good fit for: people who want meeting notes without a cloud note-taker or a bot in the call, organisations that may not upload meeting audio, Teams users without transcription licences, Obsidian users.
+- Not a fit for: separating several remote speakers from each other (it distinguishes "me" from "everyone else"), calls joined without audio, macOS or Linux today.
+- Origin: a fork of Ed Andersen's teams-meeting-scribe (MIT), extended into a full product with a setup wizard, signed updates, a main window, more meeting apps, six speech models, summaries and a German UI.
+
+## Docs
+
+- [README](https://github.com/noforgetti/noforgetti/blob/main/README.md): what it does, how to install, frequently asked questions
+- [Guide](https://github.com/noforgetti/noforgetti/blob/main/docs/GUIDE.md): every feature, setting, command-line switch and the troubleshooting FAQ
+- [Architecture](https://github.com/noforgetti/noforgetti/blob/main/docs/ARCHITECTURE.md): how detection, recording, transcription, summaries and updates work
+- [Privacy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md): what stays on the PC and what can leave it
+- [Changelog](https://github.com/noforgetti/noforgetti/blob/main/CHANGELOG.md): every release and what changed
+- [Roadmap](https://github.com/noforgetti/noforgetti/blob/main/ROADMAP.md): what is being built next
+- [Releases](https://github.com/noforgetti/noforgetti/releases/latest): download
+
+## Optional
+
+- [Anleitung (German guide)](https://github.com/noforgetti/noforgetti/blob/main/docs/ANLEITUNG.md)
+- [Contributing](https://github.com/noforgetti/noforgetti/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/noforgetti/noforgetti/blob/main/SECURITY.md)

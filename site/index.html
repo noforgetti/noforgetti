@@ -1,0 +1,994 @@
+<!doctype html>
+<!--
+  noforgetti website: one page. Published to GitHub Pages by .github/workflows/pages.yml, which also
+  copies the pictures from docs/images into images/. site/build.mjs makes the English and German page.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n="pageTitle">Noforgetti: every call, written down on your own PC</title>
+<meta name="description" data-i18n-content="pageDesc" content="A free, open-source Windows app that notices your calls in Teams, Zoom, Google Meet, 3CX, WhatsApp and many more apps and transcribes them locally on your PC. No bot, no cloud, no account.">
+<!-- The page comes in light and dark; the browser's own controls, scroll bars and toolbar follow it. -->
+<meta name="color-scheme" content="light dark">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9fc">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#120c17">
+<!-- favicon.svg turns its tile a little lighter in dark mode; the .ico is for browsers without SVG
+     favicons; the touch and manifest icons are for home screens. -->
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Noforgetti">
+<meta property="og:title" data-i18n-content="pageTitle" content="Noforgetti: every call, written down on your own PC">
+<meta property="og:description" data-i18n-content="ogDesc" content="Free and open source for Windows. Every call in Teams, Zoom, Meet, 3CX, WhatsApp and more, transcribed locally. No bot, no cloud.">
+<meta property="og:locale" data-i18n-content="ogLocale" content="en_US">
+<!-- Absolute addresses for link previews and search engines; site/build.mjs uses the same domain.
+     The German page gets de/ added by the build. -->
+<link rel="canonical" href="https://noforgetti.com/">
+<meta property="og:url" content="https://noforgetti.com/">
+<meta property="og:image" content="https://noforgetti.com/images/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" data-i18n-content="ogImageAlt" content="Noforgetti: every call, written down. Right on your own PC. Next to it a transcript with each speaker.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" data-i18n-content="ogImageAlt" content="Noforgetti: every call, written down. Right on your own PC. Next to it a transcript with each speaker.">
+<link rel="alternate" hreflang="en" href="https://noforgetti.com/">
+<link rel="alternate" hreflang="de" href="https://noforgetti.com/de/">
+<link rel="alternate" hreflang="x-default" href="https://noforgetti.com/">
+<script data-en-only>
+  // German browsers start on the German page on their first visit; after using the switch, the choice wins.
+  // Storage blocked: no redirect, the switch still works.
+  try {
+    const chosen = localStorage.getItem("lang");
+    if (chosen === "de" || (!chosen && (navigator.language || "").toLowerCase().startsWith("de")))
+      location.replace("de/" + location.search + location.hash);
+  } catch { /* stay on English */ }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Noforgetti",
+  "description": "A free, open-source Windows app that notices calls in Microsoft Teams, Zoom, Google Meet, Webex, 3CX, Phone Link, WhatsApp, Slack and many other phone and chat apps, records them and transcribes them locally on your PC with on-device speech models. No bot joins the call and no audio is uploaded.",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+  },
+  "license": "https://opensource.org/licenses/MIT",
+  "downloadUrl": "https://github.com/noforgetti/noforgetti/releases/latest",
+  "codeRepository": "https://github.com/noforgetti/noforgetti",
+  "publisher": {
+    "@type": "Organization",
+    "name": "Noforgetti",
+    "url": "https://noforgetti.com/",
+    "logo": "https://noforgetti.com/icon-512.png",
+    "sameAs": [
+      "https://github.com/noforgetti"
+    ]
+  },
+  "url": "https://noforgetti.com/",
+  "image": "https://noforgetti.com/images/social-preview.png",
+  "screenshot": "https://noforgetti.com/images/banner-poster.jpg",
+  "applicationSubCategory": "Call and meeting transcription",
+  "softwareRequirements": "Windows 10 (version 1809 or later) or Windows 11, x64 or ARM64",
+  "isAccessibleForFree": true,
+  "inLanguage": [
+    "en",
+    "de"
+  ],
+  "featureList": [
+    "Notices calls in Microsoft Teams, Zoom, Google Meet, Webex, GoTo, 3CX, Phone Link, WhatsApp, Slack and more",
+    "Transcribes on the PC with local speech models, also offline",
+    "Every line labelled Me or Participants",
+    "Summary with decisions and action items via your ChatGPT plan, an API key or Ollama",
+    "Plain Markdown notes for any editor",
+    "No bot in the call, no upload, no account"
+  ]
+}
+</script>
+<style>
+  /* Aubergine & Lime, as in the app (web/app/src/app.css) */
+  /* Light and dark in one place: light-dark() takes the first value in light mode, the second in dark.
+     The mode is the system's (color-scheme: light dark) unless the switch in the footer set one. */
+  :root { color-scheme: light dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  :root {
+    --bg: light-dark(#fbf9fc, #120c17); --text: light-dark(#2e1f38, #faf4fc); --text-2: light-dark(#493951, #e2d6e8);
+    --muted: light-dark(#6a5b71, #c2aecf); --line: light-dark(#e8dfed, #2c2138);
+    --accent: light-dark(#6a428d, #def889); --lime: #d7f477; --aubergine: #362344;
+    --surface: light-dark(#f4eff7, #1a1221); --card: light-dark(#fff, #241a2e); --hair: light-dark(rgba(54, 35, 68, .09), rgba(255, 255, 255, .08));
+    --hl: light-dark(#eff9ce, #434634); --ring: light-dark(rgba(54, 35, 68, .45), rgba(215, 244, 119, .35));
+    --btn: light-dark(#362344, #d7f477); --btn-text: light-dark(#fff, #362344); --brand-ink: light-dark(#362344, #e2d6e8);
+    --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --text-font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--text-font); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { width: min(1040px, calc(100% - 48px)); margin: 0 auto; }
+
+  header.wrap { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; color: var(--text); font: 650 22px/1 var(--font); letter-spacing: -0.02em; }
+  .brand:hover { text-decoration: none; }
+  .brand svg { width: 40px; height: 40px; }
+  .nav-link { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); font-size: 15px; }
+  .nav-link svg { width: 16px; height: 16px; fill: currentColor; }
+  .top-links { display: flex; align-items: center; gap: 14px; }
+  /* The language switch shows only the other language. */
+  .lang { padding: 6px 9px; border-radius: 8px; font: 650 13.5px/1 var(--text-font); letter-spacing: 0.06em; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .lang:hover { text-decoration: none; background: var(--surface); }
+  .lang:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* Hero on three levels: a short headline, one sentence, the
+     button (version and build inside it, a tiny link under it), then the film within the first screen. */
+  .hero { text-align: center; padding: 44px 0 0; }
+  h1, .lead { text-wrap: balance; }
+  h1 { margin: 0 auto; max-width: 900px; font: 720 clamp(40px, 5.2vw, 64px)/1.04 var(--font); letter-spacing: -0.042em; }
+  .lead { margin: 18px auto 0; max-width: 680px; font-size: clamp(17px, 1.6vw, 19px); line-height: 1.5; color: var(--text-2); }
+
+  .download { margin-top: 30px; display: inline-flex; align-items: center; gap: 14px; padding: 13px 36px 13px 28px; border-radius: 999px; text-align: left;
+    background: var(--lime); color: var(--aubergine); font: 680 21px/1.1 var(--font); letter-spacing: -0.015em; text-decoration: none;
+    box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 14px 40px rgba(54,35,68,.22); transition: transform .15s ease, box-shadow .15s ease; }
+  .download:hover { text-decoration: none; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 18px 48px rgba(54,35,68,.28); }
+  .download:active { transform: translateY(0); }
+  .download:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  .download svg { flex: none; width: 24px; height: 24px; }
+  .dl-text { display: grid; gap: 3px; }
+  .dl-sub { font: 600 12.5px/1.2 var(--text-font); letter-spacing: 0; opacity: .72; }
+  .other { display: block; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .other a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  .note { margin: 12px auto 0; max-width: 520px; font-size: 14.5px; color: var(--muted); }
+
+  .film { margin: 40px auto 0; border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(33,22,43,.28); background: var(--aubergine); aspect-ratio: 16 / 9; }
+  .film video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+
+  /* The claim after the film, the bridge to the bento, with the apps it works with underneath (the
+     hero names them in its sentence). The logos are the brands' one-colour marks from Simple Icons
+     (CC0). Microsoft asked Simple Icons to remove all its logos, so Teams appears by name. */
+  .claim { padding: 112px 0 0; text-align: center; }
+  /* Smaller than the headline, so it supports it instead of competing; one line from tablet width up. */
+  .statement { margin: 0 auto; font: 720 clamp(28px, 3.5vw, 40px)/1.15 var(--font); letter-spacing: -0.035em; text-wrap: balance; }
+  @media (min-width: 761px) { .statement { white-space: nowrap; } }
+  .statement em { font-style: normal; white-space: nowrap; background: linear-gradient(var(--lime), var(--lime)) 0 92% / 100% 0.14em no-repeat; padding-bottom: 0.04em; }
+  .works { margin: 34px auto 0; }
+  .works-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 24px; }
+  .works-row b { font: 650 12px/1 var(--text-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .app { display: inline-flex; align-items: center; gap: 9px; font: 650 16px/1 var(--font); letter-spacing: -0.01em; color: var(--brand-ink); }
+  .app svg { width: 19px; height: 19px; fill: currentColor; flex: none; }
+  .app svg.wordmark { width: auto; height: 16px; }
+  /* "and 15 more": the rest of the list in a card, on hover, on keyboard focus and on tap. The card hangs
+     from the whole row (the wrapper is not positioned), so it stays centred and on screen on phones too;
+     its invisible top edge bridges the gap, so the pointer can travel from the words into the card. */
+  .works { position: relative; }
+  .app.more { padding: 0; border: 0; background: none; cursor: default; font: 500 15px/1 var(--text-font); letter-spacing: 0; color: var(--muted);
+    text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-color: rgba(106, 91, 113, .5); }
+  .app.more:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+  .more-pop { position: absolute; z-index: 5; left: 50%; top: calc(100% + 14px); width: min(470px, 100%); transform: translate(-50%, 6px);
+    padding: 20px 22px 18px; border-radius: 18px; background: var(--card); text-align: left;
+    box-shadow: inset 0 0 0 1px var(--hair), 0 24px 60px rgba(33, 22, 43, .16), 0 2px 6px rgba(33, 22, 43, .06);
+    opacity: 0; visibility: hidden; transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s; }
+  .more-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -22px; height: 22px; }
+  .more-wrap:hover .more-pop, .more-wrap:focus-within .more-pop, .more-wrap.open .more-pop {
+    opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .16s ease, transform .16s ease, visibility 0s; }
+  .more-pop b { display: block; margin-bottom: 12px; font: 650 12px/1 var(--text-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .more-pop ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 18px; }
+  .more-pop li { font: 600 14.5px/1.25 var(--font); letter-spacing: -0.01em; color: var(--brand-ink); white-space: nowrap; }
+  .more-pop small { display: block; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--muted); }
+  /* Wide screens: the card hangs right under the words, with a small arrow pointing at them. */
+  @media (min-width: 761px) {
+    .more-wrap { position: relative; }
+    .more-pop { left: auto; right: -18px; width: 470px; transform: translateY(6px); }
+    .more-wrap:hover .more-pop, .more-wrap:focus-within .more-pop, .more-wrap.open .more-pop { transform: translateY(0); }
+    .more-pop::after { content: ""; position: absolute; right: 52px; top: -6px; width: 12px; height: 12px; background: var(--card);
+      transform: rotate(45deg); box-shadow: -1px -1px 0 0 var(--hair); }
+  }
+  .claim + .bento { padding-top: 96px; }
+
+  /* Bento, after Apple's product pages: one dominant tile, every tile a different shape from its
+     neighbours, one idea per tile, two accents on a diagonal (aubergine top left, lime bottom right),
+     and a quiet list at the end for everything that has no picture of its own.
+       t t p l      t = transcript   p = private (tall)   l = languages   n = asks first
+       t t p n      s = summary (panorama)   c = your ChatGPT plan
+       s s s c      m = plain Markdown (panorama)   h = hear a line again   f = free (lime)
+       m m h f      x = and so much more (list)
+       x x x x                                                                                */
+  .bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: minmax(220px, auto) minmax(220px, auto) minmax(232px, auto) minmax(250px, auto) auto;
+    grid-template-areas: "t t p l" "t t p n" "s s s c" "m m h f" "x x x x"; gap: 16px; padding: 104px 0 0; }
+  .tile { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 30px 30px 28px;
+    border-radius: 28px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+  .t-transcript { grid-area: t; } .t-private { grid-area: p; } .t-langs { grid-area: l; }
+  .t-nobot { grid-area: n; } .t-summary { grid-area: s; } .t-free { grid-area: f; }
+  .t-plan { grid-area: c; } .t-md { grid-area: m; } .t-hear { grid-area: h; } .t-more { grid-area: x; }
+  .row { display: block; }
+  .tile h3 { margin: 0; font: 700 24px/1.12 var(--font); letter-spacing: -0.028em; text-wrap: balance; }
+  .tile p { margin: 10px 0 22px; color: var(--text-2); font-size: 15px; line-height: 1.5; text-wrap: pretty; }
+  .eyebrow { margin-bottom: 14px; font: 650 12px/1 var(--text-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+
+  /* The hero: dark, the largest type, a piece of the real transcript bleeding off the corner. */
+  .tile.dark { background: linear-gradient(155deg, #45305a 0%, #362344 48%, #291a35 100%); color: #faf4fc; box-shadow: none; padding: 36px 36px 32px; }
+  .tile.dark h3 { font-size: clamp(32px, 3.4vw, 44px); line-height: 1.02; letter-spacing: -0.04em; }
+  .tile.dark p { max-width: 34ch; color: rgba(250, 244, 252, .72); }
+  .tile.dark .eyebrow { color: var(--lime); }
+  .transcript { margin: auto -36px -32px 0; padding: 14px 18px 6px; border-radius: 18px 0 0 0; background: var(--card); color: var(--text); font-size: 15px; line-height: 1.45; }
+  .line { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 0 12px; padding: 10px 12px; border-radius: 12px; }
+  .line .t { padding-top: 1px; font: 12.5px/1.5 "Cascadia Mono", ui-monospace, Consolas, monospace; color: var(--muted); }
+  .line b { display: block; font: 600 12.5px/1.5 var(--text-font); color: var(--muted); }
+  .line b.me { color: var(--accent); }
+  .line.hl { background: var(--hl); }
+  .line.hl .t { color: var(--text); font-weight: 600; }
+
+  /* Tall: a symbol on top, the promise, two numbers at the foot. */
+  .glyph { width: 44px; height: 44px; margin-bottom: 22px; border-radius: 14px; display: grid; place-items: center; background: var(--card); color: var(--accent); box-shadow: inset 0 0 0 1px var(--hair); }
+  .glyph svg { width: 22px; height: 22px; }
+  .stats { margin: auto 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .stats strong { display: block; font: 720 40px/1 var(--font); letter-spacing: -0.04em; color: var(--accent); }
+  .stats span { display: block; margin-top: 4px; font-size: 14px; color: var(--text-2); }
+
+  /* Number tile: the number is the picture. */
+  .big { font: 760 clamp(48px, 5vw, 64px)/.9 var(--font); letter-spacing: -0.055em; color: var(--accent); margin-bottom: auto; }
+  .t-langs h3 { margin-top: 18px; }
+  .t-langs p { margin-bottom: 0; }
+
+  /* The small pictures: a piece of the real app, drawn as a card. */
+  .card { margin-top: auto; padding: 14px 14px; border-radius: 16px; background: var(--card); font-size: 14.5px; line-height: 1.4;
+    box-shadow: inset 0 0 0 1px var(--hair), 0 10px 28px rgba(33, 22, 43, .07); }
+  /* One row, like the real card: who called, and a short Rec button. */
+  .notice { display: flex; align-items: center; gap: 10px; padding: 11px 11px 11px 14px; }
+  .notice-text { flex: 1; min-width: 0; }
+  .notice-text small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--muted); white-space: nowrap; }
+  .notice-text strong { display: block; font: 650 14px/1.3 var(--font); letter-spacing: -0.01em; white-space: nowrap; }
+  .rec { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px 7px 9px; border-radius: 999px;
+    background: var(--btn); color: var(--btn-text); font: 650 12.5px/1 var(--text-font); }
+  .rec i { width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 2px rgba(229, 72, 77, .25); }
+
+  /* Panorama: text on the left, the result on the right. */
+  .tile.t-summary { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 32px; align-items: center; }
+  .t-summary p { margin-bottom: 0; }
+  .todo { margin: 0; padding: 18px 20px 14px; }
+  .todo-h { margin-bottom: 8px; font: 650 11.5px/1 var(--text-font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .todo-i { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--hair); }
+  .todo-i:first-of-type { border-top: 0; }
+  .todo-i i { flex: none; width: 15px; height: 15px; margin-top: 2px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .todo-i b { font-weight: 650; }
+
+  /* Your ChatGPT plan: the mark, the question and the real button from the app's Summary page.
+     The mark is OpenAI's, in one colour (Simple Icons 15, before it was removed for OpenAI's brand terms). */
+  .glyph.gpt { color: var(--text); }
+  .t-plan p { margin-bottom: 18px; }
+  .gpt-btn { margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px;
+    background: var(--btn); color: var(--btn-text); font: 650 14px/1 var(--text-font); white-space: nowrap; box-shadow: 0 8px 22px rgba(33, 22, 43, .16); }
+
+  /* Hear it again: a line of the transcript and the player under it, the played part in the accent. */
+  .t-hear p { margin-bottom: 18px; }
+  .player { display: grid; gap: 12px; padding: 12px; }
+  .player .said { font-size: 13.5px; line-height: 1.4; padding: 8px 10px; border-radius: 10px; background: var(--hl); }
+  .player .said b { display: block; font: 600 11.5px/1.4 var(--text-font); color: var(--muted); }
+  .pl-row { display: flex; align-items: center; gap: 10px; }
+  .pl-play { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); color: var(--btn-text); }
+  .pl-play svg { width: 12px; height: 12px; margin-left: 2px; }
+  .wave { height: 26px; display: flex; align-items: center; gap: 3px; }
+  .wave i { width: 3px; border-radius: 2px; background: #ddd2e4; }
+  .wave i.on { background: var(--accent); }
+  
+  /* Plain Markdown: the note as it sits on disk, in an editor window that runs off the tile's edge. */
+  .tile.t-md { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; padding-right: 0; }
+  .t-md p { margin-bottom: 16px; }
+  .editors { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .editors li { padding: 6px 10px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); font: 600 12.5px/1 var(--text-font); color: var(--text-2); }
+  .mdfile { align-self: stretch; display: flex; flex-direction: column; margin: -2px 0 -28px; border-radius: 16px 0 0 0; background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--hair), 0 14px 36px rgba(33, 22, 43, .09); overflow: hidden; }
+  .md-tab { display: flex; align-items: center; gap: 8px; padding: 11px 16px; border-bottom: 1px solid var(--hair); font: 600 12.5px/1 var(--text-font); color: var(--text-2); }
+  .md-tab i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .5; }
+  .md-body { padding: 14px 16px 18px; font: 12.5px/1.75 "Cascadia Mono", ui-monospace, Consolas, monospace; color: var(--text); white-space: pre; overflow: hidden; }
+  .md-body .mk { color: var(--accent); }
+  .md-body .dim { color: var(--muted); }
+
+  /* And so much more: everything without a picture of its own, as a calm list of nine. */
+  .tile.t-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 32px; align-items: start; }
+  .t-more p { margin-bottom: 0; }
+  .more-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 28px; }
+  .more-list li { display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; color: var(--text); }
+  .more-list svg { flex: none; width: 22px; height: 22px; color: var(--accent); }
+
+  /* The second accent: lime, opposite the dark hero. */
+  .tile.t-free { background: var(--lime); color: var(--aubergine); box-shadow: none; }
+  .t-free p { color: rgba(54, 35, 68, .78); margin-bottom: 0; }
+  .price { margin-top: auto; font: 760 88px/.8 var(--font); letter-spacing: -0.06em; }
+
+  /* Questions: the four doubts that stop a download, answered before the closing button. The build
+     turns them into FAQPage data for search engines (site/build.mjs). */
+  .faq { padding: 120px 0 0; }
+  .faq h2, .closing h2 { margin: 0; font: 720 clamp(30px, 3.6vw, 42px)/1.06 var(--font); letter-spacing: -0.035em; text-wrap: balance; }
+  .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 56px; margin-top: 44px; }
+  .qa { padding-top: 22px; border-top: 1px solid var(--line); }
+  .faq-q { margin: 0; font: 700 20px/1.25 var(--font); letter-spacing: -0.02em; }
+  .faq-a { margin: 10px 0 0; max-width: 54ch; color: var(--text-2); font-size: 16px; line-height: 1.55; }
+
+  /* Closing: the second download, for everyone who scrolled this far. */
+  .closing { padding: 128px 0 0; text-align: center; }
+  .closing h2 { font-size: clamp(32px, 4.6vw, 52px); letter-spacing: -0.04em; }
+  .closing .download { margin-top: 32px; }
+
+  /* Roadmap: its own section, three plain columns. */
+  .roadmap { padding: 120px 0 112px; }
+  .rm-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 40px; }
+  .rm-head h2 { margin: 0; font: 720 clamp(30px, 3.6vw, 42px)/1.06 var(--font); letter-spacing: -0.035em; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 24px; font: 600 15px/1.4 var(--text-font); }
+  .rm-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; margin-top: 48px; }
+  .rm-col { padding-top: 20px; border-top: 1px solid var(--line); }
+  .rm-col.now { border-top: 2px solid var(--lime); padding-top: 19px; }
+  .rm-col h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font: 650 12px/1 var(--text-font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  .rm-col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .rm-col li { font: 600 18px/1.35 var(--font); letter-spacing: -0.015em; position: relative; padding-left: 20px; }
+  /* A short, quiet dash as the bullet. */
+  .rm-col li::before { content: ""; position: absolute; left: 0; top: .72em; width: 9px; height: 1.5px; border-radius: 1px; background: var(--muted); opacity: .5; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .now .dot { background: var(--lime); box-shadow: 0 0 0 1.5px var(--ring); animation: beat 2.4s ease-in-out infinite; }
+  .next .dot { background: var(--accent); }
+  .later .dot { box-shadow: inset 0 0 0 1.5px var(--muted); }
+  /* "Now" breathes a little: the project is being worked on. */
+  @keyframes beat { 50% { box-shadow: 0 0 0 1.5px var(--ring), 0 0 0 6px rgba(215, 244, 119, .4); } }
+
+  footer.wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  footer a { color: var(--muted); }
+  /* Imprint and privacy: a card over the dimmed page, opened by its address (:target). */
+  .sheet { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; padding: 24px; }
+  .sheet:target { display: grid; }
+  html:has(.sheet:target) { overflow: hidden; }
+  .sheet-backdrop { position: absolute; inset: 0; background: rgba(18, 12, 23, .45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .sheet-card { position: relative; display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(100dvh - 48px); overflow: hidden;
+    border-radius: 28px; background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--hair), 0 30px 80px rgba(18, 12, 23, .35); }
+  /* The head stays, only the text below scrolls, so the close button never covers a line. */
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 30px 24px 0 40px; }
+  /* Text that scrolls up fades out under the head instead of running into the title. */
+  .sheet-body { overflow: auto; overscroll-behavior: contain; padding: 14px 40px 36px; outline: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
+  .sheet-card h2 { margin: 0; font: 720 34px/1.08 var(--font); letter-spacing: -0.035em; }
+  .sheet-card h3 { margin: 26px 0 6px; font: 650 15px/1.3 var(--font); letter-spacing: -0.01em; }
+  .sheet-card p { margin: 0; font-size: 15.5px; line-height: 1.6; color: var(--text-2); }
+  .sheet-card a { color: var(--accent); }
+  .sheet-sub { color: var(--muted) !important; }
+  .sheet-sub + p { margin-top: 22px; }
+  .sheet-fine { margin-top: 26px !important; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13.5px !important; color: var(--muted) !important; }
+  .sheet-close { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%;
+    color: var(--muted) !important; font: 400 26px/1 var(--text-font); text-decoration: none; }
+  .sheet-close:hover { background: var(--surface); color: var(--text) !important; }
+  .sheet-close:focus-visible { outline: 2px solid var(--accent); }
+  @media (max-width: 600px) { .sheet { padding: 12px; } .sheet-card { border-radius: 22px; } .sheet-head { padding: 24px 14px 0 22px; }
+    .sheet-body { padding: 14px 22px 26px; } .sheet-card h2 { font-size: 28px; } }
+
+  /* Appearance: a small segmented control, the chosen mode raised like a pressed key. */
+  footer nav { margin-left: auto; }
+  .theme { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hair); }
+  .theme button { width: 30px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: none;
+    color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease; }
+  .theme button svg { width: 16px; height: 16px; }
+  .theme button:hover { color: var(--text); }
+  .theme button[aria-checked="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(33, 22, 43, .14), inset 0 0 0 1px var(--hair); }
+  .theme button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (min-width: 601px) { .theme { margin-left: 16px; } }
+
+  /* Support: a warm aubergine card under the bento, the same in light and dark. Hidden until a
+     payment link is set in SUPPORT below. */
+  .support { margin-bottom: 112px; padding: 64px 32px 56px; border-radius: 28px; text-align: center; color: #faf4fc;
+    background: radial-gradient(120% 90% at 50% 0%, #4a3260 0%, #362344 55%, #2a1b36 100%); }
+  .support-badge { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--lime); color: var(--aubergine); }
+  .support-badge svg { width: 26px; height: 26px; }
+  .support .eyebrow { margin: 22px 0 14px; color: var(--lime); }
+  .support h2 { margin: 0; font: 720 clamp(34px, 5vw, 52px)/1.03 var(--font); letter-spacing: -0.04em; text-wrap: balance; }
+  .support p { margin: 18px auto 0; max-width: 600px; color: rgba(250, 244, 252, .78); font-size: 17.5px; text-wrap: pretty; }
+  .support-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 28px; margin-top: 34px; }
+  .support-btn { display: inline-flex; align-items: center; gap: 12px; height: 60px; padding: 0 32px 0 26px; border-radius: 999px;
+    background: var(--lime); color: var(--aubergine); font: 680 19px/1 var(--font); letter-spacing: -0.015em;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .28); transition: transform .15s ease; }
+  .support-btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .support-btn:focus-visible { outline: 3px solid var(--lime); outline-offset: 4px; }
+  .support-btn svg { width: 22px; height: 22px; }
+  .support .js-sponsors { color: var(--lime); font-weight: 600; }
+  .support .fine { margin-top: 22px; font-size: 14px; color: rgba(250, 244, 252, .6); }
+
+  @media (max-width: 900px) {
+    /* Tablet: the hero across, the tall tile beside the two small ones, panorama and lime below. */
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: minmax(220px, auto);
+      grid-template-areas: "t t" "p l" "p n" "s s" "c h" "m m" "f f" "x x"; }
+    .tile.t-more { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .more-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* The lime tile goes wide here: text on the left, the price on the right. */
+    .tile.t-free { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; align-items: end; column-gap: 24px; }
+    .t-free .price { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  }
+  @media (max-width: 760px) {
+    .download { font-size: 19px; padding: 12px 28px 12px 22px; }
+  }
+  @media (max-width: 600px) {
+    .bento { gap: 12px; padding-top: 64px; }
+    .download { padding: 12px 24px 12px 20px; gap: 12px; font-size: 18px; white-space: nowrap; }
+    .download svg { width: 22px; height: 22px; }
+    .claim { padding-top: 80px; }
+    .claim + .bento { padding-top: 64px; }
+    .works-row { gap: 12px 20px; }
+    .works-row b { flex-basis: 100%; }
+    .more-pop ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; grid-template-areas: "t" "p" "l" "n" "s" "c" "h" "m" "f" "x"; }
+    .tile.t-md { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-right: 0; }
+    .t-md > div:first-child { padding-right: 24px; }
+    .mdfile { margin-bottom: -26px; }
+    .more-list { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .tile, .tile.dark { padding: 28px 24px 26px; border-radius: 24px; }
+    .transcript { margin-right: -24px; margin-bottom: -26px; }
+    .tile.t-summary { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+    .stats { margin-top: 18px; }
+    .price { font-size: 76px; margin-top: 22px; }
+    .roadmap { padding: 80px 0 72px; }
+    .rm-cols { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 32px; }
+    .faq { padding-top: 80px; }
+    .faq-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 28px; }
+    .closing { padding-top: 88px; }
+    .support { margin-bottom: 72px; padding: 44px 22px 40px; border-radius: 24px; }
+    .support-btn { height: 56px; padding: 0 22px 0 18px; gap: 9px; font-size: 15.5px; white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { .download { transition: none; } .now .dot { animation: none; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="./">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="#362344"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#D7F477"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#D7F477"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#D7F477"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#D7F477"/></svg>
+    Noforgetti
+  </a>
+  <nav class="top-links">
+    <a class="lang js-lang" href="de/" hreflang="de" lang="de" data-lang="de" title="Deutsch">DE</a>
+    <a class="nav-link" href="https://github.com/noforgetti/noforgetti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <h1 data-i18n="title">Every call, written down.</h1>
+    <p class="lead" data-i18n="lead">Free and open source. Noforgetti notices your calls in Teams, Zoom, 3CX, WhatsApp and more, and writes down every word on your own PC.</p>
+    <a class="download js-download" href="https://github.com/noforgetti/noforgetti/releases/latest">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5M7 11l5 5 5-5M5.5 20h13"/></svg>
+      <span class="dl-text"><span data-i18n="download">Download for Windows</span><span class="dl-sub js-meta" data-i18n="meta">Windows 10 and 11 · x64 and ARM64</span></span>
+    </a>
+    <span class="other"><a href="https://github.com/noforgetti/noforgetti/releases" data-i18n="other">Other versions</a></span>
+    <p class="note js-note" hidden></p>
+    <div class="film"><video class="js-film" src="images/banner.mp4" poster="images/banner-poster.jpg" data-i18n-src="filmSrc" data-i18n-poster="filmPoster" data-i18n-aria-label="filmAlt" aria-label="Your memory runs down while Mia's three requests fall apart. Rewind: Noforgetti took notes and shows the transcript and a summary with what Mia wants from you." width="1280" height="720" autoplay muted loop playsinline preload="auto"></video></div>
+  </section>
+
+  <section class="claim wrap">
+    <p class="statement"><span data-i18n="c1">No bot in your call.</span> <em data-i18n="c2">No cloud.</em> <span data-i18n="c3">No subscription.</span></p>
+    <div class="works" aria-label="Works with" data-i18n-aria-label="claimLabel">
+      <div class="works-row"><b data-i18n="w1">Works with</b>
+        <span class="app">Microsoft Teams</span>
+        <span class="app" role="img" aria-label="Zoom"><svg class="wordmark" viewBox="0 9.2 24 5.6" aria-hidden="true"><path d="M5.033 14.649H.743a.74.74 0 0 1-.686-.458.74.74 0 0 1 .16-.808L3.19 10.41H1.06A1.06 1.06 0 0 1 0 9.35h3.957c.301 0 .57.18.686.458a.74.74 0 0 1-.161.808L1.51 13.59h2.464c.585 0 1.06.475 1.06 1.06zM24 11.338c0-1.14-.927-2.066-2.066-2.066-.61 0-1.158.265-1.537.686a2.061 2.061 0 0 0-1.536-.686c-1.14 0-2.066.926-2.066 2.066v3.311a1.06 1.06 0 0 0 1.06-1.06v-2.251a1.004 1.004 0 0 1 2.013 0v2.251c0 .586.474 1.06 1.06 1.06v-3.311a1.004 1.004 0 0 1 2.012 0v2.251c0 .586.475 1.06 1.06 1.06zM16.265 12a2.728 2.728 0 1 1-5.457 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0zm-4.82 0a2.728 2.728 0 1 1-5.458 0 2.728 2.728 0 0 1 5.457 0zm-1.06 0a1.669 1.669 0 1 0-3.338 0 1.669 1.669 0 0 0 3.338 0z"/></svg></span>
+        <span class="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.53 2.13 0 7.75h5.53zm.398 0v5.62h7.608v3.65l5.47-4.45c-.014-1.22.031-2.25-.025-3.46-.148-1.09-1.287-1.47-2.236-1.36zM23.1 4.32c-.802.295-1.358.995-2.047 1.49-2.506 2.05-4.982 4.12-7.468 6.19 3.025 2.59 6.04 5.18 9.065 7.76 1.218.671 1.428-.814 1.328-1.64v-13a.828.828 0 0 0-.877-.825zM.038 8.15v7.7h5.53v-7.7zm13.577 8.1H6.008v5.62c3.864-.006 7.737.011 11.58-.009 1.02-.07 1.618-1.12 1.468-2.07v-2.51l-5.47-4.68v3.65zm-13.577 0c.02 1.44-.041 2.88.033 4.31.162.948 1.158 1.43 2.047 1.31h3.464v-5.62z"/></svg>Google Meet</span>
+        <span class="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.78 7.376c.512 1.181.032 2.644-1.11 3.106-2.157.888-3-1.295-3-1.295-.236-.55-.727-1.496-1.335-1.496-.204 0-.503 0-.94.844-.229.443-.434 1.185-.616 1.84l-.09.32c-.373-1.587-.821-3.454-1.536-4.816-.195-.38-.42-.74-.673-1.08a5.135 5.135 0 0 1 1.743-1.337 4.891 4.891 0 0 1 2.112-.463c1.045 0 2.765.338 4.227 2.227.167.206.317.424.448.654.278.441.52.904.726 1.383l.043.113zM.02 8.4C-.15 7.105.8 5.845 1.953 5.755c1.794-.157 2.36 1.385 2.455 1.89l.022.137c.07.44.29 1.838.48 2.744.078.4.244 1.013.353 1.416l.006.022.026.092c.11.4.232.799.362 1.193.185.548.399 1.085.641 1.61.47.955.93 1.45 1.367 1.45.203 0 .512 0 .96-.878.283-.59.512-1.208.684-1.845.373 1.598.811 3.128 1.495 4.456.205.406.444.794.715 1.16a5.124 5.124 0 0 1-1.742 1.338 4.88 4.88 0 0 1-2.112.461c-1.548 0-3.727-.698-5.339-4.005a22.407 22.407 0 0 1-1.078-2.824 26.848 26.848 0 0 1-.693-2.656 48.56 48.56 0 0 1-.215-1.114C.191 9.603.074 8.872.02 8.4zm22.047-2.645-.202-.022h-.052c.222.392.421.797.597 1.215l.053.113c.322.76.346 1.614.068 2.391a3.079 3.079 0 0 1-1.552 1.749 2.93 2.93 0 0 1-1.228.28 3.115 3.115 0 0 1-.854-.135c-.299 1.182-.768 2.634-1.195 3.511-.427.877-.93 1.451-1.378 1.451-.192 0-.501 0-.95-.877a10.746 10.746 0 0 1-.683-1.845 38.722 38.722 0 0 1-.396-1.575 12.67 12.67 0 0 1-.136-.598l-.002-.01c-.406-1.778-.865-3.645-1.655-5.142A8.263 8.263 0 0 0 11.52 4.8a5.136 5.136 0 0 0-1.748-1.34A4.892 4.892 0 0 0 7.654 3c-1.036 0-2.754.338-4.217 2.228.466.223.867.562 1.164.984.305.433.499.933.565 1.458.076.563.256 1.654.47 2.688l.001.007c.021.11.042.221.073.342.126-.34.25-.642.38-.955l.112-.271.128-.293c.235-.55.726-1.496 1.324-1.496.213 0 .513 0 .95.844.296.606.532 1.239.706 1.89.138.507.276 1.047.394 1.587.04.148.07.296.101.444l.006.028c.427 1.879.875 3.69 1.644 5.187.159.317.34.622.545.911.15.215.31.422.48.62 1.27 1.45 2.733 1.8 3.843 1.8 1.548 0 3.738-.698 5.35-4.006.822-1.7 1.515-4.208 1.772-5.48.256-1.27.449-2.419.534-3.115.04-.307.023-.618-.051-.918-.075-.299-.205-.579-.382-.825a2.247 2.247 0 0 0-.653-.607 2.143 2.143 0 0 0-.826-.296z"/></svg>Webex</span>
+        <span class="app">3CX</span>
+        <span class="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>WhatsApp</span>
+        <span class="more-wrap">
+          <button class="app more js-more" type="button" aria-expanded="false" aria-controls="more-apps" data-i18n="wMore">and 15 more</button>
+          <span class="more-pop" id="more-apps" role="group" aria-label="Also recognised" data-i18n-aria-label="wMoreT">
+            <b data-i18n="wMoreT">Also recognised</b>
+            <ul><li>GoTo</li><li>Phone Link</li><li>Slack</li><li>RingCentral</li><li>Dialpad</li><li>Aircall</li><li>SwyxIt!</li><li>NFON Cloudya</li><li>Cisco Jabber</li><li>Zoiper</li><li>MicroSIP</li><li>Linphone</li><li>Signal</li><li>Telegram</li><li>Discord</li></ul>
+            <small data-i18n="wMoreN">Each one can be switched off in the app.</small>
+          </span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="bento wrap" aria-label="What Noforgetti does" data-i18n-aria-label="bentoLabel">
+    <article class="tile dark t-transcript">
+      <div class="eyebrow" data-i18n="b1k">Transcript</div>
+      <h3><span class="row" data-i18n="b1t1">Every word.</span> <span class="row" data-i18n="b1t2">And who said it.</span></h3>
+      <p data-i18n="b1">Microphone and call are recorded separately, so every line knows its speaker.</p>
+      <div class="transcript" aria-hidden="true">
+        <div class="line"><span class="t">00:02</span><div><b data-i18n="sp1">Participants</b><span data-i18n="l1">Can you send me the Q3 numbers by Friday?</span></div></div>
+        <div class="line"><span class="t">00:04</span><div><b class="me" data-i18n="sp2">Me</b><span data-i18n="l2">Sure, the draft is nearly done.</span></div></div>
+        <div class="line hl"><span class="t">00:06</span><div><b data-i18n="sp1">Participants</b><span data-i18n="l3">And book a room for the customer workshop, the one with the big screen.</span></div></div>
+      </div>
+    </article>
+
+    <article class="tile t-private">
+      <div class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></div>
+      <h3 data-i18n="b2t">Your recordings stay on your PC.</h3>
+      <p data-i18n="b2">Speech recognition runs on your own computer, even offline.</p>
+      <ul class="stats">
+        <li><strong>0</strong><span data-i18n="s3">audio uploads</span></li>
+        <li><strong>6</strong><span data-i18n="s1">local speech models</span></li>
+      </ul>
+    </article>
+
+    <article class="tile t-langs">
+      <div class="big" data-i18n="s2n">1,600+</div>
+      <h3 data-i18n="lt">Languages</h3>
+      <p data-i18n="lp">Chinese, Japanese and Korean included.</p>
+    </article>
+
+    <article class="tile t-nobot">
+      <h3 data-i18n="b3t">Asks first.</h3>
+      <p data-i18n="b3">Nothing is kept without your OK.</p>
+      <div class="card notice" aria-hidden="true">
+        <div class="notice-text"><small data-i18n="nk">Call detected</small><strong data-i18n="nt">1:1 with Mia</strong></div>
+        <span class="rec"><i></i>Rec</span>
+      </div>
+    </article>
+
+    <article class="tile t-summary">
+      <div>
+        <h3 data-i18n="b4t">The short version.</h3>
+        <p data-i18n="b4">Decisions and action items at the top of the note. With ChatGPT, Claude and more, or offline with Ollama.</p>
+      </div>
+      <div class="card todo" aria-hidden="true">
+        <div class="todo-h" data-i18n="todo">Action items</div>
+        <div class="todo-i"><i></i><span><b data-i18n="me1">Me:</b> <span data-i18n="t1">Send Mia the Q3 numbers (Fri)</span></span></div>
+        <div class="todo-i"><i></i><span><b data-i18n="me2">Me:</b> <span data-i18n="t2">Book the room with the big screen</span></span></div>
+        <div class="todo-i"><i></i><span><b data-i18n="me3">Me:</b> <span data-i18n="t3">Replace the old pricing slide (Mon)</span></span></div>
+      </div>
+    </article>
+
+    <article class="tile t-plan">
+      <div class="glyph gpt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z" fill="currentColor"/></svg></div>
+      <h3 data-i18n="cT">Already have ChatGPT?</h3>
+      <p data-i18n="c">Then your plan writes the summary. No API key, no extra cost.</p>
+      <span class="gpt-btn" aria-hidden="true"><span data-i18n="cBtn">Continue with ChatGPT</span></span>
+    </article>
+
+    <article class="tile t-md">
+      <div>
+        <h3 data-i18n="mdT">Plain Markdown.</h3>
+        <p data-i18n="md">Every call is a text file on your PC, in a folder you choose. Open it in whatever you like.</p>
+        <ul class="editors"><li>Obsidian</li><li>VS Code</li><li data-i18n="edNotepad">Notepad</li><li>Typora</li></ul>
+      </div>
+      <div class="mdfile" aria-hidden="true">
+        <div class="md-tab"><i></i><span data-i18n="mdFile">1-1 with Mia.md</span></div>
+        <div class="md-body"><span class="mk">#</span> <span data-i18n="mdH1">1:1 with Mia</span>
+
+<span class="mk">##</span> <span data-i18n="mdH2">Summary</span>
+<span class="mk">###</span> <span data-i18n="mdH3">Action items</span>
+<span class="mk">-</span> <span class="dim">**</span><span data-i18n="mdMe">Me:</span><span class="dim">**</span> <span data-i18n="mdTodo">Send Mia the Q3 numbers (by Friday)</span>
+
+<span class="mk">##</span> <span data-i18n="mdH4">Transcript</span>
+<span class="dim">**[00:00:02]</span> <span data-i18n="mdWho">Participants:</span><span class="dim">**</span> <span data-i18n="mdLine">Can you send me…</span></div>
+      </div>
+    </article>
+
+    <article class="tile t-hear">
+      <h3 data-i18n="hT">Click a line. Hear it again.</h3>
+      <p data-i18n="h">Every line jumps to its spot in the recording.</p>
+      <div class="card player" aria-hidden="true">
+        <div class="said"><b data-i18n="sp1">Participants</b><span data-i18n="hLine">The one with the big screen, if it’s free.</span></div>
+        <div class="pl-row"><span class="pl-play"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5v9l7.5-4.5z" fill="currentColor"/></svg></span><span class="wave"><i class="on" style="height:10px"></i><i class="on" style="height:16px"></i><i class="on" style="height:22px"></i><i class="on" style="height:14px"></i><i class="on" style="height:26px"></i><i class="on" style="height:20px"></i><i style="height:12px"></i><i style="height:24px"></i><i style="height:18px"></i><i style="height:14px"></i><i style="height:22px"></i><i style="height:16px"></i><i style="height:10px"></i><i style="height:20px"></i><i style="height:24px"></i><i style="height:14px"></i><i style="height:18px"></i><i style="height:12px"></i></span></div>
+      </div>
+    </article>
+
+    <article class="tile t-free">
+      <h3 data-i18n="b5t">Free. Really.</h3>
+      <p data-i18n="b5">Open source, MIT licence.</p>
+      <div class="price" data-i18n="price">€0</div>
+    </article>
+
+    <article class="tile t-more">
+      <div>
+        <h3 data-i18n="xT">And so much more.</h3>
+        <p data-i18n="x">Free, on your PC, without an account.</p>
+      </div>
+      <ul class="more-list">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span data-i18n="m1">Search all your calls</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14v2M12 12v6M15 13.5v3"/></svg><span data-i18n="m2">Transcribe audio files too</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path d="m4 4 16 16"/></svg><span data-i18n="m3">Warns when your mic is muted</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5.5c0 4.3-3 7.7-7 9.5-4-1.8-7-5.2-7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg><span data-i18n="m4">Crash-safe recording</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8"/></svg><span data-i18n="m5">Hotkeys and Stream Deck</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="m6">You decide how long audio stays</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span data-i18n="m7">A consent notice for the chat</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/><path d="m9 12 2 2 4-4"/></svg><span data-i18n="m8">Signed automatic updates</span></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg><span data-i18n="m9">Light and dark, English and German</span></li>
+      </ul>
+    </article>
+  </section>
+
+  <section class="faq wrap" aria-labelledby="faq-title">
+    <div class="eyebrow" data-i18n="fk">Questions</div>
+    <h2 id="faq-title" data-i18n="ft">Good to know.</h2>
+    <div class="faq-grid">
+      <div class="qa"><h3 class="faq-q" data-i18n="fq1">Is it really free?</h3><p class="faq-a" data-i18n="fa1">Yes. Noforgetti is open source under the MIT licence: no account, no subscription, no ads. Only an optional summary through a paid AI service can cost anything, and with Ollama on your PC not even that.</p></div>
+      <div class="qa"><h3 class="faq-q" data-i18n="fq2">Am I allowed to record calls?</h3><p class="faq-a" data-i18n="fa2">Only with everyone's consent; in Germany recording without it is a criminal offence (§ 201 StGB). Noforgetti asks on every call whether to keep the recording and has a ready-made notice for the meeting chat.</p></div>
+      <div class="qa"><h3 class="faq-q" data-i18n="fq3">Does it work offline?</h3><p class="faq-a" data-i18n="fa3">Yes. Recording and transcription run entirely on your PC. It needs the internet once to download the speech model, and only for updates and summaries if you use them.</p></div>
+      <div class="qa"><h3 class="faq-q" data-i18n="fq4">Is there a Mac version?</h3><p class="faq-a" data-i18n="fa4">Not yet. Noforgetti runs on Windows 10 and 11, on x64 and ARM. macOS is next on the roadmap.</p></div>
+      <div class="qa"><h3 class="faq-q" data-i18n="fq5">Does it work with phone calls?</h3><p class="faq-a" data-i18n="fa5">Yes, when the call runs on your PC: in 3CX, Phone Link (calls from your phone), WhatsApp, Slack, RingCentral, Dialpad and many more, besides Teams, Zoom, Google Meet and Webex. Calls taken on the phone itself are not recorded.</p></div>
+      <div class="qa"><h3 class="faq-q" data-i18n="fq6">How is it different from Otter or Fireflies?</h3><p class="faq-a" data-i18n="fa6">Cloud note-takers such as Otter or Fireflies usually join the call as a bot or process the recording in their cloud, with a subscription. Noforgetti records on your own PC: no bot, no upload, no account, and it is free.</p></div>
+    </div>
+  </section>
+
+  <section class="closing wrap">
+    <h2 data-i18n="cl">Never wonder what was said again.</h2>
+    <a class="download js-download" href="https://github.com/noforgetti/noforgetti/releases/latest">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5M7 11l5 5 5-5M5.5 20h13"/></svg>
+      <span class="dl-text"><span data-i18n="download">Download for Windows</span><span class="dl-sub js-meta" data-i18n="meta">Windows 10 and 11 · x64 and ARM64</span></span>
+    </a>
+  </section>
+
+  <!-- A short version of ROADMAP.md: keep both in step. -->
+  <section class="roadmap wrap" aria-labelledby="rm-title">
+    <div class="rm-head">
+      <div>
+        <div class="eyebrow">Roadmap</div>
+        <h2 id="rm-title"><span class="row" data-i18n="rmt1">Actively developed.</span> <span class="row" data-i18n="rmt2">You decide what comes next.</span></h2>
+      </div>
+      <div class="links">
+        <a href="https://github.com/noforgetti/noforgetti/discussions/categories/ideas" data-i18n="vote">Vote on ideas →</a>
+        <a href="https://github.com/noforgetti/noforgetti/blob/main/ROADMAP.md" data-i18n="full">Full roadmap</a>
+      </div>
+    </div>
+    <div class="rm-cols">
+      <div class="rm-col now"><h3><i class="dot"></i><span data-i18n="now">Now</span></h3>
+        <ul><li data-i18n="r1">Version 1.0 for Windows</li><li data-i18n="r2">Polish from real use</li></ul></div>
+      <div class="rm-col next"><h3><i class="dot"></i><span data-i18n="next">Next</span></h3>
+        <ul><li>macOS</li><li data-i18n="r4">More meeting apps</li><li>WinGet</li></ul></div>
+      <div class="rm-col later"><h3><i class="dot"></i><span data-i18n="later">Later</span></h3>
+        <ul><li>Linux</li><li data-i18n="r5">Telling remote speakers apart</li><li data-i18n="r6">More app languages</li></ul></div>
+    </div>
+  </section>
+
+  <section class="support wrap" id="support" hidden>
+    <span class="support-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 19.5s-7.5-4.4-7.5-10a4.2 4.2 0 0 1 7.5-2.6 4.2 4.2 0 0 1 7.5 2.6c0 5.6-7.5 10-7.5 10Z"/></svg></span>
+    <div class="eyebrow" data-i18n="sup_k">Open source · for everyone</div>
+    <h2 class="js-support-title" data-i18n="sup_t">Made for everyone. Free for good.</h2>
+    <p class="js-support-text" data-i18n="sup">No ads, no investor. If Noforgetti has ever cleared your head after a call, help it keep growing, for everyone.</p>
+    <div class="support-actions">
+      <a class="support-btn js-stripe" href="#support">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.5s-7.5-4.4-7.5-10a4.2 4.2 0 0 1 7.5-2.6 4.2 4.2 0 0 1 7.5 2.6c0 5.6-7.5 10-7.5 10Z"/></svg>
+        <span data-i18n="sup_b">Support Noforgetti</span>
+      </a>
+      <a class="js-sponsors" href="#support" data-i18n="sup_s" hidden>Monthly via GitHub Sponsors →</a>
+    </div>
+    <p class="fine" data-i18n="sup_n">One-time, any amount, paid securely through Stripe.</p>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  <span>Noforgetti · <span data-i18n="licence">Open source under the MIT licence</span></span>
+  <nav>
+    <a href="https://github.com/noforgetti/noforgetti" >GitHub</a>
+    <a href="#privacy" data-i18n="privacy">Privacy</a>
+    <a href="https://github.com/noforgetti/noforgetti/blob/main/CODE_SIGNING_POLICY.md">Code signing policy</a>
+    <a href="#imprint" data-i18n="imprint">Imprint</a>
+  </nav>
+  <div class="theme js-theme" role="radiogroup" aria-label="Appearance" data-i18n-aria-label="themeLabel">
+    <button type="button" role="radio" aria-checked="true" data-theme="system" title="System" aria-label="System" data-i18n-title="themeSystem" data-i18n-aria-label="themeSystem"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="2"/><path d="M7 17h6M10 13.5V17"/></svg></button>
+    <button type="button" role="radio" aria-checked="false" data-theme="light" title="Light" aria-label="Light" data-i18n-title="themeLight" data-i18n-aria-label="themeLight"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="3.3"/><path d="M10 2.5v1.6M10 15.9v1.6M2.5 10h1.6M15.9 10h1.6M4.7 4.7l1.1 1.1M14.2 14.2l1.1 1.1M4.7 15.3l1.1-1.1M14.2 5.8l1.1-1.1"/></svg></button>
+    <button type="button" role="radio" aria-checked="false" data-theme="dark" title="Dark" aria-label="Dark" data-i18n-title="themeDark" data-i18n-aria-label="themeDark"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.2A6.8 6.8 0 0 1 7.8 3.5a6.8 6.8 0 1 0 8.7 8.7z"/></svg></button>
+  </div>
+</footer>
+
+<!-- Imprint and privacy open over the page, so nobody leaves it. Each has its own address (#imprint,
+     #privacy) for links from the app, the README or a letter; it works without JavaScript (:target),
+     and Back closes it. The text differs by language, so each page keeps only its own block
+     (site/build.mjs, the en and de markers). -->
+<section class="sheet" id="imprint" role="dialog" aria-modal="true" aria-labelledby="imprint-title">
+  <a class="sheet-backdrop js-close" href="#_" tabindex="-1" aria-hidden="true"></a>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <!-- en --><h2 id="imprint-title">Legal notice</h2><!-- /en --><!-- de --><h2 id="imprint-title">Impressum</h2><!-- /de -->
+      <a class="sheet-close js-close" href="#_" aria-label="Close" data-i18n-aria-label="close">×</a>
+    </div>
+    <div class="sheet-body" tabindex="-1">
+    <!-- en -->
+    <p class="sheet-sub">Information according to § 5 DDG (German Digital Services Act)</p>
+    <p>Paul-Harald Katio<br>Silbersteinstr. 81<br>12051 Berlin<br>Germany</p>
+    <h3>Contact</h3>
+    <p>Email: <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a></p>
+    <h3>Responsible for the content</h3>
+    <p>Paul-Harald Katio, address as above (§ 18 (2) MStV)</p>
+    <p class="sheet-fine">Noforgetti is a free open-source project. The software is provided under the MIT licence, without warranty.</p>
+    <!-- /en -->
+    <!-- de -->
+    <p class="sheet-sub">Angaben gemäß § 5 DDG</p>
+    <p>Paul-Harald Katio<br>Silbersteinstr. 81<br>12051 Berlin</p>
+    <h3>Kontakt</h3>
+    <p>E-Mail: <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a></p>
+    <h3>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h3>
+    <p>Paul-Harald Katio, Anschrift wie oben</p>
+    <p class="sheet-fine">Noforgetti ist ein kostenloses Open-Source-Projekt. Die Software steht unter der MIT-Lizenz und wird ohne Gewähr bereitgestellt.</p>
+    <!-- /de -->
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="privacy" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+  <a class="sheet-backdrop js-close" href="#_" tabindex="-1" aria-hidden="true"></a>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <!-- en --><h2 id="privacy-title">Privacy</h2><!-- /en --><!-- de --><h2 id="privacy-title">Datenschutz</h2><!-- /de -->
+      <a class="sheet-close js-close" href="#_" aria-label="Close" data-i18n-aria-label="close">×</a>
+    </div>
+    <div class="sheet-body" tabindex="-1">
+    <!-- en -->
+    <p class="sheet-sub">This covers the website. What the Noforgetti app does with your data is in the <a href="https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md">app's privacy policy</a>.</p>
+    <h3>Who is responsible</h3>
+    <p>Paul-Harald Katio, Silbersteinstr. 81, 12051 Berlin, Germany, email: <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a></p>
+    <h3>Hosting</h3>
+    <p>This website is hosted by GitHub Pages, a service of GitHub, Inc., USA. When you open it, GitHub processes technical access data such as your IP address, the time, the page requested and your browser, to deliver the page and keep the service secure. Legal basis: Art. 6 (1) (f) GDPR, the legitimate interest in a reliable website. GitHub also processes data in the USA and takes part in the EU-U.S. Data Privacy Framework; details in <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+    <h3>The download button</h3>
+    <p>To offer the newest version, the page asks GitHub which release is current. Your browser connects to GitHub for this, so GitHub sees your IP address. Legal basis as above.</p>
+    <h3>Stored in your browser</h3>
+    <p>Only your choice of language and of light or dark mode, and only once you pick one. It stays in your browser and is never sent anywhere (§ 25 (2) no. 2 TDDDG).</p>
+    <h3>What this website does not do</h3>
+    <p>No cookies, no tracking, no statistics, no advertising, no fonts or scripts from other servers. The film and pictures come from the same server as the page.</p>
+    <h3>Links</h3>
+    <p>Links to GitHub, and for support to Stripe, take you to their pages; their privacy policies apply there.</p>
+    <h3>Your rights</h3>
+    <p>You can ask what data about you is processed, and have it corrected, erased or restricted; you can object to processing and take your data with you (Art. 15 to 21 GDPR). You can also complain to a data protection authority (Art. 77 GDPR). A short email is enough.</p>
+    <p class="sheet-fine">As of December 2026.</p>
+    <!-- /en -->
+    <!-- de -->
+    <p class="sheet-sub">Das hier gilt für die Website. Was die App Noforgetti mit deinen Daten macht, steht in der <a href="https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch">Datenschutzerklärung der App</a>.</p>
+    <h3>Verantwortlich</h3>
+    <p>Paul-Harald Katio, Silbersteinstr. 81, 12051 Berlin, E-Mail: <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a></p>
+    <h3>Hosting</h3>
+    <p>Diese Website liegt bei GitHub Pages, einem Dienst der GitHub, Inc., USA. Wenn du sie aufrufst, verarbeitet GitHub technische Zugriffsdaten wie deine IP-Adresse, die Uhrzeit, die aufgerufene Seite und deinen Browser, um die Seite auszuliefern und den Dienst sicher zu halten. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO, das berechtigte Interesse an einer zuverlässigen Website. GitHub verarbeitet Daten auch in den USA und nimmt am EU-U.S. Data Privacy Framework teil; mehr dazu in der <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
+    <h3>Der Download-Knopf</h3>
+    <p>Damit er die neueste Version anbietet, fragt die Seite bei GitHub nach, welche Version aktuell ist. Dein Browser verbindet sich dafür mit GitHub, GitHub sieht also deine IP-Adresse. Rechtsgrundlage wie oben.</p>
+    <h3>In deinem Browser gespeichert</h3>
+    <p>Nur deine Wahl der Sprache und von Hell oder Dunkel, und erst, wenn du sie triffst. Sie bleibt in deinem Browser und wird nirgendwohin gesendet (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
+    <h3>Was diese Website nicht macht</h3>
+    <p>Keine Cookies, kein Tracking, keine Statistik, keine Werbung, keine Schriften oder Skripte von fremden Servern. Film und Bilder kommen vom selben Server wie die Seite.</p>
+    <h3>Links</h3>
+    <p>Links zu GitHub und zum Unterstützen zu Stripe führen auf deren Seiten; dort gelten deren Datenschutzerklärungen.</p>
+    <h3>Deine Rechte</h3>
+    <p>Du kannst Auskunft verlangen, welche Daten über dich verarbeitet werden, und sie berichtigen, löschen oder einschränken lassen; du kannst der Verarbeitung widersprechen und deine Daten mitnehmen (Art. 15 bis 21 DSGVO). Außerdem kannst du dich bei einer Datenschutzbehörde beschweren (Art. 77 DSGVO). Eine kurze E-Mail genügt.</p>
+    <p class="sheet-fine">Stand: Dezember 2026.</p>
+    <!-- /de -->
+    </div>
+  </div>
+</section>
+
+<script>
+  // Two pages: English here, German at de/, built from this file by site/build.mjs.
+  const de = document.documentElement.lang === "de";
+  // Imprint and privacy: Escape and the close button close them; opened from this page, closing goes
+  // Back (so Back and close agree), otherwise to #_, which matches nothing; the URL is cleaned after.
+  let sheetFromPage = false;
+  const openSheet = () => document.querySelector(".sheet:target");
+  const closeSheet = () => { if (sheetFromPage) history.back(); else location.hash = "_"; sheetFromPage = false; };
+  document.querySelectorAll('a[href="#imprint"], a[href="#privacy"]').forEach((a) => a.addEventListener("click", () => { sheetFromPage = true; }));
+  document.querySelectorAll(".js-close").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); closeSheet(); }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openSheet()) closeSheet(); });
+  const onHash = () => {
+    if (location.hash === "#_") history.replaceState(null, "", location.pathname + location.search);
+    openSheet()?.querySelector(".sheet-body").focus();
+  };
+  addEventListener("hashchange", onHash);
+  onHash();
+  // Appearance: System follows the computer; Light and Dark are remembered on this device. The
+  // browser's toolbar colour (theme-color) follows a chosen mode too.
+  const themeButtons = [...document.querySelectorAll(".js-theme button")];
+  const toolbar = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => [m, m.content]);
+  const applyTheme = (theme) => {
+    if (theme) document.documentElement.dataset.theme = theme;
+    else delete document.documentElement.dataset.theme;
+    themeButtons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.theme === (theme || "system"))));
+    toolbar.forEach(([meta, own]) => { meta.content = theme === "light" ? "#fbf9fc" : theme === "dark" ? "#120c17" : own; });
+  };
+  applyTheme(document.documentElement.dataset.theme || "");
+  themeButtons.forEach((b) => b.addEventListener("click", () => {
+    const theme = b.dataset.theme === "system" ? "" : b.dataset.theme;
+    try { if (theme) localStorage.setItem("theme", theme); else localStorage.removeItem("theme"); } catch {}
+    applyTheme(theme);
+  }));
+  // "and 15 more": a tap opens the list on touch screens; a tap elsewhere or Escape closes it.
+  const more = document.querySelector(".js-more"), moreWrap = more.parentElement;
+  const setMore = (on) => { moreWrap.classList.toggle("open", on); more.setAttribute("aria-expanded", String(on)); };
+  more.addEventListener("click", (e) => { e.stopPropagation(); setMore(!moreWrap.classList.contains("open")); });
+  document.addEventListener("click", (e) => { if (!moreWrap.contains(e.target)) setMore(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { setMore(false); more.blur(); } });
+  // The film plays by itself, but not for people who asked their system for less motion: they see the poster.
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector(".js-film").pause();
+  // The switch remembers the choice, so the English page stops sending German browsers to de/.
+  document.querySelector(".js-lang").addEventListener("click", (e) => {
+    try { localStorage.setItem("lang", e.currentTarget.dataset.lang); } catch { /* storage blocked */ }
+  });
+  const t = (en, deText) => (de ? deText : en);
+
+  // Support: the app, the READMEs and the Sponsor button on GitHub link to /donate, which the build
+  // makes a redirect to SUPPORT.stripe, so the payment link can change without an app update.
+  // Empty = this block stays hidden and /donate is not built.
+  const SUPPORT = {
+    stripe: "https://donate.stripe.com/3cIeVe6FN9Ep0pE11i8og00",  // Stripe payment link (one-time, any amount)
+    sponsors: "",   // e.g. https://github.com/sponsors/noforgetti
+  };
+  if (SUPPORT.stripe) {
+    document.querySelector(".js-stripe").href = SUPPORT.stripe;
+    if (SUPPORT.sponsors) Object.assign(document.querySelector(".js-sponsors"), { href: SUPPORT.sponsors, hidden: false });
+    document.querySelector("#support").hidden = false;
+    // Stripe sends people back to ?thanks#support after paying.
+    if (new URLSearchParams(location.search).has("thanks")) {
+      document.querySelector(".js-support-title").textContent = t("Thank you!", "Danke!");
+      document.querySelector(".js-support-text").textContent = t("You just helped Noforgetti grow, for everyone who uses it. That means a lot.", "Du hast gerade geholfen, dass Noforgetti weiter wächst, für alle, die es nutzen. Das bedeutet viel.");
+    }
+  }
+
+  // Which build fits this PC. Edge and Chrome tell the architecture through client hints; Firefox and
+  // Safari do not, and Windows on ARM reports "x64" in the user agent. x64 is the safe default: it runs
+  // on ARM too (emulated), and the app switches itself to the ARM64 build with the next update.
+  async function architecture() {
+    try {
+      const hints = await navigator.userAgentData?.getHighEntropyValues(["architecture", "bitness"]);
+      if (hints?.architecture === "arm") return "arm64";
+    } catch { /* no client hints */ }
+    return "x64";
+  }
+
+  // The newest stable release (GitHub's "latest" never points at a pre-release) and its file for this PC.
+  async function wire() {
+    const windows = /Windows/i.test(navigator.userAgent);
+    const arch = await architecture();
+    let release;
+    try {
+      const response = await fetch("https://api.github.com/repos/noforgetti/noforgetti/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+      if (response.ok) release = await response.json();
+    } catch { /* offline or rate limited: the buttons keep pointing at the release page */ }
+
+    const asset = release?.assets?.find((a) => a.name.endsWith(`-${arch}.exe`));
+    if (asset) {
+      const size = `${Math.round(asset.size / 1048576)} MB`;
+      const label = arch === "arm64" ? "ARM64" : "x64";
+      document.querySelectorAll(".js-download").forEach((a) => { a.href = asset.browser_download_url; a.setAttribute("download", ""); });
+      document.querySelectorAll(".js-meta").forEach((el) => { el.textContent = `${t("Version", "Version")} ${release.tag_name.replace(/^v/, "")} · ${label} · ${size}`; });
+    }
+    if (!windows) {
+      const note = document.querySelector(".js-note");
+      note.textContent = t("Noforgetti is a Windows app for now; a Mac version is on the way. You can download it here for a Windows PC.",
+        "Noforgetti ist vorerst eine Windows-App; eine Mac-Version ist in Arbeit. Hier kannst du sie für einen Windows-PC herunterladen.");
+      note.hidden = false;
+    }
+  }
+  wire();
+</script>
+
+<!-- German texts for de/, used by site/build.mjs (key = data-i18n on the element). Not shipped. -->
+<script type="application/json" id="de">
+{
+  "title": "Jeder Anruf, aufgeschrieben.",
+  "lead": "Kostenlos und Open Source. Noforgetti merkt deine Anrufe in Teams, Zoom, 3CX, WhatsApp und mehr und schreibt jedes Wort mit, auf deinem PC.",
+  "download": "Für Windows herunterladen",
+  "meta": "Windows 10 und 11 · x64 und ARM64",
+  "other": "Andere Versionen",
+  "c1": "Kein Bot im Call.",
+  "c2": "Keine Cloud.",
+  "c3": "Kein Abo.",
+  "w1": "Funktioniert mit",
+  "b1k": "Transkript",
+  "b1t1": "Jedes Wort.",
+  "b1t2": "Und wer es gesagt hat.",
+  "b1": "Mikrofon und Call werden getrennt aufgenommen, also kennt jede Zeile ihren Sprecher.",
+  "sp1": "Teilnehmer",
+  "sp2": "Ich",
+  "l1": "Schickst du mir die Q3-Zahlen bis Freitag?",
+  "l2": "Klar, der Entwurf ist fast fertig.",
+  "l3": "Und buch einen Raum für den Kundenworkshop, den mit dem großen Bildschirm.",
+  "b2t": "Deine Aufnahmen bleiben auf deinem PC.",
+  "b2": "Die Spracherkennung läuft auf deinem eigenen Rechner, auch offline.",
+  "s1": "lokale Sprachmodelle",
+  "s2n": "1.600+",
+  "s2": "Sprachen",
+  "s3": "Audio-Uploads",
+  "nk": "Call erkannt",
+  "nt": "1:1 mit Mia",
+  "b3t": "Fragt zuerst.",
+  "b3": "Ohne dein OK wird nichts behalten.",
+  "b4t": "Die Kurzfassung.",
+  "b4": "Entscheidungen und Aufgaben oben in der Notiz. Mit ChatGPT, Claude und weiteren, oder offline mit Ollama.",
+  "todo": "Aufgaben",
+  "t1": "Q3-Zahlen an Mia schicken (Fr)",
+  "t2": "Raum mit großem Bildschirm buchen",
+  "b5t": "Kostenlos. Wirklich.",
+  "b5": "Open Source, MIT-Lizenz.",
+  "price": "0 €",
+  "rmt1": "Aktiv entwickelt.",
+  "rmt2": "Du bestimmst, was als Nächstes kommt.",
+  "rm": "Schlag Ideen vor und stimm auf GitHub darüber ab. Was am meisten gewünscht wird, rückt nach oben.",
+  "vote": "Über Ideen abstimmen →",
+  "full": "Ganze Roadmap",
+  "now": "Jetzt",
+  "next": "Als Nächstes",
+  "later": "Später",
+  "r1": "Version 1.0 für Windows",
+  "r2": "Feinschliff aus echtem Einsatz",
+  "r4": "Weitere Meeting-Apps",
+  "r5": "Sprecher im Call unterscheiden",
+  "r6": "Weitere Sprachen für die App",
+  "sup_k": "Open Source · für alle",
+  "sup_t": "Für alle gemacht. Kostenlos, für immer.",
+  "sup": "Keine Werbung, kein Investor. Wenn dir Noforgetti schon mal nach einem Call den Kopf frei gemacht hat, hilf mit, dass es für alle weiter wächst.",
+  "sup_b": "Noforgetti unterstützen",
+  "sup_s": "Monatlich über GitHub Sponsors →",
+  "sup_n": "Einmalig, Betrag frei wählbar, sicher bezahlt über Stripe.",
+  "licence": "Open Source unter MIT-Lizenz",
+  "privacy": "Datenschutz",
+  "imprint": "Impressum",
+  "pageTitle": "Noforgetti: Jeder Anruf, aufgeschrieben auf deinem PC",
+  "pageDesc": "Eine kostenlose Open-Source-App für Windows, die deine Anrufe in Teams, Zoom, Google Meet, 3CX, WhatsApp und vielen weiteren Apps erkennt und lokal auf deinem PC transkribiert. Kein Bot, keine Cloud, kein Konto.",
+  "ogDesc": "Kostenlos und Open Source für Windows. Jeder Anruf in Teams, Zoom, Meet, 3CX, WhatsApp und mehr, lokal transkribiert. Kein Bot, keine Cloud.",
+  "ogLocale": "de_DE",
+  "filmSrc": "images/banner-de.mp4",
+  "filmAlt": "Dein Gedächtnis läuft leer, Mias drei Bitten zerfallen. Zurückgespult: Noforgetti hat mitgeschrieben und zeigt das Transkript und eine Zusammenfassung mit dem, was Mia von dir will.",
+  "claimLabel": "Funktioniert mit",
+  "bentoLabel": "Was Noforgetti kann",
+  "lt": "Sprachen",
+  "lp": "Chinesisch, Japanisch und Koreanisch inklusive.",
+  "me1": "Ich:",
+  "me2": "Ich:",
+  "me3": "Ich:",
+  "t3": "Alte Preisfolie ersetzen (Mo)",
+  "filmPoster": "images/banner-poster-de.jpg",
+  "fk": "Fragen",
+  "ft": "Gut zu wissen.",
+  "cl": "Nie wieder rätseln, was gesagt wurde.",
+  "fq1": "Ist das wirklich kostenlos?",
+  "fa1": "Ja. Noforgetti ist Open Source unter MIT-Lizenz: kein Konto, kein Abo, keine Werbung. Kosten kann nur eine optionale Zusammenfassung über einen bezahlten KI-Dienst, mit Ollama auf deinem PC nicht einmal die.",
+  "fq2": "Darf ich Calls einfach aufnehmen?",
+  "fa2": "Nur mit Einwilligung aller; in Deutschland ist das ohne sie strafbar (§ 201 StGB). Noforgetti fragt bei jedem Call, ob die Aufnahme bleiben soll, und hat einen fertigen Hinweis für den Meeting-Chat.",
+  "fq3": "Geht das auch offline?",
+  "fa3": "Ja. Aufnahme und Transkription laufen komplett auf deinem PC. Internet braucht es einmal für das Sprachmodell und sonst nur für Updates und Zusammenfassungen, wenn du sie nutzt.",
+  "fq4": "Gibt es eine Mac-Version?",
+  "fa4": "Noch nicht. Noforgetti läuft auf Windows 10 und 11, auf x64 und ARM. macOS ist als Nächstes auf der Roadmap.",
+  "cT": "Du hast schon ChatGPT?",
+  "c": "Dann schreibt dein Abo die Kurzfassung. Ohne API-Schlüssel, ohne Zusatzkosten.",
+  "cBtn": "Weiter mit ChatGPT",
+  "mdT": "Schlichtes Markdown.",
+  "md": "Jeder Anruf ist eine Textdatei auf deinem PC, in einem Ordner deiner Wahl. Öffne sie, womit du willst.",
+  "edNotepad": "Editor",
+  "mdFile": "1-1 mit Mia.md",
+  "mdH1": "1:1 mit Mia",
+  "mdH2": "Zusammenfassung",
+  "mdH3": "Aufgaben",
+  "mdMe": "Ich:",
+  "mdTodo": "Q3-Zahlen an Mia schicken (bis Freitag)",
+  "mdH4": "Transkript",
+  "mdWho": "Teilnehmer:",
+  "mdLine": "Schickst du mir die…",
+  "hT": "Zeile anklicken. Nochmal hören.",
+  "h": "Jede Zeile springt an ihre Stelle in der Aufnahme.",
+  "hLine": "Den mit dem großen Bildschirm, wenn er frei ist.",
+  "xT": "Und noch viel mehr.",
+  "x": "Kostenlos, auf deinem PC, ohne Konto.",
+  "m1": "Alle Anrufe durchsuchen",
+  "m2": "Auch Audiodateien transkribieren",
+  "m3": "Warnt bei stummem Mikro",
+  "m4": "Absturzsichere Aufnahme",
+  "m5": "Hotkeys und Stream Deck",
+  "m6": "Du bestimmst, wie lange Audio bleibt",
+  "m7": "Ein Einverständnis-Hinweis für den Chat",
+  "m8": "Signierte automatische Updates",
+  "m9": "Hell und dunkel, Deutsch und Englisch",
+  "wMore": "und 15 weitere",
+  "wMoreT": "Außerdem erkannt",
+  "wMoreN": "Jede lässt sich in der App abschalten.",
+  "ogImageAlt": "Noforgetti: Jeder Anruf, aufgeschrieben. Direkt auf deinem PC. Daneben ein Transkript mit jedem Sprecher.",
+  "themeLabel": "Darstellung",
+  "themeSystem": "System",
+  "themeLight": "Hell",
+  "themeDark": "Dunkel",
+  "close": "Schließen",
+  "fq5": "Geht das auch mit Telefonaten?",
+  "fa5": "Ja, wenn der Anruf auf deinem PC läuft: in 3CX, Phone Link (Anrufe vom Handy), WhatsApp, Slack, RingCentral, Dialpad und vielen weiteren, neben Teams, Zoom, Google Meet und Webex. Gespräche direkt am Handy werden nicht aufgenommen.",
+  "fq6": "Was ist anders als bei Otter oder Fireflies?",
+  "fa6": "Cloud-Notizdienste wie Otter oder Fireflies schicken meist einen Bot in den Call oder verarbeiten die Aufnahme in ihrer Cloud, mit Abo. Noforgetti nimmt auf deinem eigenen PC auf: kein Bot, kein Upload, kein Konto, und es ist kostenlos."
+}
+</script>
+</body>
+</html>

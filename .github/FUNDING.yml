@@ -1,0 +1,3 @@
+# The Sponsor button on GitHub. /donate forwards to the current payment link (site/index.html,
+# SUPPORT), so this file rarely needs to change.
+custom: ["https://noforgetti.com/donate"]

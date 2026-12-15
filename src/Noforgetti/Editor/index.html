@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://app.noforgetti; style-src 'unsafe-inline'; img-src https: data:;">
+<title>Noforgetti</title>
+<style>
+  :root {
+    --bg: #F6F3F8; --card: #FFFEFF; --border: #E8DFED; --text: #2E1F38; --subtle: #6A5B71; --text-2: #493951;
+    --accent: #523169; --accent-fill: #6A428D; --on-accent: #FFFFFF; --accent-soft: #EFF9CE; --hover: #E9E0F0; --shadow: rgba(46,31,56,.15);
+    color-scheme: light;
+  }
+  :root.dark {
+    --bg: #21162B; --card: #30213C; --border: #493456; --text: #FAF4FC; --subtle: #C2AECF; --text-2: #E2D6E8;
+    --accent: #DEF889; --accent-fill: #D7F477; --on-accent: #30213C; --accent-soft: #434634; --hover: #422F50; --shadow: rgba(10,5,15,.45);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 12px 20px;
+    border-bottom: 1px solid var(--border); background: var(--bg); }
+  .segmented { display: inline-flex; background: var(--hover); border-radius: 8px; padding: 2px; }
+  .segmented button { border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px;
+    padding: 4px 14px; border-radius: 6px; cursor: pointer; }
+  .segmented button.active { background: var(--card); box-shadow: 0 1px 2px var(--shadow); font-weight: 600; }
+  .spacer { flex: 1; }
+  #status { color: var(--subtle); font-size: 12px; margin-right: 8px; white-space: nowrap; }
+  header .action { border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit;
+    font-size: 13px; padding: 4px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  header .action:hover { background: var(--hover); }
+
+  main { flex: 1; overflow: auto; }
+  #read { max-width: 760px; margin: 0 auto; padding: 28px 32px 120px; overflow-wrap: anywhere; }
+  #edit { height: 100%; display: none; }
+  body[data-mode="edit"] #read { display: none; }
+  body[data-mode="edit"] #edit { display: block; }
+  body[data-mode="edit"] main { overflow: hidden; }
+
+  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  h3 { font-size: 15px; margin: 18px 0 4px; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 28px 0; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; background: var(--hover);
+    padding: 1px 5px; border-radius: 4px; }
+  blockquote { margin: 12px 0; padding: 0 0 0 12px; border-left: 3px solid var(--border); color: var(--subtle); }
+  blockquote.meta { border: 0; padding: 0; margin: 4px 0 16px; font-size: 12.5px; }
+  blockquote.meta p { margin: 0; }
+  blockquote.meta code { background: transparent; padding: 0; }
+
+  section.summary { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 4px 22px 14px; margin: 18px 0 26px; }
+  section.summary h2 { margin-top: 16px; }
+  section.summary em:last-child { color: var(--subtle); font-size: 12px; }
+
+  p.line { display: grid; grid-template-columns: 64px auto 1fr; column-gap: 10px; margin: 0 0 10px; }
+  p.line .time { grid-row: 1 / span 2; align-self: start; border: 0; background: transparent; padding: 2px 0 0;
+    color: var(--subtle); font: 12px "Cascadia Mono", Consolas, monospace; text-align: left; cursor: pointer; }
+  p.line .time:hover { color: var(--accent); text-decoration: underline; }
+  p.line .speaker { font-weight: 600; font-size: 13px; color: var(--subtle); grid-column: 2 / span 2; }
+  p.line .speaker.me { color: var(--accent); }
+  p.line .text { grid-column: 2 / span 2; white-space: pre-line; color: var(--text-2); }
+
+  #player { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-top: 1px solid var(--border);
+    background: var(--bg); }
+  #player[hidden] { display: none; }
+  #play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--accent-fill); color: var(--on-accent);
+    font-size: 12px; cursor: pointer; }
+  #bar { flex: 1; height: 6px; border-radius: 3px; background: var(--hover); cursor: pointer; position: relative; }
+  #progress { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: var(--accent); }
+  #position { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--subtle); white-space: nowrap; }
+</style>
+</head>
+<body data-mode="read">
+<header>
+  <div class="segmented" role="tablist">
+    <button id="modeRead" class="active" data-label="read">Lesen</button>
+    <button id="modeEdit" data-label="edit">Bearbeiten</button>
+  </div>
+  <span class="spacer"></span>
+  <span id="status"></span>
+  <button id="copySummary" class="action" data-label="copySummary" hidden>Zusammenfassung kopieren</button>
+  <button id="summarize" class="action" data-label="summarize">Zusammenfassen</button>
+  <button id="openFile" class="action" data-label="openFile">Als Datei öffnen</button>
+</header>
+<main>
+  <article id="read"></article>
+  <div id="edit"></div>
+</main>
+<footer id="player" hidden>
+  <button id="play">▶</button>
+  <div id="bar"><div id="progress"></div></div>
+  <span id="position">0:00 / 0:00</span>
+</footer>
+<script src="https://app.noforgetti/editor.js"></script>
+</body>
+</html>

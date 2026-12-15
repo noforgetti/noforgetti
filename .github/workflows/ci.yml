@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # pull_request, never pull_request_target: pull requests from forks run with a read-only token
+  # and without the repository's secrets. This workflow needs neither.
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR makes the running build pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Windows-only app (WASAPI, WinForms, Media Foundation), so tests need a Windows runner too.
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/*/package-lock.json
+
+      # The window UI is committed pre-built and embedded as it is, so a source change without a
+      # rebuild would ship the old UI. Rebuild it here: a broken build or a stale bundle fails.
+      - name: Build the web UI
+        shell: bash
+        run: |
+          # web/editor first, as on a dev machine: web/app takes the shared modules from it.
+          for dir in web/editor web/app; do
+            (cd "$dir" && npm ci && npm run build)
+          done
+          # Staging compares content, so CRLF checkouts are no false alarm, and new files count too.
+          git add --all -- src/Noforgetti/App src/Noforgetti/Editor
+          if ! git diff --cached --quiet -- src/Noforgetti/App src/Noforgetti/Editor; then
+            git diff --cached --stat -- src/Noforgetti/App src/Noforgetti/Editor
+            echo "::error::The committed web UI is out of date. Run 'npm ci' and 'npm run build' in web/editor and web/app, then commit src/Noforgetti/App and src/Noforgetti/Editor."
+            exit 1
+          fi
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Test
+        shell: pwsh
+        run: >
+          dotnet test tests/Noforgetti.Tests/Noforgetti.Tests.csproj
+          --configuration Release --nologo
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      - name: Summarise test results
+        if: always()
+        shell: pwsh
+        run: |
+          $trx = Get-ChildItem TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $trx) {
+            "## Tests`n`nNo test results were produced; see the Test step log." >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+
+          [xml]$xml = Get-Content $trx.FullName -Raw
+          $results = @($xml.TestRun.Results.UnitTestResult)
+          $passed  = @($results | Where-Object outcome -eq 'Passed')
+          $failed  = @($results | Where-Object outcome -eq 'Failed')
+          $skipped = @($results | Where-Object outcome -eq 'NotExecuted')
+
+          $icon = if ($failed.Count) { ':x:' } else { ':white_check_mark:' }
+          $lines = @(
+            "## $icon Tests", '',
+            '| Passed | Failed | Skipped | Total |',
+            '|---:|---:|---:|---:|',
+            "| $($passed.Count) | $($failed.Count) | $($skipped.Count) | $($results.Count) |"
+          )
+
+          foreach ($test in $failed) {
+            $name = [Net.WebUtility]::HtmlEncode($test.testName)
+            $lines += '', "<details><summary><code>$name</code></summary>", '', '```'
+            $lines += $test.Output.ErrorInfo.Message, $test.Output.ErrorInfo.StackTrace
+            $lines += '```', '</details>'
+          }
+
+          if ($skipped.Count) {
+            $lines += '', ('**Skipped:** ' + (($skipped | ForEach-Object { "``$($_.testName)``" }) -join ', '))
+          }
+
+          $lines -join "`n" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Build single-file executable
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Noforgetti-${{ github.sha }}
+          path: publish/Noforgetti-*-x64.exe
+          retention-days: 14
+          if-no-files-found: error
