@@ -248,6 +248,7 @@ jobs:
         with:
           name: unsigned-${{ env.VERSION }}
           path: publish/*.exe
+          retention-days: 1
           if-no-files-found: error
 
       - name: Authenticode-sign the executables (SignPath, waits for approval)
@@ -372,7 +373,9 @@ jobs:
           # Exactly sha256sum's format (LF, no BOM), so `sha256sum -c SHA256SUMS.txt` works.
           [IO.File]::WriteAllText((Join-Path $env:GITHUB_WORKSPACE 'SHA256SUMS.txt'), $sums)
 
+      # A real release carries these files itself; only a test build needs them as an artifact.
       - name: Upload build artifact
+        if: env.IS_DRAFT == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Noforgetti-${{ env.VERSION }}${{ env.IS_DRAFT == 'true' && '-test' || '' }}
@@ -381,6 +384,7 @@ jobs:
             publish/*.sig
             publish/latest.json
             SHA256SUMS.txt
+          retention-days: 7
           if-no-files-found: error
 
       - name: Publish release
