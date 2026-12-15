@@ -144,8 +144,35 @@
   .download svg { flex: none; width: 24px; height: 24px; }
   .dl-text { display: grid; gap: 3px; }
   .dl-sub { font: 600 12.5px/1.2 var(--text-font); letter-spacing: 0; opacity: .72; }
-  .other { display: block; margin-top: 12px; font-size: 14px; color: var(--muted); }
-  .other a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+  /* Other versions: unfolds under the button instead of sending people to GitHub's list of files.
+     A plain <details>, so it works without JavaScript; the script fills in the files and sizes. */
+  .versions { margin: 12px auto 0; max-width: 480px; font-size: 14px; color: var(--muted); }
+  .versions summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+    text-decoration: underline; text-underline-offset: 3px; border-radius: 6px; }
+  .versions summary::-webkit-details-marker { display: none; }
+  .versions summary::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s ease; }
+  .versions[open] summary::after { transform: rotate(-135deg); margin-top: 3px; }
+  .versions summary:hover { color: var(--text-2); }
+  .versions summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .ver-card { margin-top: 12px; padding: 6px; text-align: left; border-radius: 18px; background: var(--card);
+    box-shadow: 0 0 0 1px var(--hair), 0 18px 48px rgba(33, 22, 43, .14); }
+  .ver { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 14px; padding: 11px 14px;
+    border-radius: 12px; color: var(--text); }
+  a.ver:hover { text-decoration: none; background: var(--surface); }
+  a.ver:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ver-name { font: 650 15.5px/1.3 var(--text-font); }
+  .ver-hint { grid-column: 1; font-size: 13.5px; color: var(--muted); }
+  .ver-act { grid-row: 1 / span 2; grid-column: 2; display: inline-flex; align-items: center; gap: 7px;
+    font: 600 13.5px/1 var(--text-font); color: var(--accent); white-space: nowrap; }
+  .ver-act svg { width: 17px; height: 17px; }
+  .ver.soon { opacity: .62; }
+  .ver.soon .ver-act { color: var(--muted); }
+  .ver-tag { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--hl); color: var(--text);
+    font: 650 11.5px/1.4 var(--text-font); vertical-align: 2px; }
+  .ver-tag[hidden] { display: none; }
+  .ver-foot { margin: 4px 14px 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }
+  .ver-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .note { margin: 12px auto 0; max-width: 520px; font-size: 14.5px; color: var(--muted); }
 
   .film { margin: 40px auto 0; border-radius: 26px; overflow: hidden; box-shadow: 0 30px 80px rgba(33,22,43,.28); background: var(--aubergine); aspect-ratio: 16 / 9; }
@@ -462,7 +489,32 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5M7 11l5 5 5-5M5.5 20h13"/></svg>
       <span class="dl-text"><span data-i18n="download">Download for Windows</span><span class="dl-sub js-meta" data-i18n="meta">Windows 10 and 11 · x64 and ARM64</span></span>
     </a>
-    <span class="other"><a href="https://github.com/noforgetti/noforgetti/releases" data-i18n="other">Other versions</a></span>
+    <details class="versions">
+      <summary data-i18n="other">Other versions</summary>
+      <div class="ver-card">
+        <a class="ver js-ver" data-arch="x64" href="https://github.com/noforgetti/noforgetti/releases/latest">
+          <span class="ver-name">Windows · <span data-i18n="v_x64">Intel or AMD (x64)</span><span class="ver-tag js-rec" data-i18n="v_rec" hidden>For this PC</span></span>
+          <span class="ver-hint" data-i18n="v_x64_hint">For most PCs. Also runs on Windows on ARM.</span>
+          <span class="ver-act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5M7 11l5 5 5-5M5.5 20h13"/></svg><span class="js-size" data-i18n="v_get">Download</span></span>
+        </a>
+        <a class="ver js-ver" data-arch="arm64" href="https://github.com/noforgetti/noforgetti/releases/latest">
+          <span class="ver-name">Windows · <span data-i18n="v_arm">ARM (ARM64)</span><span class="ver-tag js-rec" data-i18n="v_rec" hidden>For this PC</span></span>
+          <span class="ver-hint" data-i18n="v_arm_hint">For laptops with a Snapdragon processor, much faster there.</span>
+          <span class="ver-act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11.5M7 11l5 5 5-5M5.5 20h13"/></svg><span class="js-size" data-i18n="v_get">Download</span></span>
+        </a>
+        <div class="ver soon">
+          <span class="ver-name">macOS</span>
+          <span class="ver-hint" data-i18n="v_mac">Next on the roadmap.</span>
+          <span class="ver-act" data-i18n="v_soon">Coming soon</span>
+        </div>
+        <div class="ver soon">
+          <span class="ver-name">Linux</span>
+          <span class="ver-hint" data-i18n="v_linux">Planned after the Mac version.</span>
+          <span class="ver-act" data-i18n="v_later">Later</span>
+        </div>
+        <p class="ver-foot"><span class="js-ver-number"></span><a href="https://github.com/noforgetti/noforgetti/releases" data-i18n="v_older">Older versions and checksums</a></p>
+      </div>
+    </details>
     <p class="note js-note" hidden></p>
     <div class="film"><video class="js-film" src="images/banner.mp4" poster="images/banner-poster.jpg" data-i18n-src="filmSrc" data-i18n-poster="filmPoster" data-i18n-aria-label="filmAlt" aria-label="Your memory runs down while Mia's three requests fall apart. Rewind: Noforgetti took notes and shows the transcript and a summary with what Mia wants from you." width="1280" height="720" autoplay muted loop playsinline preload="auto"></video></div>
   </section>
@@ -849,6 +901,17 @@
       document.querySelectorAll(".js-download").forEach((a) => { a.href = asset.browser_download_url; a.setAttribute("download", ""); });
       document.querySelectorAll(".js-meta").forEach((el) => { el.textContent = `${t("Version", "Version")} ${release.tag_name.replace(/^v/, "")} · ${label} · ${size}`; });
     }
+    // Other versions: each row gets its own file and size; the one this PC needs is marked.
+    document.querySelectorAll(".js-ver").forEach((row) => {
+      const file = release?.assets?.find((a) => a.name.endsWith(`-${row.dataset.arch}.exe`));
+      if (file) {
+        row.href = file.browser_download_url;
+        row.setAttribute("download", "");
+        row.querySelector(".js-size").textContent = `${Math.round(file.size / 1048576)} MB`;
+      }
+      row.querySelector(".js-rec").hidden = !windows || row.dataset.arch !== arch;
+    });
+    if (release) document.querySelector(".js-ver-number").textContent = `${t("Version", "Version")} ${release.tag_name.replace(/^v/, "")} · `;
     if (!windows) {
       const note = document.querySelector(".js-note");
       note.textContent = t("Noforgetti is a Windows app for now; a Mac version is on the way. You can download it here for a Windows PC.",
@@ -867,6 +930,17 @@
   "download": "Für Windows herunterladen",
   "meta": "Windows 10 und 11 · x64 und ARM64",
   "other": "Andere Versionen",
+  "v_x64": "Intel oder AMD (x64)",
+  "v_x64_hint": "Für die meisten PCs. Läuft auch auf Windows on ARM.",
+  "v_arm": "ARM (ARM64)",
+  "v_arm_hint": "Für Laptops mit Snapdragon-Prozessor, dort deutlich schneller.",
+  "v_rec": "Für diesen PC",
+  "v_get": "Herunterladen",
+  "v_mac": "Als Nächstes auf der Roadmap.",
+  "v_soon": "Bald",
+  "v_linux": "Geplant, nach der Mac-Version.",
+  "v_later": "Später",
+  "v_older": "Ältere Versionen und Prüfsummen",
   "c1": "Kein Bot im Call.",
   "c2": "Keine Cloud.",
   "c3": "Kein Abo.",
