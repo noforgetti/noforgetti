@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Anthropic" Version="13.20.0" />
+    <PackageReference Include="Anthropic" Version="13.21.0" />
     <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
     <PackageReference Include="Sentry" Version="7.1.0" />
     <PackageReference Include="Whisper.net" Version="1.9.1" />
