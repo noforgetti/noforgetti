@@ -167,9 +167,9 @@ impl Brand {
     pub fn accent_soft(cx: &App) -> Hsla {
         if cx.theme().mode.is_dark() { hex(0x393D25) } else { hex(0xEFF9CE) }
     }
-    /// A switch that is on: the brand's lime in both modes.
-    pub fn switch_on(_cx: &App) -> Hsla {
-        hex(0xD7F477)
+    /// A switch that is on: the brand's lime; on white a deeper lime, so it does not fade into the page.
+    pub fn switch_on(cx: &App) -> Hsla {
+        if cx.theme().mode.is_dark() { hex(0xD7F477) } else { hex(0xB4DA34) }
     }
     pub fn aubergine() -> Hsla {
         hex(0x362344)

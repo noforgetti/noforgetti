@@ -29,8 +29,9 @@ pub struct LiveView {
     _subs: Vec<Subscription>,
 }
 
-/// How many bars a waveform has, and how often it moves on by one.
-const WAVE_BARS: usize = 36;
+/// How many bars a waveform keeps (enough to fill the widest box; the oldest are cut off at the left), and how often
+/// it moves on by one.
+const WAVE_BARS: usize = 120;
 const WAVE_STEP: std::time::Duration = std::time::Duration::from_millis(90);
 
 impl LiveView {

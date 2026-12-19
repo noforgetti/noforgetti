@@ -34,6 +34,7 @@ impl Click {
 pub fn init(cx: &mut App) {
     // Windows needs the app's identity before the first notification; it names the sender in the message.
     cx.set_app_identity("com.noforgetti.app", "Noforgetti");
+    register_icon();
     // One handler for the whole app (gpui keeps a single one): every notification posted here carries its
     // click in the tag.
     cx.on_system_notification_response(|response, cx| {
@@ -54,6 +55,31 @@ pub fn init(cx: &mut App) {
         crate::open_main(cx);
     });
 }
+
+/// Windows shows a notification's sender with the icon registered for its identity; gpui registers only the name.
+/// Without a Start menu shortcut (a test copy, an unusual install) that would be a blank square: put the app's icon
+/// next to the settings and name it in the same registry key.
+#[cfg(windows)]
+fn register_icon() {
+    // One place for every copy of the app (the registry key is shared too), not the data folder of a test copy.
+    let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("Noforgetti")) else { return };
+    let file = dir.join("notification-icon.png");
+    let png: &[u8] = include_bytes!("../assets/notification.png");
+    if std::fs::read(&file).ok().as_deref() != Some(png) {
+        let _ = std::fs::create_dir_all(&dir);
+        if let Err(e) = std::fs::write(&file, png) {
+            log::warn!("notification icon not written: {e}");
+            return;
+        }
+    }
+    let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(r"Software\Classes\AppUserModelId\com.noforgetti.app");
+    if let Err(e) = key.and_then(|(key, _)| key.set_value("IconUri", &file.display().to_string())) {
+        log::warn!("notification icon not registered: {e}");
+    }
+}
+
+#[cfg(not(windows))]
+fn register_icon() {}
 
 /// Posts a message unless the user switched system notifications off. `tag` says what a click does and
 /// replaces an earlier message with the same tag.
