@@ -138,33 +138,23 @@
 
 
 
-  // ---- before, during, after: tabs that move on by themselves until someone picks one ----
-  const steps = document.querySelector(".steps3");
-  if (steps) {
-    const tabs = [...steps.querySelectorAll(".st-tab")], panes = [...steps.querySelectorAll(".st-pane")];
-    let at = 0;
-    const pick = (i, focus) => {
-      at = i;
-      tabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
-      panes.forEach((p, k) => p.classList.toggle("on", k === i));
-      if (focus) tabs[i].focus();
-    };
-    const manual = () => steps.classList.remove("auto");
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) steps.classList.add("auto");
-    tabs.forEach((t, k) => {
-      t.addEventListener("click", () => { manual(); pick(k); });
-      t.querySelector(".st-bar").addEventListener("animationend", () => {
-        if (steps.classList.contains("auto") && k === at) pick((at + 1) % tabs.length);
+  // ---- before, during, after: the list on the left follows the blocks on the right ----
+  // A block counts as current once its top passes 60 % of the window; its line fills while the block scrolls past.
+  const blocks = [...document.querySelectorAll(".st-block")], marks = [...document.querySelectorAll(".st-tab")];
+  if (blocks.length && marks.length === blocks.length) {
+    const follow = () => {
+      const line = innerHeight * 0.6;
+      let current = 0;
+      blocks.forEach((b, i) => {
+        const r = b.getBoundingClientRect();
+        if (r.top <= line) current = i;
+        marks[i].style.setProperty("--fill", String(Math.min(1, Math.max(0, (line - r.top) / r.height))));
       });
-    });
-    steps.querySelector(".st-tabs").addEventListener("keydown", (e) => {
-      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (!d) return;
-      e.preventDefault(); manual(); pick((at + d + tabs.length) % tabs.length, true);
-    });
-    new IntersectionObserver(([e]) => steps.classList.toggle("paused", !e.isIntersecting)).observe(steps);
-    steps.addEventListener("mouseenter", () => steps.classList.add("hold"));
-    steps.addEventListener("mouseleave", () => steps.classList.remove("hold"));
+      marks.forEach((m, i) => (i === current ? m.setAttribute("aria-current", "step") : m.removeAttribute("aria-current")));
+    };
+    addEventListener("scroll", follow, { passive: true });
+    addEventListener("resize", follow);
+    follow();
   }
 
   // ---- the note in the hero: points typed during the call, then the summary when it ends ----

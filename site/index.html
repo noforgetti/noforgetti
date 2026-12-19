@@ -53,27 +53,27 @@
 <section class="sec wrap">
   <div class="sec-head left"><h2 data-i18n="t-h">From the first word to the finished note.</h2></div>
   <div class="steps3">
-    <div class="st-tabs" role="tablist" aria-label="Before, during and after the call" data-i18n-aria-label="t-e">
-      <button class="st-tab" type="button" role="tab" id="st-t1" aria-controls="st-p1" aria-selected="true">
-        <span class="st-name" data-i18n="s1-n">Before the call</span>
-        <span class="st-text"><span><b data-i18n="t1-h">It notices when a call starts</b><span data-i18n="t1-p">A card asks whether Noforgetti should take notes. Keep it, or let it go: then everything is deleted.</span></span></span>
-        <i class="st-bar" aria-hidden="true"></i>
-      </button>
-      <button class="st-tab" type="button" role="tab" id="st-t2" aria-controls="st-p2" aria-selected="false" tabindex="-1">
-        <span class="st-name" data-i18n="s2-n">During the call</span>
-        <span class="st-text"><span><b data-i18n="t2-h">You talk, it writes along</b><span data-i18n="t2-p">The live page shows what is being said. Your own points go next to it and steer the summary.</span></span></span>
-        <i class="st-bar" aria-hidden="true"></i>
-      </button>
-      <button class="st-tab" type="button" role="tab" id="st-t3" aria-controls="st-p3" aria-selected="false" tabindex="-1">
-        <span class="st-name" data-i18n="s3-n">After the call</span>
-        <span class="st-text"><span><b data-i18n="t3-h">The note is ready when the call ends</b><span data-i18n="t3-p">Every word, with who said it, and a summary with decisions and tasks if you like. Audio files you drag in become notes too.</span></span></span>
-        <i class="st-bar" aria-hidden="true"></i>
-      </button>
-    </div>
-    <div class="st-panes">
-      <div class="stage s-aub st-pane on" role="tabpanel" id="st-p1" aria-labelledby="st-t1"><img class="float-card" src="/images/app/card-en.png" data-i18n-src="img-card" width="350" height="190" alt="The card “Call detected” with Keep and Discard." data-i18n-alt="alt-card" loading="lazy"></div>
-      <div class="stage s-grey st-pane" role="tabpanel" id="st-p2" aria-labelledby="st-t2"><img src="/images/app/home-live-en.png" data-i18n-src="img-live" width="820" height="570" alt="The Live page while recording: transcript and your own notes." data-i18n-alt="alt-live" loading="lazy"></div>
-      <div class="stage s-lime st-pane" role="tabpanel" id="st-p3" aria-labelledby="st-t3"><img src="/images/app/home-note-en.png" data-i18n-src="img-note2" width="820" height="600" alt="A finished note with decisions and tasks." data-i18n-alt="alt-note2" loading="lazy"></div>
+    <nav class="st-nav" aria-label="Before, during and after the call" data-i18n-aria-label="t-e">
+      <a class="st-tab" href="#st-1" aria-current="step"><span data-i18n="s1-n">Before the call</span><i class="st-bar" aria-hidden="true"><i></i></i></a>
+      <a class="st-tab" href="#st-2"><span data-i18n="s2-n">During the call</span><i class="st-bar" aria-hidden="true"><i></i></i></a>
+      <a class="st-tab" href="#st-3"><span data-i18n="s3-n">After the call</span><i class="st-bar" aria-hidden="true"><i></i></i></a>
+    </nav>
+    <div class="st-blocks">
+      <article class="st-block" id="st-1">
+        <h3 data-i18n="t1-h">It notices when a call starts</h3>
+        <p data-i18n="t1-p">A card asks whether Noforgetti should take notes. Keep it, or let it go: then everything is deleted.</p>
+        <div class="stage s-aub"><img class="float-card" src="/images/app/card-en.png" data-i18n-src="img-card" width="350" height="190" alt="The card “Call detected” with Keep and Discard." data-i18n-alt="alt-card" loading="lazy"></div>
+      </article>
+      <article class="st-block" id="st-2">
+        <h3 data-i18n="t2-h">You talk, it writes along</h3>
+        <p data-i18n="t2-p">The live page shows what is being said. Your own points go next to it and steer the summary.</p>
+        <div class="stage s-grey"><img src="/images/app/home-live-en.png" data-i18n-src="img-live" width="820" height="570" alt="The Live page while recording: transcript and your own notes." data-i18n-alt="alt-live" loading="lazy"></div>
+      </article>
+      <article class="st-block" id="st-3">
+        <h3 data-i18n="t3-h">The note is ready when the call ends</h3>
+        <p data-i18n="t3-p">Every word, with who said it, and a summary with decisions and tasks if you like. Audio files you drag in become notes too.</p>
+        <div class="stage s-lime"><img src="/images/app/home-note-en.png" data-i18n-src="img-note2" width="820" height="600" alt="A finished note with decisions and tasks." data-i18n-alt="alt-note2" loading="lazy"></div>
+      </article>
     </div>
   </div>
 </section>

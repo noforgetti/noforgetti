@@ -197,27 +197,20 @@ img { max-width: 100%; height: auto; display: block; }
 .apps-pop small { display: block; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mute); font-size: 13px; }
 
 /* before, during, after: text on the left, the app on a colour field on the right */
-/* Before, during, after: three tabs on the left, the picture on the right. The line under the open tab fills up
-   and moves on to the next one by itself, until someone picks a tab. */
-.steps3 { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr); gap: 72px; align-items: center; }
-.st-tabs { display: grid; align-self: center; }
-.st-tab { position: relative; display: block; width: 100%; padding: 22px 0 20px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--mute); font: inherit; text-align: left; cursor: pointer; }
-.st-tab:first-child { border-top: 0; }
-.st-name { display: block; font-size: clamp(20px, 1.8vw, 24px); font-weight: 550; letter-spacing: -.025em; transition: color .3s ease; }
-.st-tab:hover .st-name, .st-tab[aria-selected="true"] .st-name { color: var(--ink); }
-.st-text { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .45s ease, opacity .45s ease, margin .45s ease; }
-.st-text > span { overflow: hidden; font-size: 16px; line-height: 1.5; color: var(--mute); }
-.st-text b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
-.st-tab[aria-selected="true"] .st-text { grid-template-rows: 1fr; opacity: 1; margin-top: 10px; }
-.st-bar { position: absolute; left: 0; bottom: -1px; width: 100%; height: 2px; background: var(--ink); transform: scaleX(0); transform-origin: left; }
-.st-tab[aria-selected="true"] .st-bar { transform: scaleX(1); }
-.steps3.auto .st-tab[aria-selected="true"] .st-bar { animation: st-fill 7s linear forwards; }
-.steps3.paused .st-bar, .steps3.hold .st-bar { animation-play-state: paused !important; }
-@keyframes st-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.st-tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
-.st-panes { display: grid; }
-.st-pane { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity .5s ease, visibility 0s linear .5s; }
-.st-pane.on { opacity: 1; visibility: visible; transition: opacity .5s ease; }
+/* Before, during, after, as on Granola: on the left a short list that stays in place, with a line under each
+   moment that fills while its block scrolls past; on the right the three blocks with text and picture, one below
+   the other. A click on a name jumps to its block. */
+.steps3 { display: grid; grid-template-columns: minmax(0, .55fr) minmax(0, 1fr); gap: 64px; }
+.st-nav { position: sticky; top: 120px; align-self: start; display: grid; gap: 18px; max-width: 240px; padding: 8px 0; }
+.st-tab { display: block; color: var(--mute); font-size: 17px; font-weight: 500; text-decoration: none; transition: color .3s ease; }
+.st-tab:hover, .st-tab[aria-current] { color: var(--ink); }
+.st-bar { position: relative; display: block; height: 1px; margin-top: 8px; background: var(--line); }
+.st-bar i { position: absolute; inset: -0.5px 0; background: var(--ink); transform: scaleX(var(--fill, 0)); transform-origin: left; }
+.st-blocks { display: grid; gap: 112px; }
+.st-block { scroll-margin-top: 110px; }
+.st-block h3 { font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.03em; }
+.st-block p { margin-top: 12px; max-width: 520px; font-size: 17px; color: var(--mute); }
+.st-block .stage { margin-top: 28px; }
 .stage { position: relative; border-radius: 22px; padding: 40px 0 0 40px; overflow: hidden; min-height: 300px; }
 .stage img { border-radius: 12px 0 0 0; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 30px 60px -28px rgba(0, 0, 0, .45); }
 .stage.s-aub { background: var(--aub); display: grid; place-items: center; padding: 56px 40px; min-height: 0; }
@@ -452,6 +445,8 @@ footer { margin-top: 136px; padding: 72px 0 40px; font-size: 14px; color: var(--
 }
 @media (max-width: 960px) {
   .hero, .split2, .steps3, .band-in { grid-template-columns: 1fr; gap: 40px; }
+  .st-nav { display: none; }
+  .st-blocks { gap: 72px; }
   .hero { padding-top: 72px; }
   .art { max-width: 620px; width: 100%; margin-inline: auto; }
   .facts { grid-template-columns: 1fr; }
