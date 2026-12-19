@@ -5358,7 +5358,7 @@ version = "1.0.0"
 dependencies = [
  "amr-nb",
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bzip2 0.6.1",
  "cpal",
  "dirs 6.0.0",
