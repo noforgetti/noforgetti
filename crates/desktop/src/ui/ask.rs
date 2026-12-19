@@ -310,7 +310,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
                 v_flex()
                     .gap_1()
                     .child(Label::new(t("Sources", "Quellen")).text_sm().font_semibold())
-                    .children(reply.sources.iter().enumerate().map(|(i, s)| source_row(i, s, cx))),
+                    .children(reply.sources.iter().enumerate().map(|(i, s)| source_row(i, s))),
             );
         }
         let copy = reply.text.clone();
@@ -329,7 +329,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
     card
 }
 
-fn source_row(i: usize, s: &ask::Source, cx: &App) -> impl IntoElement {
+fn source_row(i: usize, s: &ask::Source) -> impl IntoElement {
     let (path, at) = (s.path.clone(), s.at.as_deref().and_then(super::note_doc::parse_clock));
     let when = s.start.split(' ').next().unwrap_or_default().to_string();
     let label = [Some(format!("[{}] {}", i + 1, s.title)), (!when.is_empty()).then_some(when), s.at.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ");

@@ -286,6 +286,15 @@ mod imp {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let _ = hkcu.delete_subkey_all(&keys.uninstall);
         unregister_association(&hkcu, &keys);
+        // The notification identity (notify.rs): its key with the icon, and the icon file. A test install
+        // (NOFORGETTI_TEST_REGISTRY) leaves the real ones alone.
+        let _ = hkcu.delete_subkey_all(format!(r"{}\AppUserModelId\{}", keys.classes, crate::notify::APP_ID));
+        if std::env::var_os("NOFORGETTI_TEST_REGISTRY").is_none() {
+            if let Some(dir) = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Noforgetti")) {
+                let _ = std::fs::remove_file(dir.join("notification-icon.png"));
+                let _ = std::fs::remove_dir(dir); // only if nothing else is in it
+            }
+        }
         notify_shell();
         let mut revoked = true;
         if remove_data {
@@ -375,12 +384,39 @@ mod imp {
                 link_object.SetWorkingDirectory(&HSTRING::from(target.parent().unwrap_or(Path::new("")).as_os_str()))?;
                 link_object.SetDescription(&HSTRING::from(t("Records calls and writes notes", "Nimmt Gespräche auf und schreibt Notizen")))?;
                 link_object.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
+                // The app's identity on the shortcut: Windows takes the name and icon of a notification from the
+                // shortcut that carries the identity the notification is sent with (notify.rs, `APP_ID`).
+                set_app_id(&link_object.cast()?, crate::notify::APP_ID)?;
                 link_object.cast::<IPersistFile>()?.Save(&HSTRING::from(link.as_os_str()), true)
             })();
             if initialised {
                 CoUninitialize();
             }
             result.with_context(|| format!("create {}", link.display()))
+        }
+    }
+
+    /// Writes System.AppUserModel.ID (a VT_LPWSTR, as the shell expects) into the shortcut's property store.
+    unsafe fn set_app_id(store: &windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore, id: &str) -> windows::core::Result<()> {
+        use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+        use windows::Win32::System::Com::CoTaskMemAlloc;
+        use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PropVariantClear};
+        use windows::Win32::System::Variant::VT_LPWSTR;
+        let wide: Vec<u16> = id.encode_utf16().chain(Some(0)).collect();
+        unsafe {
+            let mem = CoTaskMemAlloc(wide.len() * 2) as *mut u16;
+            if mem.is_null() {
+                return Err(windows::core::Error::from(windows::Win32::Foundation::E_OUTOFMEMORY));
+            }
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), mem, wide.len());
+            let mut value = PROPVARIANT::default();
+            (*value.Anonymous.Anonymous).vt = VT_LPWSTR;
+            (*value.Anonymous.Anonymous).Anonymous.pwszVal = windows::core::PWSTR(mem);
+            // The raw PROPVARIANT has no Drop: clear it by hand, which frees the string with CoTaskMemFree.
+            let set = store.SetValue(&PKEY_AppUserModel_ID, &value);
+            let _ = PropVariantClear(&mut value);
+            set?;
+            store.Commit()
         }
     }
 

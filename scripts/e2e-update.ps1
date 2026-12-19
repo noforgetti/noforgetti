@@ -135,6 +135,8 @@ try {
     Check "association removed" (-not (Test-Path "$regRoot\Classes\.nflicense"))
     Check "autostart removed" (-not (Get-ItemProperty "$regRoot\Run" -ErrorAction SilentlyContinue).Noforgetti)
     Check "shortcut removed" (-not (Test-Path (Join-Path $start "Noforgetti.lnk")))
+    # cmd removes the folder a few seconds after the app has ended; a virus scan of the fresh exe can hold it longer.
+    $until = (Get-Date).AddSeconds(20); while ((Test-Path $install) -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 500 }
     Check "install folder removed" (-not (Test-Path $install))
     Check "settings kept" (Test-Path $data)
 } finally {

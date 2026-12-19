@@ -31,9 +31,13 @@ impl Click {
     }
 }
 
+/// The app's identity for Windows notifications; the Start menu shortcut carries it too (install.rs). Changed on
+/// 2026-12-19 from "com.noforgetti.app": Windows had cached that one without an icon.
+pub const APP_ID: &str = "com.noforgetti.desktop";
+
 pub fn init(cx: &mut App) {
     // Windows needs the app's identity before the first notification; it names the sender in the message.
-    cx.set_app_identity("com.noforgetti.app", "Noforgetti");
+    cx.set_app_identity(APP_ID, "Noforgetti");
     register_icon();
     // One handler for the whole app (gpui keeps a single one): every notification posted here carries its
     // click in the tag.
@@ -72,7 +76,7 @@ fn register_icon() {
             return;
         }
     }
-    let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(r"Software\Classes\AppUserModelId\com.noforgetti.app");
+    let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).create_subkey(format!(r"Software\Classes\AppUserModelId\{APP_ID}"));
     if let Err(e) = key.and_then(|(key, _)| key.set_value("IconUri", &file.display().to_string())) {
         log::warn!("notification icon not registered: {e}");
     }

@@ -262,6 +262,7 @@ pub fn open_main(cx: &mut App) {
 /// on a screen and was saved under the current rule.
 fn bounds(place: Option<WindowPlace>, cx: &App) -> WindowBounds {
     let area = cx.primary_display().map(|d| d.visible_bounds());
+    log::info!("window place {place:?}, work area {area:?}");
     if let (Some(p), Some(a)) = (place.filter(|p| p.rule >= WindowPlace::RULE), area) {
         let r = Bounds::new(point(px(p.x), px(p.y)), size(px(p.width), px(p.height)));
         if a.intersects(&r) {
