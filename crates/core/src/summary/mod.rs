@@ -1,0 +1,292 @@
+//! Summaries, "Fragen" (ask) and translation with the language model the user chose: the built-in model, Ollama, the
+//! ChatGPT plan or an API key. One entry point, [`chat`], serves all three features, so each provider is set up in
+//! one place. Nothing here switches the provider by itself: when the chosen one fails, the user gets the reason and
+//! decides (a transcript must never go online because a local model broke).
+//!
+//! Every call runs on a worker thread and checks a cancel flag between streamed pieces.
+
+pub mod api;
+pub mod ask;
+pub mod chatgpt;
+pub mod local;
+mod note_text;
+pub mod ollama;
+pub mod secrets;
+pub mod service;
+pub mod templates;
+mod titles;
+pub mod translate;
+
+use crate::config::Config;
+use crate::http::Offline;
+use crate::i18n::t;
+use anyhow::{Result, bail};
+
+pub use note_text::{NOTE_LOCK, has_summary, read_note, summary_text, write_note};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// The user pressed "Abbrechen". Not a failure: the UI shows nothing red for it.
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(t("Cancelled.", "Abgebrochen."))
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+/// What a long job reports to the window: a status line ("Teil 2 von 3 …") and the text as it streams in.
+pub struct Ctl<'a> {
+    pub cancel: &'a AtomicBool,
+    status: Box<dyn FnMut(&str) + 'a>,
+    text: Box<dyn FnMut(&str) + 'a>,
+}
+
+impl<'a> Ctl<'a> {
+    pub fn new(cancel: &'a AtomicBool) -> Self {
+        Self { cancel, status: Box::new(|_| {}), text: Box::new(|_| {}) }
+    }
+
+    pub fn on_status(mut self, f: impl FnMut(&str) + 'a) -> Self {
+        self.status = Box::new(f);
+        self
+    }
+
+    /// Gets every piece of the answer as it arrives, for jobs whose answer is shown while it grows.
+    pub fn on_text(mut self, f: impl FnMut(&str) + 'a) -> Self {
+        self.text = Box::new(f);
+        self
+    }
+
+    pub fn status(&mut self, s: &str) {
+        (self.status)(s);
+    }
+
+    pub fn check(&self) -> Result<()> {
+        if self.cancel.load(Ordering::Relaxed) { Err(Cancelled.into()) } else { Ok(()) }
+    }
+
+    /// One request; with `stream` the pieces go to `on_text` as they arrive, else only the status line moves.
+    pub(crate) fn chat(&mut self, config: &Config, system: &str, user: &str, stream: bool) -> Result<Answer> {
+        self.check()?;
+        let cancel = self.cancel;
+        if stream { chat(config, system, user, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, system, user, cancel, &mut |_| {}) }
+    }
+}
+
+/// An answer and who gave it, as written into the note ("Claude (claude-opus-5-5)").
+#[derive(Clone, Debug, PartialEq)]
+pub struct Answer {
+    pub text: String,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Provider {
+    NotSet,
+    Local,
+    ChatGpt,
+    Api,
+    Ollama,
+}
+
+pub fn provider(config: &Config) -> Provider {
+    match config.summary.provider.to_ascii_lowercase().as_str() {
+        "local" => Provider::Local,
+        "chatgpt" => Provider::ChatGpt,
+        "api" => Provider::Api,
+        "ollama" => Provider::Ollama,
+        _ => Provider::NotSet,
+    }
+}
+
+/// Where a prompt ends up, for the line under every answer and for the background-consent rule.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Destination {
+    NotSet,
+    /// This computer: the built-in model, Ollama or an own server on 127.0.0.1.
+    Computer,
+    /// Someone else's server; the text names who ("OpenAI", "Claude").
+    Online(String),
+}
+
+pub fn destination(config: &Config) -> Destination {
+    match provider(config) {
+        Provider::NotSet => Destination::NotSet,
+        Provider::Local => Destination::Computer,
+        Provider::Ollama if is_loopback(&config.summary.ollama_url) => Destination::Computer,
+        Provider::Ollama => Destination::Online(t("the server at the Ollama address", "dem Server unter der Ollama-Adresse").into()),
+        Provider::ChatGpt => Destination::Online("OpenAI".into()),
+        Provider::Api => match api::find(&config.summary.api_provider) {
+            Some(p) if p.id == "custom" && is_loopback(&config.summary.custom_endpoint) => Destination::Computer,
+            Some(p) => Destination::Online(p.name().into()),
+            None => Destination::NotSet,
+        },
+    }
+}
+
+fn is_loopback(url: &str) -> bool {
+    let rest = url.trim().split_once("://").map_or("", |(_, r)| r);
+    let authority = rest.split(['/', '?']).next().unwrap_or("");
+    let host = match authority.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => authority.split(':').next().unwrap_or(""),
+    };
+    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
+/// Whether "Jedes Gespräch zusammenfassen" may run without the user pressing a button. Online providers only with the
+/// one-time consent (`summary.background_consent`), so a transcript never leaves the computer unannounced.
+pub fn background_allowed(config: &Config) -> bool {
+    match destination(config) {
+        Destination::Computer => true,
+        Destination::Online(_) => config.summary.background_consent && !config.privacy.offline,
+        Destination::NotSet => false,
+    }
+}
+
+/// Who answers, for progress lines. The ChatGPT plan is named as such, as OpenAI asks apps to.
+pub fn name(config: &Config) -> String {
+    match provider(config) {
+        Provider::Local => local::model(&config.summary.local_model).name.into(),
+        Provider::ChatGpt => t("ChatGPT (using your ChatGPT plan)", "ChatGPT (über dein ChatGPT-Abo)").into(),
+        Provider::Api => api::find(&config.summary.api_provider).map_or_else(String::new, |p| p.name().into()),
+        Provider::Ollama => config.summary.ollama_model.clone(),
+        Provider::NotSet => String::new(),
+    }
+}
+
+/// Characters that fit into one request on this computer, whose context is small; None for the cloud providers.
+pub fn chunk_length(config: &Config) -> Option<usize> {
+    match provider(config) {
+        Provider::Local => Some(ollama::chunk_length(local::CONTEXT_TOKENS)),
+        Provider::Ollama => Some(ollama::chunk_length(ollama::CONTEXT_TOKENS)),
+        _ => None,
+    }
+}
+
+/// The error a job gives when no model has been chosen yet; the window offers "Einrichten".
+pub fn not_set_up() -> anyhow::Error {
+    anyhow::anyhow!(t(
+        "No AI model is set up yet. Choose one on the Summary page in the settings.",
+        "Es ist noch kein KI-Modell eingerichtet. Wähle eins in den Einstellungen auf der Seite Zusammenfassung."
+    ))
+}
+
+/// One request to the chosen model. `on_text` gets the answer piece by piece while it streams in.
+/// Fails with [`Offline`] before any work when offline mode is on and the provider is not on this computer,
+/// and with [`Cancelled`] when `cancel` is set.
+pub fn chat(config: &Config, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
+    if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
+        return Err(Offline.into());
+    }
+    let s = &config.summary;
+    match provider(config) {
+        Provider::NotSet => Err(not_set_up()),
+        Provider::Local => {
+            let model = local::model(&s.local_model);
+            let text = local::chat(model, system, user, cancel, on_text)?;
+            Ok(Answer { text, source: t("{} on this computer", "{} auf diesem Rechner").replace("{}", model.name) })
+        }
+        Provider::Ollama => {
+            let text = ollama::chat(&s.ollama_url, &s.ollama_model, ollama::CONTEXT_TOKENS, system, user, cancel, on_text)?;
+            Ok(Answer { text, source: format!("Ollama ({})", s.ollama_model) })
+        }
+        Provider::ChatGpt => {
+            let (text, model) = chatgpt::chat(config, system, user, cancel, on_text)?;
+            Ok(Answer { text, source: format!("ChatGPT ({model})") })
+        }
+        Provider::Api => {
+            let Some(p) = api::find(&s.api_provider) else { bail!("unknown provider {}", s.api_provider) };
+            let (text, model) = api::chat(config, p, system, user, cancel, on_text)?;
+            Ok(Answer { text, source: format!("{} ({model})", p.name()) })
+        }
+    }
+}
+
+/// `None` when the provider answers and the model exists, else a short reason in plain words ("Verbindung testen").
+/// An online provider is not tested in offline mode.
+pub fn test_connection(config: &Config, cancel: &AtomicBool) -> Option<String> {
+    if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
+        return Some(Offline.to_string());
+    }
+    let s = &config.summary;
+    match provider(config) {
+        Provider::NotSet => Some(not_set_up().to_string()),
+        Provider::Local => local::test(local::model(&s.local_model), cancel),
+        Provider::Ollama => ollama::test(&s.ollama_url, &s.ollama_model),
+        Provider::ChatGpt => chatgpt::test(config),
+        Provider::Api => match api::find(&s.api_provider) {
+            Some(p) => api::test(config, p),
+            None => Some(not_set_up().to_string()),
+        },
+    }
+}
+
+/// A failed request is shown as its reason; offline mode and cancelling keep their own types for the UI.
+pub(crate) fn unreachable_or(e: anyhow::Error, message: String) -> anyhow::Error {
+    if e.is::<Offline>() || e.is::<Cancelled>() { e } else { anyhow::anyhow!(message) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(provider: &str) -> Config {
+        let mut c = Config::default();
+        c.summary.provider = provider.into();
+        c
+    }
+
+    #[test]
+    fn where_the_text_goes() {
+        assert_eq!(destination(&config("")), Destination::NotSet);
+        assert_eq!(destination(&config("local")), Destination::Computer);
+        assert_eq!(destination(&config("ollama")), Destination::Computer);
+        assert_eq!(destination(&config("chatgpt")), Destination::Online("OpenAI".into()));
+        let mut c = config("ollama");
+        c.summary.ollama_url = "http://192.168.1.5:11434".into();
+        assert!(matches!(destination(&c), Destination::Online(_)));
+        let mut c = config("api");
+        c.summary.api_provider = "custom".into();
+        c.summary.custom_endpoint = "http://localhost:1234/v1".into();
+        assert_eq!(destination(&c), Destination::Computer);
+        c.summary.custom_endpoint = "https://llm.example.com/v1".into();
+        assert!(matches!(destination(&c), Destination::Online(_)));
+        c.summary.api_provider = "openai".into();
+        assert_eq!(destination(&c), Destination::Online("OpenAI".into()));
+    }
+
+    #[test]
+    fn online_providers_summarise_in_the_background_only_with_consent() {
+        let mut c = config("chatgpt");
+        assert!(!background_allowed(&c));
+        c.summary.background_consent = true;
+        assert!(background_allowed(&c));
+        c.privacy.offline = true;
+        assert!(!background_allowed(&c));
+        assert!(background_allowed(&config("local")));
+        assert!(!background_allowed(&config("")));
+    }
+
+    #[test]
+    fn offline_mode_refuses_online_providers_before_any_work() {
+        let mut c = config("chatgpt");
+        c.privacy.offline = true;
+        let never = AtomicBool::new(false);
+        let e = chat(&c, "s", "u", &never, &mut |_| {}).unwrap_err();
+        assert!(e.is::<Offline>(), "{e:#}");
+        assert!(test_connection(&c, &never).unwrap().contains("Offline"));
+        c.summary.provider = "api".into();
+        assert!(chat(&c, "s", "u", &never, &mut |_| {}).unwrap_err().is::<Offline>());
+    }
+
+    #[test]
+    fn nothing_is_chosen_nothing_is_sent() {
+        let never = AtomicBool::new(false);
+        let e = chat(&config(""), "s", "u", &never, &mut |_| {}).unwrap_err();
+        assert!(e.to_string().contains("AI model"), "{e}");
+    }
+}

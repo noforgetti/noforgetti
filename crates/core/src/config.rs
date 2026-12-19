@@ -1,0 +1,296 @@
+//! The settings, as one JSON file in the data folder. Every field has a default and unknown or missing fields
+//! are fine, so a newer or older version can read the file. Settings take effect at once; there is no "Save".
+//! What the organisation fixes by policy (see `policy`) overrides the file and cannot be changed in the app.
+
+use crate::{paths, policy};
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Config {
+    pub general: General,
+    pub license: License,
+    pub recording: Recording,
+    pub transcription: Transcription,
+    pub summary: Summary,
+    pub privacy: Privacy,
+    pub updates: Updates,
+    pub onboarding: Onboarding,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct General {
+    /// "auto" (system), "de" or "en".
+    pub language: String,
+    /// "System", "Light" or "Dark".
+    pub appearance: String,
+    pub autostart: bool,
+    pub notifications: bool,
+    /// Empty means `paths::default_notes_dir()`.
+    pub notes_folder: String,
+    /// Last size and place of the main window, in logical pixels; none on the first start.
+    pub window: Option<WindowPlace>,
+    /// The first time the window is closed, a notification says the app keeps running; only once.
+    pub told_about_tray: bool,
+    /// A program and its arguments that runs after every note is written (`{note}`, `{title}`, `{date}` are filled
+    /// in); for scripts that file or forward the note. Only in the settings file, as in the first version. Empty: none.
+    pub after_note_command: String,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct WindowPlace {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub maximized: bool,
+    /// Which first-start size rule the window was opened with. A place saved under an older rule is dropped once, so
+    /// everyone gets the calmer size of the current rule; what one resizes after that is kept.
+    #[serde(default)]
+    pub rule: u8,
+}
+
+impl WindowPlace {
+    /// 2 (2026-12-19): about 62 × 72 % of the work area, at most 1200 × 820; before that 72 × 82 %, at most 1480 × 1000.
+    pub const RULE: u8 = 2;
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct License {
+    /// The first start; the one-time support hint counts from here.
+    pub first_seen: Option<time::Date>,
+    /// When the support hint was shown; it never comes again.
+    pub reminder_shown: Option<time::Date>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Recording {
+    /// "Ask", "Always" or "Manual".
+    pub start_mode: String,
+    /// Ids of detected apps that are switched off (see `detect::APPS`).
+    pub disabled_apps: Vec<String>,
+    /// Calls remembered with "don't ask again" on the card.
+    pub always_titles: Vec<String>,
+    pub never_titles: Vec<String>,
+    pub show_pill: bool,
+    pub hide_in_screen_share: bool,
+    pub hotkey_record: String,
+    pub hotkey_discard: String,
+    /// Empty means the system default device.
+    pub microphone: String,
+    pub playback: String,
+    /// Days to keep audio after the note is written: 0 never, -1 forever.
+    pub keep_audio_days: i32,
+    /// Shorter recordings are discarded (test calls).
+    pub minimum_seconds: u32,
+    /// A recording stops by itself after this long (forgotten calls).
+    pub max_hours: f32,
+    /// "Pause automation": no automatic recording until then (Unix seconds); `u64::MAX` means until switched on.
+    pub automation_paused_until: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Transcription {
+    /// Model id, see `models::SPEECH`.
+    pub model: String,
+    /// "auto" or a language code ("de", "en", ...).
+    pub language: String,
+    pub separate_speakers: bool,
+    pub remember_voices: bool,
+    pub vocabulary: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Summary {
+    pub auto: bool,
+    /// "local", "chatgpt", "api", "ollama" or "" (not set up).
+    pub provider: String,
+    /// Built-in model id ("qwen3.5-4b", "qwen3.5-9b").
+    pub local_model: String,
+    /// API provider id ("anthropic", "openai", "gemini", "mistral", "openrouter", ...), the model, and whether
+    /// the user allowed sending transcripts in the background after each call.
+    pub api_provider: String,
+    pub api_model: String,
+    pub background_consent: bool,
+    /// Address of "Own server (OpenAI-compatible)", e.g. http://localhost:1234/v1 for LM Studio.
+    pub custom_endpoint: String,
+    /// Model of the ChatGPT plan; empty takes the first one OpenAI lists for it.
+    pub chatgpt_model: String,
+    pub ollama_url: String,
+    pub ollama_model: String,
+    /// The template used when none matches the title.
+    pub default_template: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Privacy {
+    /// No connection at all: no updates, no model downloads, no licence renewal, no feedback, no online summary.
+    pub offline: bool,
+    pub consent_reminder: bool,
+    /// Empty means the default text in the current language.
+    pub consent_notice: String,
+    pub crash_reports: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Updates {
+    pub auto: bool,
+    pub beta: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Onboarding {
+    /// The last step finished; 0 = not started. Restarting continues at the same step.
+    pub step: u8,
+    pub done: bool,
+    /// "Should Noforgetti summarise calls too?" was shown once after the first note.
+    pub summary_hint_shown: bool,
+}
+
+impl Default for General {
+    fn default() -> Self {
+        Self {
+            language: "auto".into(),
+            appearance: "System".into(),
+            autostart: true,
+            notifications: true,
+            notes_folder: String::new(),
+            window: None,
+            told_about_tray: false,
+            after_note_command: String::new(),
+        }
+    }
+}
+
+impl Default for Recording {
+    fn default() -> Self {
+        Self {
+            start_mode: "Ask".into(),
+            disabled_apps: Vec::new(),
+            always_titles: Vec::new(),
+            never_titles: Vec::new(),
+            show_pill: true,
+            hide_in_screen_share: false,
+            hotkey_record: "Ctrl+Alt+R".into(),
+            hotkey_discard: "Ctrl+Alt+X".into(),
+            microphone: String::new(),
+            playback: String::new(),
+            keep_audio_days: 30,
+            minimum_seconds: 20,
+            max_hours: 6.0,
+            automation_paused_until: None,
+        }
+    }
+}
+
+impl Default for Transcription {
+    fn default() -> Self {
+        Self { model: "parakeet".into(), language: "auto".into(), separate_speakers: true, remember_voices: false, vocabulary: Vec::new() }
+    }
+}
+
+impl Default for Summary {
+    fn default() -> Self {
+        Self {
+            auto: false,
+            provider: String::new(),
+            local_model: String::new(),
+            api_provider: "anthropic".into(),
+            api_model: String::new(),
+            background_consent: false,
+            custom_endpoint: String::new(),
+            chatgpt_model: String::new(),
+            ollama_url: "http://localhost:11434".into(),
+            ollama_model: String::new(),
+            default_template: "standard".into(),
+        }
+    }
+}
+
+impl Default for Privacy {
+    fn default() -> Self {
+        Self { offline: false, consent_reminder: true, consent_notice: String::new(), crash_reports: false }
+    }
+}
+
+impl Default for Updates {
+    fn default() -> Self {
+        Self { auto: true, beta: false }
+    }
+}
+
+impl Config {
+    pub fn notes_dir(&self) -> PathBuf {
+        if self.general.notes_folder.trim().is_empty() { paths::default_notes_dir() } else { PathBuf::from(&self.general.notes_folder) }
+    }
+
+    pub fn consent_notice(&self) -> String {
+        if self.privacy.consent_notice.trim().is_empty() { default_consent_notice().into() } else { self.privacy.consent_notice.clone() }
+    }
+
+    /// Loads the file, then lays the organisation's rules over it. A broken file is kept as `settings.json.broken`
+    /// and the defaults are used, so a typo in a hand-edited file never stops the app from starting.
+    pub fn load() -> Self {
+        let file = paths::settings_file();
+        let mut config = match std::fs::read_to_string(&file) {
+            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
+                log::warn!("settings.json unreadable ({e}), using defaults");
+                let _ = std::fs::copy(&file, file.with_extension("json.broken"));
+                Config::default()
+            }),
+            Err(_) => Config::default(),
+        };
+        policy::Policy::load().apply(&mut config);
+        config
+    }
+
+    /// Writes atomically (temp file, then rename), so a crash mid-write never leaves half a file. Locked
+    /// settings are written as they are; the rules are applied again on every load anyway.
+    pub fn save(&self) -> Result<()> {
+        let file = paths::settings_file();
+        std::fs::create_dir_all(file.parent().unwrap_or(&paths::data_dir()))?;
+        let tmp = file.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_string_pretty(self)?).with_context(|| format!("write {}", tmp.display()))?;
+        std::fs::rename(&tmp, &file).with_context(|| format!("replace {}", file.display()))?;
+        Ok(())
+    }
+}
+
+pub fn default_consent_notice() -> &'static str {
+    crate::i18n::t(
+        "Heads-up: I'm recording this call and transcribing it on my computer, for my own notes only. Is that OK with everyone?",
+        "Kurzer Hinweis: Ich nehme dieses Gespräch auf und lasse es nur für meine Notizen auf meinem Rechner transkribieren. Ist das für alle in Ordnung?",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_and_unknown_fields_fall_back_to_defaults() {
+        let c: Config = serde_json::from_str(r#"{"recording":{"start_mode":"Manual"},"something_new":1}"#).unwrap();
+        assert_eq!(c.recording.start_mode, "Manual");
+        assert_eq!(c.recording.minimum_seconds, 20);
+        assert!(c.general.notifications);
+        assert_eq!(c.transcription.model, "parakeet");
+    }
+
+    #[test]
+    fn round_trips() {
+        let mut c = Config::default();
+        c.license.first_seen = Some(time::macros::date!(2026 - 12 - 18));
+        let back: Config = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
+    }
+}

@@ -1,0 +1,45 @@
+name: Build
+
+# The app (crates/), built and unit-tested on Windows (x64 and ARM64) and macOS (Apple silicon)
+# on every change to it. End-to-end runs with real windows happen on the developers' machines
+# (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small.
+on:
+  push:
+    branches: [main]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Cache cargo and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Test the core
+        run: cargo test -p noforgetti-core
+
+      - name: Build the app
+        run: cargo build -p noforgetti --features driver

@@ -1,0 +1,497 @@
+name: Release
+
+# Publishes a release whenever a new version reaches main. The version is `version` under
+# [workspace.package] in Cargo.toml; release.ps1 bumps it. If the tag v<version> or a release for
+# it already exists, the run ends successfully without doing anything, so ordinary pushes to main
+# are no-ops (so is a version ending in -dev). Otherwise it
+#   1. tests the core and builds the release exe for x64 and arm64 (one runner each),
+#   2. optionally Authenticode-signs both (Azure Artifact Signing or SignPath, one request for both),
+#   3. signs them for the in-app updater (UPDATE_SIGNING_KEY, ECDSA P-256) and writes the manifest
+#      (latest.json, or latest-beta.json for a pre-release version such as 1.1.0-beta.1) and
+#      SHA256SUMS.txt with scripts/build-release.ps1,
+#   4. creates the annotated tag at the built commit and publishes the release. The release text is
+#      the version's section of CHANGELOG.md plus .github/release-notes-template.md.
+#
+#   .\release.ps1 1.2.0 -FromUnreleased && git push origin main
+#
+# Run it manually from the Actions tab to produce a draft pre-release for testing. Drafts use
+# the tag v<version>-test (the tag only comes into being if somebody publishes the draft), never
+# become the latest release and carry no manifest, so installed copies cannot see them.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time. A queued run starts only after the running one has finished, so it
+# sees the tag that run created and skips. A release in progress is never cancelled.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Find the version to release
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.detect.outputs.release }}
+      version: ${{ steps.detect.outputs.version }}
+      tag: ${{ steps.detect.outputs.tag }}
+      draft: ${{ steps.detect.outputs.draft }}
+      prerelease: ${{ steps.detect.outputs.prerelease }}
+      # With RELEASE_TOKEN the release is published as the maintainer, and GitHub then starts
+      # winget.yml from the release event itself.
+      maintainer: ${{ steps.detect.outputs.maintainer }}
+      authenticode: ${{ steps.signing.outputs.authenticode }}
+      update_key: ${{ steps.signing.outputs.update_key }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Read the version and look for an existing release
+        id: detect
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          $cargo = Get-Content Cargo.toml -Raw
+          if ($cargo -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'Cargo.toml has no version.' }
+          $version = $Matches[1]
+
+          # The version names the files and the tag, and the updater compares it, so a malformed
+          # one must fail loudly (same rule as scripts/build-release.ps1).
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
+            throw "Version '$version' is not MAJOR.MINOR.PATCH with an optional -prerelease."
+          }
+
+          $draft = $env:EVENT_NAME -eq 'workflow_dispatch'
+          $tag = if ($draft) { "v$version-test" } else { "v$version" }
+          $release = $true
+
+          if (-not $draft) {
+            if ($version.EndsWith('-dev')) {
+              Write-Host "::notice title=Nothing to release::$version is a development version."
+              $release = $false
+            }
+            else {
+              # Exit code 2 means "no such ref"; anything else but 0 is a real error.
+              git ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
+              if ($LASTEXITCODE -notin 0, 2) { throw "git ls-remote failed with exit code $LASTEXITCODE." }
+              $tagExists = $LASTEXITCODE -eq 0
+
+              gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName 2>$null | Out-Null
+              $releaseExists = $LASTEXITCODE -eq 0
+
+              if ($tagExists -or $releaseExists) {
+                Write-Host "::notice title=Nothing to release::$tag already exists. Bump the version with release.ps1 to publish a new release."
+                $release = $false
+              }
+            }
+          }
+
+          "release=$($release.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "draft=$($draft.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "prerelease=$($version.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "maintainer=$env:HAS_RELEASE_TOKEN" >> $env:GITHUB_OUTPUT
+          if ($release) { Write-Host "Releasing $version as $tag$(if ($draft) { ' (draft test build)' })" }
+
+          # gh's "not found" exit code would otherwise become the step's result.
+          exit 0
+
+      # Fails before the slow build. Secrets are not allowed in `if:`, so their presence is
+      # turned into step outputs here; the secrets themselves are only visible to this step
+      # and the steps that use them.
+      - name: Check signing configuration
+        id: signing
+        if: steps.detect.outputs.release == 'true'
+        shell: pwsh
+        env:
+          IS_DRAFT: ${{ steps.detect.outputs.draft }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          TRUSTED_SIGNING_ENDPOINT: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          TRUSTED_SIGNING_ACCOUNT: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          TRUSTED_SIGNING_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        run: |
+          $updateKey = [bool]$env:UPDATE_SIGNING_KEY
+          if (-not $updateKey) {
+            if ($env:IS_DRAFT -ne 'true') {
+              throw 'The UPDATE_SIGNING_KEY secret is not set. Refusing to publish a release installed copies cannot verify. The maintainer docs explain the key.'
+            }
+            Write-Warning 'UPDATE_SIGNING_KEY is not set: this test build gets no .sig files.'
+          }
+
+          # Authenticode: Azure Artifact Signing (paid, publisher: the verified organisation) or SignPath Foundation
+          # (free for open source, publisher SignPath Foundation); one of them or none.
+          function Configured($label, [string[]] $names) {
+            $missing = @($names | Where-Object { -not [Environment]::GetEnvironmentVariable($_) })
+            # Shipping unsigned because one value has a typo would go unnoticed, so stop.
+            if ($missing.Count -gt 0 -and $missing.Count -lt $names.Count) {
+              throw "$label is only partly configured. Missing: $($missing -join ', ')."
+            }
+            return $missing.Count -eq 0
+          }
+          $azure = Configured 'Azure Artifact Signing' 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET',
+            'TRUSTED_SIGNING_ENDPOINT', 'TRUSTED_SIGNING_ACCOUNT', 'TRUSTED_SIGNING_PROFILE'
+          $signpath = Configured 'SignPath' 'SIGNPATH_API_TOKEN', 'SIGNPATH_ORGANIZATION_ID'
+          if ($azure -and $signpath) { throw 'Both Azure Artifact Signing and SignPath are configured. Remove one of them.' }
+
+          $method = if ($azure) { 'azure' } elseif ($signpath) { 'signpath' } else { 'none' }
+          if ($method -eq 'signpath' -and $env:IS_DRAFT -eq 'true') {
+            # Every SignPath signing request waits for a person to approve it; that is for releases.
+            Write-Host '::notice title=Code signing skipped::Test builds are not sent to SignPath.'
+            $method = 'none'
+          }
+          elseif ($method -eq 'none') {
+            Write-Host '::notice title=Code signing skipped::No Authenticode signing is configured, so the executables have no Authenticode signature.'
+          }
+          "authenticode=$method" >> $env:GITHUB_OUTPUT
+          "update_key=$($updateKey.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      # Checked before the slow build: a release without changelog text is a mistake.
+      - name: Read release notes from CHANGELOG.md
+        if: steps.detect.outputs.release == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.detect.outputs.version }}
+          IS_DRAFT: ${{ steps.detect.outputs.draft }}
+        run: |
+          $changelog = if (Test-Path CHANGELOG.md) { Get-Content CHANGELOG.md -Raw } else { '' }
+
+          # Body of "## [X.Y.Z] - date" up to the next "## [" heading, minus link definitions.
+          $pattern = "(?ms)^## \[$([regex]::Escape($env:VERSION))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          $section = if ($match.Success) { ($match.Groups[1].Value -replace '(?m)^\[[^\]]+\]:\s*\S+\s*$', '').Trim() } else { '' }
+
+          if (-not $section) {
+            if ($env:IS_DRAFT -ne 'true') {
+              throw "CHANGELOG.md has no '## [$env:VERSION]' section (or it is empty). Add the release notes there (release.ps1 -FromUnreleased does it) and push again."
+            }
+            Write-Warning "CHANGELOG.md has no [$env:VERSION] section; using a placeholder for this test build."
+            $section = "_Test build of $env:VERSION. CHANGELOG.md has no entry for this version yet._"
+          }
+
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP 'changelog-section.md') -Value $section -Encoding utf8
+
+      - name: Keep the notes for the publish job
+        if: steps.detect.outputs.release == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/changelog-section.md
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    name: Test and build (${{ matrix.arch }})
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: x64, os: windows-latest }
+          - { arch: arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      # Own key prefix: rust.yml caches debug builds, this one caches release builds.
+      - name: Cache cargo and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-release-${{ runner.os }}-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-release-${{ runner.os }}-${{ matrix.arch }}-
+
+      - name: Test the core
+        run: cargo test -p noforgetti-core --locked
+
+      - name: Build the app
+        run: cargo build --release -p noforgetti --locked
+
+      - name: Check the executable
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          # The runner cannot start the other architecture, so check what the file claims to be:
+          # the machine field of the PE header (0x8664 = x64, 0xAA64 = ARM64).
+          $exe = 'target/release/noforgetti.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $exe))
+          $machine = '{0:X4}' -f [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+          $expected = if ($env:ARCH -eq 'arm64') { 'AA64' } else { '8664' }
+          Write-Host "${exe}: $([math]::Round($bytes.Length / 1MB, 1)) MB, machine $machine"
+          if ($machine -ne $expected) { throw "Built for machine $machine, expected $expected ($env:ARCH)." }
+
+      - name: Keep the executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: exe-${{ matrix.arch }}
+          path: target/release/noforgetti.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: Sign and publish
+    needs: [detect, build]
+    if: needs.detect.outputs.release == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: write   # push the tag and create the release
+    env:
+      VERSION: ${{ needs.detect.outputs.version }}
+      TAG: ${{ needs.detect.outputs.tag }}
+      IS_DRAFT: ${{ needs.detect.outputs.draft }}
+      IS_PRERELEASE: ${{ needs.detect.outputs.prerelease }}
+      AUTHENTICODE: ${{ needs.detect.outputs.authenticode }}
+      UPDATE_KEY: ${{ needs.detect.outputs.update_key }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Fetch the build output
+        uses: actions/download-artifact@v8
+        with:
+          pattern: '{exe-*,release-notes}'
+          path: artifacts
+
+      # The names carry the version and the architecture, which is what the update manifest, the
+      # winget manifest and the SignPath configuration expect.
+      - name: Name the executables
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory stage | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            Copy-Item "artifacts/exe-$arch/noforgetti.exe" "stage/Noforgetti-$env:VERSION-$arch.exe"
+          }
+          Get-ChildItem stage | Format-Table Name, Length
+
+      # Authenticode changes the files, so it must come before the hashes and the update signatures.
+      - name: Authenticode-sign the executables (Azure Artifact Signing)
+        if: env.AUTHENTICODE == 'azure'
+        uses: azure/artifact-signing-action@v2   # formerly azure/trusted-signing-action
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.TRUSTED_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\stage
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      # SignPath signs only what a run of this repository's workflow uploaded, and in its free
+      # open-source programme a person approves every release in SignPath first, so this waits for
+      # that click (the approvers get an email).
+      # Both executables go in one request, so it is one click.
+      - name: Upload the unsigned executables for SignPath
+        id: unsigned
+        if: env.AUTHENTICODE == 'signpath'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-${{ env.VERSION }}
+          path: stage/*.exe
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Authenticode-sign the executables (SignPath, waits for approval)
+        if: env.AUTHENTICODE == 'signpath'
+        uses: signpath/github-action-submit-signing-request@v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Noforgetti' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          # docs/signing/signpath-artifact-configuration.xml only signs files of this product and version.
+          parameters: |
+            version: "${{ env.VERSION }}"
+          wait-for-completion: true
+          # Time to approve; GitHub ends any job after six hours.
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: signed
+
+      - name: Put the signed executables in place
+        if: env.AUTHENTICODE == 'signpath'
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem stage -Filter *.exe) {
+            $signed = Get-ChildItem signed -Recurse -Filter $exe.Name | Select-Object -First 1
+            if (-not $signed) { throw "SignPath returned no $($exe.Name)." }
+            Copy-Item $signed.FullName $exe.FullName -Force
+          }
+
+      - name: Verify the Authenticode signatures
+        if: env.AUTHENTICODE != 'none'
+        shell: pwsh
+        run: |
+          foreach ($exe in Get-ChildItem stage -Filter *.exe) {
+            $signature = Get-AuthenticodeSignature $exe.FullName
+            if ($signature.Status -ne 'Valid') {
+              throw "$($exe.Name): the Authenticode signature is $($signature.Status): $($signature.StatusMessage)"
+            }
+            # Artifact Signing certificates are valid for three days and SignPath's for a year; only
+            # the timestamp keeps a signature valid after that.
+            if (-not $signature.TimeStamperCertificate) { throw "$($exe.Name): the signature has no timestamp." }
+            Write-Host "$($exe.Name) signed by: $($signature.SignerCertificate.Subject)"
+          }
+
+      # Installed copies only run an update whose signature verifies against the public key
+      # compiled into them (docs/signing/noforgetti-update.pub.pem), found via the manifest.
+      # build-release.ps1 checks the signature against that key before it writes anything, so a
+      # wrong secret stops the run here. Run for each architecture, it merges both into one manifest.
+      - name: Hash, sign and write the update manifest
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          $notes = Join-Path $env:RUNNER_TEMP 'artifacts-notes.md'
+          Copy-Item artifacts/release-notes/changelog-section.md $notes
+          $base = "https://github.com/$env:REPOSITORY/releases/download/$env:TAG"
+          $keyFile = Join-Path $env:RUNNER_TEMP 'update-signing-key.pem'
+          try {
+            if ($env:UPDATE_KEY -eq 'true') {
+              # The script takes the path of a key file, never the key itself.
+              [IO.File]::WriteAllText($keyFile, $env:UPDATE_SIGNING_KEY)
+              $env:NOFORGETTI_UPDATE_KEY_FILE = $keyFile
+            }
+            foreach ($arch in 'x64', 'arm64') {
+              # Absolute paths: .NET file calls in the script resolve against the process folder.
+              $p = @{ SkipBuild = $true; Exe = (Join-Path $PWD "stage/Noforgetti-$env:VERSION-$arch.exe"); Arch = $arch
+                      OutDir = (Join-Path $PWD 'publish'); BaseUrl = $base; NotesFile = $notes }
+              if ($env:UPDATE_KEY -ne 'true') { $p.Unsigned = $true }
+              ./scripts/build-release.ps1 @p
+            }
+          }
+          finally {
+            Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:UPDATE_SIGNING_KEY, Env:NOFORGETTI_UPDATE_KEY_FILE -ErrorAction SilentlyContinue
+          }
+          Get-ChildItem publish | Format-Table Name, Length
+
+      # A real release carries these files itself; only a test build needs them as an artifact.
+      - name: Upload build artifact
+        if: env.IS_DRAFT == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Noforgetti-${{ env.VERSION }}-test
+          path: publish/*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          # RELEASE_TOKEN: a fine-grained token of the maintainer's account (Contents: read and
+          # write on this repository), so the release shows the maintainer, not github-actions.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          function Size($file) { [math]::Round((Get-Item $file).Length / 1MB, 1) }
+          function Sha($file) { (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() }
+          $x64 = "publish/Noforgetti-$env:VERSION-x64.exe"
+          $arm64 = "publish/Noforgetti-$env:VERSION-arm64.exe"
+
+          # The changelog section goes on top; the standing download/verify text lives in its own
+          # file because a PowerShell here-string cannot be indented inside this YAML block scalar.
+          $changes = Get-Content (Join-Path $env:RUNNER_TEMP 'artifacts-notes.md') -Raw
+
+          # GitHub's own list: every merged pull request with its author, and "New Contributors"
+          # for first-timers, grouped by label (.github/release.yml). Between the changelog and
+          # the download text; a release still goes out if GitHub cannot make the list.
+          $generated = gh api "repos/$env:GITHUB_REPOSITORY/releases/generate-notes" -f tag_name=$env:TAG -f target_commitish=$env:COMMIT_SHA --jq .body 2>$null
+          if ($LASTEXITCODE -eq 0 -and $generated) { $changes = $changes.Trim() + "`n`n" + ($generated -join "`n") }
+
+          $template = (Get-Content '.github/release-notes-template.md' -Raw).
+            Replace('{{VERSION}}', $env:VERSION).
+            Replace('{{SIZE_X64}}', (Size $x64)).
+            Replace('{{SHA_X64}}', (Sha $x64)).
+            Replace('{{SIZE_ARM64}}', (Size $arm64)).
+            Replace('{{SHA_ARM64}}', (Sha $arm64))
+          $notes = $changes.Trim() + "`n`n" + $template
+
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8
+
+          # One exe per architecture, named after the version; the manifest tells installed copies
+          # which one is theirs, the README links to the release page.
+          $assets = @(
+            "$x64#Noforgetti $env:VERSION for Windows (x64, most PCs)",
+            "$arm64#Noforgetti $env:VERSION for Windows on ARM",
+            'publish/SHA256SUMS.txt')
+          $assets += @(Get-ChildItem publish -Filter *.sig | ForEach-Object { "publish/$($_.Name)" })
+
+          if ($env:IS_DRAFT -eq 'true') {
+            # A draft creates no git tag, is never served as releases/latest and gets no manifest,
+            # so installed copies cannot pick it up. Replace the previous test build of this
+            # version so the drafts do not pile up.
+            gh release delete $env:TAG --yes --cleanup-tag 2>$null
+            gh release create $env:TAG @assets --target $env:COMMIT_SHA `
+              --title "Noforgetti $env:VERSION (test build)" --notes-file $notesFile `
+              --draft --prerelease --latest=false
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
+            Write-Host "Created draft $env:TAG"
+            exit 0
+          }
+
+          # latest.json, or latest-beta.json for a pre-release: the app looks for that name.
+          $assets += @(Get-ChildItem publish -Filter 'latest*.json' | ForEach-Object { "publish/$($_.Name)" })
+          # A pre-release is never the "latest" release, which is where stable copies look.
+          # @( … ) around the whole if: a one-element array from inside the if would come back as a plain string,
+          # and splatting a string passes it character by character ("-", "-", "l", …).
+          $channel = @(if ($env:IS_PRERELEASE -eq 'true') { '--prerelease'; '--latest=false' } else { '--latest' })
+
+          git config user.name 'Paul-Harald Katio'
+          git config user.email '346993729+paul-katio@users.noreply.github.com'
+          git tag --annotate $env:TAG --message "Noforgetti $env:VERSION" $env:COMMIT_SHA
+          git push origin "refs/tags/$env:TAG"
+          if ($LASTEXITCODE -ne 0) { throw "Pushing $env:TAG failed with exit code $LASTEXITCODE" }
+
+          gh release create $env:TAG @assets --verify-tag @channel `
+            --title "Noforgetti $env:VERSION" --notes-file $notesFile
+          if ($LASTEXITCODE -ne 0) {
+            # The next run skips any version whose tag exists, so leave nothing behind and let a
+            # re-run of this workflow try again.
+            gh release delete $env:TAG --yes 2>$null
+            git push origin --delete "refs/tags/$env:TAG"
+            throw "gh release create failed; removed $env:TAG again. Re-run the workflow to retry."
+          }
+
+          Write-Host "Published $env:TAG"
+
+  # Releases created with GITHUB_TOKEN do not start other workflows, so winget.yml's release
+  # trigger would never fire for them. Call it directly instead; with RELEASE_TOKEN the release
+  # event starts it, and a second submission here would collide with it. Pre-releases are not
+  # submitted to winget.
+  winget:
+    name: Submit to WinGet
+    needs: [detect, publish]
+    if: needs.detect.outputs.draft == 'false' && needs.detect.outputs.prerelease == 'false' && needs.detect.outputs.maintainer != 'true'
+    uses: ./.github/workflows/winget.yml
+    with:
+      tag: ${{ needs.detect.outputs.tag }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}

@@ -1,0 +1,17 @@
+# Groups GitHub's generated release notes ("Generate release notes", gh release create
+# --generate-notes) by pull request label. The generated notes also list first-time contributors.
+
+changelog:
+  categories:
+    - title: New features
+      labels: [enhancement]
+    - title: Bug fixes
+      labels: [bug]
+    - title: Translations
+      labels: [translation]
+    - title: Documentation
+      labels: [documentation]
+    - title: Dependency updates
+      labels: [dependencies]
+    - title: Other changes
+      labels: ["*"]

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<!-- Light by default like the main page; dark only if it was chosen there (same origin, same key). -->
+<script>try { const t = localStorage.getItem("theme"); const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches); if (dark) document.documentElement.dataset.theme = "dark"; } catch {}</script>
+<meta name="theme-color" content="#f6f5ef">
+<title>Noforgetti: page not found</title>
+<!-- GitHub Pages serves this file for any missing address under the site, at any depth, so every
+     link here is absolute. German visitors get German text, like on the main page. -->
+<link rel="icon" href="https://noforgetti.com/favicon.ico" sizes="32x32">
+<link rel="icon" href="https://noforgetti.com/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="https://noforgetti.com/apple-touch-icon.png">
+<style>
+  /* The main page's colours: eggshell and ink, lime for the one thing to click. */
+  :root { color-scheme: light; --bg: #F6F5EF; --text: #1F1F1C; --muted: #6B6B64; --lime: #D7F477;
+    --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+  :root[data-theme="dark"] { color-scheme: dark; --bg: #1C1C1B; --text: #F6F6F2; --muted: #A3A39D; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--text); font-family: var(--font); text-align: center; -webkit-font-smoothing: antialiased; }
+  svg { width: 64px; height: 64px; }
+  h1 { margin: 28px 0 0; font: 650 clamp(34px, 6vw, 56px)/1.05 var(--font); letter-spacing: -0.045em; text-wrap: balance; }
+  p { margin: 14px 0 0; font-size: 19px; color: var(--muted); }
+  .cta { display: inline-flex; align-items: center; height: 52px; margin-top: 34px; padding: 0 28px; border-radius: 999px; background: var(--lime); color: #1F1F1C;
+    font: 600 17px/1 var(--font); text-decoration: none; }
+  .cta:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+  footer { position: fixed; left: 0; right: 0; bottom: 24px; font-size: 14px; color: var(--muted); }
+  footer a { color: var(--muted); margin: 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="118" fill="#D7F477"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#362344"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#362344"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#362344"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#362344"/></svg>
+  <h1 data-de="Diese Seite wurde vergessen.">This page got forgotten.</h1>
+  <p data-de="Alles andere ist aufgeschrieben.">Everything else is written down.</p>
+  <a class="cta" href="https://noforgetti.com/" data-de="Zur Startseite" data-de-href="https://noforgetti.com/de/">To the homepage</a>
+</main>
+<footer>
+  <a href="https://noforgetti.com/#imprint" data-de="Impressum" data-de-href="https://noforgetti.com/de/#imprint">Legal notice</a>
+  <a href="https://noforgetti.com/#privacy" data-de="Datenschutz" data-de-href="https://noforgetti.com/de/#privacy">Privacy</a>
+</footer>
+<script>
+  // The language picked on the main page wins (same origin, same key), then the browser's.
+  let lang = "";
+  try { lang = localStorage.getItem("lang") || ""; } catch {}
+  if ((lang || navigator.language || "").toLowerCase().startsWith("de")) {
+    document.documentElement.lang = "de";
+    document.title = "Noforgetti: Seite nicht gefunden";
+    document.querySelectorAll("[data-de]").forEach((el) => { el.textContent = el.dataset.de; if (el.dataset.deHref) el.href = el.dataset.deHref; });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+[package]
+name = "noforgetti"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+noforgetti-core.workspace = true
+gpui-kit = "1"
+tray-icon = "0.28"
+async-channel = "2"
+log = "0.4"
+time = "0.3"
+interprocess = "2"
+global-hotkey = "0.11"
+cpal = "0.18"
+regex = "1"
+# The card and the pill hide from screen sharing on request (capture.rs).
+raw-window-handle = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+# The installer: Start menu shortcut (COM), a console for --silent, the dialogs of a double-clicked install.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[features]
+# GPUI Kit's in-process driver: lets a test script click, type and take screenshots in
+# the running app (debug builds only, started by GPUI_KIT_DRIVER=stdin). Used by scripts/e2e.*.
+driver = ["gpui-kit/driver"]
+
+[build-dependencies]
+winresource = "0.1"

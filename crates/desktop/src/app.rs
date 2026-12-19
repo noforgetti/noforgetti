@@ -1,0 +1,321 @@
+//! The app's state: settings, where the window is, and what runs (recording, jobs). One `Model` entity, held
+//! as a global, so the main window, the card, the pill and the tray all read and change the same thing.
+
+use gpui_kit::*;
+use noforgetti_core::config::Config;
+use noforgetti_core::history::{Entry, Hit, History};
+use noforgetti_core::pipeline::{Event, JobId, Pipeline, Source};
+use noforgetti_core::policy::Policy;
+use std::sync::{Arc, Mutex};
+
+/// Where the main window is. Going back always returns to where one came from (a note opened from "Ask"
+/// goes back to "Ask"), so routes that are entered from elsewhere carry the route to return to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Route {
+    History,
+    Ask,
+    /// "Automatik": what happens when a call starts, which apps count, the remembered conversations.
+    Auto,
+    Live,
+    Note { path: std::path::PathBuf, back: Box<Route> },
+    Settings { section: Section, back: Box<Route> },
+}
+
+impl Route {
+    /// For tests and screenshots: `--route history`, `ask`, `settings:privacy`.
+    pub fn parse(s: &str) -> Option<Route> {
+        match s.split_once(':') {
+            Some(("note", path)) => Some(Route::Note { path: path.into(), back: Box::new(Route::History) }),
+            Some(("settings", sec)) => Section::ALL.into_iter().find(|x| x.id() == sec).map(|section| Route::Settings { section, back: Box::new(Route::History) }),
+            _ => match s {
+                "history" => Some(Route::History),
+                "ask" => Some(Route::Ask),
+                "auto" => Some(Route::Auto),
+                "live" => Some(Route::Live),
+                _ => None,
+            },
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    General,
+    Recording,
+    Transcription,
+    Summary,
+    Privacy,
+    Assistants,
+    License,
+    About,
+}
+
+impl Section {
+    /// In the order of the settings sidebar: the app and how a call becomes a note, then (under "Noforgetti") the
+    /// licence and the about page.
+    pub const ALL: [Section; 8] = [
+        Section::General,
+        Section::Recording,
+        Section::Transcription,
+        Section::Summary,
+        Section::Privacy,
+        Section::Assistants,
+        Section::License,
+        Section::About,
+    ];
+
+    pub fn title(self) -> &'static str {
+        use noforgetti_core::i18n::t;
+        match self {
+            Section::Recording => t("Recording", "Aufnahme"),
+            Section::Transcription => t("Transcription", "Transkription"),
+            Section::Summary => t("Summary", "Zusammenfassung"),
+            Section::General => t("General", "Allgemein"),
+            Section::Privacy => t("Privacy", "Datenschutz"),
+            Section::Assistants => t("AI assistants", "KI-Assistenten"),
+            Section::License => t("Licence", "Lizenz"),
+            Section::About => t("About", "Info"),
+        }
+    }
+
+    pub fn icon(self) -> gpui_kit::component::Icon {
+        use gpui_kit::assets::IconName as Lucide;
+        use gpui_kit::component::{Icon, IconName};
+        match self {
+            Section::Recording => Icon::new(IconName::Mic),
+            Section::Transcription => Icon::new(IconName::FileText),
+            Section::Summary => Icon::new(IconName::BookOpen),
+            Section::General => Icon::new(IconName::Settings2),
+            Section::Privacy => Icon::new(IconName::EyeOff),
+            Section::Assistants => Icon::new(Lucide::Sparkles),
+            Section::License => Icon::new(IconName::Building2),
+            Section::About => Icon::new(IconName::Info),
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Section::Recording => "recording",
+            Section::Transcription => "transcription",
+            Section::Summary => "summary",
+            Section::General => "general",
+            Section::Privacy => "privacy",
+            Section::Assistants => "assistants",
+            Section::License => "license",
+            Section::About => "about",
+        }
+    }
+}
+
+/// A job of the pipeline as the history shows it: a line with progress, an error, or waiting for a model.
+#[derive(Clone, Debug)]
+pub struct JobView {
+    pub id: JobId,
+    pub title: String,
+    pub state: JobState,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum JobState {
+    Waiting,
+    Model(String),
+    Transcribing(f32),
+    /// Another step with its own words: "Wird zusammengefasst …", "Notizordner nicht erreichbar …".
+    Status(String),
+    Failed(String),
+}
+
+pub struct Model {
+    pub config: Config,
+    /// The same settings for the pipeline thread, which reads them at the start of every job.
+    pub shared: Arc<Mutex<Config>>,
+    pub policy: Policy,
+    pub route: Route,
+    pub pipeline: Pipeline,
+    pub jobs: Vec<JobView>,
+    pub history: History,
+    pub entries: Vec<Entry>,
+    pub query: String,
+    pub hits: Vec<Hit>,
+    /// The open note's text, read when it is opened.
+    pub note_text: Option<String>,
+    /// Shown in the window as a short in-window message (top right, five seconds).
+    pub toast: Option<SharedString>,
+    /// What the settings pages keep: running downloads, sign-in, test results (ui/settings_state.rs).
+    pub settings: crate::ui::settings_state::SettingsState,
+    /// The licence as the pages show it (`ui/license.rs`) and the first start's own memory (`ui/onboarding.rs`).
+    pub lic: crate::ui::license::Ui,
+    pub start: crate::ui::onboarding::Start,
+    /// Counts openings of a note, so the note view reads the file afresh each time one is opened.
+    pub note_opened: u64,
+    /// The second to show first in the note that was just opened (a source in "Fragen").
+    pub note_seek: Option<f64>,
+    pub ask: crate::ui::ask::AskState,
+    /// The update state the Info page shows (see `update.rs`).
+    pub updates: crate::update::Updates,
+    /// Window-level details: keyboard selection, the settings search, shortcut capture (`shell.rs`).
+    pub shell: crate::shell::Shell,
+}
+
+impl Model {
+    pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
+        let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
+        let entries = history.entries();
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
+    }
+
+    /// Reads the notes folder again (cheap: unchanged notes come from the cache).
+    pub fn refresh_history(&mut self, cx: &mut Context<Self>) {
+        self.entries = self.history.entries();
+        cx.notify();
+    }
+
+    pub fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
+        // The call's story goes on (Live page, pill, notification); after this update, so it may read the model.
+        let for_call = event.clone();
+        cx.defer(move |cx| crate::recording::on_job(for_call, cx));
+        match event {
+            Event::Queued { id, title } => {
+                if !self.jobs.iter().any(|j| j.id == id) {
+                    self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+                }
+            }
+            Event::Model { id, text, .. } => self.set_job(id, JobState::Model(text)),
+            Event::Progress { id, fraction } => self.set_job(id, JobState::Transcribing(fraction)),
+            Event::Status { id, text } => self.set_job(id, JobState::Status(text)),
+            Event::Done { id, .. } | Event::Discarded { id } | Event::Summarised { id, .. } => {
+                self.jobs.retain(|j| j.id != id);
+                self.entries = self.history.entries();
+            }
+            Event::Failed { id, error } => self.set_job(id, JobState::Failed(error)),
+            Event::SummaryFailed { id, error } => {
+                self.jobs.retain(|j| j.id != id);
+                self.toast = Some(format!("{}: {error}", noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")).into());
+            }
+        }
+        cx.notify();
+    }
+
+    fn set_job(&mut self, id: JobId, state: JobState) {
+        if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
+            j.state = state;
+        }
+    }
+
+    pub fn search(&mut self, query: String, cx: &mut Context<Self>) {
+        self.hits = if query.trim().is_empty() { Vec::new() } else { self.history.search(query.trim()) };
+        self.query = query;
+        cx.notify();
+    }
+
+    /// The X on a job line: a running job stops (its recording is kept and the line offers „Erneut versuchen“),
+    /// a failed one is „Verwerfen“: the line goes, and a recording's audio with it.
+    pub fn cancel_job(&mut self, id: JobId, cx: &mut Context<Self>) {
+        self.pipeline.cancel(id);
+        if self.jobs.iter().any(|j| j.id == id && matches!(j.state, JobState::Failed(_))) {
+            self.pipeline.discard(id);
+            self.jobs.retain(|j| j.id != id);
+        }
+        cx.notify();
+    }
+
+    /// „Erneut versuchen“ on a failed line: the same recording or file goes through the queue again.
+    pub fn retry_job(&mut self, id: JobId, cx: &mut Context<Self>) {
+        if let Some(new) = self.pipeline.retry(id) {
+            if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
+                (j.id, j.state) = (new, JobState::Waiting);
+            }
+            crate::recording::job_retried(id, new, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn open_note(&mut self, path: std::path::PathBuf, back: Route, cx: &mut Context<Self>) {
+        self.open_note_at(path, back, None, cx);
+    }
+
+    /// A `.nflicense` (or `.json`) the user opened or dropped: checked, copied, the licence page shows it.
+    pub fn import_license(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        match noforgetti_core::license::import(path) {
+            Ok(_) => {
+                self.refresh_license();
+                self.toast = Some(noforgetti_core::i18n::t("Licence loaded. Thank you!", "Lizenz geladen. Danke!").into());
+                self.open_settings(Section::License, cx);
+            }
+            Err(e) => self.toast = Some(format!("{e:#}").into()),
+        }
+        cx.notify();
+    }
+
+    pub fn transcribe_files(&mut self, files: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        for file in noforgetti_core::audio_file::expand(files) {
+            let id = self.pipeline.enqueue(Source::File(file.clone()));
+            let title = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            // The line appears now, not when the worker gets to it.
+            self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+        }
+        if !matches!(self.route, Route::History) {
+            self.route = Route::History;
+        }
+        cx.notify();
+    }
+
+    /// Changes settings, applies the organisation's rules again (a locked setting cannot change) and saves at once:
+    /// there is no "Save" button anywhere.
+    pub fn set(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Config)) {
+        let before = self.config.clone();
+        change(&mut self.config);
+        self.policy.apply(&mut self.config);
+        if self.config != before {
+            *self.shared.lock().unwrap() = self.config.clone();
+            noforgetti_core::http::set_offline(self.config.privacy.offline);
+            if before.general.notes_folder != self.config.general.notes_folder {
+                self.history = History::new(&self.config.notes_dir(), &noforgetti_core::paths::recordings_dir());
+                self.entries = self.history.entries();
+            }
+            if let Err(e) = self.config.save() {
+                log::warn!("settings not saved: {e:#}");
+            }
+            if before.general.language != self.config.general.language {
+                noforgetti_core::i18n::set_language(&self.config.general.language);
+                cx.refresh_windows();
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        self.route = route;
+        cx.notify();
+    }
+
+    pub fn open_settings(&mut self, section: Section, cx: &mut Context<Self>) {
+        let back = match &self.route {
+            Route::Settings { back, .. } => back.clone(),
+            other => Box::new(other.clone()),
+        };
+        self.shell.last_section = Some(section);
+        self.go(Route::Settings { section, back }, cx);
+    }
+
+    /// "Einstellungen" without a target (menu, Ctrl+,, the icon's menu): the page one looked at last.
+    pub fn open_settings_last(&mut self, cx: &mut Context<Self>) {
+        let section = self.shell.last_section.unwrap_or(Section::General);
+        self.open_settings(section, cx);
+    }
+
+    pub fn back(&mut self, cx: &mut Context<Self>) {
+        let to = match &self.route {
+            Route::Note { back, .. } | Route::Settings { back, .. } => (**back).clone(),
+            _ => Route::History,
+        };
+        self.go(to, cx);
+    }
+}
+
+pub struct Shared(pub Entity<Model>);
+impl Global for Shared {}
+
+pub fn model(cx: &App) -> Entity<Model> {
+    cx.global::<Shared>().0.clone()
+}

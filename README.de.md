@@ -1,0 +1,90 @@
+<h1 align="center">Noforgetti</h1>
+
+<h3 align="center">Du redest. Noforgetti schreibt mit.</h3>
+
+<p align="center">
+  Es bemerkt deine Gespräche, schreibt jedes Wort auf deinem eigenen Rechner mit und hängt auf Wunsch eine kurze Zusammenfassung an. Kein Bot im Gespräch, nichts wird hochgeladen, kein Konto nötig.
+</p>
+
+<p align="center">
+  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-de.png" alt="Für Windows herunterladen" width="300"></a>
+</p>
+
+<p align="center">
+  <sub>Windows 10 und 11 · x64 und ARM64 · macOS folgt · <a href="https://noforgetti.com/de/">noforgetti.com</a> · <a href="README.md">English</a></sub>
+</p>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/note-dark-de.png">
+  <img src="docs/images/readme/note-light-de.png" alt="Das Noforgetti-Fenster nach der Wochenplanung mit Mia: oben die Zusammenfassung mit den Entscheidungen, drei Aufgaben und einer offenen Frage." width="100%">
+</picture>
+<p align="center"><sub>Nach jedem Gespräch: oben die Kurzfassung, darunter alles Gesagte.</sub></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/history-dark-de.png">
+  <img src="docs/images/readme/history-light-de.png" alt="Die Gespräche in Noforgetti: nach Tagen geordnet, jedes mit Titel, App, Länge und Uhrzeit." width="100%">
+</picture>
+<p align="center"><sub>Alle Gespräche an einem Ort, durchsuchbar, mit Ton zum Nachhören.</sub></p>
+
+## Was es kann
+
+- **Bemerkt Gespräche und nimmt sie auf**, auf Wunsch erst nach Rückfrage. Dein Mikrofon und das, was der Rechner abspielt, sind zwei Spuren, so steht an jeder Zeile, wer gesprochen hat.
+- **Schreibt auf deinem Rechner mit**, mit einem von fünf Sprachmodellen: Parakeet, Cohere Transcribe, Canary, Omnilingual (über 1.600 Sprachen) und Whisper. Läuft nach dem einmaligen Modell-Download auch ohne Internet. Audio- und Videodateien kannst du ebenfalls hineinziehen.
+- **Einfache Markdown-Notizen** in einem Ordner deiner Wahl, bereit für Obsidian oder jeden Editor. Verlauf, Suche, Wiedergabe, Export als Word, PDF und Untertitel.
+- **Zusammenfassungen auf Wunsch** mit Entscheidungen, Aufgaben und offenen Fragen: mit einem eingebauten Modell auf deinem Rechner, mit Ollama, deinem ChatGPT-Tarif oder einem API-Schlüssel. Du kannst alle Gespräche befragen, Notizen übersetzen und einen KI-Assistenten über den eingebauten MCP-Server mitlesen lassen.
+- **Schwer, ein Gespräch zu verlieren:** absturzsichere Aufnahme, eine Warnung bei stummem Mikrofon, Updates, die warten, bis das Gespräch vorbei ist, und per Signatur geprüft werden.
+- **Für die IT:** Einstellungen lassen sich per Regel festlegen (Registry oder Datei), stille Installation, ein Offline-Modus und eine [Anleitung zum Verteilen](https://noforgetti.com/de/verteilen/).
+
+## Funktioniert mit
+
+Microsoft Teams, Zoom, Google Meet, Webex, GoTo, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram und Discord. Die großen auch im Browser.
+
+**Und alles andere mit einem Klick:** Starte eine Aufnahme von Hand, über das Symbol neben der Uhr oder mit einem Tastenkürzel.
+
+## Herunterladen
+
+1. `Noforgetti-<Version>-x64.exe` von der [aktuellen Version](https://github.com/noforgetti/noforgetti/releases/latest) laden (`arm64` für Windows on ARM).
+2. Doppelklicken und die Frage nach der Installation mit **Ja** beantworten. Adminrechte sind nicht nötig.
+3. Beim nächsten Gespräch dabei sein.
+
+Die Datei hat noch kein bezahltes Code-Signing-Zertifikat, deshalb kann Windows SmartScreen beim ersten Start warnen: **Weitere Informationen**, dann **Trotzdem ausführen**. Versionen und Updates tragen die eigene Signatur des Projekts; wie du sie prüfst, steht in der [Code-Signing-Richtlinie](CODE_SIGNING_POLICY.md).
+
+## Preise
+
+**Kostenlos für alle**, privat und im Job, in Organisationen jeder Größe. Open Source unter der [GNU GPL 3.0](LICENSE). Nichts wird je gesperrt.
+Noforgetti ist mein privates Nebenprojekt, ohne Firma und ohne Investoren dahinter. Wenn es dir hilft, [hilf mit, monatlich ab 3 € oder einmalig, den Betrag wählst du](https://license.noforgetti.com/support): Davon zahle ich den Server, das Zertifikat für Windows, das Apple-Entwicklerkonto für die Mac-Version und die Werkzeuge, mit denen ich baue. Organisationen, die es offiziell einsetzen, bekommen mit dem **Organisationspaket für 39 € pro Person und Jahr** Rechnung und Support; Organisationen ab 250 Personen bitten wir darum. [Kaufen](https://license.noforgetti.com/buy) · [Bedingungen](ORGANISATION-PACKAGE.md) · [Hinweise](NOTICE.md)
+
+## Datenschutz
+
+Ton, Transkripte und Notizen bleiben auf deinem Rechner. Von selbst lädt Noforgetti nur die Sprachmodelle, die du wählst, und sucht einmal am Tag nach einem Update (abschaltbar); es gibt keine Telemetrie. Eine Zusammenfassung über einen Online-Dienst schickt den Text, nie den Ton, an den Anbieter, den du gewählt hast.
+[Jede Verbindung](https://noforgetti.com/de/hilfe/was-ins-internet-geht/) · [Datenschutzerklärung](docs/PRIVACY.md#deutsch)
+
+## Mehr
+
+- [Hilfe](https://noforgetti.com/de/hilfe/) ([English](https://noforgetti.com/help/)): erste Schritte, Aufnehmen, Notizen, Zusammenfassung, wenn etwas klemmt
+- [Verteilen und Regeln für die IT](https://noforgetti.com/de/verteilen/) ([English](https://noforgetti.com/deploy/))
+- [Änderungsprotokoll](CHANGELOG.md) (englisch) · [Fahrplan](ROADMAP.md) · [Architektur](docs/ARCHITECTURE.md) · [Hinweise zu Drittanbieter-Teilen](THIRD-PARTY-NOTICES.md)
+
+## Aus dem Quellcode bauen
+
+Du brauchst [Rust](https://rustup.rs) (stable) und unter Windows die Visual Studio Build Tools mit C++-Workload und Windows SDK. In PowerShell:
+
+```powershell
+. .\scripts\rust-env.ps1          # findet die MSVC-Werkzeuge und fxc.exe (GPUI_FXC_PATH) für diese Shell
+cargo test -p noforgetti-core     # Unit-Tests, ohne Audiogerät und ohne Modell
+cargo run -p noforgetti           # die App
+```
+
+Starte cargo aus PowerShell, nicht aus Git Bash: Das `link.exe` von Git verdeckt das von MSVC. Mehr in [crates/README.md](crates/README.md). Die [GPL](LICENSE) erlaubt dir, den Code zu lesen, zu bauen, zu ändern und weiterzugeben; eine geänderte Fassung braucht einen eigenen Namen ([NOTICE.md](NOTICE.md)).
+
+## Mitmachen
+
+Fehler, Idee oder Übersetzung? [CONTRIBUTING.md](CONTRIBUTING.md) erklärt, wie (auf Englisch). Sicherheitsprobleme bitte privat, siehe [SECURITY.md](SECURITY.md). Ideen und Fragen: [Discussions](https://github.com/noforgetti/noforgetti/discussions).
+
+## Dank
+
+Noforgetti ist aus [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) von [Ed Andersen](https://github.com/edandersen) entstanden. Die Spracherkennung läuft auf [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) mit Modellen von NVIDIA, Cohere, Meta und OpenAI. Jede Bibliothek, jedes Modell und jede Lizenz steht in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Copyright (c) 2026 der Betreiber von Noforgetti; Teile aus teams-meeting-scribe (c) 2026 Ed Andersen, MIT.

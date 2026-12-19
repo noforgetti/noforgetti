@@ -1,0 +1,160 @@
+//! What this computer brings: the processor's name, how many threads it runs and its memory. Settings → Info shows
+//! it with what that means for transcription and summaries on the computer.
+
+/// The computer as the app sees it.
+#[derive(Clone, Debug)]
+pub struct Machine {
+    /// "Intel(R) Core(TM) Ultra 7 155H" as the system names it; empty when it cannot be read.
+    pub cpu: String,
+    /// Logical processors (threads).
+    pub threads: usize,
+    /// Physical memory in GB, rounded; 0 when it cannot be read.
+    pub ram_gb: u64,
+    pub arm64: bool,
+}
+
+/// Read once: the registry and the memory query are cheap, but the Info page draws many times a second.
+pub fn machine() -> &'static Machine {
+    static MACHINE: std::sync::OnceLock<Machine> = std::sync::OnceLock::new();
+    MACHINE.get_or_init(|| Machine {
+        cpu: cpu_name().unwrap_or_default(),
+        threads: std::thread::available_parallelism().map_or(0, |n| n.get()),
+        ram_gb: crate::summary::local::ram_gb(),
+        arm64: crate::arch::arm64(),
+    })
+}
+
+/// How well the computer suits Noforgetti, from tiers measured on real laptops in December 2026.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fit {
+    /// 16 GB and 8 threads or more: transcripts come quickly, both local summary models fit.
+    Good,
+    /// 8 GB and 4 threads or more: everything works, transcripts take longer, the smaller summary model fits.
+    Enough,
+    /// Below that: recording works, transcripts take long, summaries better through a provider.
+    Below,
+}
+
+/// Which model for summaries on the computer fits the memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LocalSummary {
+    /// Qwen 3.5 9B (16 GB).
+    Large,
+    /// Qwen 3.5 4B (8 GB).
+    Small,
+    None,
+}
+
+impl Machine {
+    pub fn fit(&self) -> Fit {
+        // Memory that cannot be read does not count against the computer.
+        let ram = if self.ram_gb == 0 { 16 } else { self.ram_gb };
+        if ram >= 16 && self.threads >= 8 {
+            Fit::Good
+        } else if ram >= 8 && self.threads >= 4 {
+            Fit::Enough
+        } else {
+            Fit::Below
+        }
+    }
+
+    pub fn local_summary(&self) -> LocalSummary {
+        match self.ram_gb {
+            0 => LocalSummary::Small,
+            r if r >= 16 => LocalSummary::Large,
+            r if r >= 8 => LocalSummary::Small,
+            _ => LocalSummary::None,
+        }
+    }
+
+    /// Minutes one hour of call takes with the default model, speakers included, as a range. Transcription runs
+    /// on half the threads (`transcribe::threads`); on a Core Ultra 7 258V four threads took 0.2 of the call's
+    /// length, two 0.31, one 0.68, so the time roughly halves with each doubling. Older processors are slower
+    /// per thread: the upper end allows twice the measured time.
+    pub fn hour_minutes(&self) -> (u32, u32) {
+        let used = (self.threads / 2).max(1) as f64;
+        let factor = (0.8 / used).clamp(0.15, 0.8);
+        let low = (60.0 * factor).round() as u32;
+        (low, low * 2)
+    }
+}
+
+/// The processor's name as people say it: "Intel Core Ultra 7 258V", without the trademark signs, the trailing
+/// "CPU @ 2.80GHz" and the doubled blanks some systems pad it with.
+fn cpu_name() -> Option<String> {
+    tidy(&raw_cpu_name()?)
+}
+
+fn tidy(raw: &str) -> Option<String> {
+    let clean = raw.replace("(R)", "").replace("(r)", "").replace("(TM)", "").replace("(tm)", "");
+    let clean = clean.split(" @ ").next().unwrap_or("");
+    let words: Vec<&str> = clean.split_whitespace().filter(|w| !w.eq_ignore_ascii_case("CPU") && !w.eq_ignore_ascii_case("Processor")).collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+#[cfg(windows)]
+fn raw_cpu_name() -> Option<String> {
+    winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        .open_subkey(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0")
+        .and_then(|k| k.get_value::<String, _>("ProcessorNameString"))
+        .ok()
+}
+
+#[cfg(target_os = "macos")]
+fn raw_cpu_name() -> Option<String> {
+    let out = std::process::Command::new("sysctl").args(["-n", "machdep.cpu.brand_string"]).output().ok()?;
+    Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn raw_cpu_name() -> Option<String> {
+    let info = std::fs::read_to_string("/proc/cpuinfo").ok()?;
+    info.lines().find_map(|l| l.strip_prefix("model name")).and_then(|l| l.split_once(':')).map(|(_, v)| v.trim().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn m(threads: usize, ram_gb: u64) -> Machine {
+        Machine { cpu: String::new(), threads, ram_gb, arm64: false }
+    }
+
+    #[test]
+    fn tiers_follow_memory_and_threads() {
+        assert_eq!(m(8, 32).fit(), Fit::Good);
+        assert_eq!(m(8, 8).fit(), Fit::Enough);
+        assert_eq!(m(4, 16).fit(), Fit::Enough);
+        assert_eq!(m(2, 16).fit(), Fit::Below);
+        assert_eq!(m(8, 4).fit(), Fit::Below);
+        assert_eq!(m(8, 0).fit(), Fit::Good, "unknown memory does not count against the computer");
+        assert_eq!(m(8, 16).local_summary(), LocalSummary::Large);
+        assert_eq!(m(8, 12).local_summary(), LocalSummary::Small);
+        assert_eq!(m(8, 4).local_summary(), LocalSummary::None);
+    }
+
+    #[test]
+    fn an_hour_takes_less_with_more_threads() {
+        assert_eq!(m(8, 32).hour_minutes(), (12, 24), "the measured laptop took 12 minutes");
+        assert_eq!(m(4, 8).hour_minutes(), (24, 48));
+        assert_eq!(m(2, 8).hour_minutes(), (48, 96));
+        assert_eq!(m(32, 64).hour_minutes(), (9, 18), "no faster than the measured speed allows");
+    }
+
+    #[test]
+    fn processor_names_read_like_people_say_them() {
+        assert_eq!(tidy("Intel(R) Core(TM) Ultra 7 258V").as_deref(), Some("Intel Core Ultra 7 258V"));
+        assert_eq!(tidy("Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz").as_deref(), Some("Intel Core i5-8250U"));
+        assert_eq!(tidy("AMD Ryzen 7 7840U w/ Radeon 780M Graphics      ").as_deref(), Some("AMD Ryzen 7 7840U w/ Radeon 780M Graphics"));
+        assert_eq!(tidy("Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU").as_deref(), Some("Snapdragon X Elite - X1E78100 - Qualcomm Oryon"));
+        assert_eq!(tidy("   "), None);
+    }
+
+    #[test]
+    fn this_machine_can_be_read() {
+        let m = super::machine();
+        assert!(m.threads > 0);
+        assert!(m.ram_gb > 0);
+        assert!(!m.cpu.is_empty(), "no processor name");
+    }
+}

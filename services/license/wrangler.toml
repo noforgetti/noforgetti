@@ -1,0 +1,36 @@
+# Licence server: `npx wrangler deploy` from this folder (needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID).
+# Secrets, set once with `npx wrangler secret put <NAME>`: LICENSE_PRIVATE_KEY (PKCS#8 PEM, kept outside the repo)
+# and STRIPE_WEBHOOK_SECRET (from the Stripe webhook endpoint).
+name = "noforgetti-license"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "license.noforgetti.com", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "6fcc13b47f5c4ceda678f2fa423aed6f"
+
+[vars]
+# Written by the Stripe setup script: the organisation package link, the customer portal login page, and one
+# supporter link per tier (m3, m10, m15, once).
+BUY_URL = "https://buy.stripe.com/eVqdRafbxfof3sk3i32Fa01"
+PORTAL_URL = "https://billing.stripe.com/p/login/28EeVefbx8ZRaUM8Cn2Fa00"
+SUPPORT_LINKS = '{"m3":"https://buy.stripe.com/fZu4gA1kHfof5As6uf2Fa06","m10":"https://buy.stripe.com/14AdRa8N91xpgf63i32Fa07","m15":"https://buy.stripe.com/eVq00k5AX6RJd2U05R2Fa08","o10":"https://buy.stripe.com/4gM8wQ6F1gsje6YbOz2Fa0c","o20":"https://buy.stripe.com/00w28s8N98ZRd2U5qb2Fa0d","o30":"https://buy.stripe.com/eVqcN6d3p4JB9QIdWH2Fa0e","mx":"https://buy.stripe.com/00w00ke7tb7Z9QI05R2Fa0a","ox":"https://buy.stripe.com/4gM28se7t0tl9QI19V2Fa0f"}'
+
+# Rate limits per client IP (and Cloudflare location). `limit` per `period` (10 or 60 s); the code treats a missing
+# binding as "no limit". RL_LOOKUP guards the endpoints that answer to an ID (guessing), RL_PAGE the pages and redirects.
+# The webhook has none on purpose (see worker.js). Needs wrangler 4.36+.
+[[ratelimits]]
+name = "RL_LOOKUP"
+namespace_id = "7101"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "RL_PAGE"
+namespace_id = "7102"
+  [ratelimits.simple]
+  limit = 60
+  period = 60

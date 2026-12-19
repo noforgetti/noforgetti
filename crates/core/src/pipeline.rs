@@ -1,0 +1,451 @@
+//! From audio to note: every recorded call and every imported file goes through one queue, one job at a time
+//! (one speech model in memory at most). Missing models are downloaded first. The app sees every step as an
+//! event, so the history can show „Wird transkribiert … 40 %“ the moment a recording stops or a file is dropped.
+
+use crate::config::Config;
+use crate::recorder;
+use crate::transcribe::{self, Transcript};
+use crate::transcript::{Line, Speaker};
+use crate::{audio_file, download, keep, models, names, note, paths, summary};
+use anyhow::{Context, Result};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use time::PrimitiveDateTime;
+
+pub type JobId = u64;
+
+/// What a job turns into a note.
+#[derive(Clone, Debug)]
+pub enum Source {
+    /// A recording: the folder with `mic.wav` and `system.wav`. The user's live notes are in `notes.txt` there.
+    Call { dir: PathBuf, meta: CallMeta },
+    /// An audio or video file the user dropped or picked.
+    File(PathBuf),
+    /// "Jedes Gespräch zusammenfassen": summarises a note that was just written. It runs in the same queue,
+    /// so the speech model and the language model are never loaded at the same time.
+    Summary { note: PathBuf, title: String },
+}
+
+#[derive(Clone, Debug)]
+pub struct CallMeta {
+    pub title: String,
+    pub app: Option<String>,
+    pub call_start: PrimitiveDateTime,
+    pub start: PrimitiveDateTime,
+    pub end: PrimitiveDateTime,
+    pub recovered: bool,
+    pub pauses: Vec<(PrimitiveDateTime, PrimitiveDateTime)>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// A job is waiting; the history shows its line at once.
+    Queued { id: JobId, title: String },
+    /// A speech or speaker model is being downloaded before the job can start.
+    Model { id: JobId, percent: Option<u8>, text: String },
+    Progress { id: JobId, fraction: f32 },
+    /// Something other than transcribing is going on ("Wird zusammengefasst …", "Notizordner nicht erreichbar …").
+    Status { id: JobId, text: String },
+    Done { id: JobId, note: PathBuf, title: String, seconds: f64 },
+    /// The recording was shorter than the minimum: no note, nothing kept.
+    Discarded { id: JobId },
+    /// The audio is kept; `Pipeline::retry` tries again, `Pipeline::discard` lets it go.
+    Failed { id: JobId, error: String },
+    /// The automatic summary is in the note.
+    Summarised { id: JobId, note: PathBuf, title: String },
+    /// The automatic summary did not work. The note is as it was.
+    SummaryFailed { id: JobId, error: String },
+}
+
+struct Job {
+    id: JobId,
+    source: Source,
+    cancel: Arc<AtomicBool>,
+}
+
+struct Inner {
+    tx: Sender<Job>,
+    next: AtomicU64,
+    running: Mutex<Vec<(JobId, Arc<AtomicBool>)>>,
+    /// What failed (or was cancelled) stays here, so "Erneut versuchen" has something to run again.
+    failed: Mutex<HashMap<JobId, Source>>,
+}
+
+impl Inner {
+    fn submit(&self, source: Source) -> JobId {
+        let id = self.next.fetch_add(1, Ordering::Relaxed);
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.running.lock().unwrap().push((id, cancel.clone()));
+        let _ = self.tx.send(Job { id, source, cancel });
+        id
+    }
+}
+
+#[derive(Clone)]
+pub struct Pipeline(Arc<Inner>);
+
+impl Pipeline {
+    /// `config` is read at the start of every job, so a change in the settings applies to the next one.
+    /// `events` is called on the worker thread.
+    pub fn start(config: Arc<Mutex<Config>>, events: impl Fn(Event) + Send + 'static) -> Self {
+        let (tx, rx) = channel::<Job>();
+        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), running: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
+        let worker = inner.clone();
+        std::thread::Builder::new().name("pipeline".into()).spawn(move || work(rx, config, events, worker)).expect("start the pipeline thread");
+        Self(inner)
+    }
+
+    pub fn enqueue(&self, source: Source) -> JobId {
+        self.0.submit(source)
+    }
+
+    /// Stops a waiting or running job (the X on its line). A cancelled recording keeps its audio and its line
+    /// offers „Erneut versuchen“.
+    pub fn cancel(&self, id: JobId) {
+        if let Some((_, flag)) = self.0.running.lock().unwrap().iter().find(|(j, _)| *j == id) {
+            flag.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// „Erneut versuchen“ on a failed line: the same job again, under a new id. None when there is nothing to retry.
+    pub fn retry(&self, id: JobId) -> Option<JobId> {
+        let source = self.0.failed.lock().unwrap().remove(&id)?;
+        Some(self.0.submit(source))
+    }
+
+    /// „Verwerfen“ on a failed line: a recording's audio goes for good.
+    pub fn discard(&self, id: JobId) {
+        if let Some(Source::Call { dir, .. }) = self.0.failed.lock().unwrap().remove(&id) {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
+/// How long to wait before looking at an unreachable notes folder again.
+const FOLDER_RETRY: Duration = Duration::from_secs(30);
+
+fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), inner: Arc<Inner>) {
+    for job in rx {
+        let title = match &job.source {
+            Source::Call { meta, .. } => meta.title.clone(),
+            Source::File(path) => file_title(path),
+            Source::Summary { title, .. } => title.clone(),
+        };
+        events(Event::Queued { id: job.id, title: title.clone() });
+        let result = run(&job, &config, &events);
+        inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
+        let summary_job = matches!(job.source, Source::Summary { .. });
+        match result {
+            Ok(Outcome::Note(done)) => {
+                events(Event::Done { id: job.id, note: done.note.clone(), title, seconds: done.seconds });
+                let config = config.lock().unwrap().clone();
+                // The hook sees the note as it is now; it may summarise it itself, which is why it does not wait.
+                note::run_after_note_command(&config.general.after_note_command, &done.note, &done.title, done.day);
+                if config.summary.auto && summary::background_allowed(&config) {
+                    inner.submit(Source::Summary { note: done.note, title: done.title });
+                }
+            }
+            Ok(Outcome::Discarded) => events(Event::Discarded { id: job.id }),
+            Ok(Outcome::Summarised(note)) => events(Event::Summarised { id: job.id, note, title }),
+            // "Abbrechen" on the summary line is not a failure: the line just goes.
+            Err(e) if summary_job && e.is::<summary::Cancelled>() => events(Event::Discarded { id: job.id }),
+            Err(e) if summary_job => {
+                log::warn!("summary job {} failed: {e:#}", job.id);
+                events(Event::SummaryFailed { id: job.id, error: plain(&e) });
+            }
+            Err(e) => {
+                log::warn!("job {} failed: {e:#}", job.id);
+                inner.failed.lock().unwrap().insert(job.id, job.source.clone());
+                events(Event::Failed { id: job.id, error: plain(&e) });
+            }
+        }
+    }
+}
+
+enum Outcome {
+    Note(Finished),
+    Discarded,
+    Summarised(PathBuf),
+}
+
+struct Finished {
+    note: PathBuf,
+    title: String,
+    seconds: f64,
+    /// The day of the call, for the after-note command.
+    day: time::Date,
+}
+
+fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Outcome> {
+    let id = job.id;
+    let config = shared.lock().unwrap().clone();
+    if let Source::Summary { note, .. } = &job.source {
+        return summarise(id, note, &config, &job.cancel, events);
+    }
+    ensure_models(&config, &job.cancel, &mut |percent, text| events(Event::Model { id, percent, text }))?;
+    let mut progress = |fraction: f32| events(Event::Progress { id, fraction });
+    match &job.source {
+        Source::Call { dir, meta } => {
+            let seconds = (meta.end - meta.start).as_seconds_f64();
+            if seconds < f64::from(config.recording.minimum_seconds) {
+                log::info!("recording shorter than {} s, discarded", config.recording.minimum_seconds);
+                let _ = std::fs::remove_dir_all(dir);
+                return Ok(Outcome::Discarded);
+            }
+            let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
+            let transcript = transcribe::transcribe_call(
+                Some(&mic).filter(|p| p.exists()).map(|p| p.as_path()),
+                Some(&system).filter(|p| p.exists()).map(|p| p.as_path()),
+                &config.transcription,
+                &mut progress,
+                &job.cancel,
+            )?;
+            let keep = config.recording.keep_audio_days != 0;
+            let meeting = note::Meeting {
+                title: meta.title.clone(),
+                app: meta.app.clone(),
+                call_start: meta.call_start,
+                start: meta.start,
+                end: meta.end,
+                model: models::selected(&config.transcription.model).name.to_string(),
+                audio: if keep { vec![mic.clone(), system.clone()] } else { Vec::new() },
+                recovered: meta.recovered,
+                pauses: meta.pauses.clone(),
+            };
+            let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
+                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
+            })?;
+            // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
+            let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
+            if !typed.trim().is_empty() && let Err(e) = note::update(&path, |text| note::apply_my_notes(text, &typed)) {
+                log::warn!("the user's notes were not added to the note: {e:#}");
+            }
+            // One voice on the other side, in a window named after a person (a Teams or WhatsApp call with Mia):
+            // suggest that name for "Teilnehmer"; the note offers it to take with one click.
+            if let Some(name) = one_caller(&transcript, &meta.title, config.transcription.separate_speakers)
+                && let Err(e) = note::update(&path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name))
+            {
+                log::warn!("the caller's name was not suggested: {e:#}");
+            }
+            // From here the recording is finished business: never transcribed again, even if the app dies now.
+            recorder::mark_done(dir);
+            if keep {
+                let _ = std::fs::remove_file(dir.join("notes.txt"));
+                keep::compress_call(dir, &path);
+            } else {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            Ok(Outcome::Note(Finished { note: path, title: meta.title.clone(), seconds, day: meta.call_start.date() }))
+        }
+        Source::File(file) => {
+            let (meeting, lines, seconds) = import(file, &format!("import-{id}"), &config, &mut progress, &job.cancel)?;
+            let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines, &job.cancel, FOLDER_RETRY, || {
+                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
+            })?;
+            Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date() }))
+        }
+        Source::Summary { .. } => unreachable!("handled above"),
+    }
+}
+
+/// Transcribes an audio or video file into what a note is made of (the command line's `--transcribe` calls this too).
+/// `work` names the scratch folder in the recordings folder, which is gone again when this returns.
+pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(note::Meeting, Vec<Line>, f64)> {
+    let work = paths::recordings_dir().join(work);
+    std::fs::create_dir_all(&work)?;
+    let wav = work.join("audio.wav");
+    let converted = audio_file::convert(file, &wav);
+    let transcript = converted.and_then(|seconds| Ok((seconds, transcribe::transcribe_file(&wav, &config.transcription, progress, cancel)?)));
+    let _ = std::fs::remove_dir_all(&work);
+    let (seconds, transcript) = transcript?;
+    let start = file_time(file);
+    let meeting = note::Meeting {
+        title: file_title(file),
+        app: None,
+        call_start: start,
+        start,
+        end: start + time::Duration::seconds_f64(seconds),
+        model: models::selected(&config.transcription.model).name.to_string(),
+        // The original stays where it is; the note only points to it.
+        audio: vec![file.to_path_buf()],
+        recovered: false,
+        pauses: Vec::new(),
+    };
+    Ok((meeting, lines(&transcript), seconds))
+}
+
+/// The automatic summary of a note, as one more job: the line says so, "Abbrechen" stops it.
+fn summarise(id: JobId, note: &Path, config: &Config, cancel: &AtomicBool, events: &impl Fn(Event)) -> Result<Outcome> {
+    events(Event::Status { id, text: crate::i18n::t("Summarising …", "Wird zusammengefasst …").into() });
+    let names: Vec<&str> = crate::detect::APPS.iter().map(|a| a.name).collect();
+    let options = summary::service::Options { template: None, vocabulary: &config.transcription.vocabulary, app_names: &names };
+    let mut ctl = summary::Ctl::new(cancel).on_status(|text| events(Event::Status { id, text: text.to_string() }));
+    summary::service::summarize_note(config, note, &options, &mut ctl)?;
+    Ok(Outcome::Summarised(note.to_path_buf()))
+}
+
+/// Writes the note, and while the notes folder cannot be reached (a network drive that is away, a USB stick that
+/// is out) waits and looks again instead of giving up: the transcript is done, and the audio stays until it fits.
+/// `folder` is asked every time, so a folder the user changes meanwhile counts. Only "Abbrechen" ends the wait.
+fn write_when_reachable(folder: impl Fn() -> PathBuf, meeting: &note::Meeting, lines: &[Line], cancel: &AtomicBool, every: Duration, mut waiting: impl FnMut()) -> Result<PathBuf> {
+    loop {
+        let dir = folder();
+        match std::fs::create_dir_all(&dir) {
+            Ok(()) => return note::write(&dir, meeting, lines),
+            Err(e) => log::warn!("notes folder unreachable: {e}"),
+        }
+        waiting();
+        let until = std::time::Instant::now() + every;
+        while std::time::Instant::now() < until {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(transcribe::Cancelled.into());
+            }
+            std::thread::sleep(Duration::from_millis(200).min(every));
+        }
+    }
+}
+
+/// Downloads whatever the selected model, the speech detector and the speaker models still need.
+pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn FnMut(Option<u8>, String)) -> Result<()> {
+    let model = models::selected(&config.transcription.model);
+    for file in models::missing(model, config.transcription.separate_speakers) {
+        log::info!("downloading model file {}", file.name());
+        download::download(file.url, &file.local(), Some(file.sha256), Some(file.size), |p| progress(p.percent(), p.text()), cancel)
+            .with_context(|| format!("{} {}", crate::i18n::t("Could not download", "Konnte nicht laden:"), file.name()))?;
+    }
+    Ok(())
+}
+
+/// The caller's name from the window when the other side spoke with one voice. Speaker separation numbers
+/// two or more voices; with it switched off "Teilnehmer" may be several people, so then nothing is suggested.
+fn one_caller(t: &Transcript, title: &str, separated: bool) -> Option<String> {
+    let speakers: Vec<Speaker> = lines(t).into_iter().map(|l| l.speaker).collect();
+    let one_voice = separated && speakers.contains(&Speaker::Others) && !speakers.iter().any(|s| matches!(s, Speaker::Participant(_)));
+    one_voice.then(|| names::caller_name(title)).flatten()
+}
+
+/// The transcription's speaker labels become the note's speakers.
+fn lines(t: &Transcript) -> Vec<Line> {
+    t.lines
+        .iter()
+        .map(|l| Line { start: l.start as f64, end: l.end as f64, speaker: speaker(&l.speaker), text: l.text.clone() })
+        .collect()
+}
+
+fn speaker(label: &str) -> Speaker {
+    if label == transcribe::me_label() {
+        return Speaker::Me;
+    }
+    if label == transcribe::others_label() {
+        return Speaker::Others;
+    }
+    for prefix in ["Participant ", "Teilnehmer "] {
+        if let Some(n) = label.strip_prefix(prefix).and_then(|n| n.parse().ok()) {
+            return Speaker::Participant(n);
+        }
+    }
+    Speaker::Named(label.to_string())
+}
+
+/// "Sprachnachricht von Jonas.opus" -> "Sprachnachricht von Jonas".
+fn file_title(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| crate::i18n::t("File", "Datei").into())
+}
+
+/// When the file was made (its modification time), which is when the conversation in it happened far more
+/// often than "now".
+fn file_time(path: &Path) -> PrimitiveDateTime {
+    let local = |t: std::time::SystemTime| {
+        let utc = time::OffsetDateTime::from(t);
+        let offset = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
+        let l = utc.to_offset(offset);
+        PrimitiveDateTime::new(l.date(), l.time())
+    };
+    std::fs::metadata(path).and_then(|m| m.modified()).map(local).unwrap_or_else(|_| note::local_now())
+}
+
+/// The message for the history line: the first sentence a person can act on, without the chain of causes.
+fn plain(e: &anyhow::Error) -> String {
+    if e.downcast_ref::<transcribe::Cancelled>().is_some() || e.is::<summary::Cancelled>() {
+        return crate::i18n::t("Cancelled.", "Abgebrochen.").into();
+    }
+    e.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn speaker_labels_map_to_note_speakers() {
+        assert_eq!(speaker(transcribe::me_label()), Speaker::Me);
+        assert_eq!(speaker("Teilnehmer 2"), Speaker::Participant(2));
+        assert_eq!(speaker("Participant 3"), Speaker::Participant(3));
+        assert_eq!(speaker("Mia"), Speaker::Named("Mia".into()));
+    }
+
+    fn meeting() -> note::Meeting {
+        let t = time::macros::datetime!(2026-12-19 10:00);
+        note::Meeting { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), model: "m".into(), audio: Vec::new(), recovered: false, pauses: Vec::new() }
+    }
+
+    #[test]
+    fn an_unreachable_notes_folder_is_waited_for_not_given_up_on() {
+        let root = tempfile::tempdir().unwrap();
+        // The "drive" is a file: nothing can be created below it until it goes away.
+        let blocker = root.path().join("drive");
+        std::fs::write(&blocker, b"x").unwrap();
+        let (mut waited, cancel) = (0, AtomicBool::new(false));
+        let path = write_when_reachable(|| blocker.join("Noforgetti"), &meeting(), &[], &cancel, Duration::from_millis(1), || {
+            waited += 1;
+            let _ = std::fs::remove_file(&blocker);
+        })
+        .unwrap();
+        assert_eq!(waited, 1);
+        assert!(path.starts_with(blocker.join("Noforgetti")) && path.is_file());
+    }
+
+    #[test]
+    fn cancelling_ends_the_wait_with_the_audio_kept() {
+        let root = tempfile::tempdir().unwrap();
+        let blocker = root.path().join("drive");
+        std::fs::write(&blocker, b"x").unwrap();
+        let cancel = AtomicBool::new(true);
+        let e = write_when_reachable(|| blocker.join("n"), &meeting(), &[], &cancel, Duration::from_secs(60), || {}).unwrap_err();
+        assert!(e.downcast_ref::<transcribe::Cancelled>().is_some());
+    }
+
+    #[test]
+    fn a_failed_recording_can_be_retried_or_discarded() {
+        // No worker: the test plays the worker's part, so nothing depends on timing or on models.
+        let (tx, rx) = channel();
+        let pipeline = Pipeline(Arc::new(Inner { tx, next: AtomicU64::new(10), running: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) }));
+        let dir = tempfile::tempdir().unwrap();
+        let call = dir.path().join("1");
+        std::fs::create_dir_all(&call).unwrap();
+        let t = time::macros::datetime!(2026-12-19 10:00);
+        let meta = CallMeta { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), recovered: false, pauses: Vec::new() };
+        let source = Source::Call { dir: call.clone(), meta };
+        pipeline.0.failed.lock().unwrap().insert(3, source);
+
+        let again = pipeline.retry(3).expect("it can be retried");
+        let job = rx.try_recv().expect("the same job is queued again");
+        assert_eq!(job.id, again);
+        assert!(matches!(&job.source, Source::Call { dir, .. } if *dir == call));
+        assert!(pipeline.retry(3).is_none(), "only once per failure");
+        assert!(call.exists(), "a failed recording keeps its audio");
+
+        pipeline.0.failed.lock().unwrap().insert(4, job.source);
+        pipeline.discard(4);
+        assert!(!call.exists(), "Verwerfen deletes the audio");
+    }
+
+    #[test]
+    fn file_titles_drop_the_extension() {
+        assert_eq!(file_title(Path::new("C:/x/Sprachnachricht von Jonas.opus")), "Sprachnachricht von Jonas");
+    }
+}

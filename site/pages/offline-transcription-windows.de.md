@@ -1,0 +1,49 @@
+---
+id: offline-transcription-windows
+slug: transkription-offline-windows
+title: Sprache in Text umwandeln, offline unter Windows
+description: Gespräche und Audiodateien unter Windows offline transkribieren: keine Cloud, kein Konto, ein Schalter sperrt jede Verbindung. Kostenlos für dich.
+kind: solution
+updated: 2026-12-19
+---
+
+Noforgetti wandelt Sprache auf deinem Windows-Rechner in Text um, ohne Internet. Das gilt für Gespräche in Teams, Zoom, Google Meet und anderen Apps genauso wie für Audio- und Videodateien. Nach dem einmaligen Laden des Sprachmodells läuft die Spracherkennung vollständig auf dem Rechner, und der Offline-Modus sorgt dafür, dass Noforgetti keine einzige Verbindung mehr öffnet. Ein Konto brauchst du nicht. Für dich ist es kostenlos.
+
+## So richtest du es für den Betrieb ohne Internet ein
+
+1. Installiere Noforgetti, solange du noch Internet hast. Beim ersten Start lädt es das Sprachmodell Parakeet, etwa 670 MB.
+2. Willst du Zusammenfassungen ohne Internet, lade unter *Einstellungen → Zusammenfassung* das eingebaute Modell. Qwen 3.5 gibt es in zwei Größen: 4B mit etwa 3 GB, braucht 8 GB Arbeitsspeicher, und 9B mit etwa 5,7 GB, braucht 16 GB und erfindet weniger.
+3. Schalte unter *Einstellungen → Datenschutz* den **Offline-Modus** ein. Er stoppt Updates, Modell-Downloads, Lizenzverlängerung, Feedback und Absturzberichte und schaltet ChatGPT und API-Schlüssel ab.
+4. Ab jetzt transkribiert Noforgetti Gespräche und Dateien, fasst zusammen und beantwortet Fragen zu deinen Notizen, alles auf dem Rechner.
+
+Lade alle Modelle, bevor du den Offline-Modus einschaltest, denn er stoppt auch die Downloads.
+
+## Wie du prüfst, dass nichts rausgeht
+
+Jede Verbindung, die Noforgetti überhaupt öffnen kann, steht mit Zweck und Schalter unter [Was ins Internet geht](@help-connections). Mit eingeschaltetem Offline-Modus kannst du es in der Windows-Firewall oder mit einem Werkzeug wie dem Ressourcenmonitor nachsehen. Die Notizen sind Markdown-Dateien in einem Ordner deiner Wahl, standardmäßig `Dokumente\Noforgetti`.
+
+## Was der Rechner können sollte
+
+- **Transkription:** läuft auf dem Prozessor, eine Grafikkarte ist nicht nötig. Als Richtwert braucht eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten.
+- **Zusammenfassung auf dem Rechner:** 8 GB Arbeitsspeicher für das kleinere Modell, 16 GB für das größere.
+- **Windows:** {{os}}.
+
+## Wo ein Cloud-Dienst besser ist
+
+Große Cloud-Modelle schreiben Zusammenfassungen oft flüssiger als ein Modell, das auf einem Laptop läuft. Wenn das für deine Gespräche wichtiger ist als der Datenschutz, kannst du in Noforgetti dein ChatGPT-Abo oder einen API-Schlüssel wählen. Dann geht der Text der Notiz an diesen Anbieter, die Tonaufnahme nicht. Die Transkription bleibt immer auf deinem Rechner.
+
+Die Diktierfunktion von Windows (`Windows + H`) ist zum Tippen gedacht, nicht für Aufnahmen von Gesprächen oder Dateien.
+
+## Häufige Fragen
+
+### Welche Sprachen gehen offline?
+
+Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch. Für andere Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* Whisper (99 Sprachen), Cohere Transcribe (14 Sprachen, braucht 16 GB) oder Omnilingual (über 1.600 Sprachen). Auch diese Modelle lädst du einmal und nutzt sie danach offline.
+
+### Geht das auch mit Dateien?
+
+Ja. Zieh MP3, M4A, WAV, MP4 und viele weitere Formate ins Fenster. Mehr unter [Audiodatei transkribieren](@transcribe-audio-files).
+
+### Und auf dem Mac?
+
+Die Mac-Version folgt. Heute läuft Noforgetti unter {{os}}.

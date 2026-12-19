@@ -1,0 +1,530 @@
+//! Records the microphone and what the PC plays as two 16 kHz mono WAV tracks, and never loses a call.
+//!
+//! Two tracks instead of a mix: the speech model then knows which lines are "me" and which are "the others"
+//! without guessing, and one side talking over the other doesn't garble both.
+//!
+//! How a call survives trouble:
+//! - the WAV headers are rewritten every 5 s and `session.json` sits next to them, so after a crash
+//!   `find_unfinished` + `recover` turn the folder back into two valid tracks (module `session`);
+//! - both tracks follow the wall clock: a device that delivers nothing is padded with silence, so the two
+//!   files always have the same length (module `track`);
+//! - if the headset is unplugged or the default device changes, the recording moves to the new device and
+//!   says so with `Event::DeviceSwitched` (module `devices`).
+//!
+//! A `Recording` runs on its own thread (cpal streams must stay on the thread that made them). The UI polls
+//! `Recording::events` (about ten `Levels` a second) and calls `pause`, `stop` and so on.
+
+mod devices;
+mod monitor;
+mod session;
+mod track;
+mod wav;
+
+#[cfg(windows)]
+#[path = "system_windows.rs"]
+mod system;
+#[cfg(not(windows))]
+#[path = "system_macos.rs"]
+mod system;
+
+use anyhow::{Context, Result, anyhow, bail};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+use track::{Clock, Source, Track};
+
+pub use devices::list as list_devices;
+pub use monitor::Warning;
+pub use session::{Decision, Pause, Session, State, Unfinished, find_unfinished, find_waiting, mark_done, recover, unix_now};
+pub use wav::Tail;
+
+pub const RATE: u32 = 16_000;
+
+/// Set to a folder with `mic.wav` and `system.wav`: the recording plays these in real time instead
+/// of opening devices. End-to-end tests use it to run a whole call (synthetic voices included)
+/// without a microphone, speakers or the macOS audio permissions.
+pub const FAKE_AUDIO_VAR: &str = "NOFORGETTI_FAKE_AUDIO";
+
+/// How often the WAV headers are rewritten: a crash costs at most this much audio (plus a moment).
+const FLUSH_EVERY: Duration = Duration::from_secs(5);
+const TICK: Duration = Duration::from_millis(100);
+const DEVICE_CHECK_EVERY: Duration = Duration::from_secs(1);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// "Du"
+    Mic,
+    /// "Die anderen"
+    System,
+}
+
+/// The finished tracks.
+#[derive(Clone, Debug)]
+pub struct Tracks {
+    pub mic: PathBuf,
+    pub system: PathBuf,
+    /// Seconds of audio in each file (paused time is not in it).
+    pub duration: f64,
+    /// For "(Aufnahme pausiert 14:10–14:14)" in the note.
+    pub pauses: Vec<Pause>,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// Audio really arrives now; until then the pill says "Starte …" and the clock does not run.
+    Receiving,
+    /// RMS of each track (0..1; speech is typically 0.02-0.2), about ten times a second while recording.
+    Levels { mic: f32, system: f32 },
+    /// A track has been silent too long (`Warning::text`), until `WarningEnded`.
+    Warning(Warning),
+    WarningEnded(Warning),
+    /// The recording moved to another device: "Aufnahme läuft auf ‚…‘ weiter." (`switched_text`).
+    DeviceSwitched { side: Side, name: String },
+    /// The recording reached `max_hours` and finalised itself; `stop` hands over the tracks.
+    MaxLength,
+    /// The disk refused audio (full, or the folder vanished). Said once; the recording keeps trying.
+    WriteFailed(String),
+}
+
+/// „Aufnahme läuft auf ‚Laptop-Mikrofon‘ weiter.“
+pub fn switched_text(name: &str) -> String {
+    crate::i18n::t("Recording continues on '{}'.", "Aufnahme läuft auf ‚{}‘ weiter.").replace("{}", name)
+}
+
+pub struct Options {
+    pub title: String,
+    /// The detected app ("Teams"), none for a manual start.
+    pub app: Option<String>,
+    /// Device names from the settings; empty = default.
+    pub microphone: String,
+    pub playback: String,
+    /// A recording ends by itself after this long (forgotten calls); at most 24. `from_config` allows at least 0.1.
+    pub max_hours: f32,
+    /// A crash before the user answered "Behalten?" still keeps the recording; this is only what the
+    /// session file says so the app can show the card again.
+    pub decision: Decision,
+    /// Plays WAV files instead of opening devices; defaults to `NOFORGETTI_FAKE_AUDIO`.
+    pub fake_audio: Option<PathBuf>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            app: None,
+            microphone: String::new(),
+            playback: String::new(),
+            max_hours: 6.0,
+            decision: Decision::Kept,
+            fake_audio: std::env::var_os(FAKE_AUDIO_VAR).filter(|v| !v.is_empty()).map(PathBuf::from),
+        }
+    }
+}
+
+impl Options {
+    pub fn from_config(c: &crate::config::Recording) -> Self {
+        Self {
+            microphone: c.microphone.clone(),
+            playback: c.playback.clone(),
+            max_hours: c.max_hours.clamp(0.1, 24.0),
+            decision: if c.start_mode == "Ask" { Decision::Pending } else { Decision::Kept },
+            ..Self::default()
+        }
+    }
+}
+
+enum Cmd {
+    Pause,
+    Resume,
+    Title(String),
+    Decision(Decision),
+    Stop,
+    Discard,
+    Abort,
+}
+
+/// A recording in progress. Dropping it finishes the files (so quitting the app never loses a call);
+/// call `stop` to get the tracks.
+pub struct Recording {
+    pub dir: PathBuf,
+    pub started: Instant,
+    /// Levels, warnings, device switches. Poll it with `try_recv` from the UI.
+    pub events: Receiver<Event>,
+    ctl: Sender<Cmd>,
+    clock: Arc<Clock>,
+    receiving: Arc<AtomicBool>,
+    thread: Option<JoinHandle<Result<Option<Tracks>>>>,
+}
+
+impl Recording {
+    /// Records into `dir` with the default options (and `NOFORGETTI_FAKE_AUDIO`, if set).
+    pub fn start(dir: &Path) -> Result<Self> {
+        Self::start_with(dir, Options::default())
+    }
+
+    pub fn start_with(dir: &Path, options: Options) -> Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let clock = Arc::new(Clock::real());
+        let receiving = Arc::new(AtomicBool::new(false));
+        let (events_tx, events) = channel();
+        let (ctl, ctl_rx) = channel();
+        let (ready_tx, ready_rx) = channel();
+        let thread = {
+            let (dir, clock, receiving) = (dir.to_owned(), clock.clone(), receiving.clone());
+            std::thread::Builder::new().name("recorder".into()).spawn(move || {
+                let engine = match Engine::new(&dir, options, clock, events_tx, receiving) {
+                    Ok(engine) => {
+                        let _ = ready_tx.send(Ok(()));
+                        engine
+                    }
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(e));
+                        return Ok(None);
+                    }
+                };
+                engine.run(ctl_rx)
+            })?
+        };
+        if let Err(e) = ready_rx.recv().map_err(|_| anyhow!("the recorder thread died"))? {
+            let _ = thread.join();
+            for f in ["mic.wav", "system.wav", session::FILE] {
+                let _ = std::fs::remove_file(dir.join(f));
+            }
+            let _ = std::fs::remove_dir(dir);
+            return Err(e);
+        }
+        Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread) })
+    }
+
+    /// Recording seconds so far, without paused time. Show "Starte …" instead while `!is_receiving()`.
+    pub fn elapsed(&self) -> f64 {
+        self.clock.active()
+    }
+
+    pub fn is_receiving(&self) -> bool {
+        self.receiving.load(Ordering::Relaxed)
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.clock.is_paused()
+    }
+
+    /// Pauses: nothing is recorded and the clock stands still; the note will say when.
+    pub fn pause(&self) {
+        if !self.clock.is_paused() {
+            self.clock.pause();
+            let _ = self.ctl.send(Cmd::Pause);
+        }
+    }
+
+    pub fn resume(&self) {
+        if self.clock.is_paused() {
+            self.clock.resume();
+            let _ = self.ctl.send(Cmd::Resume);
+        }
+    }
+
+    pub fn set_title(&self, title: &str) {
+        let _ = self.ctl.send(Cmd::Title(title.to_owned()));
+    }
+
+    /// "Behalten" on the card.
+    pub fn set_decision(&self, decision: Decision) {
+        let _ = self.ctl.send(Cmd::Decision(decision));
+    }
+
+    /// Ends the recording and finalises both files.
+    pub fn stop(mut self) -> Result<Tracks> {
+        let _ = self.ctl.send(Cmd::Stop);
+        match self.join()? {
+            Some(tracks) => Ok(tracks),
+            None => bail!("the recording was not finished"),
+        }
+    }
+
+    /// "Verwerfen": stops and deletes the whole folder, session file included.
+    pub fn discard(mut self) -> Result<()> {
+        let _ = self.ctl.send(Cmd::Discard);
+        let _ = self.join();
+        std::fs::remove_dir_all(&self.dir).with_context(|| format!("delete {}", self.dir.display()))
+    }
+
+    /// Stops the way a crash would: nothing is finalised, the files stay as they are. For tests.
+    #[doc(hidden)]
+    pub fn crash_for_test(mut self) {
+        let _ = self.ctl.send(Cmd::Abort);
+        let _ = self.join();
+    }
+
+    fn join(&mut self) -> Result<Option<Tracks>> {
+        match self.thread.take() {
+            Some(t) => t.join().map_err(|_| anyhow!("the recorder thread crashed; the audio on disk can be recovered"))?,
+            None => Ok(None),
+        }
+    }
+}
+
+impl Drop for Recording {
+    fn drop(&mut self) {
+        if self.thread.is_some() {
+            let _ = self.ctl.send(Cmd::Stop);
+            let _ = self.join();
+        }
+    }
+}
+
+/// Everything that lives on the recorder thread.
+struct Engine {
+    dir: PathBuf,
+    clock: Arc<Clock>,
+    events: Sender<Event>,
+    receiving: Arc<AtomicBool>,
+    announced: bool,
+    mic: Track,
+    system: Track,
+    slots: Vec<devices::Slot>,
+    host: Option<cpal::Host>,
+    fake: Option<Fake>,
+    monitor: monitor::SilenceMonitor,
+    session: Session,
+    max_seconds: f64,
+    write_failed: bool,
+    last_flush: Instant,
+    last_device_check: Instant,
+    wall: Instant,
+}
+
+impl Engine {
+    fn new(dir: &Path, o: Options, clock: Arc<Clock>, events: Sender<Event>, receiving: Arc<AtomicBool>) -> Result<Self> {
+        let open = |name: &str| wav::WavWriter::create(&dir.join(name)).with_context(|| format!("create {name}"));
+        let (mut mic, mut system) = (Track::new(open("mic.wav")?), Track::new(open("system.wav")?));
+        let session = Session::new(&o.title, o.app.clone(), o.decision, session::unix_now());
+        session.save(dir)?;
+        let (mut slots, mut host, mut fake) = (Vec::new(), None, None);
+        if let Some(source) = &o.fake_audio {
+            let mut inputs = Vec::new();
+            for (track, name) in [(&mut mic, "mic.wav"), (&mut system, "system.wav")] {
+                // A missing side is silence, like a call where only one side speaks.
+                let (rate, samples) = read_any_wav(&source.join(name)).unwrap_or((RATE, Vec::new()));
+                let src = Source::new(clock.clone(), rate);
+                track.sources.push(src.clone());
+                inputs.push((src, rate, samples));
+            }
+            fake = Some(Fake { pos: vec![0; inputs.len()], inputs });
+        } else {
+            let h = cpal::default_host();
+            let mic_src = Source::new(clock.clone(), RATE);
+            mic.sources.push(mic_src.clone());
+            slots.push(devices::Slot::new(Side::Mic, devices::Want::Mic(o.microphone.clone()), mic_src));
+            for want in system::wants(&o.playback) {
+                let src = Source::new(clock.clone(), RATE);
+                system.sources.push(src.clone());
+                slots.push(devices::Slot::new(Side::System, want, src));
+            }
+            for slot in &mut slots {
+                slot.refresh(&h, 0.0);
+            }
+            // Like the first version: a recording without any device is an error now, not an hour of silence.
+            // A device that shows up later is still taken (see `tick`).
+            if !slots.iter().any(|s| s.is_open()) {
+                bail!(crate::i18n::t("No audio device could be opened for recording.", "Kein Audiogerät ließ sich für die Aufnahme öffnen."));
+            }
+            host = Some(h);
+            clock.restart();
+            // What the first device delivered while the others were still opening predates the clock.
+            for src in mic.sources.iter().chain(&system.sources) {
+                src.reset();
+            }
+        }
+        let now = Instant::now();
+        Ok(Self {
+            dir: dir.to_owned(),
+            clock,
+            events,
+            receiving,
+            announced: false,
+            mic,
+            system,
+            slots,
+            host,
+            fake,
+            monitor: Default::default(),
+            session,
+            max_seconds: o.max_hours.clamp(0.0, 24.0) as f64 * 3600.0,
+            write_failed: false,
+            last_flush: now,
+            last_device_check: now,
+            wall: now,
+        })
+    }
+
+    fn run(mut self, ctl: Receiver<Cmd>) -> Result<Option<Tracks>> {
+        loop {
+            match ctl.recv_timeout(TICK) {
+                Ok(Cmd::Pause) => self.paused(),
+                Ok(Cmd::Resume) => {
+                    self.session.end_pause(session::unix_now());
+                    self.save_session();
+                }
+                Ok(Cmd::Title(t)) => {
+                    self.session.title = t;
+                    self.save_session();
+                }
+                Ok(Cmd::Decision(d)) => {
+                    self.session.decision = d;
+                    self.save_session();
+                }
+                Ok(Cmd::Stop) | Err(RecvTimeoutError::Disconnected) => return self.finish().map(Some),
+                Ok(Cmd::Discard) => return Ok(None),
+                Ok(Cmd::Abort) => return Ok(None),
+                Err(RecvTimeoutError::Timeout) => {
+                    self.tick();
+                    if self.clock.active() >= self.max_seconds {
+                        log::info!("recording stopped by itself after the maximum length");
+                        let tracks = self.finish()?;
+                        let _ = self.events.send(Event::MaxLength);
+                        return Ok(Some(tracks));
+                    }
+                }
+            }
+        }
+    }
+
+    fn paused(&mut self) {
+        self.session.begin_pause(self.clock.active(), session::unix_now());
+        self.save_session();
+        let _ = self.events.send(Event::Levels { mic: 0.0, system: 0.0 });
+    }
+
+    fn save_session(&mut self) {
+        self.session.updated = session::unix_now();
+        self.session.audio_seconds = self.clock.active();
+        if let Err(e) = self.session.save(&self.dir) {
+            log::warn!("session.json not saved: {e:#}");
+        }
+    }
+
+    fn tick(&mut self) {
+        let active = self.clock.active();
+        if let Some(fake) = &mut self.fake {
+            fake.feed(active);
+        }
+        if self.last_device_check.elapsed() >= DEVICE_CHECK_EVERY {
+            self.last_device_check = Instant::now();
+            self.check_devices();
+        }
+        self.write(false);
+
+        let announce = !self.announced && [&self.mic, &self.system].iter().any(|t| t.sources.iter().any(|s| s.received()));
+        if announce {
+            self.announced = true;
+            self.receiving.store(true, Ordering::Relaxed);
+            let _ = self.events.send(Event::Receiving);
+        }
+
+        if !self.clock.is_paused() {
+            let (mic, system) = (self.mic.take_stats(), self.system.take_stats());
+            let _ = self.events.send(Event::Levels { mic: mic.rms, system: system.rms });
+            // Warnings start counting when audio really arrives, not when the devices are opened.
+            if self.announced {
+                for change in self.monitor.update(active, mic.peak, system.peak) {
+                    let _ = self.events.send(match change {
+                        monitor::Change::Started(w) => Event::Warning(w),
+                        monitor::Change::Ended(w) => Event::WarningEnded(w),
+                    });
+                }
+            }
+        }
+
+        if self.last_flush.elapsed() >= FLUSH_EVERY {
+            self.last_flush = Instant::now();
+            for t in [&mut self.mic, &mut self.system] {
+                if let Err(e) = t.flush_header() {
+                    log::warn!("header not updated: {e}");
+                }
+            }
+            self.save_session();
+        }
+    }
+
+    fn check_devices(&mut self) {
+        let Some(host) = &self.host else { return };
+        let now = self.wall.elapsed().as_secs_f64();
+        for slot in &mut self.slots {
+            if let Some(s) = slot.refresh(host, now) {
+                log::info!("recording continues on another device ({:?})", s.side);
+                let _ = self.events.send(Event::DeviceSwitched { side: s.side, name: s.name });
+            }
+        }
+    }
+
+    fn write(&mut self, finish: bool) {
+        for t in [&mut self.mic, &mut self.system] {
+            if let Err(e) = t.advance(&self.clock, finish) {
+                log::warn!("writing audio failed: {e}");
+                if !std::mem::replace(&mut self.write_failed, true) {
+                    let _ = self.events.send(Event::WriteFailed(e.to_string()));
+                }
+            }
+        }
+    }
+
+    /// Closes the devices, pads both tracks to the end of the clock, finalises the files.
+    fn finish(&mut self) -> Result<Tracks> {
+        self.slots.clear(); // dropping the streams stops the devices
+        let duration = self.clock.active();
+        self.write(true);
+        for t in [&mut self.mic, &mut self.system] {
+            t.flush_header()?;
+        }
+        let now = session::unix_now();
+        self.session.end_pause(now);
+        self.session.state = State::Stopped;
+        self.session.ended = Some(now);
+        self.save_session();
+        log::info!("recording finished after {duration:.0} s");
+        Ok(Tracks { mic: self.dir.join("mic.wav"), system: self.dir.join("system.wav"), duration, pauses: self.session.pauses.clone() })
+    }
+}
+
+/// Test mode: the WAV files of `NOFORGETTI_FAKE_AUDIO` as the two devices.
+struct Fake {
+    inputs: Vec<(Arc<Source>, u32, Vec<f32>)>,
+    pos: Vec<usize>,
+}
+
+impl Fake {
+    /// Pushes what a real device would have delivered by now. By the clock rather than by counting ticks: a
+    /// busy machine oversleeps, and fixed chunks would then fall behind and get padded with silence.
+    fn feed(&mut self, active: f64) {
+        for ((src, rate, samples), pos) in self.inputs.iter().zip(&mut self.pos) {
+            let due = ((active * *rate as f64) as usize).min(samples.len());
+            if *pos < due {
+                src.push(&samples[*pos..due]);
+                *pos = due;
+            }
+        }
+    }
+}
+
+/// Any PCM WAV (mono or stereo, 16-bit or float) as mono samples at its own rate.
+fn read_any_wav(path: &Path) -> Result<(u32, Vec<f32>)> {
+    let mut r = hound::WavReader::open(path).with_context(|| format!("open {}", path.display()))?;
+    let spec = r.spec();
+    let interleaved: Vec<f32> = match spec.sample_format {
+        hound::SampleFormat::Float => r.samples::<f32>().map(|s| s.unwrap_or(0.0)).collect(),
+        hound::SampleFormat::Int => {
+            let scale = (1u64 << (spec.bits_per_sample - 1)) as f32;
+            r.samples::<i32>().map(|s| s.unwrap_or(0) as f32 / scale).collect()
+        }
+    };
+    let mut mono = Vec::new();
+    devices::downmix(&interleaved, spec.channels as usize, &mut mono, |s| s);
+    Ok((spec.sample_rate, mono))
+}
+
+#[cfg(test)]
+mod tests;

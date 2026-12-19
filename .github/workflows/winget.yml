@@ -1,0 +1,65 @@
+name: WinGet
+
+# Submits a published Noforgetti release to the Windows Package Manager community repository
+# (microsoft/winget-pkgs) as Noforgetti.Noforgetti (publisher Noforgetti) in a pull request,
+# using winget-releaser (komac). Skipped while the WINGET_TOKEN secret is not set.
+#
+# The exe is its own installer: installer type exe, scope user, silent switches `--install --silent`
+# (`--no-launch` is optional, it only stops the app from starting after the install), one entry per
+# architecture (x64, arm64). Assets are named Noforgetti-<version>-<arch>.exe by release.yml; the .sig
+# files, SHA256SUMS.txt and the manifests do not match the regex below. Only stable releases arrive
+# here: a pre-release (1.1.0-beta.1) is not published as "released".
+#
+# Needs, once: the first version submitted by hand (wingetcreate new), a fork of
+# microsoft/winget-pkgs under the repository owner, and WINGET_TOKEN, a classic personal access
+# token with the public_repo scope.
+#
+# The Release workflow calls this directly, because releases it creates with GITHUB_TOKEN do
+# not trigger other workflows. The release trigger covers releases published by hand, and
+# workflow_dispatch resubmits an existing release.
+
+on:
+  release:
+    types: [released]   # published and not a pre-release; drafts never trigger it
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag to submit, e.g. v1.0.0'
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to submit, e.g. v1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    name: Submit to winget-pkgs
+    runs-on: ubuntu-latest
+    env:
+      # Secrets are not allowed in `if:`, so the steps test this instead.
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+
+    steps:
+      - name: Skip when not configured
+        if: env.WINGET_TOKEN == ''
+        run: echo "::notice title=WinGet skipped::WINGET_TOKEN is not set, so this release was not submitted to winget-pkgs."
+
+      # Manifest fields other than version and installer URL/hash (installer type "exe",
+      # user scope, silent switches) are carried over from the previous version in winget-pkgs.
+      - name: Submit the release
+        if: env.WINGET_TOKEN != ''
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: Noforgetti.Noforgetti
+          installers-regex: '^Noforgetti-[\d.]+-(x64|arm64)\.exe$'   # both architectures, one manifest
+          release-tag: ${{ inputs.tag || github.event.release.tag_name }}
+          token: ${{ env.WINGET_TOKEN }}

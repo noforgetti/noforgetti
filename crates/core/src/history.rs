@@ -1,0 +1,633 @@
+//! The history: the calls in the notes folder, newest first, read back from the notes Noforgetti wrote.
+//! The notes are the only source of truth; there is no database to drift out of sync when people move,
+//! edit or delete files. A note is read again only when its file changed.
+
+use crate::i18n::{self, t};
+use crate::note::{self, MEETINGS_FOLDER};
+use anyhow::{Result, anyhow};
+use regex::Regex;
+use std::collections::HashMap;
+use std::fs;
+use std::io::Read as _;
+use std::ops::Range;
+use std::path::{Component, Path, PathBuf};
+use std::sync::LazyLock;
+use std::time::SystemTime;
+use time::{Date, Duration, Month, PrimitiveDateTime, Time};
+
+/// One recorded part of a call; a note gains a section for each (headset change, very long call).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub start: PrimitiveDateTime,
+    pub duration: Duration,
+    /// Its audio tracks that still exist.
+    pub audio: Vec<PathBuf>,
+}
+
+/// A call as the history lists it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    /// The note file, which is also the call's id.
+    pub path: PathBuf,
+    pub title: String,
+    pub start: PrimitiveDateTime,
+    /// All parts together.
+    pub duration: Duration,
+    /// "Teams", "Zoom"; none for a transcribed file.
+    pub app: Option<String>,
+    pub parts: Vec<Part>,
+    /// The start of the transcript in one line: "Mia: Hallo zusammen.  Ich: Hallo Mia."
+    pub excerpt: String,
+    /// The speech model that transcribed it.
+    pub model: String,
+    pub has_summary: bool,
+    /// Rescued after a crash.
+    pub recovered: bool,
+}
+
+/// A call found by the history search, with where the words are, for marking them.
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub entry: Entry,
+    /// Byte ranges in `entry.title`.
+    pub title_marks: Vec<Range<usize>>,
+    /// The start of the transcript, or the passage of the summary or transcript with the first match.
+    pub excerpt: String,
+    /// Byte ranges in `excerpt`.
+    pub excerpt_marks: Vec<Range<usize>>,
+}
+
+/// A call that answers a question best (for "Ask" and the MCP server), with what matters in it.
+#[derive(Clone, Debug)]
+pub struct Found {
+    pub entry: Entry,
+    pub score: f64,
+    pub summary: String,
+    /// Transcript lines with a word of the question, each with the line before it.
+    pub passages: Vec<String>,
+}
+
+pub struct History {
+    folder: PathBuf,
+    recordings: PathBuf,
+    cache: HashMap<PathBuf, ((Option<SystemTime>, u64), Option<Entry>)>,
+}
+
+impl History {
+    /// The history of the notes in `notes_dir`. `recordings_dir` is where Noforgetti keeps the audio it
+    /// records: only audio from there is ever deleted with a note.
+    pub fn new(notes_dir: &Path, recordings_dir: &Path) -> Self {
+        // Only the notes' own folder: a notes folder can be a whole Obsidian vault.
+        Self { folder: notes_dir.join(MEETINGS_FOLDER), recordings: recordings_dir.to_path_buf(), cache: HashMap::new() }
+    }
+
+    /// Every call, newest first. Only notes whose file changed since the last call are read again.
+    pub fn entries(&mut self) -> Vec<Entry> {
+        let mut files = Vec::new();
+        markdown_files(&self.folder, &mut files);
+        let mut cache = HashMap::with_capacity(files.len());
+        for path in files {
+            let Ok(meta) = fs::metadata(&path) else { continue };
+            let stamp = (meta.modified().ok(), meta.len());
+            let entry = match self.cache.remove(&path) {
+                Some((known, entry)) if known == stamp => entry,
+                _ => match read_head(&path) {
+                    Ok(text) => parse(&path, &text, &self.recordings),
+                    Err(e) => {
+                        log::warn!("History: a note could not be read: {e}");
+                        None
+                    }
+                },
+            };
+            cache.insert(path, (stamp, entry));
+        }
+        self.cache = cache;
+
+        let mut list: Vec<Entry> = self.cache.values().filter_map(|(_, e)| e.clone()).collect();
+        // Kept audio is deleted after some days while the note stays.
+        for part in list.iter_mut().flat_map(|e| e.parts.iter_mut()) {
+            part.audio.retain(|f| f.is_file());
+        }
+        list.sort_by(|a, b| b.start.cmp(&a.start).then_with(|| a.path.cmp(&b.path)));
+        list
+    }
+
+    /// The call with this id (note path); none for any other file.
+    pub fn entry(&mut self, path: &Path) -> Option<Entry> {
+        self.entries().into_iter().find(|e| same_path(&e.path, path))
+    }
+
+    /// Calls whose title, summary, own notes or transcript contain `query` (ignoring case), newest first;
+    /// all of them for an empty query.
+    pub fn search(&mut self, query: &str) -> Vec<Hit> {
+        let query = query.trim();
+        self.entries()
+            .into_iter()
+            .filter_map(|entry| {
+                let title_marks = find_all(&entry.title, query);
+                let mut excerpt = entry.excerpt.clone();
+                let mut excerpt_marks = find_all(&excerpt, query);
+                if !query.is_empty() && title_marks.is_empty() && excerpt_marks.is_empty() {
+                    excerpt = passage(&note::read(&entry.path).ok()?, query)?;
+                    excerpt_marks = find_all(&excerpt, query);
+                }
+                Some(Hit { entry, title_marks, excerpt, excerpt_marks })
+            })
+            .collect()
+    }
+
+    /// The `limit` calls a question is most likely about. Words of the question weigh by how rare they are
+    /// across all notes (a name in 2 of 200 notes beats "Budget" in 150), and the title counts double. A
+    /// question without such words ("what did I promise this week?") gets the newest calls.
+    pub fn find(&mut self, question: &str, limit: usize, passages_per_note: usize) -> Vec<Found> {
+        let entries = self.entries();
+        let terms = terms(question);
+        let texts: Vec<String> = entries.iter().map(|e| note::read(&e.path).unwrap_or_default()).collect();
+        let lower: Vec<String> = texts.iter().map(|t| t.to_lowercase()).collect();
+
+        let mut scored: Vec<(usize, f64)> = Vec::new();
+        if !terms.is_empty() {
+            let n = entries.len() as f64;
+            let idf: Vec<f64> = terms.iter().map(|term| (1.0 + n / (1.0 + lower.iter().filter(|t| t.contains(term.as_str())).count() as f64)).ln()).collect();
+            for (i, entry) in entries.iter().enumerate() {
+                let title = entry.title.to_lowercase();
+                let score: f64 = terms
+                    .iter()
+                    .zip(&idf)
+                    .map(|(term, idf)| idf * ((1.0 + lower[i].matches(term.as_str()).count() as f64).ln() + if title.contains(term.as_str()) { 2.0 } else { 0.0 }))
+                    .sum();
+                if score > 0.0 {
+                    scored.push((i, score));
+                }
+            }
+        }
+        if scored.is_empty() {
+            scored = (0..entries.len().min(limit)).map(|i| (i, 0.0)).collect();
+        } else {
+            scored.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| entries[b.0].start.cmp(&entries[a.0].start)));
+            scored.truncate(limit);
+        }
+        scored
+            .into_iter()
+            .map(|(i, score)| Found {
+                entry: entries[i].clone(),
+                score,
+                summary: note::summary_text(&texts[i]).unwrap_or_default(),
+                passages: passages(&texts[i], &terms, passages_per_note),
+            })
+            .collect()
+    }
+
+    /// Whether deleting the call also deletes audio (only what Noforgetti recorded, never a transcribed file).
+    pub fn deletes_audio(&self, entry: &Entry) -> bool {
+        entry.parts.iter().flat_map(|p| &p.audio).any(|f| inside(f, &self.recordings) && f.is_file())
+    }
+
+    /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
+    /// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
+    pub fn delete(&mut self, entry: &Entry) -> Result<()> {
+        trash::delete_all(self.trash_list(entry))
+            .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
+        self.cache.remove(&entry.path);
+        log::info!("Deleted a call from the history.");
+        Ok(())
+    }
+
+    fn trash_list(&self, entry: &Entry) -> Vec<PathBuf> {
+        let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, &self.recordings));
+        std::iter::once(&entry.path).chain(own).filter(|f| f.is_file()).cloned().collect()
+    }
+}
+
+/// True when `file` lies in `dir`. A path with ".." in it never does: a note edited by hand must not
+/// make Noforgetti delete a file elsewhere.
+fn inside(file: &Path, dir: &Path) -> bool {
+    if file.components().any(|c| c == Component::ParentDir) {
+        return false;
+    }
+    match (std::path::absolute(file), std::path::absolute(dir)) {
+        (Ok(file), Ok(dir)) => {
+            let (file, dir) = (fold(&file), fold(&dir));
+            file != dir && file.starts_with(&dir)
+        }
+        _ => false,
+    }
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    fold(a) == fold(b)
+}
+
+/// Windows and macOS do not tell upper from lower case in file names.
+fn fold(path: &Path) -> PathBuf {
+    if cfg!(any(windows, target_os = "macos")) { PathBuf::from(path.to_string_lossy().to_lowercase()) } else { path.to_path_buf() }
+}
+
+fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(items) = fs::read_dir(dir) else { return };
+    for item in items.flatten() {
+        let path = item.path();
+        // Skips ".trash" and similar folders of note apps.
+        let hidden = item.file_name().to_string_lossy().starts_with('.');
+        match item.file_type() {
+            Ok(kind) if kind.is_dir() && !hidden => markdown_files(&path, out),
+            Ok(kind) if kind.is_file() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) => out.push(path),
+            _ => {}
+        }
+    }
+}
+
+/// The first 256 KB: enough for frontmatter, summary and every part's info line of any real note.
+fn read_head(path: &Path) -> std::io::Result<String> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)?.take(256 * 1024).read_to_end(&mut bytes)?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
+}
+
+static INFO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^> \[!info\] (?:Recorded|Aufgenommen) (\d{4}-\d{2}-\d{2} \d{2}:\d{2})[–-](\d{2}:\d{2})(?:[^`\r\n]*`([^`]+)`)?").unwrap()
+});
+static SPEAKER_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^\*\*(?:\[[^\]]*\] )?([^:*]+):\*\*\s*(.+)$").unwrap());
+
+/// "2026-12-14 10:00", the info line's and frontmatter's form.
+fn parse_stamp(text: &str) -> Option<PrimitiveDateTime> {
+    PrimitiveDateTime::parse(text, time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]")).ok()
+}
+
+/// The list item for one note, or none when Noforgetti did not write it. Public for tests and tools.
+pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
+    // Notes from earlier builds carry these sources too and stay in the history.
+    let source = note::front_value(text, "source")?;
+    if !matches!(source.as_str(), "noforgetti" | "meetingwave" | "meeting-scribe") {
+        return None;
+    }
+    let title = note::front_value(text, "title").unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+    let front_audio: Vec<PathBuf> = note::front_list(text, "audio").into_iter().map(PathBuf::from).collect();
+    // Recordings keep the name the call had when it was recorded, before a summary renamed it.
+    let recorded_as = note::front_value(text, "recorded-as").unwrap_or_else(|| title.clone());
+
+    let mut parts: Vec<Part> = Vec::new();
+    let mut model = String::new();
+    for info in INFO.captures_iter(text) {
+        let Some(start) = parse_stamp(&info[1]) else { continue };
+        let end = Time::parse(&info[2], time::macros::format_description!("[hour]:[minute]")).unwrap_or(start.time());
+        let mut duration = end - start.time();
+        if duration.is_negative() {
+            duration += Duration::DAY; // past midnight
+        }
+        if model.is_empty() {
+            model = info.get(3).map_or(String::new(), |m| m.as_str().to_string());
+        }
+        let mut audio = find_audio(recordings, start, &recorded_as);
+        if audio.is_empty() && parts.is_empty() {
+            audio = front_audio.clone();
+        }
+        parts.push(Part { start, duration, audio });
+    }
+    if parts.is_empty() {
+        // Not a layout we know; still list it from the frontmatter.
+        let start = parse_stamp(&format!("{} {}", note::front_value(text, "date")?, note::front_value(text, "start")?))?;
+        parts.push(Part { start, duration: Duration::ZERO, audio: front_audio });
+    }
+
+    Some(Entry {
+        path: path.to_path_buf(),
+        title,
+        start: parts[0].start,
+        duration: parts.iter().map(|p| p.duration).sum(),
+        app: note::front_value(text, "app").filter(|a| !a.is_empty()),
+        excerpt: excerpt(text),
+        model,
+        has_summary: note::has_summary(text),
+        recovered: note::front_value(text, "recovered").as_deref() == Some("true"),
+        parts,
+    })
+}
+
+/// Audio named the way the recorder names it: `yyyy-MM-dd_HHmmss_<title>_(system|mic).(wav|m4a)`.
+fn find_audio(dir: &Path, start: PrimitiveDateTime, title: &str) -> Vec<PathBuf> {
+    let Ok(items) = fs::read_dir(dir) else { return Vec::new() };
+    let prefix = format!("{}_{:02}{:02}", note::date(start.date()), start.hour(), start.minute());
+    let infix = format!("_{}_", note::safe_file_name(title, 80)).to_lowercase();
+    let mut found: Vec<PathBuf> = items
+        .flatten()
+        .map(|item| item.path())
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+            name.starts_with(&prefix) && name.contains(&infix) && (name.ends_with(".m4a") || name.ends_with(".wav"))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+fn excerpt(text: &str) -> String {
+    let mut s = String::new();
+    for line in SPEAKER_LINE.captures_iter(text) {
+        if !s.is_empty() {
+            s.push_str("  ");
+        }
+        s.push_str(&format!("{}: {}", line[1].trim(), line[2].trim()));
+        if s.chars().count() > 260 {
+            break;
+        }
+    }
+    shorten(s, 260)
+}
+
+fn shorten(s: String, max: usize) -> String {
+    if s.chars().count() <= max { s } else { s.chars().take(max - 3).collect::<String>().trim_end().to_string() + "…" }
+}
+
+/// What was said, speaker by speaker ("Mia: text" per line), for copying the transcript.
+pub fn transcript_text(text: &str) -> String {
+    SPEAKER_LINE.captures_iter(text).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
+}
+
+/// Where `needle` occurs in `haystack`, ignoring case, as byte ranges of `haystack` (for marking hits).
+pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
+    let needle: String = needle.trim().chars().flat_map(char::to_lowercase).collect();
+    if needle.is_empty() {
+        return Vec::new();
+    }
+    // Lowercasing can change the length of a character (İ, ẞ), so remember where each lowered byte came from.
+    let mut lower = String::with_capacity(haystack.len());
+    let mut origin = Vec::with_capacity(haystack.len() + 1);
+    for (at, c) in haystack.char_indices() {
+        for l in c.to_lowercase() {
+            lower.push(l);
+            origin.resize(lower.len(), at);
+        }
+    }
+    origin.push(haystack.len());
+    lower.match_indices(&needle).map(|(at, m)| origin[at]..origin[at + m.len()]).filter(|r| !r.is_empty()).collect()
+}
+
+/// The first line of the note's text with `query`, as plain text around the match.
+fn passage(text: &str, query: &str) -> Option<String> {
+    let line = note::body(text).lines().filter(|l| !l.starts_with("> [!info]")).map(plain).find(|l| !find_all(l, query).is_empty())?;
+    let at = find_all(&line, query)[0].start;
+    // Start a few words before the match: the row shows one line, and the match must be in it.
+    let from = line[..at].char_indices().rev().nth(40).map_or(0, |(i, _)| i);
+    let start = line[from..].find(' ').filter(|_| from > 0).map_or(from, |space| from + space + 1).min(at);
+    Some(shorten(if start > 0 { format!("…{}", &line[start..]) } else { line }, 260))
+}
+
+/// A note line without Markdown: "**[00:00:01] Mia:** Hallo" is "Mia: Hallo".
+fn plain(line: &str) -> String {
+    static STAMP_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*\*\[\d{1,2}:\d{2}:\d{2}\] ").unwrap());
+    STAMP_PREFIX.replace(line, "").replace("**", "").replace('`', "").trim_start_matches('#').trim().to_string()
+}
+
+// ---- Grouping and counts -----------------------------------------------------------------------------
+
+/// The heading a call is listed under: "Heute", "Gestern", "Diese Woche", then the month ("Dezember 2026").
+pub fn group_label(day: Date, today: Date) -> String {
+    let days = (today - day).whole_days();
+    let monday = today - Duration::days(today.weekday().number_days_from_monday().into());
+    match days {
+        ..=0 => t("Today", "Heute").into(),
+        1 => t("Yesterday", "Gestern").into(),
+        _ if day >= monday => t("This week", "Diese Woche").into(),
+        _ => format!("{} {}", month_name(day.month()), day.year()),
+    }
+}
+
+/// Runs of `items` (sorted newest first) under one heading, as the list shows them.
+pub fn groups<T>(items: &[T], today: Date, day_of: impl Fn(&T) -> Date) -> Vec<(String, &[T])> {
+    let mut groups: Vec<(String, &[T])> = Vec::new();
+    let mut from = 0;
+    for i in 1..=items.len() {
+        let label = group_label(day_of(&items[from]), today);
+        if i == items.len() || group_label(day_of(&items[i]), today) != label {
+            groups.push((label, &items[from..i]));
+            from = i;
+        }
+    }
+    groups
+}
+
+fn month_name(month: Month) -> &'static str {
+    const EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const DE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    let i = month as usize - 1;
+    t(EN[i], DE[i])
+}
+
+/// The line under "Verlauf": "6 Gespräche", "1 Gespräch", or with a search "3 Treffer für „Budget“".
+pub fn count_label(n: usize, query: &str) -> String {
+    let query = query.trim();
+    if query.is_empty() {
+        return i18n::count(n as u64, "meeting", "meetings", "Gespräch", "Gespräche");
+    }
+    let hits = i18n::count(n as u64, "result", "results", "Treffer", "Treffer");
+    t(&format!("{hits} for “{query}”"), &format!("{hits} für „{query}“")).to_string()
+}
+
+// ---- Search for questions --------------------------------------------------------------------------
+
+/// The words of a question worth looking for: three letters or more, no filler.
+fn terms(question: &str) -> Vec<String> {
+    static WORD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}][\p{L}\p{N}\-]*").unwrap());
+    const STOP: &[&str] = &[
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einer", "einem", "einen", "und", "oder", "aber", "mit", "von", "vom", "zum", "zur",
+        "für", "auf", "aus", "bei", "nach", "über", "unter", "was", "wer", "wie", "wann", "wo", "warum", "welche", "welcher", "welches", "ist", "sind",
+        "war", "waren", "hat", "haben", "hatte", "wird", "werden", "wurde", "ich", "wir", "sie", "ihr", "mir", "mich", "uns", "nicht", "noch", "schon",
+        "auch", "nur", "dass", "denn", "als", "wenn", "im", "in", "am", "an", "es", "zu", "so", "da", "gesagt", "meeting", "meetings", "call", "calls",
+        "gespräch", "gespräche", "the", "and", "or", "but", "with", "from", "for", "about", "what", "who", "how", "when", "where", "why", "which", "is",
+        "are", "was", "were", "has", "have", "had", "will", "did", "does", "do", "my", "our", "your", "their", "we", "they", "you", "not", "that",
+        "this", "said", "say",
+        // Words about time or asking: the notes' dates answer those, not their text.
+        "habe", "hab", "hast", "letzte", "letzten", "letzter", "woche", "monat", "heute", "gestern", "morgen", "diese", "dieser", "diesem", "alle",
+        "alles", "mal", "bitte", "gibt", "gab", "sagte", "soll", "sollen", "muss", "müssen", "kann", "können", "last", "week", "month", "today",
+        "yesterday", "tomorrow", "all", "any", "should", "must", "can", "could", "would", "please", "there",
+    ];
+    let mut terms: Vec<String> = Vec::new();
+    for word in WORD.find_iter(question).map(|m| m.as_str().to_lowercase()) {
+        if word.chars().count() >= 3 && !STOP.contains(&word.as_str()) && !terms.contains(&word) {
+            terms.push(word);
+        }
+    }
+    terms
+}
+
+/// Transcript lines with a term, each with the line before it, in the order they were said.
+fn passages(text: &str, terms: &[String], max: usize) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().filter(|l| l.starts_with("**[")).collect();
+    if terms.is_empty() {
+        return lines.iter().take(max).map(|l| l.to_string()).collect();
+    }
+    let mut picked = std::collections::BTreeSet::new();
+    for (i, line) in lines.iter().enumerate() {
+        if picked.len() >= max {
+            break;
+        }
+        let lower = line.to_lowercase();
+        if terms.iter().any(|t| lower.contains(t.as_str())) {
+            picked.extend(i.saturating_sub(1)..=i);
+        }
+    }
+    picked.into_iter().map(|i| lines[i].to_string()).collect()
+}
+
+/// The found calls as one text for a language model, numbered [1], [2] … so its answer can name them.
+pub fn context(found: &[Found], max_length: usize) -> String {
+    let share = max_length / found.len().max(1);
+    let mut all = String::new();
+    for (i, f) in found.iter().enumerate() {
+        let mut part = format!("## [{}] {} ({} {})\n", i + 1, f.entry.title, note::date(f.entry.start.date()), note::hm(f.entry.start));
+        if !f.summary.is_empty() {
+            part += &format!("{}\n", f.summary);
+        }
+        if !f.passages.is_empty() {
+            part += &format!("Excerpts:\n{}\n", f.passages.join("\n"));
+        }
+        if part.len() > share {
+            let cut = (0..=share).rev().find(|&c| part.is_char_boundary(c)).unwrap_or(0);
+            part = format!("{} …\n", &part[..cut]);
+        }
+        all += &part;
+        all.push('\n');
+    }
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Meeting;
+    use crate::transcript::{Line, Speaker};
+    use time::macros::{date, datetime};
+
+    fn meeting(title: &str, start: PrimitiveDateTime) -> Meeting {
+        Meeting { title: title.into(), app: Some("Zoom".into()), call_start: start, start, end: start + Duration::minutes(24), model: "Parakeet".into(), audio: vec![], recovered: false, pauses: vec![] }
+    }
+
+    fn said(speaker: Speaker, text: &str) -> Line {
+        Line { start: 1.0, end: 2.0, speaker, text: text.into() }
+    }
+
+    #[test]
+    fn lists_notes_newest_first_and_rereads_only_changed_ones() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = note::write(dir.path(), &meeting("Weekly", datetime!(2026-12-14 10:00)), &[said(Speaker::Me, "Hallo zusammen.")]).unwrap();
+        note::write(dir.path(), &Meeting { recovered: true, ..meeting("Budget", datetime!(2026-12-15 09:00)) }, &[]).unwrap();
+        // A note of another tool in the same folder stays out.
+        fs::write(dir.path().join("Meetings").join("other.md"), "---\nsource: other-tool\ndate: 2026-12-16\nstart: 10:00\n---\n").unwrap();
+
+        let mut history = History::new(dir.path(), &dir.path().join("rec"));
+        let entries = history.entries();
+        assert_eq!(entries.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["Budget", "Weekly"]);
+        let weekly = &entries[1];
+        assert_eq!((weekly.duration, weekly.app.as_deref(), weekly.model.as_str()), (Duration::minutes(24), Some("Zoom"), "Parakeet"));
+        assert!(weekly.excerpt.ends_with(": Hallo zusammen.") && !weekly.has_summary && !weekly.recovered);
+        assert!(entries[0].recovered);
+
+        note::update(&first, |t| note::apply_summary(t, "Gut.", "Qwen", datetime!(2026-12-14 11:00), None)).unwrap();
+        assert!(history.entry(&first).unwrap().has_summary);
+    }
+
+    #[test]
+    fn notes_from_the_former_names_stay_in_the_history() {
+        for (source, listed) in [("noforgetti", true), ("meetingwave", true), ("meeting-scribe", true), ("some-other-tool", false)] {
+            let text = format!("---\r\ntype: meeting\r\ntitle: \"Weekly\"\r\ndate: 2026-12-14\r\nstart: 10:00\r\nsource: {source}\r\n---\r\n\r\n# Weekly\r\n");
+            assert_eq!(parse(Path::new("w.md"), &text, Path::new("rec")).is_some(), listed, "{source}");
+        }
+    }
+
+    #[test]
+    fn audio_is_found_by_the_name_the_call_had_when_it_was_recorded() {
+        let rec = tempfile::tempdir().unwrap();
+        fs::write(rec.path().join("2026-12-14_100012_Teams Meeting_system.m4a"), b"").unwrap();
+        let text = "---\ntype: meeting\ntitle: \"Teams Meeting\"\ndate: 2026-12-14\nstart: 10:00\nsource: noforgetti\n---\n\n# Teams Meeting\n\n\
+            > [!info] Aufgenommen 2026-12-14 10:00–10:30 (30m) · lokal transkribiert mit `Parakeet`\n\n**[00:00:01] Ich:** Hallo.\n\n---\n\n\
+            ## 23:50 — Teams Meeting\n\n> [!info] Aufgenommen 2026-12-14 23:50–00:10 (20m)\n\n**[00:00:01] Ich:** Weiter.\n";
+        let renamed = note::retitle(text, "Teams Meeting", "Server-Umzug");
+        let entry = parse(Path::new("n.md"), &renamed, rec.path()).unwrap();
+        assert_eq!(entry.title, "Server-Umzug");
+        assert_eq!(entry.parts[0].audio.len(), 1);
+        assert_eq!(entry.parts[1].duration, Duration::minutes(20)); // past midnight
+        assert_eq!(entry.duration, Duration::minutes(50));
+        assert_eq!(transcript_text(&renamed), "Ich: Hallo.\nIch: Weiter.\n");
+    }
+
+    #[test]
+    fn deleting_keeps_a_transcribed_file_and_takes_only_own_recordings() {
+        let dir = tempfile::tempdir().unwrap();
+        let rec = dir.path().join("recordings");
+        fs::create_dir_all(&rec).unwrap();
+        let (outside, own) = (dir.path().join("Voice message.opus"), rec.join("own.m4a"));
+        fs::write(&outside, b"x").unwrap();
+        fs::write(&own, b"x").unwrap();
+        let sneaky = rec.join("..").join("Voice message.opus");
+        let m = Meeting { audio: vec![outside.clone(), own.clone(), sneaky], app: None, ..meeting("Import", datetime!(2026-12-18 10:00)) };
+        let path = note::write(dir.path(), &m, &[said(Speaker::Others, "Hello.")]).unwrap();
+
+        let mut history = History::new(dir.path(), &rec);
+        let entry = history.entry(&path).unwrap();
+        assert_eq!(history.trash_list(&entry), [path, own]);
+        assert!(history.deletes_audio(&entry));
+    }
+
+    #[test]
+    fn search_marks_matches_in_titles_and_finds_them_deep_in_the_transcript() {
+        let dir = tempfile::tempdir().unwrap();
+        // A long first turn, so the match lies beyond the excerpt.
+        let mut lines = vec![said(Speaker::Me, &"Hallo. ".repeat(50))];
+        lines.push(Line { start: 300.0, end: 302.0, speaker: Speaker::Named("Mia".into()), text: "Die Frist für das BUDGET ist Freitag.".into() });
+        note::write(dir.path(), &meeting("Weekly", datetime!(2026-12-14 10:00)), &lines).unwrap();
+        note::write(dir.path(), &meeting("Budget 2027", datetime!(2026-12-15 10:00)), &[]).unwrap();
+        let mut history = History::new(dir.path(), dir.path());
+
+        let hits = history.search("budget");
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].title_marks, [0..6]);
+        assert_eq!(hits[1].excerpt, "Mia: Die Frist für das BUDGET ist Freitag.");
+        assert_eq!(&hits[1].excerpt[hits[1].excerpt_marks[0].clone()], "BUDGET");
+        assert_eq!(history.search("").len(), 2);
+        assert!(history.search("Parakeet").is_empty()); // the info line is no content
+
+        assert_eq!(find_all("Äpfel und äPFEL", "äpfel"), [0..6, 11..17]);
+        assert_eq!(find_all("İstanbul", "stan"), [2..6]);
+    }
+
+    #[test]
+    fn questions_find_the_notes_with_the_rare_words() {
+        let dir = tempfile::tempdir().unwrap();
+        note::write(dir.path(), &meeting("Weekly", datetime!(2026-12-14 10:00)), &[said(Speaker::Others, "Lindner braucht das Angebot.")]).unwrap();
+        note::write(dir.path(), &meeting("Jour fixe", datetime!(2026-12-15 10:00)), &[said(Speaker::Others, "Nichts Neues.")]).unwrap();
+        let mut history = History::new(dir.path(), dir.path());
+
+        let found = history.find("Was hat Lindner gesagt?", 5, 12);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].entry.title, "Weekly");
+        assert_eq!(found[0].passages.len(), 1);
+        // Nothing to look for: the newest calls.
+        assert_eq!(history.find("Was war diese Woche?", 5, 12)[0].entry.title, "Jour fixe");
+        assert!(context(&found, 4000).starts_with("## [1] Weekly (2026-12-14 10:00)\n"));
+    }
+
+    #[test]
+    fn groups_today_yesterday_this_week_then_months_with_correct_plurals() {
+        let german = crate::i18n::test_language(true);
+        let today = date!(2026-12-18); // a Friday
+        assert_eq!(group_label(today, today), "Heute");
+        assert_eq!(group_label(date!(2026-12-17), today), "Gestern");
+        assert_eq!(group_label(date!(2026-12-14), today), "Diese Woche"); // Monday
+        assert_eq!(group_label(date!(2026-12-13), today), "Dezember 2026");
+        assert_eq!(group_label(date!(2025-03-02), today), "März 2025");
+
+        let days = [date!(2026-12-18), date!(2026-12-18), date!(2026-12-15), date!(2026-11-30)];
+        let groups = groups(&days, today, |d| *d);
+        assert_eq!(groups.iter().map(|(l, g)| (l.as_str(), g.len())).collect::<Vec<_>>(), [("Heute", 2), ("Diese Woche", 1), ("November 2026", 1)]);
+
+        assert_eq!(count_label(1, ""), "1 Gespräch");
+        assert_eq!(count_label(6, ""), "6 Gespräche");
+        assert_eq!(count_label(3, " Budget "), "3 Treffer für „Budget“");
+        drop(german);
+        let _english = crate::i18n::test_language(false);
+        assert_eq!(count_label(1, "Budget"), "1 result for “Budget”");
+        assert_eq!(group_label(date!(2026-12-01), today), "December 2026");
+    }
+}

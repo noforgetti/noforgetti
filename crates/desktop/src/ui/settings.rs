@@ -1,0 +1,540 @@
+//! Settings: eight sections, each a page of groups. Every change saves at once.
+//! What the organisation fixes shows the lock badge and cannot be changed here. This file has the shared
+//! controls, the pages Recording, General, Privacy and AI assistants, the "Automatik" page of the main window
+//! (what happens when a call starts; it is a place of its own, not a settings page) and the dispatch;
+//! Transcription and Summary live in `settings_speech.rs` and `settings_summary.rs`.
+
+use super::settings_state::ui;
+use super::widgets::{group, muted, page, row, wide_row, row_i};
+use crate::app::{self, Model, Section};
+use crate::hotkeys::Which;
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::input::Textarea;
+use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::progress::Progress;
+use gpui_kit::component::radio::Radio;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use noforgetti_core::config::Config;
+use noforgetti_core::detect::{self, Group};
+use noforgetti_core::i18n::{self, t};
+use noforgetti_core::recorder::{self, Side};
+use std::rc::Rc;
+
+pub fn render(section: Section, m: &Model, cx: &App) -> AnyElement {
+    match section {
+        Section::Recording => recording(m, cx),
+        Section::Transcription => super::settings_speech::render(m, cx),
+        Section::Summary => super::settings_summary::render(m, cx),
+        Section::General => general(m, cx),
+        Section::Privacy => privacy(m, cx),
+        Section::Assistants => assistants(m, cx),
+        Section::License => super::license::render(m, cx),
+        Section::About => super::about::render(m, cx),
+    }
+    .into_any_element()
+}
+
+// ---- Shared controls ---------------------------------------------------------------------------------------------
+
+/// A switch bound to one setting. `key` is the setting's path, used for the lock and as the element id.
+pub(super) fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool)) -> Calm {
+    let locked = m.policy.locked(key);
+    Calm(Switch::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
+        let checked = *checked;
+        app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, checked)));
+    }))
+}
+
+/// A switch in the app's colours: "on" is a muted olive with a light knob, calmer than the lime of the buttons.
+pub struct Calm(pub Switch);
+
+impl IntoElement for Calm {
+    type Element = ViewElement<Self>;
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
+    }
+}
+
+impl RenderOnce for Calm {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.0.color(crate::theme::Brand::switch_on(cx))
+    }
+}
+
+/// One radio row with its explanation underneath, for choices with consequences.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn choice(
+    id: impl Into<ElementId>,
+    title: &str,
+    description: &str,
+    badge: Option<&str>,
+    checked: bool,
+    locked: bool,
+    pick: impl Fn(&mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
+    wide_row(
+        Radio::new(id)
+            .checked(checked)
+            .disabled(locked)
+            .on_click(move |_, window, cx| pick(window, cx))
+            .child(
+                v_flex()
+                    .pr(px(24.)) // the radio's dot and gap push its text column 24 px past the right edge
+                    .gap_0p5()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(Label::new(title.to_string()).font_medium())
+                            .when_some(badge, |el, b| el.child(super::badge(b, cx))),
+                    )
+                    .child(muted(description.to_string(), cx)),
+            ),
+    )
+}
+
+/// What a menu entry does when picked.
+pub(super) type Pick = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// A button that opens a menu of (text, chosen, action). `items` is asked when the menu opens, so device and
+/// model lists are read at that moment and not on every frame.
+pub(super) fn menu(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    locked: bool,
+    items: impl Fn() -> Vec<(String, bool, Pick)> + 'static,
+) -> impl IntoElement {
+    Button::new(id).label(label).small().outline().dropdown_caret(true).disabled(locked).dropdown_menu(move |menu, _, _| {
+        items().into_iter().fold(menu.max_h(px(320.)).scrollable(true), |menu, (text, checked, pick)| {
+            menu.item(PopupMenuItem::new(text).checked(checked).on_click(move |_, window, cx| pick(window, cx)))
+        })
+    })
+}
+
+/// A choice from a list that sets one setting.
+pub(super) fn select<V: Clone + PartialEq + 'static>(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    current: V,
+    locked: bool,
+    options: impl Fn() -> Vec<(V, String)> + 'static,
+    set: fn(&mut Config, V),
+) -> impl IntoElement {
+    menu(id, label, locked, move || {
+        options()
+            .into_iter()
+            .map(|(value, text)| {
+                let checked = value == current;
+                let pick: Pick = Rc::new(move |_: &mut Window, cx: &mut App| {
+                    let value = value.clone();
+                    app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, value)));
+                });
+                (text, checked, pick)
+            })
+            .collect()
+    })
+}
+/// "5 von 5 ›": opens or closes the list under the row.
+pub(super) fn opener(id: &'static str, label: String, open: bool) -> impl IntoElement {
+    Button::new(id).label(format!("{label} {}", if open { "⌄" } else { "›" })).small().outline().aria_expanded(open).on_click(move |_, _, cx| {
+        app::model(cx).update(cx, |m, cx| m.toggle_open(id, cx));
+    })
+}
+
+/// A confirmation in the window's own dialog: "Abbrechen" closes it and changes nothing.
+pub(super) fn confirm(window: &mut Window, cx: &mut App, title: String, text: String, ok: &str, danger: bool, on_ok: impl Fn(&mut Window, &mut App) + 'static) {
+    let on_ok: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(on_ok);
+    let (title, text, ok): (SharedString, SharedString, SharedString) = (title.into(), text.into(), ok.to_string().into());
+    window.open_alert_dialog(cx, move |dialog, _, _| {
+        let on_ok = on_ok.clone();
+        dialog
+            .title(title.clone())
+            .description(text.clone())
+            .confirm()
+            .ok_text(ok.clone())
+            .cancel_text(t("Cancel", "Abbrechen"))
+            .when(danger, |d| d.ok_variant(ButtonVariant::Danger))
+            .on_ok(move |_, window, cx| {
+                on_ok(window, cx);
+                true
+            })
+    });
+}
+
+/// A level meter: a bar and its name, for "Ton prüfen".
+fn meter(id: &'static str, name: &str, level: f32, cx: &App) -> AnyElement {
+    // RMS of speech is 0.02 to 0.2; the square root spreads that over the bar.
+    let value = (level.sqrt() * 180.0).clamp(0.0, 100.0);
+    h_flex()
+        .gap_3()
+        .items_center()
+        .child(div().w(px(110.)).child(muted(name.to_string(), cx)))
+        .child(div().flex_1().child(Progress::new(id).value(value).h_2()))
+        .into_any_element()
+}
+
+fn middle_cut(path: &str, max: usize) -> String {
+    let chars: Vec<char> = path.chars().collect();
+    if chars.len() <= max {
+        return path.to_string();
+    }
+    let (head, tail) = (max / 3, max - max / 3 - 1);
+    format!("{}…{}", chars[..head].iter().collect::<String>(), chars[chars.len() - tail..].iter().collect::<String>())
+}
+
+// ---- Recording ----------------------------------------------------------------------------------------------------
+
+fn recording(m: &Model, cx: &App) -> Div {
+    let c = &m.config.recording;
+    page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, vec![
+            row_i(Lucide::Eye, t("Show the pill", "Pille zeigen"),
+                Some(t("A small display at the edge of the screen with time, pause and stop.", "Kleine Anzeige am Bildschirmrand mit Zeit, Pause und Stopp.").into()),
+                switch(m, "recording.show_pill", c.show_pill, |c, v| c.recording.show_pill = v), cx),
+            row_i(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
+                Some(t("The others then can't see the card and the pill.", "Karte und Pille sind für die anderen dann nicht zu sehen.").into()),
+                switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
+            row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
+                Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
+                super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx),
+            row_i(Lucide::Keyboard, t("Discard recording", "Aufnahme verwerfen"),
+                Some(super::chrome::hotkey_note(Which::Discard, t("Asks first, in a dialog.", "Fragt vorher in einem Dialog nach."), m)),
+                super::chrome::hotkey_control(Which::Discard, &c.hotkey_discard, m, cx), cx),
+        ], cx))
+        .child(devices_group(m, cx))
+        .child(group(Some(t("Recordings", "Aufnahmen")), false, vec![
+            row_i(Lucide::HardDrive, t("Keep audio", "Audio aufbewahren"),
+                Some(t("For listening again, packed without loss: about 100 MB per hour. The note always stays.", "Zum Nachhören, verlustfrei verpackt: etwa 100 MB pro Stunde. Die Notiz bleibt immer.").into()),
+                select("keep-audio",
+                    match c.keep_audio_days {
+                        0 => t("Never", "Nie").to_string(),
+                        -1 => t("Forever", "Immer").to_string(),
+                        d => i18n::count(d as u64, "day", "days", "Tag", "Tage"),
+                    },
+                    c.keep_audio_days, m.policy.locked("recording.keep_audio_days"),
+                    || vec![(0, t("Never", "Nie").into()), (7, t("7 days", "7 Tage").into()), (30, t("30 days", "30 Tage").into()), (90, t("90 days", "90 Tage").into()), (-1, t("Forever", "Immer").into())],
+                    |c, v| c.recording.keep_audio_days = v),
+                cx),
+            row_i(Lucide::Timer, t("Discard short recordings", "Kurze Aufnahmen verwerfen"),
+                Some(t("Test calls, for example.", "Zum Beispiel Testanrufe.").into()),
+                select("min-seconds",
+                    if c.minimum_seconds == 0 { t("never", "nie").to_string() } else { t("under {} seconds", "unter {} Sekunden").replace("{}", &c.minimum_seconds.to_string()) },
+                    c.minimum_seconds, m.policy.locked("recording.minimum_seconds"),
+                    || [0u32, 10, 20, 30, 60].into_iter().map(|s| (s, if s == 0 { t("never", "nie").to_string() } else { t("under {} seconds", "unter {} Sekunden").replace("{}", &s.to_string()) })).collect(),
+                    |c, v| c.recording.minimum_seconds = v),
+                cx),
+        ], cx))
+}
+
+// ---- Automatik ---------------------------------------------------------------------------------------------------------
+
+/// The "Automatik" page: what happens when a call starts, which apps count as one, and the conversations the card was
+/// told to remember. A banner on top while the automatic is paused, with the way to switch it back on.
+pub fn auto_page(m: &Model, cx: &App) -> AnyElement {
+    let c = &m.config.recording;
+    let mode_locked = m.policy.locked("recording.start_mode");
+    let mode = |id: &'static str, title, desc, badge, value: &'static str| {
+        choice(id, title, desc, badge, c.start_mode == value, mode_locked, move |_, cx| {
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.recording.start_mode = value.into()))
+        }, cx)
+    };
+    let paused = c.automation_paused_until.filter(|until| *until > crate::recording::unix_now());
+    page(t("Auto-record", "Automatik"), Some(t(
+        "Noforgetti notices calls by itself. Here you decide what happens then.",
+        "Noforgetti erkennt Gespräche von selbst. Hier legst du fest, was dann passiert.")), cx)
+        .children(paused.map(|until| {
+            let text = if until == u64::MAX {
+                t("Auto-record is paused until you switch it back on.", "Die Automatik ist pausiert, bis du sie wieder einschaltest.").to_string()
+            } else {
+                t("Auto-record is paused until {}.", "Die Automatik ist pausiert bis {}.").replace("{}", &crate::tray::until_text(until))
+            };
+            super::widgets::notice_card(text, Button::new("auto-on").label(t("Switch back on", "Wieder einschalten")).small().primary()
+                .on_click(|_, _, cx| crate::tray::resume_automatic(cx)), cx)
+        }))
+        .child(
+            group(Some(t("When a call starts", "Wenn ein Gespräch beginnt")), mode_locked, vec![
+                mode("mode-ask", t("Ask", "Fragen"),
+                    t("Recording starts right away so nothing is missing. A card asks whether you want to keep it. If you say no, everything is deleted.",
+                      "Die Aufnahme läuft sofort mit, damit nichts fehlt. Eine Karte fragt, ob du sie behalten willst. Bei Nein wird alles gelöscht."),
+                    Some(t("Recommended", "Empfohlen")), "Ask"),
+                mode("mode-always", t("Always record", "Immer aufnehmen"),
+                    t("Every detected call is recorded. The pill shows it.", "Jedes erkannte Gespräch wird aufgenommen. Die Pille zeigt es an."),
+                    None, "Always"),
+                mode("mode-manual", t("Only by hand", "Nur von Hand"),
+                    t("Nothing starts by itself. You record with “Record” or from the icon.", "Nichts startet von selbst. Du nimmst über „Aufnehmen“ oder das Symbol auf."),
+                    None, "Manual"),
+                wide_row(muted(t("Only record when everyone agrees.", "Nimm nur auf, wenn alle einverstanden sind."), cx)),
+            ], cx),
+        )
+        .child(apps_group(m, cx))
+        .child(remembered_group(m, cx))
+        .into_any_element()
+}
+
+/// "Erkannte Apps": which apps start a recording, a list that opens under its row, and the remembered meetings.
+fn apps_group(m: &Model, cx: &App) -> Div {
+    let c = &m.config.recording;
+    let locked = m.policy.locked("recording.disabled_apps");
+    let mut rows: Vec<AnyElement> = Vec::new();
+    for (key, g) in [("apps-meetings", Group::Meetings), ("apps-phone", Group::Phone)] {
+        let apps: Vec<_> = detect::APPS.iter().filter(|a| a.group == g).collect();
+        let on = apps.iter().filter(|a| a.is_on(&c.disabled_apps)).count();
+        // Up to five names in full, else the first three and "and 13 more".
+        let names: Vec<&str> = apps.iter().map(|a| a.short).collect();
+        let summary = if names.len() <= 5 {
+            names.join(", ")
+        } else {
+            format!("{} {}", names[..3].join(", "), t("and {} more", "und {} weitere").replace("{}", &(names.len() - 3).to_string()))
+        };
+        let open = m.settings.is_open(key);
+        rows.push(row(g.label(), Some(summary.into()), opener(key, t("{} of {}", "{} von {}").replacen("{}", &on.to_string(), 1).replacen("{}", &apps.len().to_string(), 1), open), cx));
+        if open {
+            for app in apps {
+                let place = match (app.windows.is_empty(), app.browser_title.is_some()) {
+                    (true, true) => Some(t("In the browser", "Im Browser")),
+                    (false, true) => Some(t("App and browser", "App und Browser")),
+                    _ => None,
+                };
+                let id = app.id;
+                rows.push(row(app.name, place.map(Into::into),
+                    Switch::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
+                        let on = *on;
+                        app::model(cx).update(cx, |m, cx| m.set(cx, |c| {
+                            c.recording.disabled_apps.retain(|d| !d.eq_ignore_ascii_case(id));
+                            if !on {
+                                c.recording.disabled_apps.push(id.to_string());
+                            }
+                        }));
+                    }), cx));
+            }
+        }
+    }
+    group(Some(t("Detected apps", "Erkannte Apps")), locked, rows, cx)
+}
+
+/// The titles the card was told "always" or "never" for, open as two lists, each with "Vergessen".
+fn remembered_group(m: &Model, cx: &App) -> Div {
+    let c = &m.config.recording;
+    let locked = m.policy.locked("recording.disabled_apps");
+    let mut rows: Vec<AnyElement> = Vec::new();
+    if c.always_titles.is_empty() && c.never_titles.is_empty() {
+        rows.push(row(t("None yet", "Noch keine"),
+            Some(t("Tick “don't ask again” on the card, and the call's title lands here.", "Hake auf der Karte „nicht mehr fragen“ an, dann landet der Titel des Gesprächs hier.").into()), div(), cx));
+    }
+    for (titles, is_always) in [(&c.always_titles, true), (&c.never_titles, false)] {
+        for (i, title) in titles.iter().enumerate() {
+            let forget = title.clone();
+            rows.push(row(title.clone(), Some(if is_always { t("Always record", "Immer aufnehmen") } else { t("Never record", "Nie aufnehmen") }.into()),
+                Button::new(SharedString::from(format!("forget-{is_always}-{i}"))).label(t("Forget", "Vergessen")).small().outline().disabled(locked).on_click(move |_, _, cx| {
+                    let forget = forget.clone();
+                    app::model(cx).update(cx, |m, cx| m.set(cx, |c| {
+                        let list = if is_always { &mut c.recording.always_titles } else { &mut c.recording.never_titles };
+                        list.retain(|t| *t != forget);
+                    }));
+                }), cx));
+        }
+    }
+    group(Some(t("Remembered conversations", "Gemerkte Gespräche")), locked, rows, cx)
+}
+
+fn devices_group(m: &Model, cx: &App) -> Div {
+    let c = &m.config.recording;
+    let default = t("Default device", "Standardgerät");
+    let device = |id: &'static str, side: Side, current: &str, locked: bool, set: fn(&mut Config, String)| {
+        let label = if current.is_empty() { default.to_string() } else { current.to_string() };
+        select(id, label, current.to_string(), locked, move || {
+            let mut all = vec![(String::new(), default.to_string())];
+            all.extend(recorder::list_devices(side).into_iter().map(|n| (n.clone(), n)));
+            all
+        }, set)
+    };
+    let recording_now = crate::recording::state(cx).read(cx).active.is_some();
+    let mut rows = vec![
+        row_i(Lucide::Mic, t("Microphone", "Mikrofon"), Some(t("Your voice.", "Deine Stimme.").into()),
+            device("mic", Side::Mic, &c.microphone, m.policy.locked("recording.microphone"), |c, v| c.recording.microphone = v), cx),
+        row_i(Lucide::Headphones, t("Speakers or headset", "Lautsprecher oder Headset"), Some(t("This is where you hear the others.", "Hier hörst du die anderen.").into()),
+            device("playback", Side::System, &c.playback, m.policy.locked("recording.playback"), |c, v| c.recording.playback = v), cx),
+    ];
+    // Not while a real recording runs: it holds the devices.
+    if !recording_now {
+        let checking = m.settings.sound.is_some();
+        rows.push(row_i(Lucide::AudioLines, t("Check sound", "Ton prüfen"),
+            Some(if checking { t("Say something and play something. Both levels should move.", "Sag etwas und spiel etwas ab. Beide Pegel sollten sich bewegen.") } else { t("Shows both levels without recording.", "Zeigt beide Pegel, ohne aufzunehmen.") }.into()),
+            Button::new("sound-check").label(if checking { t("Stop", "Stopp") } else { t("Check", "Prüfen") }).small().outline()
+                .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.toggle_sound_check(cx))), cx));
+        if let Some(s) = &m.settings.sound {
+            rows.push(wide_row(v_flex().gap_2().child(meter("meter-mic", t("You", "Du"), s.mic, cx)).child(meter("meter-system", t("The others", "Die anderen"), s.system, cx))));
+        }
+    }
+    group(Some(t("Devices", "Geräte")), false, rows, cx)
+}
+
+// ---- General ---------------------------------------------------------------------------------------------------------
+
+fn general(m: &Model, cx: &App) -> Div {
+    let c = &m.config.general;
+    let folder = m.config.notes_dir().display().to_string();
+    let language_name = |code: &str| match code {
+        "de" => "Deutsch".to_string(),
+        "en" => "English".to_string(),
+        _ => format!("{} ({})", t("Same as system", "Wie das System"), if i18n::system_is_german() { "Deutsch" } else { "English" }),
+    };
+    page(t("General", "Allgemein"), None, cx)
+        .child(group(Some(t("Notes", "Notizen")), m.policy.locked("general.notes_folder"), vec![
+            row_i(Lucide::FolderOpen, t("Notes folder", "Notizen-Ordner"), Some(middle_cut(&folder, 52).into()),
+                h_flex().gap_2()
+                    .child(Button::new("open-notes").label(t("Open", "Öffnen")).small().outline().on_click(|_, _, cx| super::open_notes_folder(cx)))
+                    .child(Button::new("change-notes").label(t("Change…", "Ändern…")).small().outline().disabled(m.policy.locked("general.notes_folder")).on_click(|_, window, cx| super::pick_notes_folder(window, cx))),
+                cx),
+        ], cx))
+        .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
+            row_i(Lucide::Globe, t("Language of the app", "Sprache der App"), Some(t("For menus, windows and new notes.", "Für Menüs, Fenster und neue Notizen.").into()),
+                select("language", language_name(&c.language), c.language.clone(), m.policy.locked("general.language"),
+                    move || ["auto", "de", "en"].map(|l| (l.to_string(), language_name(l))).to_vec(),
+                    |c, v| c.general.language = v), cx),
+            row_i(Lucide::Palette, t("Appearance", "Darstellung"), None,
+                super::segmented("appearance",
+                    vec![("System".to_string(), t("System", "System").to_string()), ("Light".into(), t("Light", "Hell").into()), ("Dark".into(), t("Dark", "Dunkel").into())],
+                    c.appearance.clone(), m.policy.locked("general.appearance"), |c, v| c.general.appearance = v, cx), cx),
+        ], cx))
+        .child(group(Some(t("Start and notices", "Start und Hinweise")), false, vec![
+            row_i(Lucide::Power, t("Start at login", "Beim Anmelden starten"),
+                Some(t("Noforgetti waits next to the clock for meetings.", "Noforgetti wartet neben der Uhr auf Gespräche.").into()),
+                switch(m, "general.autostart", c.autostart, |c, v| c.general.autostart = v), cx),
+            row_i(Lucide::Bell, t("Notifications", "Benachrichtigungen"),
+                Some(t("Only when there is something you can do: note ready, problem, update.", "Nur, wenn du etwas tun kannst: fertige Notiz, Problem, Update.").into()),
+                switch(m, "general.notifications", c.notifications, |c, v| c.general.notifications = v), cx),
+        ], cx))
+}
+
+// ---- AI assistants -------------------------------------------------------------------------------------------------------
+
+/// For AI assistants (MCP): the snippet to copy into an assistant's settings, shown at once.
+fn assistants(m: &Model, cx: &App) -> Div {
+    let _ = m;
+    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "noforgetti".into());
+    let snippet = format!("{{\n  \"mcpServers\": {{\n    \"noforgetti\": {{\n      \"command\": {},\n      \"args\": [\"--mcp\"]\n    }}\n  }}\n}}", serde_json_string(&exe));
+    let copy = snippet.clone();
+    page(t("AI assistants", "KI-Assistenten"), Some(t(
+        "An assistant you run (Claude Desktop, VS Code …) can read your notes through a local channel. It cannot change them. What it reads goes to its own provider; Noforgetti itself sends nothing.",
+        "Ein Assistent, den du selbst nutzt (Claude Desktop, VS Code …), kann deine Notizen über einen lokalen Kanal lesen. Ändern kann er sie nicht. Was er liest, geht an seinen eigenen Anbieter; Noforgetti selbst sendet nichts.")), cx)
+        .child(group(Some(t("For AI assistants (MCP)", "Für KI-Assistenten (MCP)")), false, vec![
+            wide_row(v_flex().gap_3()
+                .child(muted(t("Add this to the settings of your assistant:", "Trag das in die Einstellungen deines Assistenten ein:"), cx))
+                .child(div().p_3().rounded(px(8.)).bg(cx.theme().muted).font_family("monospace").child(Label::new(snippet).text_sm()))
+                .child(h_flex().child(Button::new("mcp-copy").label(t("Copy", "Kopieren")).small().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())))))),
+        ], cx))
+}
+
+/// A string as JSON text, for the assistant's settings snippet (backslashes in Windows paths).
+fn serde_json_string(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+// ---- Privacy -----------------------------------------------------------------------------------------------------------
+
+fn privacy(m: &Model, cx: &App) -> Div {
+    let p = &m.config.privacy;
+    let offline = p.offline;
+    let state = |text: &str| muted(text.to_string(), cx).into_any_element();
+    let off = || state(t("off", "aus"));
+    let speech = noforgetti_core::models::selected(&m.config.transcription.model);
+    let speech_done = noforgetti_core::models::missing(speech, m.config.transcription.separate_speakers).is_empty();
+    let online = matches!(m.config.summary.provider.as_str(), "chatgpt" | "api") && noforgetti_core::summary::destination(&m.config) != noforgetti_core::summary::Destination::Computer;
+    let mut rows: Vec<AnyElement> = vec![
+        row_i(Lucide::WifiOff, t("Offline mode", "Offline-Modus"),
+            Some(t("Noforgetti then opens no connection at all.", "Noforgetti öffnet dann keine einzige Verbindung.").into()),
+            switch(m, "privacy.offline", offline, |c, v| c.privacy.offline = v), cx),
+        row_i(Lucide::ArrowDown, t("Download speech models", "Sprachmodelle laden"),
+            Some(t("Once, from Hugging Face and GitHub.", "Einmalig, von Hugging Face und GitHub.").into()),
+            if speech_done { state(t("done", "erledigt")) } else if offline { off() } else { state(t("on", "an")) }, cx),
+        row_i(Lucide::RefreshCw, t("Check for updates", "Nach Updates suchen"),
+            Some(t("Once a day at GitHub, without personal data.", "Einmal täglich bei GitHub, ohne persönliche Daten.").into()),
+            if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).into_any_element() }, cx),
+        row_i(Lucide::Cloud, t("Summary through an online service", "Zusammenfassung über einen Online-Dienst"),
+            Some(match (m.config.summary.provider.as_str(), online) {
+                ("chatgpt", _) => t("The transcript goes to OpenAI.", "Das Transkript geht an OpenAI.").into(),
+                ("api", true) => t("The transcript goes to the chosen provider.", "Das Transkript geht an den gewählten Anbieter.").into(),
+                _ => t("Not set up.", "Nicht eingerichtet.").into(),
+            }),
+            h_flex().gap_3().items_center()
+                .child(if online && !offline { state(t("on", "an")) } else { off() })
+                .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
+        row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),
+            Some(t("Without names, recordings or transcripts.", "Ohne Namen, Aufnahmen oder Transkripte.").into()),
+            if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).into_any_element() }, cx),
+    ];
+    if noforgetti_core::license::current(noforgetti_core::license::today()).is_some() {
+        rows.push(row_i(Lucide::KeyRound, t("Renew licence", "Lizenz verlängern"),
+            Some(t("Shortly before it runs out, sends only the licence number.", "Kurz vor Ablauf, sendet nur die Lizenznummer.").into()),
+            if offline { off() } else { state(t("on", "an")) }, cx));
+    }
+    if offline {
+        rows.push(wide_row(muted(t("Offline mode is on: no updates, no online summaries, no feedback.", "Offline-Modus ist an: keine Updates, keine Online-Zusammenfassung, kein Feedback."), cx)));
+    }
+    rows.push(wide_row(muted(t("There are no other connections. Each one is written down below as it happens.",
+        "Mehr Verbindungen gibt es nicht. Jede steht unten im Protokoll, sobald sie passiert."), cx)));
+    let notice_text = m.config.consent_notice();
+    let journal = noforgetti_core::http::journal::recent(8);
+    let latest = if journal.is_empty() {
+        wide_row(muted(t("None yet. Every connection to the internet appears here with its time, server and result.",
+            "Noch keine. Jede Verbindung ins Internet erscheint hier mit Zeit, Server und Ergebnis."), cx))
+    } else {
+        wide_row(v_flex().gap_3().children(journal.iter().map(|e| {
+            h_flex().gap_4().items_center().justify_between()
+                .child(v_flex().min_w_0().gap(px(2.))
+                    .child(Label::new(e.purpose()).text_sm().font_medium())
+                    .child(muted(format!("{} · {}", e.host, e.at.get(..16).unwrap_or(&e.at)), cx).text_size(px(13.))))
+                .child(muted(e.result(), cx).flex_none())
+        })))
+    };
+    let connections = vec![
+        latest,
+        row_i(Lucide::ScrollText, t("Whole log", "Ganzes Protokoll"),
+            Some(t("Every connection with time, server and path. Check it against your firewall.",
+                "Jede Verbindung mit Zeit, Server und Pfad. Prüf es gern mit deiner Firewall nach.").into()),
+            Button::new("open-connections").label(t("Open", "Öffnen")).small().outline().on_click(|_, _, cx| {
+                let file = noforgetti_core::http::journal::file();
+                // No connection yet, no file: then the folder it will be in.
+                let target = if file.exists() { file } else { noforgetti_core::paths::logs_dir() };
+                let _ = std::fs::create_dir_all(noforgetti_core::paths::logs_dir());
+                cx.open_with_system(&target);
+            }), cx),
+        wide_row(muted(t("Downloads from GitHub and Hugging Face are passed on to their download servers; a firewall shows those too.",
+            "Downloads von GitHub und Hugging Face werden an deren Download-Server weitergereicht; eine Firewall zeigt auch diese."), cx)),
+    ];
+    page(t("Privacy", "Datenschutz"),
+        Some(t("Recording, transcript and note are made on this computer and stay here.",
+               "Aufnahme, Transkript und Notiz entstehen auf diesem Rechner und bleiben hier.")), cx)
+        .child(group(Some(t("What goes online", "Was ins Internet geht")), false, rows, cx))
+        .child(group(Some(t("Latest connections", "Letzte Verbindungen")), false, connections, cx))
+        .child(group(Some(t("Consent", "Einverständnis")), false, vec![
+            row_i(Lucide::BellRing, t("Remind me when a recording starts", "Beim Start einer Aufnahme erinnern"),
+                Some(t("One line on the card: “Does everyone know?”", "Ein Satz auf der Karte: „Wissen alle Bescheid?“").into()),
+                switch(m, "privacy.consent_reminder", p.consent_reminder, |c, v| c.privacy.consent_reminder = v), cx),
+            row_i(Lucide::MessageSquare, t("Notice for the chat", "Hinweis für den Chat"),
+                Some(t("Copied with one click from the card or the icon.", "Über die Karte oder das Symbol mit einem Klick kopiert.").into()),
+                h_flex().gap_2()
+                    .child(Button::new("notice-copy").label(t("Copy", "Kopieren")).small().outline().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(notice_text.clone()))))
+                    .child(Button::new("notice-reset").label(t("Reset", "Zurücksetzen")).small().outline().on_click(|_, window, cx| {
+                        app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.privacy.consent_notice = String::new()));
+                        let text = noforgetti_core::config::default_consent_notice();
+                        ui(cx).notice.clone().update(cx, |f, cx| f.set_value(text, window, cx));
+                        app::model(cx).update(cx, |m, _| m.toast = Some(t("Default text restored", "Standardtext wiederhergestellt").into()));
+                    })), cx),
+            wide_row(Textarea::new(&ui(cx).notice).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
+            wide_row(muted(t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).",
+                "Nimm nur auf, wenn alle einverstanden sind. Ohne Einwilligung ist das in Deutschland strafbar (§ 201 StGB)."), cx)),
+        ], cx))
+}
+
+#[allow(unused)]
+fn _theme_probe(cx: &App) -> Hsla {
+    cx.theme().border
+}

@@ -1,0 +1,559 @@
+//! The call card and the pill: small windows that float above everything and do
+//! not take the focus away from the call. One of them at a time: the card turns into the pill by closing the
+//! window and opening the other, because GPUI places a window only when it opens.
+//!
+//! Which one is shown, and what it says, follows the `Call` state alone; `sync` is called after every change.
+
+use crate::app;
+use crate::recording::{self as rec, After, Call};
+use crate::theme::Brand;
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::label::Label;
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use noforgetti_core::i18n::{clock, t};
+use std::time::{Duration, Instant};
+
+const MARGIN: f32 = 16.0;
+const PILL_HEIGHT: f32 = 40.0;
+/// Room around the pill's shape inside its window, for the soft shadow (the window is transparent).
+const SHADOW: f32 = 10.0;
+
+// The pill's own colours: neutral greys, lime as the one accent; red and amber only say "recording" and "look here".
+const PILL_SURFACE: u32 = 0x292929;
+const PILL_BORDER: u32 = 0x424242;
+const PILL_TEXT: u32 = 0xEDEDED;
+const PILL_DIM: u32 = 0xA3A3A3;
+const PILL_LIME: u32 = 0xD7F477;
+const PILL_RED: u32 = 0xFF615A;
+const PILL_AMBER: u32 = 0xFFC94D;
+const CARD_WIDTH: f32 = 350.0; // 330 plus room for the shadow
+
+/// The pill's states; each has its own width, so the window is opened again when one changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Asking,
+    Starting,
+    Running,
+    Paused,
+    Warning,
+    Writing,
+    Done,
+}
+
+impl Mode {
+    fn width(self) -> f32 {
+        match self {
+            Mode::Asking => 250.,
+            Mode::Starting => 210.,
+            Mode::Running => 340.,
+            Mode::Paused => 280.,
+            Mode::Warning => 430.,
+            Mode::Writing => 290.,
+            Mode::Done => 290.,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Key {
+    /// The question card; `true` while it shows "Verworfen. Nichts wurde gespeichert."
+    Card { discarded: bool, reminder: bool, remember_box: bool },
+    Pill(Mode),
+}
+
+/// Where the user dropped the pill: the nearest corner of the screen and the distance from it.
+#[derive(Clone, Copy)]
+struct Anchor {
+    right: bool,
+    bottom: bool,
+    dx: f32,
+    dy: f32,
+}
+
+#[derive(Default)]
+struct Overlays {
+    open: Option<(AnyWindowHandle, Key)>,
+    /// A window is being opened; changes in the meantime are looked at when it is there.
+    opening: bool,
+    dirty: bool,
+    anchor: Option<Anchor>,
+}
+impl Global for Overlays {}
+
+pub fn init(cx: &mut App) {
+    cx.set_global(Overlays::default());
+}
+
+fn wanted(cx: &App) -> Option<Key> {
+    let cfg = &app::model(cx).read(cx).config;
+    let (pill, reminder) = (cfg.recording.show_pill, cfg.privacy.consent_reminder);
+    rec::read(cx, |c| match (&c.active, &c.after) {
+        (Some(a), _) if a.asking && a.card => Some(Key::Card { discarded: false, reminder, remember_box: !a.stand_in }),
+        (Some(a), _) if a.asking => Some(Key::Pill(Mode::Asking)),
+        (Some(_), _) if !pill => None,
+        (Some(a), _) => Some(Key::Pill(if !a.receiving {
+            Mode::Starting
+        } else if a.paused {
+            Mode::Paused
+        } else if a.warning_text().is_some() || a.write_failed.is_some() {
+            Mode::Warning
+        } else {
+            Mode::Running
+        })),
+        (None, After::Discarded) => Some(Key::Card { discarded: true, reminder: false, remember_box: false }),
+        (None, After::Writing { .. }) if pill => Some(Key::Pill(Mode::Writing)),
+        (None, After::Done { .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Done)),
+        _ => None,
+    })
+}
+
+/// Shows, changes or closes the window to match the state.
+pub fn sync(cx: &mut App) {
+    if cx.try_global::<Overlays>().is_none() {
+        return;
+    }
+    if cx.global::<Overlays>().opening {
+        cx.global_mut::<Overlays>().dirty = true;
+        return;
+    }
+    let want = wanted(cx);
+    if cx.global::<Overlays>().open.map(|(_, k)| k) == want {
+        return;
+    }
+    close(cx);
+    if let Some(key) = want {
+        open(key, cx);
+    }
+}
+
+fn close(cx: &mut App) {
+    let Some((handle, key)) = cx.global_mut::<Overlays>().open.take() else { return };
+    // The pill remembers where it was put; the card always opens at the same place.
+    if matches!(key, Key::Pill(_)) {
+        let bounds = handle.update(cx, |_, window, _| window.bounds()).ok();
+        let area = cx.primary_display().map(|d| d.visible_bounds());
+        if let (Some(b), Some(a)) = (bounds, area) {
+            let right = (b.origin.x + b.size.width / 2.) > (a.origin.x + a.size.width / 2.);
+            let bottom = (b.origin.y + b.size.height / 2.) > (a.origin.y + a.size.height / 2.);
+            let dx = if right { a.right() - b.right() } else { b.origin.x - a.origin.x };
+            let dy = if bottom { a.bottom() - b.bottom() } else { b.origin.y - a.origin.y };
+            cx.global_mut::<Overlays>().anchor = Some(Anchor { right, bottom, dx: f32::from(dx).max(0.), dy: f32::from(dy).max(0.) });
+        }
+    }
+    let _ = handle.update(cx, |_, window, _| window.remove_window());
+}
+
+fn size_of(key: Key) -> Size<Pixels> {
+    match key {
+        Key::Pill(mode) => size(px(mode.width() + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
+        Key::Card { discarded: true, .. } => size(px(CARD_WIDTH), px(96.)),
+        Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(190. + if reminder { 22. } else { 0. } + if remember_box { 32. } else { 0. })),
+    }
+}
+
+fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Point<Pixels> {
+    let Some(area) = cx.primary_display().map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
+    // Windows: bottom right above the taskbar. The Mac puts its card at the top right under the menu bar.
+    let at_top = cfg!(target_os = "macos");
+    let a = match key {
+        Key::Pill(_) => anchor.unwrap_or(Anchor { right: true, bottom: !at_top, dx: MARGIN - SHADOW, dy: MARGIN - SHADOW }),
+        Key::Card { .. } => Anchor { right: true, bottom: !at_top, dx: MARGIN - 10., dy: MARGIN - 10. },
+    };
+    let x = if a.right { area.right() - s.width - px(a.dx) } else { area.origin.x + px(a.dx) };
+    let y = if a.bottom { area.bottom() - s.height - px(a.dy) } else { area.origin.y + px(a.dy) };
+    point(x, y)
+}
+
+fn open(key: Key, cx: &mut App) {
+    let s = size_of(key);
+    let origin = origin_of(key, s, cx.global::<Overlays>().anchor, cx);
+    let hide = app::model(cx).read(cx).config.recording.hide_in_screen_share;
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, s))),
+        titlebar: None,
+        focus: false,
+        kind: WindowKind::PopUp,
+        is_resizable: false,
+        is_minimizable: false,
+        window_background: WindowBackgroundAppearance::Transparent,
+        ..Default::default()
+    };
+    cx.global_mut::<Overlays>().opening = true;
+    let task = gpui_kit::open_window(options, cx, move |window, cx| {
+        window.set_window_title(match key {
+            Key::Card { .. } => "Noforgetti Karte",
+            Key::Pill(_) => "Noforgetti Pille",
+        });
+        if hide {
+            crate::capture::exclude(window);
+        }
+        see_through(window, cx);
+        // Card and pill are different views; the window holds either behind one type.
+        match key {
+            Key::Card { .. } => cx.new(|cx| Root(cx.new(|cx| Card::new(key, cx)).into())),
+            Key::Pill(mode) => cx.new(|cx| Root(cx.new(|cx| Pill::new(mode, cx)).into())),
+        }
+    });
+    cx.spawn(async move |cx| {
+        let opened = task.await;
+        cx.update(|cx| {
+            let again = {
+                let o = cx.global_mut::<Overlays>();
+                o.opening = false;
+                if let Ok((handle, _)) = &opened {
+                    o.open = Some((*handle, key));
+                }
+                std::mem::take(&mut o.dirty)
+            };
+            if opened.is_err() {
+                log::warn!("the card or pill window did not open");
+            }
+            // The state moved on while the window was opening.
+            if again || opened.is_err() {
+                sync(cx);
+            }
+        });
+    })
+    .detach();
+}
+
+/// The kit paints every window's root surface in the theme background; behind the round pill and the card with its
+/// shadow that showed as a dark rectangle with corners. Take the paint off (right after the window is built, before
+/// its first frame) so only the shapes of the views are there.
+fn see_through(window: &mut Window, cx: &mut App) {
+    flatten_frame(window);
+    window.defer(cx, |window, cx| {
+        if let Some(Some(root)) = window.root::<gpui_kit::base::Root>() {
+            root.update(cx, |root, cx| {
+                root.style().background = Some(transparent_black().into());
+                cx.notify();
+            });
+        }
+    });
+}
+
+/// Windows draws its own frame effects around every top-level window, also around ours: a drop shadow along the
+/// rectangle of the window and, on Windows 11, clipped corners (8 px). Both belong to a rectangle and show as one
+/// around the round pill. Switch them off; the pill and the card bring their own shadow.
+#[cfg(windows)]
+fn flatten_frame(window: &Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Graphics::Dwm::{DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DwmSetWindowAttribute};
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(h) = handle.as_raw()
+    {
+        let set = |attribute: i32, value: i32| {
+            // Safety: the handle belongs to the window being opened; the value outlives the call. Windows 10 does not
+            // know the corner attribute and answers with an error, which is fine: it does not round either.
+            unsafe { DwmSetWindowAttribute(h.hwnd.get() as _, attribute as u32, (&value as *const i32).cast(), std::mem::size_of::<i32>() as u32) };
+        };
+        set(DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED);
+        set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
+    }
+}
+
+#[cfg(not(windows))]
+fn flatten_frame(_window: &Window) {}
+
+// ---- views ----------------------------------------------------------------------------------------------
+
+struct Root(AnyView);
+
+impl Render for Root {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        self.0.clone()
+    }
+}
+
+
+/// "Gespräch erkannt · Teams": the title line of the card.
+fn detected_line(call: &Call) -> String {
+    match call.active.as_ref().and_then(|a| a.app.clone()) {
+        Some(app) => format!("{} · {app}", t("Meeting detected", "Gespräch erkannt")),
+        None => t("Meeting detected", "Gespräch erkannt").to_string(),
+    }
+}
+
+pub struct Card {
+    key: Key,
+    remember: bool,
+    hovered: bool,
+    copied: Option<Instant>,
+    _tick: Task<()>,
+}
+
+impl Card {
+    fn new(key: Key, cx: &mut Context<Self>) -> Self {
+        let call = rec::state(cx);
+        cx.observe(&call, |_, _, cx| cx.notify()).detach();
+        // Time runs on the card, and without an answer it shrinks into the pill after 20 seconds, unless the
+        // mouse rests on it. With the pill switched off there is nothing to shrink into.
+        let opened = Instant::now();
+        let _tick = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(500)).await;
+                let Ok(shrink) = this.update(cx, |card, cx| {
+                    cx.notify();
+                    matches!(card.key, Key::Card { discarded: false, .. }) && !card.hovered && opened.elapsed() >= Duration::from_secs(rec::CARD_SECONDS)
+                }) else {
+                    break;
+                };
+                if shrink && cx.update(|cx| app::model(cx).read(cx).config.recording.show_pill) {
+                    cx.update(rec::shrink_card);
+                    break;
+                }
+            }
+        });
+        Self { key, remember: false, hovered: false, copied: None, _tick }
+    }
+}
+
+impl Render for Card {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let call = rec::state(cx);
+        let call = call.read(cx);
+        let border = cx.theme().border;
+        let surface = cx.theme().popover;
+        let fg = cx.theme().foreground;
+        let muted = cx.theme().muted_foreground;
+        let card = v_flex()
+            .size_full()
+            .rounded_xl()
+            .border_1()
+            .border_color(border)
+            .bg(surface)
+            .text_color(fg)
+            // Inside the 10 px margin of the transparent window, so it never ends in a hard edge.
+            .shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.22), offset: point(px(0.), px(2.)), blur_radius: px(7.), spread_radius: px(0.), inset: false }])
+            .px_4()
+            .py_3()
+            .gap_2();
+        let outer = div().id("card").size_full().p(px(10.)).on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+            this.hovered = *hovered;
+            cx.notify();
+        }));
+
+        let Some(a) = call.active.as_ref().filter(|_| !matches!(self.key, Key::Card { discarded: true, .. })) else {
+            // Discarded: two seconds of reassurance.
+            return outer
+                .child(card.justify_center().child(Label::new(t("Discarded. Nothing was saved.", "Verworfen. Nichts wurde gespeichert.")).font_semibold()))
+                .into_any_element();
+        };
+        let title: SharedString = a.title.clone().into();
+        let reminder = app::model(cx).read(cx).config.privacy.consent_reminder;
+        let name = shorten(&a.title, 28);
+        let remember_label = if noforgetti_core::i18n::german() { format!("Bei „{name}“ nicht mehr fragen") } else { format!("Don't ask again for “{name}”") };
+        let copied = self.copied.is_some_and(|c| c.elapsed() < Duration::from_secs(2));
+        outer
+            .child(
+                card.child(
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .child(crate::ui::logo(18.))
+                        .child(Label::new(detected_line(call)).text_sm().font_semibold().flex_1())
+                        .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
+                        .child(Label::new(if a.receiving { clock(a.seconds()) } else { t("Starting …", "Starte …").to_string() }).text_sm().text_color(muted)),
+                )
+                .child(Label::new(title).text_base().truncate())
+                .when(reminder, |el| el.child(Label::new(t("Does everyone know?", "Wissen alle Bescheid?")).text_sm().text_color(muted)))
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(Button::new("keep").primary().label(t("Keep", "Behalten")).on_click(cx.listener(|this, _, _, cx| {
+                            let remember = this.remember;
+                            cx.defer(move |cx| rec::keep(cx, remember));
+                        })))
+                        .child(Button::new("discard").label(t("Discard", "Verwerfen")).on_click(cx.listener(|this, _, _, cx| {
+                            let remember = this.remember;
+                            cx.defer(move |cx| rec::discard_from_card(cx, remember));
+                        }))),
+                )
+                .when(!a.stand_in, |el| {
+                    el.child(Checkbox::new("remember").min_h(px(28.)).label(remember_label).checked(self.remember).on_click(cx.listener(|this, checked: &bool, _, cx| {
+                        this.remember = *checked;
+                        cx.notify();
+                    })))
+                })
+                .child(h_flex().child(
+                    Button::new("chat")
+                        .link()
+                        .small()
+                        .min_h(px(28.))
+                        .label(if copied { t("Copied", "Kopiert") } else { t("Copy the notice for the chat", "Hinweis für den Chat kopieren") })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            let notice = app::model(cx).read(cx).config.consent_notice();
+                            cx.write_to_clipboard(ClipboardItem::new_string(notice));
+                            this.copied = Some(Instant::now());
+                            cx.notify();
+                        })),
+                )),
+            )
+            .into_any_element()
+    }
+}
+
+fn shorten(text: &str, max: usize) -> String {
+    if text.chars().count() <= max { text.to_string() } else { format!("{}…", text.chars().take(max).collect::<String>().trim_end()) }
+}
+
+pub struct Pill {
+    mode: Mode,
+    _tick: Task<()>,
+}
+
+impl Pill {
+    fn new(mode: Mode, cx: &mut Context<Self>) -> Self {
+        let call = rec::state(cx);
+        cx.observe(&call, |_, _, cx| cx.notify()).detach();
+        let model = app::model(cx);
+        cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        // The clock moves once a second even when nothing else changes.
+        let _tick = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        });
+        Self { mode, _tick }
+    }
+}
+
+/// A small round button on the pill: an icon, a name for the screen reader and the driver.
+fn pill_button(id: &'static str, icon: IconName, label: &'static str, cx: &App, on: impl Fn(&mut App) + 'static) -> impl IntoElement {
+    let style = ButtonCustomVariant::new(cx).foreground(rgb(PILL_TEXT).into()).hover(rgba(0xFFFFFF1F).into()).active(rgba(0xFFFFFF33).into());
+    Button::new(id)
+        .custom(style)
+        .icon(Icon::new(icon).small())
+        .rounded_full()
+        .compact()
+        // No target is smaller than 28 x 28 px.
+        .min_w(px(28.))
+        .min_h(px(28.))
+        .accessibility_label(label)
+        .tooltip(label)
+        .on_click(move |_, _, cx| on(cx))
+}
+
+impl Render for Pill {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let call = rec::state(cx);
+        let call = call.read(cx);
+        let white: Hsla = rgb(PILL_TEXT).into();
+        let red: Hsla = rgb(PILL_RED).into();
+        let amber: Hsla = rgb(PILL_AMBER).into();
+        let lime: Hsla = rgb(PILL_LIME).into();
+        let dim: Hsla = rgb(PILL_DIM).into();
+        let mode = self.mode;
+        // Round at the left and right whatever the height; a soft shadow below, like a system HUD.
+        let shell = h_flex()
+            .size_full()
+            .items_center()
+            .gap_3()
+            .pl(px(18.))
+            .pr(px(6.))
+            .rounded_full()
+            .bg(rgb(PILL_SURFACE))
+            .border_1()
+            .border_color(if mode == Mode::Warning { amber.opacity(0.7) } else { rgb(PILL_BORDER).into() })
+            .shadow(vec![
+                // Small enough to fade out inside the window's margin (`SHADOW`): a shadow cut off at the window's edge
+                // shows as a faint rectangle around the pill.
+                BoxShadow { color: hsla(0., 0., 0., 0.30), offset: point(px(0.), px(2.)), blur_radius: px(6.), spread_radius: px(0.), inset: false },
+                BoxShadow { color: hsla(0., 0., 0., 0.20), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },
+            ])
+            .text_color(white);
+        // A small dot with a faint halo: calm, and still clearly a status.
+        let dot = |color: Hsla| {
+            div().size(px(14.)).flex_none().rounded_full().bg(color.opacity(0.18)).flex().items_center().justify_center().child(div().size(px(8.)).rounded_full().bg(color))
+        };
+        let text = |s: SharedString, color: Hsla| {
+            div().flex_1().min_w_0().overflow_hidden().window_control_area(WindowControlArea::Drag).child(Label::new(s).text_sm().text_color(color).truncate())
+        };
+        let a = call.active.as_ref();
+        let secs = a.map_or(0, |a| a.seconds());
+        let title: SharedString = a.map(|a| a.title.clone()).unwrap_or_default().into();
+        let time = |s: u64| Label::new(clock(s)).text_sm().font_semibold().text_color(white).flex_none();
+
+        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(2.)).children(buttons);
+        let body = match mode {
+            Mode::Asking => shell
+                .child(dot(red))
+                .child(time(secs))
+                .child(text(t("Keep?", "Behalten?").into(), white))
+                .child(group(vec![
+                    pill_button("keep", IconName::Check, t("Keep", "Behalten"), cx, |cx| rec::keep(cx, false)).into_any_element(),
+                    pill_button("discard", IconName::Close, t("Discard", "Verwerfen"), cx, |cx| rec::discard_from_card(cx, false)).into_any_element(),
+                ]))
+                .into_any_element(),
+            Mode::Starting => shell
+                .child(dot(amber))
+                .child(text(format!("{} {}", t("Starting …", "Starte …"), title).into(), white))
+                .child(group(vec![pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
+                .into_any_element(),
+            Mode::Running | Mode::Warning => {
+                let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Speicher voll?").to_string())));
+                let label: SharedString = warn.clone().map_or(title, Into::into);
+                shell
+                    .child(dot(if warn.is_some() { amber } else { red }))
+                    .child(time(secs))
+                    .child(text(label, if warn.is_some() { amber } else { dim }))
+                    .child(group(vec![
+                        pill_button("notes", IconName::FileText, t("Take notes", "Notizen machen"), cx, |cx| {
+                            app::model(cx).update(cx, |m, cx| m.go(app::Route::Live, cx));
+                            crate::open_main(cx);
+                        })
+                        .into_any_element(),
+                        pill_button("pause", IconName::Pause, t("Pause", "Pause"), cx, rec::pause_or_resume).into_any_element(),
+                        pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                    ]))
+                    .into_any_element()
+            }
+            Mode::Paused => shell
+                .child(dot(amber))
+                .child(text(format!("{} {}", t("Paused", "Pausiert"), clock(secs)).into(), white))
+                .child(group(vec![
+                    pill_button("resume", IconName::Play, t("Resume", "Weiter"), cx, rec::pause_or_resume).into_any_element(),
+                    pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                ]))
+                .into_any_element(),
+            Mode::Writing => {
+                let percent = app::model(cx).read(cx).jobs.iter().find_map(|j| match j.state {
+                    app::JobState::Transcribing(f) => Some((f * 100.0) as u32),
+                    _ => None,
+                });
+                shell
+                    .child(Icon::new(IconName::LoaderCircle).small().text_color(white))
+                    .child(text(format!("{}{}", t("Writing the note …", "Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %"))).into(), white))
+                    .into_any_element()
+            }
+            Mode::Done => {
+                let (path, title) = match &call.after {
+                    After::Done { note, title, .. } => (Some(note.clone()), title.clone()),
+                    _ => (None, String::new()),
+                };
+                let _ = title;
+                shell
+                    .id("done")
+                    .cursor_pointer()
+                    .child(Icon::new(IconName::Check).small().text_color(lime))
+                    .child(text(t("Note ready", "Notiz fertig").into(), white))
+                    .child(Label::new(t("Open", "Öffnen")).text_sm().font_semibold().text_color(lime).pr(px(12.)))
+                    .on_click(move |_, _, cx| {
+                        if let Some(path) = path.clone() {
+                            app::model(cx).update(cx, |m, cx| m.open_note(path, app::Route::History, cx));
+                            crate::open_main(cx);
+                        }
+                    })
+                    .into_any_element()
+            }
+        };
+        // The window is transparent and a little larger than the pill, so the shadow has room.
+        div().size_full().p(px(SHADOW)).child(body)
+    }
+}

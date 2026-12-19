@@ -1,0 +1,90 @@
+<h1 align="center">Noforgetti</h1>
+
+<h3 align="center">You talk. Noforgetti takes notes.</h3>
+
+<p align="center">
+  It notices your calls, writes down every word on your own computer and, if you like, adds a short summary. No bot joins the call, nothing is uploaded, no account needed.
+</p>
+
+<p align="center">
+  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-en.png" alt="Download for Windows" width="300"></a>
+</p>
+
+<p align="center">
+  <sub>Windows 10 and 11 · x64 and ARM64 · macOS coming · <a href="https://noforgetti.com">noforgetti.com</a> · <a href="README.de.md">Deutsch</a></sub>
+</p>
+
+<br>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/note-dark-en.png">
+  <img src="docs/images/readme/note-light-en.png" alt="The Noforgetti window after the weekly planning with Mia: the summary on top of the note with what was decided, three action items and an open question." width="100%">
+</picture>
+<p align="center"><sub>After every call: the short version on top, the whole conversation below.</sub></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/history-dark-en.png">
+  <img src="docs/images/readme/history-light-en.png" alt="The list of conversations in Noforgetti: calls grouped by day, each with its title, app, length and time." width="100%">
+</picture>
+<p align="center"><sub>Every call in one place, searchable, with the audio to play back.</sub></p>
+
+## What it does
+
+- **Notices calls and records them**, asking first if you like. Your microphone and what the computer plays are two tracks, so every line says who spoke.
+- **Writes it down on your computer** with one of five speech models: Parakeet, Cohere Transcribe, Canary, Omnilingual (1,600+ languages) and Whisper. Works offline once the model is downloaded. Drag in audio or video files too.
+- **Plain Markdown notes** in a folder you choose, ready for Obsidian or any editor. History, search, playback, export to Word, PDF and subtitles.
+- **Optional summaries** with decisions, action items and open questions: by a built-in model on your computer, Ollama, your ChatGPT plan or an API key. Ask questions across all your calls, translate notes, and let an AI assistant read them through the built-in MCP server.
+- **Hard to lose a call:** crash-safe recording, a warning when your microphone is muted, updates that wait until the call is over and are checked against a signature.
+- **For IT:** settings can be fixed by rule (registry or file), silent install, an offline mode, a [deployment guide](https://noforgetti.com/deploy/).
+
+## Works with
+
+Microsoft Teams, Zoom, Google Meet, Webex, GoTo, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram and Discord. Also in the browser for the big ones.
+
+**And everything else with one click:** start a recording by hand, from the icon next to the clock or with a shortcut.
+
+## Get it
+
+1. Download `Noforgetti-<version>-x64.exe` from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) (`arm64` for Windows on ARM).
+2. Double-click it and answer **Yes** to install. No admin rights needed.
+3. Join your next call.
+
+The file has no paid code-signing certificate yet, so Windows SmartScreen may warn on the first start: **More info**, then **Run anyway**. Releases and updates carry the project's own signature; how to check it is in the [code signing policy](CODE_SIGNING_POLICY.md).
+
+## Pricing
+
+**Free for everyone**, privately and at work, in organisations of any size. Open source under the [GNU GPL 3.0](LICENSE). Nothing is ever locked.
+Noforgetti is my private side project, with no company or investors behind it. If it helps you, [chip in monthly from €3 or once, at an amount you choose](https://license.noforgetti.com/support): it pays for the server, the Windows code-signing certificate, the Apple developer account for the Mac version and the tools I build with. Organisations that use it officially get an invoice and support with the **organisation package: €39 per person and year**, and we ask organisations with 250 or more people to buy it. [Buy](https://license.noforgetti.com/buy) · [Terms](ORGANISATION-PACKAGE.md) · [Notices](NOTICE.md)
+
+## Privacy
+
+Audio, transcripts and notes stay on your computer. Without your choice, Noforgetti only downloads the speech models you pick and looks once a day for an update (switchable); there is no telemetry. A summary through an online service sends the text, never the audio, to the provider you chose.
+[Every connection](https://noforgetti.com/help/what-goes-online/) · [Privacy policy](docs/PRIVACY.md)
+
+## More
+
+- [Help](https://noforgetti.com/help/) ([Deutsch](https://noforgetti.com/de/hilfe/)): getting started, recording, notes, summaries, troubleshooting
+- [Deployment and rules for IT](https://noforgetti.com/deploy/) ([Deutsch](https://noforgetti.com/de/verteilen/))
+- [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Third-party notices](THIRD-PARTY-NOTICES.md)
+
+## Building from source
+
+You need [Rust](https://rustup.rs) (stable) and, on Windows, the Visual Studio Build Tools with the C++ workload and the Windows SDK. In PowerShell:
+
+```powershell
+. .\scripts\rust-env.ps1          # finds the MSVC tools and fxc.exe (GPUI_FXC_PATH) for this shell
+cargo test -p noforgetti-core     # unit tests, no audio device or model needed
+cargo run -p noforgetti           # the app
+```
+
+Run cargo from PowerShell, not Git Bash: Git's `link.exe` shadows MSVC's. More in [crates/README.md](crates/README.md). The [GPL](LICENSE) lets you read, build, change and pass on the code; a changed version you pass on needs its own name ([NOTICE.md](NOTICE.md)).
+
+## Contributing
+
+Bug, idea or translation? [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Security problems go privately, see [SECURITY.md](SECURITY.md). Ideas and questions: [Discussions](https://github.com/noforgetti/noforgetti/discussions).
+
+## Thanks
+
+Noforgetti grew out of [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) by [Ed Andersen](https://github.com/edandersen). Speech recognition runs on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with models by NVIDIA, Cohere, Meta and OpenAI. Every library, model and licence is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Copyright (c) 2026 the operator of Noforgetti; parts from teams-meeting-scribe (c) 2026 Ed Andersen, MIT.

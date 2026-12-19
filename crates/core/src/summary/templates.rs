@@ -1,0 +1,222 @@
+//! The kinds of summary: which sections, and for which calls (words in the title) it is picked. The built-in templates
+//! come in the note's language; the user's own live in `templates.json` in the data folder. A call gets the first
+//! template one of whose keywords is in its title, otherwise the default template.
+
+use crate::paths;
+use anyhow::Result;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+pub const STANDARD: &str = "standard";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Template {
+    pub id: String,
+    pub name: String,
+    /// The sections as Markdown with `###` headings and a line of guidance under each.
+    pub sections: String,
+    /// "Für Titel mit: …": words separated by commas, semicolons or line breaks.
+    pub keywords: String,
+    pub built_in: bool,
+}
+
+/// A template of the user's, as stored.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Custom {
+    pub id: String,
+    pub name: String,
+    pub instructions: String,
+    pub keywords: String,
+}
+
+fn file() -> PathBuf {
+    paths::data_dir().join("templates.json")
+}
+
+pub fn load_custom() -> Vec<Custom> {
+    std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+}
+
+pub fn save_custom(templates: &[Custom]) -> Result<()> {
+    std::fs::create_dir_all(paths::data_dir())?;
+    let tmp = file().with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(templates)?)?;
+    std::fs::rename(&tmp, file())?;
+    Ok(())
+}
+
+/// A fresh id for a new template of the user's.
+pub fn new_id() -> String {
+    format!("own-{}", super::secrets::hex(&super::secrets::random_bytes(4)))
+}
+
+/// The built-in templates, then the user's own.
+pub fn all(custom: &[Custom], german: bool) -> Vec<Template> {
+    let mut all = built_in(german);
+    all.extend(custom.iter().map(|c| Template { id: c.id.clone(), name: c.name.clone(), sections: c.instructions.clone(), keywords: c.keywords.clone(), built_in: false }));
+    all
+}
+
+/// The template `id` if it exists; otherwise the one the title asks for, or the default.
+pub fn pick(all: &[Template], default_id: &str, title: &str, id: Option<&str>) -> Template {
+    if let Some(chosen) = id.and_then(|id| all.iter().find(|t| t.id == id)) {
+        return chosen.clone();
+    }
+    // The user's own templates first: they are more specific than the built-in ones.
+    let own_first = all.iter().filter(|t| !t.built_in).chain(all.iter().filter(|t| t.built_in));
+    for template in own_first {
+        if words(&template.keywords).any(|w| has_word(title, w)) {
+            return template.clone();
+        }
+    }
+    all.iter().find(|t| t.id == default_id).unwrap_or(&all[0]).clone()
+}
+
+fn words(keywords: &str) -> impl Iterator<Item = &str> {
+    keywords.split([',', ';', '\n']).map(str::trim).filter(|w| !w.is_empty())
+}
+
+/// Whole words only: "demo" must not pick "Demonstration", nor "retro" "Retrofit". Case does not matter.
+fn has_word(text: &str, word: &str) -> bool {
+    let (text, word) = (text.to_lowercase(), word.to_lowercase());
+    let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    text.match_indices(&word).any(|(at, _)| edge(text[..at].chars().next_back()) && edge(text[at + word.len()..].chars().next()))
+}
+
+/// The full instructions for a summary with `template`.
+pub fn instructions(template: &Template, german: bool) -> String {
+    let intro = if german {
+        "Du bekommst das Transkript eines Gesprächs. \"Ich\" ist die Person, die das Gespräch aufgenommen hat. \"Andere\", \"Teilnehmer\", \"Teilnehmer 1\", \"Teilnehmer 2\" und so weiter sind die anderen, jede Nummer eine eigene Stimme; andere Sprechernamen sind die Namen dieser Personen.\n\
+         Das Transkript stammt aus einer automatischen Spracherkennung: Einzelne Wörter, Namen und Fachbegriffe können falsch erkannt sein, manche Passagen fehlen. Erschließe die Bedeutung aus dem Zusammenhang, erfinde aber nichts, was nicht gesagt wurde. Wenn etwas unklar bleibt, schreib das."
+    } else {
+        "You receive the transcript of a call. \"Me\" is the person who recorded it. \"Others\", \"Participants\", \"Participant 1\", \"Participant 2\" and so on are the others, each number a different voice; other speaker names are those people's names.\n\
+         The transcript comes from automatic speech recognition: single words, names and terms may be misheard and some passages may be missing. Infer the meaning from context, but do not invent anything that was not said. If something stays unclear, say so."
+    };
+    let form = match (template.built_in, german) {
+        (true, true) => "Antworte auf Deutsch in Markdown mit genau diesen Abschnitten und lass einen Abschnitt weg, wenn es dazu nichts gibt:",
+        (true, false) => "Answer in English, in Markdown, with exactly these sections, leaving out a section when there is nothing for it:",
+        (false, true) => "Antworte auf Deutsch in Markdown, Abschnitte als Überschriften mit ###. So soll die Zusammenfassung aussehen:",
+        (false, false) => "Answer in English, in Markdown, with sections as ### headings. This is what the summary should look like:",
+    };
+    let end = if german { "Keine Einleitung und kein Schlusssatz." } else { "No introduction and no closing sentence." };
+    [intro, form, template.sections.trim(), end].join("\n")
+}
+
+fn built_in(german: bool) -> Vec<Template> {
+    // (id, name en, name de, sections en, sections de, keywords)
+    let rows: [(&str, &str, &str, &str, &str, &str); 6] = [
+        (
+            STANDARD,
+            "Standard",
+            "Standard",
+            "### Short summary\n2 to 4 sentences.\n### Decisions\n### Action items\nAs a checklist \"- [ ] Who: What (by when, if mentioned)\".\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
+            "### Kurzfassung\n2 bis 4 Sätze.\n### Entscheidungen\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was (bis wann, falls genannt)\".\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "",
+        ),
+        (
+            "standup",
+            "Stand-up",
+            "Stand-up",
+            "### Per person\nFor each person a short list: done, next, blocked.\n### Blockers\nWhat stops someone, and who can help.\n### Action items\nAs a checklist \"- [ ] Who: What\".",
+            "### Pro Person\nFür jede Person kurz: erledigt, als Nächstes, blockiert.\n### Blocker\nWas jemanden aufhält und wer helfen kann.\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was\".",
+            "standup, stand-up, daily, scrum",
+        ),
+        (
+            "customer",
+            "Customer call",
+            "Kundengespräch",
+            "### Short summary\n2 to 4 sentences.\n### What the customer needs\nTheir request, problem or wishes, in their words where possible.\n### Agreed\nOffers, prices, dates and promises from both sides.\n### Action items\nAs a checklist \"- [ ] Who: What (by when, if mentioned)\".\n### Next contact\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
+            "### Kurzfassung\n2 bis 4 Sätze.\n### Anliegen des Kunden\nWunsch, Problem oder Bedarf, möglichst in seinen Worten.\n### Vereinbart\nAngebote, Preise, Termine und Zusagen beider Seiten.\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was (bis wann, falls genannt)\".\n### Nächster Kontakt\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "kunde, kundin, kundentermin, angebot, vertrieb, customer, client, sales, demo, prospect",
+        ),
+        (
+            "interview",
+            "Interview",
+            "Bewerbungsgespräch",
+            "### Short summary\n2 to 4 sentences.\n### Experience and skills\nWhat the candidate said about their background.\n### Questions from the candidate\n### Next steps\nOnly report what was said; do not rate the person.",
+            "### Kurzfassung\n2 bis 4 Sätze.\n### Erfahrung und Kenntnisse\nWas die Person über ihren Werdegang gesagt hat.\n### Fragen der Person\n### Nächste Schritte\nGib nur wieder, was gesagt wurde; bewerte die Person nicht.",
+            "interview, bewerbung, bewerbungsgespräch, vorstellungsgespräch, kandidat, candidate, hiring",
+        ),
+        (
+            "oneonone",
+            "One-on-one",
+            "Einzelgespräch",
+            "### Topics\n### Feedback\nGiven in both directions.\n### Agreed\n### Action items\nAs a checklist \"- [ ] Who: What\".\n### For next time",
+            "### Themen\n### Feedback\nIn beide Richtungen.\n### Vereinbart\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was\".\n### Für das nächste Gespräch",
+            "1:1, 1on1, one-on-one, jour fixe, mitarbeitergespräch, feedbackgespräch",
+        ),
+        (
+            "workshop",
+            "Workshop",
+            "Workshop",
+            "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n### Action items\nAs a checklist \"- [ ] Who: What (by when, if mentioned)\".\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
+            "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was (bis wann, falls genannt)\".\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "workshop, brainstorming, retro, retrospektive, planning, kickoff, kick-off",
+        ),
+    ];
+    rows.iter()
+        .map(|&(id, en, de, sections_en, sections_de, keywords)| Template {
+            id: id.into(),
+            name: if german { de } else { en }.into(),
+            sections: if german { sections_de } else { sections_en }.into(),
+            keywords: keywords.into(),
+            built_in: true,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mine(id: &str, keywords: &str) -> Custom {
+        Custom { id: id.into(), name: id.into(), instructions: "### Notes\nShort.".into(), keywords: keywords.into() }
+    }
+
+    #[test]
+    fn a_title_picks_a_template_by_whole_words() {
+        let all = all(&[], false);
+        let pick = |title: &str| super::pick(&all, STANDARD, title, None).id;
+        assert_eq!(pick("Daily Stand-up Team Blau"), "standup");
+        assert_eq!(pick("Kundentermin Müller"), "customer");
+        assert_eq!(pick("Retro Q4"), "workshop");
+        assert_eq!(pick("Retrofit der Halle"), STANDARD, "'retro' is not a word of 'Retrofit'");
+        assert_eq!(pick("Demonstration"), STANDARD);
+        assert_eq!(pick("Jour fixe Mia"), "oneonone");
+        assert_eq!(pick("Jour fixe Vertrieb"), "customer", "the first template in the list wins");
+        assert_eq!(pick(""), STANDARD);
+    }
+
+    #[test]
+    fn own_templates_win_over_built_in_ones_and_an_explicit_id_wins_over_all() {
+        let all = all(&[mine("own-1", "Vertrieb; Angebot")], true);
+        assert_eq!(pick(&all, STANDARD, "Angebot für Müller", None).id, "own-1");
+        assert_eq!(pick(&all, STANDARD, "Angebot für Müller", Some("interview")).id, "interview");
+        assert_eq!(pick(&all, STANDARD, "x", Some("gone")).id, STANDARD);
+        assert_eq!(pick(&all, "own-1", "nothing matches", None).id, "own-1", "the configured default applies without a match");
+        assert_eq!(pick(&all, "deleted", "nothing matches", None).id, STANDARD);
+    }
+
+    #[test]
+    fn instructions_say_what_to_write_in_the_notes_language() {
+        let all_en = all(&[mine("own-1", "x")], false);
+        let standard = instructions(&all_en[0], false);
+        assert!(standard.contains("exactly these sections") && standard.contains("### Short summary") && standard.contains("do not invent"));
+        let own = instructions(all_en.last().unwrap(), true);
+        assert!(own.contains("So soll die Zusammenfassung aussehen") && own.contains("### Notes"));
+        assert_eq!(all(&[], true)[0].name, "Standard");
+        assert_eq!(all(&[], true)[3].name, "Bewerbungsgespräch");
+    }
+
+    #[test]
+    fn custom_templates_survive_a_round_trip_on_disk() {
+        let dir = super::super::secrets::test_support::temp_dir("templates");
+        let path = dir.join("templates.json");
+        let list = vec![mine("own-a", "a, b")];
+        std::fs::write(&path, serde_json::to_string(&list).unwrap()).unwrap();
+        let back: Vec<Custom> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(back, list);
+        assert!(new_id().starts_with("own-") && new_id() != new_id());
+    }
+}

@@ -1,0 +1,488 @@
+//! Opens the audio and video files people bring (recordings, voice messages, videos with sound) and turns them
+//! into the 16 kHz mono the speech models read.
+//!
+//! Decoders, tried in this order and chosen by content, never by extension alone (`.ogg`, `.opus` and even `.mp3`
+//! are used loosely):
+//! - AMR-NB voice memos (`#!AMR`): `amr-nb`, pure Rust.
+//! - Everything symphonia demuxes: MP3, AAC/ALAC in MP4/M4A/M4B/MOV/3GP, FLAC, Ogg Vorbis, WAV (8 to 32 bit, float,
+//!   multichannel), AIFF/AIFC, CAF, MKV/WebM; Opus (WhatsApp and Telegram voice messages) via `symphonia-opus`.
+//! - Windows only: Media Foundation for the rest (WMA, WMV, ASF, AVI, codecs symphonia lacks such as AC-3).
+//!   TODO(mac): AVFoundation for AVI and AC-3 on macOS; WMA/WMV/ASF have no decoder there at all yet.
+
+use crate::i18n::t;
+use crate::recorder::RATE;
+use crate::resample::Resampler;
+use anyhow::{Context, Result, anyhow, bail};
+use std::fs::File;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::codecs::registry::CodecRegistry;
+use symphonia::core::common::Tier;
+use symphonia::core::errors::Error as SymphoniaError;
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::MetadataOptions;
+
+/// Every extension Noforgetti transcribes (without the dot), for open-file dialogs and dropped folders.
+pub const EXTENSIONS: [&str; 26] = [
+    "mp3", "m4a", "m4b", "aac", "wav", "wave", "flac", "ogg", "oga", "opus", "webm", "wma", "aif", "aiff", "aifc", "amr",
+    "3gp", "3g2", "mp4", "m4v", "mov", "mkv", "mka", "avi", "wmv", "asf",
+];
+
+/// Whether the file's extension is one of [`EXTENSIONS`].
+pub fn is_supported(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| EXTENSIONS.iter().any(|x| x.eq_ignore_ascii_case(e)))
+}
+
+/// Dropped paths as files to transcribe: a folder gives its audio files (not its subfolders), sorted by name;
+/// any other path stays as it is, so an unsupported file still gets its own clear error later.
+pub fn expand(paths: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for path in paths {
+        let path = path.as_ref();
+        if path.is_dir() {
+            let mut files: Vec<PathBuf> = std::fs::read_dir(path)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|f| f.is_file() && is_supported(f))
+                .collect();
+            files.sort_by_key(|f| f.to_string_lossy().to_lowercase());
+            out.extend(files);
+        } else {
+            out.push(path.to_owned());
+        }
+    }
+    out
+}
+
+/// The whole file as 16 kHz mono samples (-1..1). Hours of audio take 230 MB per hour; [`convert`] streams instead.
+pub fn decode(path: &Path) -> Result<Vec<f32>> {
+    let mut all = Vec::new();
+    pump(path, &mut |chunk| {
+        all.extend_from_slice(chunk);
+        Ok(())
+    })?;
+    Ok(all)
+}
+
+/// Writes the file as a 16 kHz mono 16-bit WAV, decoding as it goes so memory stays small for files of any length.
+/// Returns the length in seconds. On failure the half-written WAV is removed.
+pub fn convert(path: &Path, wav: &Path) -> Result<f64> {
+    let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+    let mut writer = hound::WavWriter::create(wav, spec).with_context(|| format!("create {}", wav.display()))?;
+    let result = pump(path, &mut |chunk| {
+        chunk.iter().try_for_each(|&s| writer.write_sample(to_i16(s)))?;
+        Ok(())
+    });
+    match result.and_then(|n| Ok(writer.finalize().map(|_| n)?)) {
+        Ok(samples) => Ok(samples as f64 / RATE as f64),
+        Err(e) => {
+            let _ = std::fs::remove_file(wav);
+            Err(e)
+        }
+    }
+}
+
+/// Length in seconds, from the file's header when it has one (fast), otherwise by decoding it.
+/// Fails with the same clear message as [`decode`] when the file cannot be read.
+pub fn duration(path: &Path) -> Result<f64> {
+    let header = open(path).map_err(|e| unreadable(path, e))?.duration().filter(|&s| s > 0.0);
+    match header {
+        Some(seconds) => Ok(seconds),
+        None => Ok(pump(path, &mut |_| Ok(()))? as f64 / RATE as f64),
+    }
+}
+
+fn to_i16(s: f32) -> i16 {
+    (s.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16
+}
+
+/// The message people see, with the technical cause kept behind it (`{:#}` shows both). The log gets only the
+/// extension: file names can carry names of people.
+fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    log::warn!("could not decode a .{ext} file: {cause:#}");
+    let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let message = t(
+        &format!(
+            "“{file}” could not be read. Noforgetti takes audio and video files with sound (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), as long as they are not damaged or copy-protected."
+        ),
+        &format!(
+            "„{file}“ ließ sich nicht lesen. Noforgetti nimmt Audio- und Videodateien mit Ton (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), solange sie nicht beschädigt oder kopiergeschützt sind."
+        ),
+    )
+    .to_owned();
+    cause.context(message)
+}
+
+/// Decodes, mixes down and resamples, handing 16 kHz pieces to `sink`; returns the number of samples.
+fn pump(path: &Path, sink: &mut dyn FnMut(&[f32]) -> Result<()>) -> Result<u64> {
+    let fail = |e| unreadable(path, e);
+    let mut source = open(path).map_err(fail)?;
+    let (mut mono, mut out) = (Vec::new(), Vec::new());
+    let mut resampler: Option<(u32, Resampler)> = None;
+    let mut total = 0u64;
+    loop {
+        out.clear();
+        let rate = source.next(&mut mono).map_err(fail)?;
+        // The rate can change inside a file (joined MP3s): flush the old resampler and start a new one.
+        if let Some((current, r)) = resampler.as_mut()
+            && Some(*current) != rate
+        {
+            r.finish(&mut out);
+            resampler = None;
+        }
+        if let Some(rate) = rate {
+            let (_, r) = match resampler.as_mut() {
+                Some(r) => r,
+                None => resampler.insert((rate, Resampler::new(rate).map_err(fail)?)),
+            };
+            r.push(&mono, &mut out);
+        }
+        total += out.len() as u64;
+        sink(&out)?;
+        if rate.is_none() {
+            break;
+        }
+    }
+    if total == 0 {
+        return Err(fail(anyhow!("no audio in the file")));
+    }
+    Ok(total)
+}
+
+/// One file being decoded, as mono pieces at the file's own rate.
+trait Source {
+    /// Fills `mono` with the next piece and returns its sample rate; `None` at the end.
+    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>>;
+    /// Length in seconds as the header states it.
+    fn duration(&self) -> Option<f64>;
+}
+
+fn open(path: &Path) -> Result<Box<dyn Source>> {
+    let mut head = [0u8; 16];
+    let n = File::open(path)?.read(&mut head)?;
+    if n == 0 {
+        bail!("empty file");
+    }
+    if head.starts_with(b"#!AMR\n") {
+        return Ok(Box::new(Amr::open(path)?));
+    }
+    let symphonia_error = match Symphonia::open(path) {
+        Ok(source) => return Ok(Box::new(source)),
+        Err(e) => e,
+    };
+    #[cfg(windows)]
+    if let Ok(source) = media_foundation::open(path) {
+        return Ok(Box::new(source));
+    }
+    Err(symphonia_error)
+}
+
+/// Averages all channels into one (5.1 included).
+fn downmix(interleaved: &[f32], channels: usize, mono: &mut Vec<f32>) {
+    mono.clear();
+    let channels = channels.max(1);
+    mono.extend(interleaved.chunks_exact(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
+}
+
+/// Symphonia's own decoders plus the pure-Rust Opus one, which symphonia does not ship yet.
+static CODECS: LazyLock<CodecRegistry> = LazyLock::new(|| {
+    let mut codecs = CodecRegistry::new();
+    symphonia::default::register_enabled_codecs(&mut codecs);
+    // Fallback tier: an Opus decoder in symphonia itself would take over without a code change.
+    codecs.register_audio_decoder_at_tier::<symphonia_opus::OpusDecoder>(Tier::Fallback);
+    codecs
+});
+
+struct Symphonia {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn AudioDecoder>,
+    track: u32,
+    duration: Option<f64>,
+    interleaved: Vec<f32>,
+}
+
+impl Symphonia {
+    fn open(path: &Path) -> Result<Self> {
+        let mss = MediaSourceStream::new(Box::new(File::open(path)?), Default::default());
+        let mut hint = Hint::new();
+        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+            hint.with_extension(ext);
+        }
+        let format =
+            symphonia::default::get_probe().probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())?;
+        let track = format.default_track(TrackType::Audio).ok_or_else(|| anyhow!("no audio track"))?;
+        let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or_else(|| anyhow!("no audio track"))?;
+        let decoder = CODECS.make_audio_decoder(params, &AudioDecoderOptions::default())?;
+        let by_time = track.time_base.zip(track.duration).and_then(|(base, d)| base.calc_duration(d));
+        let duration = by_time
+            .map(|t| t.as_secs_f64())
+            .or_else(|| Some(track.num_frames? as f64 / params.sample_rate? as f64));
+        let track = track.id;
+        Ok(Self { format, decoder, track, duration, interleaved: Vec::new() })
+    }
+}
+
+impl Source for Symphonia {
+    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
+        let mut damaged = 0;
+        loop {
+            let packet = match self.format.next_packet() {
+                Ok(Some(packet)) => packet,
+                Ok(None) => return Ok(None),
+                // A cut-off file ends early: keep what is there.
+                Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(None),
+                // Known limit: a chained Ogg stream (files joined end to end) stops at the first link; reopen the
+                // decoder here if such files turn up.
+                Err(SymphoniaError::ResetRequired) => return Ok(None),
+                Err(e) => return Err(e.into()),
+            };
+            if packet.track_id != self.track {
+                continue;
+            }
+            match self.decoder.decode(&packet) {
+                Ok(audio) if audio.frames() > 0 => {
+                    let (rate, channels) = (audio.spec().rate(), audio.spec().channels().count());
+                    audio.copy_to_vec_interleaved(&mut self.interleaved);
+                    downmix(&self.interleaved, channels, mono);
+                    return Ok(Some(rate));
+                }
+                Ok(_) => {}
+                // One bad packet in a long recording is skipped; a file of nothing but bad packets is garbage.
+                Err(SymphoniaError::DecodeError(e)) => {
+                    damaged += 1;
+                    if damaged > 100 {
+                        bail!("damaged audio: {e}");
+                    }
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+    }
+
+    fn duration(&self) -> Option<f64> {
+        self.duration
+    }
+}
+
+/// AMR-NB (`.amr` voice memos from phones and call recorders): 8 kHz speech.
+// Known limit: decoded whole on open (an hour is 115 MB of samples); stream it if hour-long AMR files turn up.
+struct Amr(Option<Vec<f32>>);
+
+impl Amr {
+    fn open(path: &Path) -> Result<Self> {
+        use amr_nb::{Decoder, L_FRAME, MAX_SERIAL_SIZE, Mode, RxFrameType, rfc4867};
+        let bytes = std::fs::read(path)?;
+        let mut decoder = Decoder::new();
+        let (mut pcm, mut samples) = ([0i16; L_FRAME], Vec::new());
+        for frame in rfc4867::read_storage(&bytes)? {
+            match frame {
+                Ok(f) => decoder.decode(f.frame_type, f.mode, &f.bits, &mut pcm),
+                // A frame of another codec: conceal it like a lost one so the timing stays right.
+                Err(rfc4867::Error::UnsupportedFrameType(_)) => {
+                    decoder.decode(RxFrameType::NoData, Mode::MR475, &[0; MAX_SERIAL_SIZE], &mut pcm)
+                }
+                // Cut off: the recording ends here.
+                Err(_) => break,
+            }
+            samples.extend(pcm.iter().map(|&s| s as f32 / 32768.0));
+        }
+        Ok(Self(Some(samples)))
+    }
+}
+
+impl Source for Amr {
+    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
+        Ok(self.0.take().map(|samples| {
+            *mono = samples;
+            8_000
+        }))
+    }
+
+    fn duration(&self) -> Option<f64> {
+        self.0.as_ref().map(|s| s.len() as f64 / 8_000.0)
+    }
+}
+
+/// Windows' own decoders, for what symphonia cannot read.
+#[cfg(windows)]
+mod media_foundation {
+    use super::{Source, downmix};
+    use anyhow::{Result, bail};
+    use std::path::Path;
+    use std::sync::OnceLock;
+    use windows::Win32::Media::MediaFoundation::*;
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+    use windows::core::HSTRING;
+
+    const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+
+    pub struct MediaFoundation {
+        reader: IMFSourceReader,
+        rate: u32,
+        channels: usize,
+        duration: Option<f64>,
+    }
+
+    pub fn open(path: &Path) -> Result<MediaFoundation> {
+        // Started once and left running: MFStartup is reference-counted and the process ends it anyway.
+        static STARTED: OnceLock<bool> = OnceLock::new();
+        unsafe {
+            // Media Foundation needs COM on this thread; if it is already set up (in any mode) that is fine too.
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            if !*STARTED.get_or_init(|| MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET).is_ok()) {
+                bail!("Media Foundation is not available (Windows N without the Media Feature Pack?)");
+            }
+            let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path), None::<&IMFAttributes>)?;
+            reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
+            reader.SetStreamSelection(AUDIO, true)?;
+            // Ask for float PCM at the file's own rate and channels; mixing down and resampling stay ours.
+            let wanted = MFCreateMediaType()?;
+            wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+            wanted.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float)?;
+            reader.SetCurrentMediaType(AUDIO, None, &wanted)?;
+            let actual = reader.GetCurrentMediaType(AUDIO)?;
+            let rate = actual.GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND)?;
+            let channels = actual.GetUINT32(&MF_MT_AUDIO_NUM_CHANNELS)? as usize;
+            // In 100 ns units, as a VT_UI8 that owns no memory.
+            let duration = reader
+                .GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION)
+                .ok()
+                .map(|v| v.Anonymous.Anonymous.Anonymous.uhVal as f64 / 1e7);
+            Ok(MediaFoundation { reader, rate, channels, duration })
+        }
+    }
+
+    impl Source for MediaFoundation {
+        fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
+            loop {
+                let (mut flags, mut sample) = (0u32, None);
+                unsafe { self.reader.ReadSample(AUDIO, 0, None, Some(&mut flags), None, Some(&mut sample))? };
+                if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
+                    bail!("Media Foundation could not read on");
+                }
+                if let Some(sample) = sample {
+                    unsafe {
+                        let buffer = sample.ConvertToContiguousBuffer()?;
+                        let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
+                        buffer.Lock(&mut data, None, Some(&mut len))?;
+                        let bytes = std::slice::from_raw_parts(data, len as usize);
+                        let floats: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+                        buffer.Unlock()?;
+                        downmix(&floats, self.channels, mono);
+                    }
+                    if !mono.is_empty() {
+                        return Ok(Some(self.rate));
+                    }
+                }
+                if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                    return Ok(None);
+                }
+            }
+        }
+
+        fn duration(&self) -> Option<f64> {
+            self.duration
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("nf-audio-{}-{name}", std::process::id()))
+    }
+
+    /// A 440 Hz tone as a WAV of any layout, written by hound (24-bit, float and 5.1 included).
+    fn tone_wav(path: &Path, rate: u32, channels: u16, bits: u16, float: bool, seconds: f32) {
+        let format = if float { hound::SampleFormat::Float } else { hound::SampleFormat::Int };
+        let spec = hound::WavSpec { channels, sample_rate: rate, bits_per_sample: bits, sample_format: format };
+        let mut w = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..(rate as f32 * seconds) as usize {
+            let v = (i as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5;
+            for _ in 0..channels {
+                if float {
+                    w.write_sample(v).unwrap();
+                } else {
+                    w.write_sample((v * ((1i64 << (bits - 1)) - 1) as f32) as i32).unwrap();
+                }
+            }
+        }
+        w.finalize().unwrap();
+    }
+
+    #[test]
+    fn wav_layouts_decode_to_sixteen_khz_mono() {
+        for (rate, channels, bits, float) in [(48_000, 2, 24, false), (44_100, 6, 32, true), (8_000, 1, 16, false), (16_000, 1, 8, false)] {
+            let path = temp(&format!("{rate}-{channels}-{bits}.wav"));
+            tone_wav(&path, rate, channels, bits, float, 1.5);
+            let samples = decode(&path).unwrap();
+            assert_eq!(samples.len(), 24_000, "{rate} Hz, {channels} ch, {bits} bit");
+            let peak = samples[2_000..22_000].iter().fold(0f32, |m, s| m.max(s.abs()));
+            assert!((peak - 0.5).abs() < 0.03, "{rate} Hz, {channels} ch, {bits} bit: peak {peak}");
+            assert!((duration(&path).unwrap() - 1.5).abs() < 0.001);
+            std::fs::remove_file(&path).unwrap();
+        }
+    }
+
+    #[test]
+    fn writes_a_sixteen_bit_mono_wav() {
+        let (src, out) = (temp("src.wav"), temp("out.wav"));
+        tone_wav(&src, 48_000, 2, 16, false, 2.0);
+        let seconds = convert(&src, &out).unwrap();
+        assert!((seconds - 2.0).abs() < 0.001, "{seconds}");
+        let mut r = hound::WavReader::open(&out).unwrap();
+        assert_eq!(r.spec(), hound::WavSpec { channels: 1, sample_rate: 16_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int });
+        let samples: Vec<i16> = r.samples::<i16>().map(Result::unwrap).collect();
+        assert_eq!(samples.len(), 32_000);
+        let peak = samples.iter().map(|s| s.unsigned_abs()).max().unwrap();
+        assert!((peak as i32 - 16_384).abs() < 600, "{peak}");
+        assert_eq!((to_i16(1.5), to_i16(-2.0), to_i16(0.0)), (i16::MAX, -i16::MAX, 0));
+        std::fs::remove_file(&src).unwrap();
+        std::fs::remove_file(&out).unwrap();
+    }
+
+    #[test]
+    fn garbage_fails_fast_with_a_clear_message() {
+        let (garbage, out) = (temp("Call with Bob.mp3"), temp("garbage-out.wav"));
+        let mut x = 7u32;
+        let bytes: Vec<u8> = (0..200_000).map(|_| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as u8
+        }).collect();
+        std::fs::write(&garbage, bytes).unwrap();
+        let started = std::time::Instant::now();
+        let error = convert(&garbage, &out).unwrap_err();
+        assert!(started.elapsed().as_secs() < 5, "took {:?}", started.elapsed());
+        // The file is named for the person (in either language, the i18n tests switch it meanwhile).
+        assert!(error.to_string().contains("Call with Bob.mp3"), "{error}");
+        assert!(format!("{error:#}").len() > error.to_string().len(), "the cause is lost: {error:#}");
+        assert!(!out.exists(), "left a half-written WAV behind");
+        std::fs::write(&garbage, b"").unwrap();
+        assert!(duration(&garbage).is_err());
+        std::fs::remove_file(&garbage).unwrap();
+    }
+
+    #[test]
+    fn folders_expand_to_their_audio_files_in_name_order() {
+        let dir = temp("folder");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        for name in ["b.MP3", "a.opus", "notes.txt", "sub/c.wav"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        let loose = PathBuf::from("elsewhere/readme.txt");
+        assert_eq!(expand([dir.clone(), loose.clone()]), vec![dir.join("a.opus"), dir.join("b.MP3"), loose]);
+        assert!(is_supported(Path::new("x.WebM")) && !is_supported(Path::new("x.txt")) && !is_supported(Path::new("mp3")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

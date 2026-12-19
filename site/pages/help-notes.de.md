@@ -1,0 +1,68 @@
+---
+id: help-notes
+slug: hilfe/notizen-und-verlauf
+title: Gespräche und Notizen in Noforgetti
+description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Markdown-Datei, Dateien hineinziehen und Löschen.
+kind: help
+order: 3
+updated: 2026-12-19
+---
+
+Aus jedem Gespräch wird eine Markdown-Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
+
+## Gespräche
+
+„Gespräche“ ist die Startseite. Oben steht das große Suchfeld, rechts darin der Knopf für „Datei transkribieren…“. Darunter ordnet die Liste deine Gespräche nach Tagen: Heute, Gestern, Diese Woche, danach Monate. Jede Zeile zeigt ein Kürzel der App, den Titel, die Marke „Kurzfassung“, falls es eine gibt, darunter App und Dauer, rechts die Uhrzeit oder den Tag.
+
+![Die Liste der Gespräche](/images/app/history.png)
+
+*Die Gespräche, nach Tagen geordnet.*
+
+Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Sprachmodell wird geladen“. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
+
+## Suche
+
+Tipp ins Suchfeld oder drück `Strg + F`. Noforgetti durchsucht Titel, Zusammenfassungen und das ganze Transkript. Über der Liste steht zum Beispiel „3 Treffer für ‚Budget‘“, die Treffer sind markiert.
+
+## Die Notiz
+
+Von oben nach unten enthält eine Notiz:
+
+1. den Titel (anklicken oder `F2` zum Umbenennen), darunter Datum, Dauer und App,
+2. eine Karte mit der Zusammenfassung, gekennzeichnet als „KI-erstellt“ mit dem Namen des Modells,
+3. die Redeanteile als schmalen Balken mit Namen und Prozent,
+4. „Meine Notizen“, falls du während des Gesprächs welche gemacht hast,
+5. das Transkript mit Zeit, Name und Text. Ein Klick auf die Zeit spielt ab dieser Stelle. Die gerade gespielte Stelle ist hinterlegt,
+6. unten den Player mit Abspielen, Position, Tempo und „Stille überspringen“.
+
+Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenfassung kopieren“, daneben steht „Neu zusammenfassen“. Ohne Zusammenfassung heißt er „Zusammenfassen“. Wird die Notiz noch transkribiert, siehst du den Fortschritt und kannst das Fenster schließen. Eine Stunde Gespräch dauert etwa fünf Minuten.
+
+![Eine Notiz mit Zusammenfassung und Transkript](/images/app/note.png)
+
+*Eine Notiz mit Zusammenfassungskarte, Redeanteilen und Transkript.*
+
+## Sprecher benennen
+
+Auf der Spur der anderen unterscheidet Noforgetti die Stimmen und nennt sie „Sprecher 1“, „Sprecher 2“ und so weiter. Klick auf einen Namen und gib „Name in dieser Notiz“ ein. Ist „Stimmen wiedererkennen“ unter Einstellungen → Transkription an, bietet ein Häkchen an, die Stimme in künftigen Gesprächen zu erkennen, aber nur, wenn die Person einverstanden ist. Der Stimmabdruck bleibt auf deinem Rechner und verschwindet mit „Vergessen“. Schlägt Noforgetti selbst einen Namen vor („‚Sprecher 1‘ ist laut Gespräch vermutlich Mia“), übernimmst du ihn mit einem Klick oder verwirfst ihn.
+
+## Bearbeiten, übersetzen und exportieren
+
+„Bearbeiten“ zeigt den Markdown-Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF oder Untertitel (.srt). Untertitel brauchen ein Transkript mit Zeiten.
+
+## Dein Notizen-Ordner und die Markdown-Datei
+
+Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den Ordner änderst du unter Einstellungen → Allgemein → Notizen-Ordner. Eine Notiz liegt zum Beispiel unter `Meetings\2026-12\2026-12-18 1350 Wochenrunde.md`. Es gibt keine Datenbank: Die Gesprächsliste liest die Notizen. Du kannst sie in jedem Dateimanager oder in Obsidian verschieben, bearbeiten oder löschen.
+
+Der Kopf (Frontmatter) enthält `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (die aufbewahrte Aufnahme oder die transkribierte Datei) und `recovered: true` bei einer geretteten Aufnahme. Eine Zusammenfassung ergänzt `ai-generated: summary` und `ai-model`. Danach folgen die Überschriften Zusammenfassung, Meine Notizen und Transkript. Jede Zeile des Transkripts beginnt mit ihrer Zeit, etwa `**[00:01:02] Mia:**`.
+
+## Audio- und Videodateien hineinziehen
+
+Zieh eine Datei oder einen Ordner ins Fenster, oder nutze „Datei transkribieren…“ (`Strg + O`). Aus einem Ordner nimmt Noforgetti die Audiodateien, ohne Unterordner. Es liest MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV und weitere. WMA, WMV, ASF und AVI gehen zusätzlich unter Windows. Das Original bleibt, wo es ist, die Notiz verweist darauf. Mehr dazu steht unter [Audiodatei transkribieren](/de/audiodatei-transkribieren/).
+
+## Löschen und der Papierkorb
+
+„Löschen“ fragt zuerst nach. Die Notiz und das Audio, das Noforgetti selbst aufgenommen hat, kommen in den Papierkorb, wo du sie wiederherstellen kannst. Bei einer transkribierten Datei kommt nur die Notiz hinein, die Datei bleibt, wo sie ist.
+
+## Wenn der Notizen-Ordner nicht erreichbar ist
+
+Liegt der Ordner auf einem Laufwerk, das nicht verbunden ist, steht über den Gesprächen „Der Notizen-Ordner ist nicht erreichbar“, dazu der Pfad. Verbinde das Laufwerk und klick auf „Erneut versuchen“, oder wähle „Anderen Ordner wählen…“. Neue Aufnahmen warten bis dahin auf diesem Rechner.

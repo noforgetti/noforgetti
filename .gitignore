@@ -1,0 +1,19 @@
+# Build output
+target/
+node_modules/
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Never commit: secrets, keys, recordings, models, logs
+.env
+*.pem
+!docs/signing/*.pub.pem
+*.pfx
+*.wav
+*.bin
+*.log

@@ -1,0 +1,32 @@
+version: 2
+
+# Weekly and grouped, so a week of updates is at most one or two pull requests per ecosystem.
+# The only label is "dependencies", which the generated release notes group under its own heading.
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Pinned on purpose: 2.0.3 does not link on Windows ARM64 (k2-fsa/sherpa-onnx#4428), 2.0.4 does.
+      # Moving it is a change of its own, tried with a transcription on x64 and ARM64.
+      - dependency-name: sherpa-onnx
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns:
+          - "*"

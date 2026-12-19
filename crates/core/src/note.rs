@@ -1,0 +1,799 @@
+//! The Markdown note of a call. It is written once the call is transcribed and later changed in place by
+//! the summary, the user's own notes and renaming a speaker or the call. The note is the only record of
+//! a call (the history reads it back, there is no database), so its layout stays the same as in the first
+//! app, and every change leaves the rest of the file as it was, line endings included.
+
+use crate::i18n::t;
+use crate::names;
+use crate::transcript::{self, Line, Speaker};
+use anyhow::{Context, Result, anyhow, bail};
+use regex::Regex;
+use std::fmt::Write as _;
+use std::fs;
+use std::io::Write as _;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex, MutexGuard};
+use time::{Date, PrimitiveDateTime};
+
+/// The folder in the notes folder that holds the notes, one subfolder per month.
+pub const MEETINGS_FOLDER: &str = "Meetings";
+
+/// A recorded call, or one recorded part of it, as the note describes it.
+#[derive(Clone, Debug)]
+pub struct Meeting {
+    pub title: String,
+    /// The app the call ran in ("Teams", "Zoom"); none for a transcribed file.
+    pub app: Option<String>,
+    /// When the call began. A call recorded in several parts (headset change, very long call) gives every
+    /// part the same value, so the later parts are added to the note the first one started.
+    pub call_start: PrimitiveDateTime,
+    /// Start and end of this part, on the local clock.
+    pub start: PrimitiveDateTime,
+    pub end: PrimitiveDateTime,
+    /// The speech model, e.g. "Parakeet"; empty leaves it out.
+    pub model: String,
+    /// Audio to list in the frontmatter: the kept recording or the file that was transcribed.
+    pub audio: Vec<PathBuf>,
+    /// The recording was rescued after a crash; the history marks it.
+    pub recovered: bool,
+    /// Stretches the user paused the recording (wall clock); each becomes a marker in the transcript.
+    pub pauses: Vec<(PrimitiveDateTime, PrimitiveDateTime)>,
+}
+
+/// Writes the note for a call under `notes_dir` and returns its path. A later part of a call is added
+/// to the note of its first part; anything else gets a new file, " (2)" if the name is taken. An
+/// existing note is never overwritten.
+pub fn write(notes_dir: &Path, meeting: &Meeting, lines: &[Line]) -> Result<PathBuf> {
+    let path = note_path(notes_dir, meeting.call_start, &meeting.title);
+    fs::create_dir_all(path.parent().unwrap_or(notes_dir)).with_context(|| format!("create {}", notes_dir.display()))?;
+    let _lock = lock();
+
+    if meeting.start > meeting.call_start && path.exists() {
+        let nl = newline(&fs::read_to_string(&path)?);
+        let section = with_newlines(&continued(meeting, lines), nl);
+        fs::OpenOptions::new().append(true).open(&path)?.write_all(section.as_bytes())?;
+        log::info!("Note continued with the next part of the call.");
+        return Ok(path);
+    }
+
+    let path = unique(path);
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path).with_context(|| format!("create {}", path.display()))?;
+    file.write_all(new_note(meeting, lines).as_bytes())?;
+    log::info!("Note written ({} lines).", lines.len());
+    Ok(path)
+}
+
+/// `<notes>/Meetings/2026-03/2026-03-04 1430 <title>.md`: sorted by date in any file manager, and the time
+/// keeps two calls with the same title on one day apart.
+pub fn note_path(notes_dir: &Path, call_start: PrimitiveDateTime, title: &str) -> PathBuf {
+    let d = call_start.date();
+    notes_dir
+        .join(MEETINGS_FOLDER)
+        .join(format!("{:04}-{:02}", d.year(), d.month() as u8))
+        .join(format!("{} {:02}{:02} {}.md", date(d), call_start.hour(), call_start.minute(), safe_file_name(title, 80)))
+}
+
+/// Makes any text safe as one file or folder name: characters Windows or macOS refuse become a space,
+/// trailing dots and spaces go (Windows drops them and the folder could not be opened), and an empty
+/// result is "Untitled". At most `max` characters.
+pub fn safe_file_name(value: &str, max: usize) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        let bad = c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|');
+        let c = if bad { ' ' } else { c };
+        if !(c == ' ' && out.ends_with(' ')) {
+            out.push(c);
+        }
+    }
+    let tidy = |s: &str| s.trim().trim_end_matches(['.', ' ']).to_string();
+    let mut name = tidy(&out);
+    if name.chars().count() > max {
+        name = tidy(&name.chars().take(max).collect::<String>());
+    }
+    if name.is_empty() { t("Untitled", "Unbenannt").into() } else { name }
+}
+
+fn unique(path: PathBuf) -> PathBuf {
+    if !path.exists() {
+        return path;
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    (2..1000)
+        .map(|i| path.with_file_name(format!("{stem} ({i}).md")))
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| path.with_file_name(format!("{stem} ({}).md", std::process::id())))
+}
+
+fn new_note(m: &Meeting, lines: &[Line]) -> String {
+    let title = one_line(&m.title);
+    let mut s = String::from("---\ntype: meeting\n");
+    let _ = writeln!(s, "title: {}", yaml(&title));
+    let _ = writeln!(s, "date: {}\nstart: {}\nend: {}\nduration: {}\nsource: noforgetti", date(m.start.date()), hm(m.start), hm(m.end), short_duration(m));
+    if let Some(app) = &m.app {
+        let _ = writeln!(s, "app: {}", yaml(app));
+    }
+    if m.recovered {
+        s.push_str("recovered: true\n");
+    }
+    if !m.audio.is_empty() {
+        s.push_str("audio:\n");
+        for file in &m.audio {
+            let _ = writeln!(s, "  - {}", yaml(&file.to_string_lossy()));
+        }
+    }
+    s.push_str("tags:\n  - meeting\n");
+    // Obsidian tags take letters, digits and dashes only: "Phone Link" becomes "phonelink".
+    let tag: String = m.app.as_deref().unwrap_or_default().chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    if !tag.is_empty() {
+        let _ = writeln!(s, "  - {tag}");
+    }
+    s.push_str("  - auto-transcribed\n---\n\n");
+    let _ = write!(s, "# {title}\n\n{}\n\n{}\n\n", info_line(m, true), t("## Transcript", "## Transkript"));
+    s.push_str(&transcript_markdown(lines, m));
+    s
+}
+
+fn continued(m: &Meeting, lines: &[Line]) -> String {
+    format!("\n---\n\n## {} — {}\n\n{}\n\n{}", hm(m.start), one_line(&m.title), info_line(m, false), transcript_markdown(lines, m))
+}
+
+/// "> [!info] Recorded 2026-03-04 14:30–15:15 (45m) · transcribed locally with `Parakeet`". The history
+/// reads start, end and model back from this line, one per recorded part.
+fn info_line(m: &Meeting, with_model: bool) -> String {
+    let mut line = format!("> [!info] {} {} {}–{} ({})", t("Recorded", "Aufgenommen"), date(m.start.date()), hm(m.start), hm(m.end), short_duration(m));
+    if with_model && !m.model.is_empty() {
+        let _ = write!(line, " · {} `{}`", t("transcribed locally with", "lokal transkribiert mit"), m.model);
+    }
+    line
+}
+
+/// "**[00:01:02] Mia:** text" per turn, the form every other part (search, export, renaming) reads.
+/// A pause becomes "_(Recording paused 14:10–14:14)_" before the first turn that starts after it began
+/// (turn times are seconds from the part's start, so the wall clock is `m.start` plus them).
+fn transcript_markdown(lines: &[Line], m: &Meeting) -> String {
+    let turns = transcript::turns(lines);
+    let mut pauses: Vec<_> = m.pauses.iter().filter(|(from, to)| to > from).collect();
+    pauses.sort();
+    let mut pauses = pauses.into_iter().peekable();
+    let marker = |(from, to): &(PrimitiveDateTime, PrimitiveDateTime)| {
+        format!("_({} {}–{})_\n\n", t("Recording paused", "Aufnahme pausiert"), hm(*from), hm(*to))
+    };
+    let mut s = String::new();
+    for turn in &turns {
+        let secs = turn.start.max(0.0) as u64;
+        while let Some(p) = pauses.next_if(|(from, _)| *from <= m.start + time::Duration::seconds(secs as i64)) {
+            s.push_str(&marker(p));
+        }
+        let _ = write!(s, "**[{:02}:{:02}:{:02}] {}:** {}\n\n", secs / 3600, secs / 60 % 60, secs % 60, turn.speaker.label(), turn.text);
+    }
+    for p in pauses {
+        s.push_str(&marker(p));
+    }
+    if turns.is_empty() {
+        s.push_str(&format!("{}\n\n", t("_No speech was detected in this recording._", "_In dieser Aufnahme wurde keine Sprache erkannt._")));
+    }
+    s
+}
+
+/// The note text for the spike in the desktop app, which shows the transcript without saving a full note.
+pub fn markdown(title: &str, me: &[crate::transcribe::Segment], others: &[crate::transcribe::Segment]) -> String {
+    fn track(segments: &[crate::transcribe::Segment], speaker: Speaker) -> impl Iterator<Item = Line> + '_ {
+        segments.iter().map(move |s| Line { start: s.start.into(), end: s.end.into(), speaker: speaker.clone(), text: s.text.clone() })
+    }
+    let lines: Vec<Line> = track(me, Speaker::Me).chain(track(others, Speaker::Others)).collect();
+    let spike = Meeting { title: title.into(), app: None, call_start: local_now(), start: local_now(), end: local_now(), model: String::new(), audio: Vec::new(), recovered: false, pauses: Vec::new() };
+    format!("# {title}\n\n{}\n\n{}", t("## Transcript", "## Transkript"), transcript_markdown(&lines, &spike))
+}
+
+/// "45m" or "1h 5m", at least "1m": the frontmatter and info line format of the first version.
+fn short_duration(m: &Meeting) -> String {
+    let minutes = (m.end - m.start).whole_minutes().max(0);
+    if minutes >= 60 { format!("{}h {}m", minutes / 60, minutes % 60) } else { format!("{}m", minutes.max(1)) }
+}
+
+pub(crate) fn date(d: Date) -> String {
+    format!("{:04}-{:02}-{:02}", d.year(), d.month() as u8, d.day())
+}
+
+pub(crate) fn hm(t: PrimitiveDateTime) -> String {
+    format!("{:02}:{:02}", t.hour(), t.minute())
+}
+
+/// Now on this computer's clock: notes and the history use local wall-clock time, like the user does.
+pub fn local_now() -> PrimitiveDateTime {
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    PrimitiveDateTime::new(now.date(), now.time())
+}
+
+/// A title on one line: a line break from a window caption would break the frontmatter.
+fn one_line(text: &str) -> String {
+    text.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().to_string()
+}
+
+pub(crate) fn yaml(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+// ---- Reading and changing a note ----------------------------------------------------------------
+
+/// Every read-change-write of a note holds this, so the summary, the user's notes and a rename never
+/// undo each other.
+fn lock() -> MutexGuard<'static, ()> {
+    static NOTE_FILES: Mutex<()> = Mutex::new(());
+    NOTE_FILES.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+const BOM: &[u8] = b"\xEF\xBB\xBF";
+
+/// The note's text, without a byte order mark.
+pub fn read(path: &Path) -> Result<String> {
+    Ok(decode(&read_bytes(path)?)?.to_string())
+}
+
+fn read_bytes(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).map_err(|_| anyhow!(t("The note could not be read. The file was moved or deleted.", "Die Notiz ließ sich nicht lesen. Die Datei wurde verschoben oder gelöscht.")))
+}
+
+/// Strict: a note in another encoding is refused, because writing it back would replace characters.
+fn decode(bytes: &[u8]) -> Result<&str> {
+    std::str::from_utf8(bytes.strip_prefix(BOM).unwrap_or(bytes))
+        .map_err(|_| anyhow!(t("The note is not UTF-8 text and was left unchanged.", "Die Notiz ist kein UTF-8-Text und wurde nicht verändert.")))
+}
+
+/// Reads the note, applies `change` and writes the result back if it differs; returns whether it did.
+/// The new text goes to a file beside the note first and is then swapped in, so a crash or a full disk
+/// never leaves half a note. A byte order mark stays as it was.
+pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> {
+    let _lock = lock();
+    let bytes = read_bytes(path)?;
+    let text = decode(&bytes)?;
+    let changed = change(text);
+    if changed == text {
+        return Ok(false);
+    }
+    let temp = path.with_extension("md.tmp");
+    let bom = if bytes.starts_with(BOM) { BOM } else { b"" };
+    let written = fs::write(&temp, [bom, changed.as_bytes()].concat()).and_then(|_| fs::rename(&temp, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written.with_context(|| t("The note could not be saved.", "Die Notiz ließ sich nicht speichern."))?;
+    Ok(true)
+}
+
+static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\A---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\z)").unwrap());
+
+/// The frontmatter block with its closing line, or "" when the note has none.
+pub fn frontmatter(text: &str) -> &str {
+    FRONTMATTER.find(text).map_or("", |m| m.as_str())
+}
+
+/// The note without its frontmatter.
+pub fn body(text: &str) -> &str {
+    &text[frontmatter(text).len()..]
+}
+
+/// A plain `key: value` from the frontmatter, quotes removed.
+pub fn front_value(text: &str, key: &str) -> Option<String> {
+    frontmatter(text).lines().find_map(|line| line.strip_prefix(key)?.strip_prefix(':').map(|v| unquote(v.trim())))
+}
+
+/// The items of a `key:` list in the frontmatter ("  - item" lines).
+pub fn front_list(text: &str, key: &str) -> Vec<String> {
+    let front = frontmatter(text);
+    let mut lines = front.lines().skip_while(|l| l.trim_end() != format!("{key}:")).skip(1);
+    std::iter::from_fn(|| lines.next().and_then(|l| l.trim_start().strip_prefix("- ").filter(|_| l.starts_with([' ', '\t']))))
+        .map(|item| unquote(item.trim()))
+        .collect()
+}
+
+fn unquote(value: &str) -> String {
+    match value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
+        Some(inner) => inner.replace("\\\"", "\"").replace("\\\\", "\\"),
+        None => value.to_string(),
+    }
+}
+
+/// "\r\n" when the note uses Windows line ends (written by the first version or edited on Windows), else "\n".
+pub(crate) fn newline(text: &str) -> &'static str {
+    if text.contains("\r\n") { "\r\n" } else { "\n" }
+}
+
+pub(crate) fn with_newlines(text: &str, nl: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n").replace('\n', nl)
+}
+
+/// Notes are written in the app's language at the time; a later summary or heading follows the note.
+/// Older notes show it only in their speaker labels.
+pub fn is_german(text: &str) -> bool {
+    static GERMAN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?m)^## Transkript\b|\*\*(?:\[[^\]]*\] )?(?:Ich|Teilnehmer(?: \d+)?):\*\*").unwrap());
+    GERMAN.is_match(text)
+}
+
+static SECTION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## ").unwrap());
+static TRANSCRIPT_HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^## (?:Transcript|Transkript)[ \t]*$").unwrap());
+
+// ---- Summary --------------------------------------------------------------------------------------
+
+static SUMMARY_HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## (?:Summary|Zusammenfassung)[ \t]*(?:\r?\n|\z)").unwrap());
+// Older notes say "Generated by" / "Automatisch erstellt mit".
+static SUMMARY_FOOTER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^_(?:AI summary by|KI-Zusammenfassung von|Generated by|Automatisch erstellt mit) .*_[ \t]*(?:\r?\n|\z)").unwrap()
+});
+
+/// A "## Summary" heading is Noforgetti's only when its footer line follows before the next section; the
+/// range runs up to and including that footer. A summary the user wrote by hand is never replaced.
+fn find_summary(text: &str) -> Option<Range<usize>> {
+    for heading in SUMMARY_HEADING.find_iter(text) {
+        let footer = SUMMARY_FOOTER.find_at(text, heading.end())?;
+        match SECTION.find_at(text, heading.end()) {
+            Some(next) if next.start() < footer.start() => continue,
+            _ => return Some(heading.start()..footer.end()),
+        }
+    }
+    None
+}
+
+/// Whether the note has a summary written by Noforgetti.
+pub fn has_summary(text: &str) -> bool {
+    find_summary(text).is_some()
+}
+
+/// The summary without its heading and footer, or none.
+pub fn summary_text(text: &str) -> Option<String> {
+    let section = &text[find_summary(text)?];
+    let lines: Vec<&str> = section.lines().skip(1).filter(|l| !SUMMARY_FOOTER.is_match(&format!("{l}\n"))).collect();
+    Some(lines.join("\n").trim().to_string())
+}
+
+/// The note with `summary` in it: replacing Noforgetti's earlier summary, else on top of the user's own
+/// notes, else before the transcript. `source` names the model ("Qwen 3.5, on this computer"), `template`
+/// the summary template when it is not the standard one. The EU AI Act (Art. 50) wants AI-generated text
+/// marked for people and for machines: the footer says it in words, the frontmatter in two keys.
+/// Heading and footer follow the note's language, not the app's.
+pub fn apply_summary(text: &str, summary: &str, source: &str, now: PrimitiveDateTime, template: Option<&str>) -> String {
+    let german = is_german(text);
+    let nl = newline(text);
+    let kind = template.map(|name| if german { format!(", Vorlage {name}") } else { format!(", template {name}") }).unwrap_or_default();
+    let stamp = format!("{} {}", date(now.date()), hm(now));
+    let (heading, footer) = if german {
+        ("## Zusammenfassung", format!("_KI-Zusammenfassung von {source} am {stamp}{kind}. Bitte vor dem Weitergeben prüfen._"))
+    } else {
+        ("## Summary", format!("_AI summary by {source} on {stamp}{kind}. Please review before sharing._"))
+    };
+    let block = [heading, "", &with_newlines(summary.trim(), nl), "", &footer].join(nl) + nl;
+
+    let placed = if let Some(old) = find_summary(text) {
+        format!("{}{block}{}", &text[..old.start], &text[old.end..])
+    } else if let Some(at) = my_notes_range(text).map(|r| r.start).or_else(|| TRANSCRIPT_HEADING.find(text).map(|m| m.start())) {
+        format!("{}{block}{nl}{}", &text[..at], &text[at..])
+    } else {
+        // A note without a transcript heading (written by hand): append.
+        format!("{text}{}{block}", nl.repeat(if text.ends_with('\n') { 1 } else { 2 }))
+    };
+    mark_ai_summary(&placed, source, nl)
+}
+
+/// `ai-generated: summary` and `ai-model: "…"` in the frontmatter; a note without one stays as it is.
+fn mark_ai_summary(text: &str, source: &str, nl: &str) -> String {
+    static AI_LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^ai-(?:generated|model): .*\r?\n").unwrap());
+    let front = frontmatter(text);
+    if front.is_empty() {
+        return text.to_string();
+    }
+    let mut block = AI_LINES.replace_all(front, "").into_owned();
+    let close = block.rfind("---").unwrap_or(block.len());
+    block.insert_str(close, &format!("ai-generated: summary{nl}ai-model: {}{nl}", yaml(source)));
+    block + &text[front.len()..]
+}
+
+// ---- The user's own notes --------------------------------------------------------------------------
+
+/// The "## My notes" / "## Meine Notizen" section, up to the next section.
+fn my_notes_range(text: &str) -> Option<Range<usize>> {
+    static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## (?:My notes|Meine Notizen)[ \t]*\r?\n").unwrap());
+    let heading = HEADING.find(text)?;
+    Some(heading.start()..SECTION.find_at(text, heading.end()).map_or(text.len(), |m| m.start()))
+}
+
+pub fn has_my_notes(text: &str) -> bool {
+    my_notes_range(text).is_some()
+}
+
+/// The note with the notes the user typed during the call as their own section between summary and
+/// transcript: replaced when there is one, removed when `notes` is empty. The summary builds on them.
+pub fn apply_my_notes(text: &str, notes: &str) -> String {
+    let nl = newline(text);
+    let block = if notes.trim().is_empty() {
+        String::new()
+    } else {
+        let lines: Vec<String> = with_newlines(notes.trim(), nl).split(nl).map(my_notes_line).collect();
+        [if is_german(text) { "## Meine Notizen" } else { "## My notes" }, "", &lines.join(nl), "", ""].join(nl)
+    };
+
+    if let Some(old) = my_notes_range(text) {
+        return format!("{}{block}{}", &text[..old.start], &text[old.end..]);
+    }
+    if block.is_empty() {
+        return text.to_string();
+    }
+    match TRANSCRIPT_HEADING.find(text) {
+        Some(at) => format!("{}{block}{}", &text[..at.start()], &text[at.start()..]),
+        None => format!("{text}{}{block}", nl.repeat(if text.ends_with('\n') { 1 } else { 2 })),
+    }
+}
+
+/// A "## " heading of the user's would end the section early, so it goes one level down. Notes are typed
+/// one point per line, which Markdown would run together into one paragraph: plain lines become list
+/// items, lines that already are Markdown (list, heading, quote, table, code) stay as typed.
+fn my_notes_line(line: &str) -> String {
+    let line = match line.strip_prefix("## ").or_else(|| line.strip_prefix("# ")) {
+        Some(rest) => format!("### {rest}"),
+        None => line.to_string(),
+    };
+    let s = line.trim_start_matches([' ', '\t']).as_bytes();
+    let spaced = |at: usize| matches!(s.get(at), Some(b' ' | b'\t'));
+    let digits = s.iter().take_while(|b| b.is_ascii_digit()).count();
+    let markdown = (matches!(s.first(), Some(b'-' | b'*' | b'+')) && spaced(1))
+        || (digits > 0 && matches!(s.get(digits), Some(b'.' | b')')) && spaced(digits + 1))
+        || matches!(s.first(), Some(b'>' | b'|' | b'#'))
+        || s.starts_with(b"```");
+    if line.trim().is_empty() || markdown { line } else { format!("- {line}") }
+}
+
+// ---- Renaming ---------------------------------------------------------------------------------------
+
+/// The name as a speaker label, or none when it cannot be one: empty, longer than 60 characters, or with
+/// a character that would break the transcript line format.
+pub fn clean_speaker_name(name: &str) -> Option<String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let fits = (1..=60).contains(&name.chars().count()) && !name.contains([':', '*', '[', ']', '#', '|']);
+    fits.then_some(name)
+}
+
+/// The note with speaker `from` called `to` in every transcript line ("**[00:01:02] from:**" and
+/// "**from:**"). A numbered label such as "Participant 2" is no ordinary word, so it is also replaced
+/// in the summary; a plain one like "Participants" is left alone there. A name suggested for `from`
+/// is settled with it.
+pub fn rename_speaker(text: &str, from: &str, to: &str) -> String {
+    if from.is_empty() || from == to {
+        return text.to_string();
+    }
+    let front = frontmatter(text);
+    let line = Regex::new(&format!(r"(\*\*(?:\[\d{{1,2}}:\d{{2}}:\d{{2}}\] )?){}(:\*\*)", regex::escape(from))).unwrap();
+    let mut renamed = line.replace_all(&text[front.len()..], |c: &regex::Captures| format!("{}{to}{}", &c[1], &c[2])).into_owned();
+    if from.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+        renamed = replace_whole(&renamed, from, to);
+    }
+    names::drop_suggested_name(&format!("{front}{renamed}"), from)
+}
+
+/// Replaces `from` where no letter or digit touches it: "Participant 2" but not "Participant 20".
+fn replace_whole(text: &str, from: &str, to: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = 0;
+    for (at, _) in text.match_indices(from) {
+        let before = text[..at].chars().next_back();
+        let after = text[at + from.len()..].chars().next();
+        if at >= last && !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric) {
+            out.push_str(&text[last..at]);
+            out.push_str(to);
+            last = at + from.len();
+        }
+    }
+    out + &text[last..]
+}
+
+static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^# (.+?)[ \t]*$").unwrap());
+
+/// The note's title: its heading, else the frontmatter title.
+pub fn title(text: &str) -> Option<String> {
+    HEADING.captures(text).map(|c| c[1].trim().to_string()).or_else(|| front_value(text, "title"))
+}
+
+/// The note with heading and frontmatter title set to `title`. The first title stays as `recorded-as`:
+/// the recordings on disk are named after it and found by it. Unchanged when the heading is no longer
+/// `old` (renamed by hand meanwhile).
+pub fn retitle(text: &str, old: &str, title: &str) -> String {
+    let Some(heading) = HEADING.captures(text).filter(|c| c[1].trim() == old).and_then(|c| c.get(0)) else {
+        return text.to_string();
+    };
+    let title = one_line(title);
+    let text = format!("{}# {title}{}", &text[..heading.start()], &text[heading.end()..]);
+
+    static FRONT_TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^title: .*$").unwrap());
+    let front = frontmatter(&text);
+    let Some(line) = FRONT_TITLE.find(front) else { return text };
+    let keep = if front.contains("\nrecorded-as: ") { String::new() } else { format!("{}recorded-as: {}", newline(&text), yaml(old)) };
+    format!("{}title: {}{keep}{}", &text[..line.start()], yaml(&title), &text[line.end()..])
+}
+
+/// Renames a call: heading, frontmatter title and file name, which keeps its date and time. Returns the
+/// note's new path (the history's id for it).
+pub fn rename(path: &Path, title: &str) -> Result<PathBuf> {
+    let title = one_line(title);
+    if title.is_empty() {
+        bail!(t("Please enter a title.", "Bitte einen Titel eingeben."));
+    }
+    update(path, |text| match self::title(text) {
+        Some(old) => retitle(text, &old, &title),
+        None => text.to_string(),
+    })?;
+
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let stamp = stem.get(..16).filter(|s| PrimitiveDateTime::parse(s.trim_end(), time::macros::format_description!("[year]-[month]-[day] [hour][minute]")).is_ok());
+    let target = path.with_file_name(format!("{}{}.md", stamp.unwrap_or_default(), safe_file_name(&title, 80)));
+    let same = target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+    if target == path {
+        return Ok(target);
+    }
+    // A change of case only is the same file on Windows and macOS: rename it as it is.
+    let target = if same { target } else { unique(target) };
+    fs::rename(path, &target).with_context(|| t("The note could not be renamed. Is it open in another program?", "Die Notiz ließ sich nicht umbenennen. Ist sie noch in einem anderen Programm geöffnet?"))?;
+    Ok(target)
+}
+
+// ---- After a note is written -------------------------------------------------------------------------
+
+/// Runs the user's command once a note is written, e.g. a script that files it somewhere, in the
+/// background. Call titles come from whoever organised the call, so they never go through a shell: the
+/// command is split into program and arguments, `{note}`, `{title}` and `{date}` are filled into single
+/// arguments, and the values are also given as NOFORGETTI_NOTE, NOFORGETTI_TITLE and NOFORGETTI_DATE.
+pub fn run_after_note_command(command: &str, note: &Path, title: &str, day: Date) {
+    let mut parts = split_command(command);
+    if parts.is_empty() {
+        return;
+    }
+    let program = parts.remove(0);
+    let (note_text, day) = (note.to_string_lossy().into_owned(), date(day));
+    let fill = |arg: &str| {
+        [("{note}", note_text.as_str()), ("{title}", title), ("{date}", day.as_str())]
+            .iter()
+            .fold(arg.to_string(), |a, (key, value)| Regex::new(&format!("(?i){}", regex::escape(key))).unwrap().replace_all(&a, regex::NoExpand(value)).into_owned())
+    };
+    let mut command = std::process::Command::new(&program);
+    command
+        .args(parts.iter().map(|a| fill(a)))
+        .env("NOFORGETTI_NOTE", &note_text)
+        .env("NOFORGETTI_TITLE", title)
+        .env("NOFORGETTI_DATE", &day)
+        .current_dir(note.parent().unwrap_or(Path::new(".")))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up after every call
+    }
+    // Only the exit code is logged: the command's output may quote the note.
+    std::thread::spawn(move || match command.status() {
+        Ok(status) => log::info!("After-note command finished: {status}."),
+        Err(e) => log::warn!("After-note command could not start: {e}"),
+    });
+}
+
+/// Splits at spaces outside double quotes; the quotes themselves go.
+fn split_command(command: &str) -> Vec<String> {
+    let (mut parts, mut current, mut quoted, mut started) = (Vec::new(), String::new(), false, false);
+    for c in command.trim().chars() {
+        match c {
+            '"' => (quoted, started) = (!quoted, true),
+            c if c.is_whitespace() && !quoted => {
+                if started {
+                    parts.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            c => {
+                current.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        parts.push(current);
+    }
+    parts
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::datetime;
+
+    fn meeting(title: &str) -> Meeting {
+        Meeting {
+            title: title.into(),
+            app: Some("Teams".into()),
+            call_start: datetime!(2026-03-04 14:30),
+            start: datetime!(2026-03-04 14:30),
+            end: datetime!(2026-03-04 15:15),
+            model: "Parakeet".into(),
+            audio: Vec::new(),
+            recovered: false,
+            pauses: Vec::new(),
+        }
+    }
+
+    fn line(speaker: Speaker, start: f64, text: &str) -> Line {
+        Line { start, end: start + 2.0, speaker, text: text.into() }
+    }
+
+    #[test]
+    fn writes_a_new_note_with_frontmatter_at_the_dated_path() {
+        let _english = crate::i18n::test_language(false);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(dir.path(), &meeting("Weekly sync"), &[line(Speaker::Others, 0.0, "Hello everyone.")]).unwrap();
+
+        assert_eq!(path, dir.path().join("Meetings").join("2026-03").join("2026-03-04 1430 Weekly sync.md"));
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with(
+            "---\ntype: meeting\ntitle: \"Weekly sync\"\ndate: 2026-03-04\nstart: 14:30\nend: 15:15\nduration: 45m\nsource: noforgetti\napp: \"Teams\"\ntags:\n  - meeting\n  - teams\n  - auto-transcribed\n---\n\n# Weekly sync\n\n"
+        ), "{text}");
+        assert!(text.contains("> [!info] Recorded 2026-03-04 14:30–15:15 (45m) · transcribed locally with `Parakeet`\n\n## Transcript\n\n"));
+        assert!(text.contains("**[00:00:00] Participants:** Hello everyone.\n"));
+        assert_eq!(front_value(&text, "title").as_deref(), Some("Weekly sync"));
+    }
+
+    #[test]
+    fn later_parts_of_a_call_share_its_note_and_other_calls_never_overwrite_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = write(dir.path(), &meeting("Weekly"), &[line(Speaker::Me, 1.0, "Part one.")]).unwrap();
+        let original = fs::read_to_string(&first).unwrap();
+
+        let part = Meeting { start: datetime!(2026-03-04 16:30), end: datetime!(2026-03-04 16:40), ..meeting("Weekly") };
+        assert_eq!(write(dir.path(), &part, &[line(Speaker::Me, 0.0, "Part two.")]).unwrap(), first);
+        let text = fs::read_to_string(&first).unwrap();
+        assert!(text.starts_with(&original));
+        assert!(text[original.len()..].contains("## 16:30 — Weekly"));
+        assert!(!text[original.len()..].contains("type: meeting"));
+
+        // Another call with the same title in the same minute: its own note.
+        let second = write(dir.path(), &meeting("Weekly"), &[]).unwrap();
+        assert_eq!(second.file_name().unwrap(), "2026-03-04 1430 Weekly (2).md");
+        assert_eq!(fs::read_to_string(&first).unwrap(), text);
+    }
+
+    #[test]
+    fn a_pause_is_marked_where_it_happened() {
+        let _german = crate::i18n::test_language(true);
+        let dir = tempfile::tempdir().unwrap();
+        let m = Meeting { pauses: vec![(datetime!(2026-03-04 14:40), datetime!(2026-03-04 14:44))], ..meeting("P") };
+        let lines = [line(Speaker::Me, 60.0, "Vorher."), line(Speaker::Me, 1000.0, "Nachher.")];
+        let text = fs::read_to_string(write(dir.path(), &m, &lines).unwrap()).unwrap();
+        let (a, b, c) = (text.find("Vorher").unwrap(), text.find("(Aufnahme pausiert 14:40–14:44)").unwrap(), text.find("Nachher").unwrap());
+        assert!(a < b && b < c, "{text}");
+    }
+
+    #[test]
+    fn audio_and_the_crash_mark_go_into_the_frontmatter() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = Meeting { audio: vec![PathBuf::from(r"C:\rec\a_system.m4a")], recovered: true, app: None, ..meeting("x") };
+        let text = fs::read_to_string(write(dir.path(), &m, &[]).unwrap()).unwrap();
+        assert!(text.contains("recovered: true\naudio:\n  - \"C:\\\\rec\\\\a_system.m4a\"\ntags:\n  - meeting\n  - auto-transcribed\n"), "{text}");
+        assert_eq!(front_list(&text, "audio"), [r"C:\rec\a_system.m4a"]);
+    }
+
+    #[test]
+    fn titles_become_safe_file_names() {
+        let _english = crate::i18n::test_language(false);
+        assert_eq!(safe_file_name("Q3: Budget / Plan?", 80), "Q3 Budget Plan");
+        assert_eq!(safe_file_name("..", 80), "Untitled");
+        assert_eq!(safe_file_name("Weekly. ", 80), "Weekly");
+        assert_eq!(safe_file_name("a\nb\tc", 80), "a b c");
+        assert_eq!(safe_file_name(&"x".repeat(100), 80).len(), 80);
+        let path = note_path(Path::new("n"), datetime!(2026-12-18 09:05), "../../etc/passwd");
+        assert_eq!(path, Path::new("n").join("Meetings").join("2026-12").join("2026-12-18 0905 .. .. etc passwd.md"));
+    }
+
+    const GERMAN_NOTE: &str = "---\ntype: meeting\ntitle: \"Weekly\"\nsource: noforgetti\n---\n\n# Weekly\n\n## Transkript\n\n**[00:00:01] Ich:** Hallo.\n";
+
+    #[test]
+    fn my_notes_go_before_the_transcript_and_are_replaced_or_removed_later() {
+        let note = body(GERMAN_NOTE);
+        let first = apply_my_notes(note, "Firewall bis März\nPortliste");
+        assert_eq!(first, "\n# Weekly\n\n## Meine Notizen\n\n- Firewall bis März\n- Portliste\n\n## Transkript\n\n**[00:00:01] Ich:** Hallo.\n");
+        let second = apply_my_notes(&first, "Nur noch das");
+        assert!(second.contains("## Meine Notizen\n\n- Nur noch das\n\n## Transkript"));
+        assert_eq!(apply_my_notes(&second, "  "), note);
+
+        let typed = apply_my_notes(note, "Firewall\n- schon Liste\n1. Nummer\n> Zitat\n\nNach Leerzeile\n## Budget");
+        assert!(typed.contains("- Firewall\n- schon Liste\n1. Nummer\n> Zitat\n\n- Nach Leerzeile\n### Budget\n"), "{typed}");
+    }
+
+    #[test]
+    fn the_summary_goes_on_top_and_is_marked_as_ai_generated() {
+        let with_notes = apply_my_notes(GERMAN_NOTE, "Firewall");
+        let now = datetime!(2026-12-15 10:00);
+        let once = apply_summary(&with_notes, "### Kurzfassung\nGut.", "Ollama (q)", now, None);
+        assert!(once.find("## Zusammenfassung").unwrap() < once.find("## Meine Notizen").unwrap());
+        assert!(once.contains("_KI-Zusammenfassung von Ollama (q) am 2026-12-15 10:00. Bitte vor dem Weitergeben prüfen._\n"));
+        assert!(once.contains("source: noforgetti\nai-generated: summary\nai-model: \"Ollama (q)\"\n---\n"));
+        assert_eq!(summary_text(&once).as_deref(), Some("### Kurzfassung\nGut."));
+
+        let again = apply_summary(&once, "Neu.", "Qwen", now, Some("Kundengespräch"));
+        assert_eq!(again.matches("## Zusammenfassung").count(), 1);
+        assert_eq!(again.matches("ai-model:").count(), 1);
+        assert!(again.contains("ai-model: \"Qwen\"") && again.contains(", Vorlage Kundengespräch."));
+        assert!(again.contains("## Meine Notizen\n\n- Firewall"));
+
+        // Windows line ends stay Windows line ends.
+        let crlf = GERMAN_NOTE.replace('\n', "\r\n");
+        let summarised = apply_summary(&crlf, "Gut.\nSehr gut.", "Qwen", now, None);
+        assert!(!summarised.replace("\r\n", "").contains('\n'));
+        assert_eq!(summary_text(&summarised).as_deref(), Some("Gut.\nSehr gut."));
+    }
+
+    #[test]
+    fn a_summary_written_by_hand_is_kept() {
+        let hand = GERMAN_NOTE.replace("## Transkript", "## Zusammenfassung\n\nMeine eigene.\n\n## Transkript");
+        assert!(!has_summary(&hand));
+        assert!(apply_summary(&hand, "KI.", "Qwen", datetime!(2026-12-15 10:00), None).contains("Meine eigene."));
+    }
+
+    const ENGLISH_NOTE: &str = "# Weekly\n\n## Summary\n\n- **Participant 2:** sends the offer\n- The participants agreed. Participant 20 was not there.\n\n## Transcript\n\n**[00:00:01] Participant 2:** Hello.\n\n**[00:00:04] Me:** Hi, Participant 2 here?\n\n**[00:00:06] Participants:** Yes.\n\n**Participant 2:** A line without a time.\n";
+
+    #[test]
+    fn renames_a_numbered_speaker_everywhere_but_a_plain_one_only_as_speaker() {
+        let renamed = rename_speaker(ENGLISH_NOTE, "Participant 2", "Mia");
+        for expected in ["**[00:00:01] Mia:** Hello.", "**Mia:** A line without a time.", "- **Mia:** sends the offer", "Hi, Mia here?", "Participant 20 was not there."] {
+            assert!(renamed.contains(expected), "{expected}");
+        }
+        let plain = rename_speaker(ENGLISH_NOTE, "Participants", "Team Nord");
+        assert!(plain.contains("**[00:00:06] Team Nord:** Yes.") && plain.contains("The participants agreed."));
+
+        assert_eq!(clean_speaker_name("  Mia   Beispiel "), Some("Mia Beispiel".into()));
+        assert_eq!(clean_speaker_name("Dr. Ünal-Schmidt"), Some("Dr. Ünal-Schmidt".into()));
+        assert_eq!(clean_speaker_name("Mia: the boss"), None);
+        assert_eq!(clean_speaker_name("**Mia**"), None);
+        assert_eq!(clean_speaker_name(""), None);
+    }
+
+    #[test]
+    fn retitling_keeps_the_recorded_name_and_leaves_a_hand_made_title_alone() {
+        let note = "---\ntype: meeting\ntitle: \"Teams Meeting\"\nsource: noforgetti\n---\n\n# Teams Meeting\n\nText.\n";
+        let renamed = retitle(note, "Teams Meeting", "Server-Umzug");
+        assert!(renamed.contains("title: \"Server-Umzug\"\nrecorded-as: \"Teams Meeting\"\n"));
+        assert!(renamed.contains("\n# Server-Umzug\n"));
+        let again = retitle(&renamed, "Server-Umzug", "Umzug");
+        assert_eq!(again.matches("recorded-as:").count(), 1);
+
+        let by_hand = note.replace("# Teams Meeting", "# Mein Titel");
+        assert_eq!(retitle(&by_hand, "Teams Meeting", "Server-Umzug"), by_hand);
+    }
+
+    #[test]
+    fn renaming_a_note_renames_the_file_and_keeps_its_date() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write(dir.path(), &meeting("Teams Meeting"), &[]).unwrap();
+        let renamed = rename(&path, "Budget: 2027").unwrap();
+        assert_eq!(renamed.file_name().unwrap(), "2026-03-04 1430 Budget 2027.md");
+        assert!(!path.exists());
+        let text = read(&renamed).unwrap();
+        assert!(text.contains("\n# Budget: 2027\n") && text.contains("recorded-as: \"Teams Meeting\""));
+        assert!(rename(&renamed, "  ").is_err());
+    }
+
+    #[test]
+    fn updating_keeps_the_byte_order_mark_and_refuses_other_encodings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("n.md");
+        fs::write(&path, b"\xEF\xBB\xBF# A\n").unwrap();
+        assert!(update(&path, |t| t.replace("# A", "# B")).unwrap());
+        assert_eq!(fs::read(&path).unwrap(), b"\xEF\xBB\xBF# B\n");
+        assert!(!update(&path, |t| t.to_string()).unwrap());
+
+        fs::write(&path, b"# M\xFCller\n").unwrap(); // Latin-1
+        assert!(update(&path, |t| t.to_uppercase()).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"# M\xFCller\n");
+    }
+
+    #[test]
+    fn after_note_commands_keep_each_value_in_one_argument() {
+        assert_eq!(split_command(r#""C:\My Scripts\file.cmd" -Note {note} "{title}""#), [r"C:\My Scripts\file.cmd", "-Note", "{note}", "{title}"]);
+        assert!(split_command("   ").is_empty());
+    }
+}

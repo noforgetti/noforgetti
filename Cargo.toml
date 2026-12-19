@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/desktop"]
+
+[workspace.package]
+version = "1.0.0-dev"
+edition = "2024"
+# Our own licence has no SPDX identifier; Cargo records the file instead (crates.io shows "Other").
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+anyhow = "1"
+noforgetti-core = { path = "crates/core" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

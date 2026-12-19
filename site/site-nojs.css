@@ -1,0 +1,10 @@
+/* Without JavaScript nothing waits for a scroll or a timer: every picture shows its end state. */
+.rv, .tile .script .ln, .tile .file, .bubble, .todo, .ln { opacity: 1 !important; transform: none !important; }
+.stage-pause { display: none; }
+.tile .a, .mini .a { opacity: 1 !important; max-height: none !important; }
+.demo-card .extra { opacity: 1; }
+/* The three moments: one below the other. */
+.f3-track { height: auto; }
+.f3-stage { position: static; gap: 80px; }
+.f3-stage .f3 { grid-area: auto; opacity: 1; transform: none; }
+.f3-dots { display: none; }

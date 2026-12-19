@@ -1,0 +1,192 @@
+use super::*;
+
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("nf-rec-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// Fake devices: one second of a tone on the microphone (48 kHz stereo, to exercise the resampler), and
+/// no system.wav, so that side is silent.
+fn fake_source(name: &str) -> PathBuf {
+    let src = folder(name);
+    std::fs::create_dir_all(&src).unwrap();
+    let spec = hound::WavSpec { channels: 2, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+    let mut w = hound::WavWriter::create(src.join("mic.wav"), spec).unwrap();
+    for i in 0..48_000 * 4 {
+        let v = ((i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 8000.0) as i16;
+        w.write_sample(v).unwrap();
+        w.write_sample(v).unwrap();
+    }
+    w.finalize().unwrap();
+    src
+}
+
+fn fake(src: &Path) -> Options {
+    Options { fake_audio: Some(src.to_owned()), title: "Test".into(), ..Options::default() }
+}
+
+fn seconds(p: &Path) -> f64 {
+    hound::WavReader::open(p).unwrap().duration() as f64 / RATE as f64
+}
+
+fn wait(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+
+#[test]
+fn plays_test_files_into_two_aligned_tracks() {
+    let (src, out) = (fake_source("src1"), folder("out1"));
+    let started = std::time::Instant::now();
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
+    wait(1500);
+    let events: Vec<Event> = rec.events.try_iter().collect();
+    assert!(events.iter().any(|e| matches!(e, Event::Receiving)), "no Receiving event");
+    let levels = events.iter().filter(|e| matches!(e, Event::Levels { .. })).count();
+    // About ten a second; a busy machine may stretch the 1.5 s wait, so the upper bound follows the clock.
+    let waited = started.elapsed().as_secs_f64();
+    assert!(levels >= 8 && levels as f64 <= waited * 10.0 + 4.0, "about ten Levels a second, got {levels} in {waited:.1} s");
+    assert!(events.iter().any(|e| matches!(e, Event::Levels { mic, system } if *mic > 0.05 && *system == 0.0)), "the tone is not on the mic meter");
+    assert!(rec.is_receiving());
+    let tracks = rec.stop().unwrap();
+
+    let (mic, system) = (seconds(&tracks.mic), seconds(&tracks.system));
+    assert!((mic - system).abs() < 0.05, "tracks differ: {mic} vs {system}");
+    assert!(mic >= 1.4 && (mic - tracks.duration).abs() < 0.05, "{mic} vs {}", tracks.duration);
+    let loud = hound::WavReader::open(&tracks.mic).unwrap().samples::<i16>().filter(|s| s.as_ref().unwrap().abs() > 1000).count();
+    assert!(loud > RATE as usize / 2, "the tone did not arrive: {loud}");
+    let s = Session::load(&out).unwrap();
+    assert_eq!((s.state, s.title.as_str()), (State::Stopped, "Test"));
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn pause_keeps_its_times_and_leaves_the_gap_out_of_the_audio() {
+    let (src, out) = (fake_source("src2"), folder("out2"));
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
+    // The expected lengths come from the clock, not from the sleeps: on a busy machine a sleep of 600 ms can take
+    // much longer, and the recording rightly counts what really passed.
+    let started = std::time::Instant::now();
+    wait(600);
+    rec.pause();
+    let first = started.elapsed().as_secs_f64();
+    assert!(rec.is_paused());
+    wait(1200);
+    let frozen = rec.elapsed();
+    wait(300);
+    assert!((rec.elapsed() - frozen).abs() < 0.001, "the clock runs while paused");
+    let resumed = std::time::Instant::now();
+    rec.resume();
+    wait(600);
+    let tracks = rec.stop().unwrap();
+    let active = first + resumed.elapsed().as_secs_f64();
+
+    assert!(tracks.duration > 1.0 && tracks.duration <= active + 0.3, "{} of {active} s active", tracks.duration);
+    assert!((seconds(&tracks.mic) - tracks.duration).abs() < 0.05);
+    assert!((seconds(&tracks.system) - tracks.duration).abs() < 0.05);
+    assert_eq!(tracks.pauses.len(), 1);
+    let p = &tracks.pauses[0];
+    assert!(p.at >= 0.4 && p.at <= first + 0.3, "{} of {first} s before the pause", p.at);
+    assert!(p.to.is_some_and(|to| to >= p.from));
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn a_crash_loses_only_the_last_moments() {
+    let (src, out) = (fake_source("src3"), folder("out3"));
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
+    rec.set_title("Crashy");
+    wait(2500);
+    rec.crash_for_test();
+
+    // Exactly what a killed app leaves: a session still saying "recording" and files nobody finalised.
+    let found = find_unfinished(out.parent().unwrap());
+    let ours = found.iter().find(|u| u.dir == out).expect("the crashed recording is not found");
+    assert_eq!((ours.session.title.as_str(), ours.session.state), ("Crashy", State::Recording));
+    assert!(hound::WavReader::open(out.join("mic.wav")).unwrap().duration() == 0, "header unexpectedly final");
+
+    let tracks = recover(&out).unwrap();
+    assert!(tracks.duration > 1.5, "{}", tracks.duration);
+    assert!((seconds(&tracks.mic) - seconds(&tracks.system)).abs() < 1e-6);
+    assert!((seconds(&tracks.mic) - tracks.duration).abs() < 1e-6);
+    assert!(find_unfinished(out.parent().unwrap()).iter().all(|u| u.dir != out));
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn discard_deletes_everything() {
+    let (src, out) = (fake_source("src4"), folder("out4"));
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
+    wait(400);
+    rec.discard().unwrap();
+    assert!(!out.exists());
+    let _ = std::fs::remove_dir_all(&src);
+}
+
+#[test]
+fn stops_by_itself_at_the_maximum_length() {
+    let (src, out) = (fake_source("src5"), folder("out5"));
+    let rec = Recording::start_with(&out, Options { max_hours: 1.0 / 3600.0, ..fake(&src) }).unwrap(); // one second
+    wait(1800);
+    assert!(rec.events.try_iter().any(|e| matches!(e, Event::MaxLength)));
+    assert_eq!(Session::load(&out).unwrap().state, State::Stopped, "not finalised by itself");
+    let tracks = rec.stop().unwrap();
+    // The limit is checked between audio blocks; under load the last block may land a little later.
+    assert!((0.9..2.0).contains(&tracks.duration), "{}", tracks.duration);
+    assert!((seconds(&tracks.mic) - tracks.duration).abs() < 0.05);
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn a_decision_and_title_reach_the_session_file() {
+    let (src, out) = (fake_source("src6"), folder("out6"));
+    let rec = Recording::start_with(&out, Options { decision: Decision::Pending, ..fake(&src) }).unwrap();
+    assert_eq!(Session::load(&out).unwrap().decision, Decision::Pending);
+    rec.set_decision(Decision::Kept);
+    rec.set_title("1:1 mit Mia");
+    wait(400);
+    let s = Session::load(&out).unwrap();
+    assert_eq!((s.decision, s.title.as_str()), (Decision::Kept, "1:1 mit Mia"));
+    rec.discard().unwrap();
+    let _ = std::fs::remove_dir_all(&src);
+}
+
+/// Real devices; run with `cargo test -p noforgetti-core recorder -- --ignored --nocapture --test-threads=1`.
+#[test]
+#[ignore = "needs a microphone and a playback device"]
+fn live_records_five_seconds_from_real_devices() {
+    let out = folder("live1");
+    let rec = Recording::start_with(&out, Options { fake_audio: None, ..Options::default() }).unwrap();
+    wait(5000);
+    let events: Vec<Event> = rec.events.try_iter().collect();
+    println!("receiving: {}", rec.is_receiving());
+    let peak = events.iter().fold((0f32, 0f32), |m, e| match e {
+        Event::Levels { mic, system } => (m.0.max(*mic), m.1.max(*system)),
+        _ => m,
+    });
+    println!("max level mic {:.4} system {:.4}; events: {}", peak.0, peak.1, events.len());
+    assert!(rec.is_receiving(), "no audio arrived from any device");
+    let tracks = rec.stop().unwrap();
+    let (m, s) = (seconds(&tracks.mic), seconds(&tracks.system));
+    println!("mic {m:.3} s, system {s:.3} s, duration {:.3} s", tracks.duration);
+    assert!((m - s).abs() < 0.05 && (m - 5.0).abs() < 0.3, "{m} {s}");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+#[ignore = "needs a microphone and a playback device"]
+fn live_recovers_after_the_writer_is_killed() {
+    let out = folder("live2");
+    let rec = Recording::start_with(&out, Options { fake_audio: None, ..Options::default() }).unwrap();
+    wait(6500); // past one header flush, so the header is stale by about a second when "killed"
+    rec.crash_for_test();
+    let tracks = recover(&out).unwrap();
+    let (m, s) = (seconds(&tracks.mic), seconds(&tracks.system));
+    println!("recovered: mic {m:.3} s, system {s:.3} s");
+    assert!(m > 5.5 && (m - s).abs() < 1e-6, "{m} {s}");
+    let _ = std::fs::remove_dir_all(&out);
+}

@@ -1,0 +1,330 @@
+//! "Live": the page for a running call and for the minutes after it. Header with the clock and
+//! the controls, the title, two level meters, the live transcript on the left and the user's own notes on the
+//! right. After the stop it says that the note is being written, then opens it.
+
+use super::widgets::muted;
+use crate::app::{self, JobState, Route};
+use crate::recording::{self as rec, After, Call, LiveStatus};
+use crate::theme::Brand;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::label::Label;
+use gpui_kit::component::progress::Progress;
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use noforgetti_core::i18n::{clock, t};
+use noforgetti_core::recorder::{Side, Warning};
+
+pub struct LiveView {
+    title: Entity<InputState>,
+    notes: Entity<TextareaState>,
+    /// The recording the two fields were last filled for.
+    bound: Option<std::path::PathBuf>,
+    lines: ScrollHandle,
+    shown_lines: usize,
+    /// The last few levels of each side, for the two small waveforms (one sample every `WAVE_STEP`).
+    wave: [std::collections::VecDeque<f32>; 2],
+    wave_at: Option<std::time::Instant>,
+    _subs: Vec<Subscription>,
+}
+
+/// How many bars a waveform keeps (enough to fill the widest box; the oldest are cut off at the left), and how often
+/// it moves on by one.
+const WAVE_BARS: usize = 120;
+const WAVE_STEP: std::time::Duration = std::time::Duration::from_millis(90);
+
+impl LiveView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let call = rec::state(cx);
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder(t("Title of the conversation", "Titel des Gesprächs")));
+        let notes = cx.new(|cx| TextareaState::new(window, cx).rows(14));
+        let _subs = vec![
+            cx.observe(&call, |_, _, cx| cx.notify()),
+            // The title is saved when the user presses Enter or leaves the field.
+            cx.subscribe(&title, |_, input, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                    let text = input.read(cx).value().to_string();
+                    cx.defer(move |cx| rec::set_title(cx, &text));
+                }
+            }),
+            // "Wird beim Tippen gespeichert."
+            cx.subscribe(&notes, |_, field, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    let text = field.read(cx).value().to_string();
+                    cx.defer(move |cx| rec::set_notes(cx, &text));
+                }
+            }),
+        ];
+        Self { title, notes, bound: None, lines: ScrollHandle::new(), shown_lines: 0, wave: Default::default(), wave_at: None, _subs }
+    }
+
+    /// A new recording starts with an empty notes field and its own title; the live transcript starts too.
+    fn bind(&mut self, dir: Option<std::path::PathBuf>, title: String, window: &mut Window, cx: &mut Context<Self>) {
+        if dir.is_some() && dir != self.bound {
+            self.title.update(cx, |s, cx| s.set_value(title, window, cx));
+            self.notes.update(cx, |s, cx| s.set_value("", window, cx));
+            self.bound = dir;
+            cx.defer(rec::start_live);
+        }
+    }
+}
+
+/// 0..1 for the meter from an RMS value: speech sits around -35 to -15 dBFS.
+fn level_fraction(rms: f32) -> f32 {
+    ((20.0 * rms.max(1e-5).log10() + 60.0) / 50.0).clamp(0.0, 1.0)
+}
+
+/// One side's level as a small waveform: thin rounded bars that move from right to left, calm when nobody speaks.
+/// Lime for the own voice, a quieter tone for the others; amber when that side stays silent.
+fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, mine: bool, warn: bool, cx: &App) -> impl IntoElement {
+    let color = if warn { cx.theme().warning } else if mine { Brand::accent(cx) } else { cx.theme().muted_foreground };
+    let pad = WAVE_BARS.saturating_sub(wave.len());
+    h_flex()
+        .id(id)
+        .flex_1()
+        .min_w_0()
+        .h(px(44.))
+        .px(px(16.))
+        .gap(px(14.))
+        .items_center()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if warn { cx.theme().warning } else { cx.theme().border })
+        .bg(cx.theme().group_box)
+        .child(div().w(px(84.)).flex_none().child(muted(label.to_string(), cx)))
+        .child(
+            h_flex().flex_1().min_w_0().h(px(24.)).items_center().justify_end().gap(px(3.)).overflow_hidden().children(
+                std::iter::repeat_n(0.0, pad).chain(wave.iter().copied()).enumerate().map(move |(i, rms)| {
+                    let h = 3.0 + 21.0 * level_fraction(rms).powf(1.3);
+                    div().id(("bar", i)).w(px(3.)).h(px(h)).flex_none().rounded_full().bg(color.opacity(if rms > 0.0 { 1.0 } else { 0.35 }))
+                }),
+            ),
+        )
+}
+
+fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App))>, cx: &App) -> impl IntoElement {
+    h_flex()
+        .w_full()
+        .gap_3()
+        .items_center()
+        .px_4()
+        .py_3()
+        .rounded_lg()
+        .border_1()
+        .border_color(cx.theme().warning)
+        .bg(cx.theme().group_box)
+        .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning))
+        .child(div().flex_1().child(Label::new(text)))
+        .when_some(button, |el, (id, label, act)| el.child(Button::new(id).label(label).on_click(move |_, _, cx| act(cx))))
+}
+
+impl Render for LiveView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (dir, title) = rec::read(cx, |c| (c.active.as_ref().map(|a| a.dir.clone()), c.active.as_ref().map(|a| a.title.clone()).unwrap_or_default()));
+        self.bind(dir, title, window, cx);
+        let call_entity = rec::state(cx);
+        let call = call_entity.read(cx);
+        let model = app::model(cx);
+        let m = model.read(cx);
+        let page = v_flex().w_full().max_w(px(1100.)).mx_auto().gap(px(20.)).px(px(32.)).pt(px(24.)).pb(px(32.));
+
+        // ---- header ----
+        let Some(a) = &call.active else {
+            self.wave = Default::default();
+            self.wave_at = None;
+            return page.child(self.after(call, m, cx)).into_any_element();
+        };
+        // The waveforms move on at a steady pace, whatever the rate of redraws; paused, they rest.
+        let now = std::time::Instant::now();
+        if !a.paused && self.wave_at.is_none_or(|at| now.duration_since(at) >= WAVE_STEP) {
+            self.wave_at = Some(now);
+            for (wave, level) in self.wave.iter_mut().zip([a.levels.0, a.levels.1]) {
+                wave.push_back(level);
+                while wave.len() > WAVE_BARS {
+                    wave.pop_front();
+                }
+            }
+        }
+        let (dot, state_text) = if a.paused {
+            (cx.theme().warning, format!("{} · {}", t("Paused", "Pausiert"), clock(a.seconds())))
+        } else if a.receiving {
+            (Brand::recording(cx), format!("{} · {}", t("Recording", "Aufnahme läuft"), clock(a.seconds())))
+        } else {
+            (cx.theme().warning, t("Starting …", "Starte …").to_string())
+        };
+        let header = h_flex()
+            .w_full()
+            .items_center()
+            .gap_3()
+            .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
+            .child(Label::new(state_text).text_size(px(22.)).line_height(px(30.)).font_semibold())
+            .child(div().flex_1())
+            .child(
+                Button::new("live-discard")
+                    .ghost()
+                    .icon(IconName::Close)
+                    .label(t("Discard", "Verwerfen"))
+                    .accessibility_label(t("Discard recording", "Aufnahme verwerfen"))
+                    .tooltip(t("Discard recording", "Aufnahme verwerfen"))
+                    .on_click(|_, _, cx| rec::request_discard(cx)),
+            )
+            .child(
+                Button::new("live-pause")
+                    .rounded_full()
+                    .px(px(16.))
+                    .label(if a.paused { t("Resume", "Weiter") } else { t("Pause", "Pause") })
+                    .on_click(|_, _, cx| rec::pause_or_resume(cx)),
+            )
+            .child(
+                Button::new("live-stop")
+                    .primary()
+                    .rounded_full()
+                    .px(px(18.))
+                    .child(Label::new(t("Stop", "Stopp")).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
+                    .accessibility_label(t("Stop", "Stopp"))
+                    .on_click(|_, _, cx| rec::stop(cx)),
+            );
+
+        // ---- problems ----
+        let mic_warn = a.warnings.contains(&Warning::MicSilent);
+        let sys_warn = a.warnings.contains(&Warning::SystemSilent);
+        let warnings = v_flex()
+            .gap_2()
+            .children(a.warnings.iter().enumerate().map(|(i, w)| {
+                notice(w.text().to_string(), Some((if i == 0 { "device-a" } else { "device-b" }, t("Choose device", "Gerät wählen"), rec::choose_device)), cx).into_any_element()
+            }))
+            .when_some(a.write_failed.clone(), |el, e| {
+                el.child(notice(format!("{} {e}", t("The recording could not be saved. Is the disk full?", "Die Aufnahme ließ sich nicht speichern. Ist die Platte voll?")), None, cx))
+            });
+        let device_notice = a.notice.clone().map(|text| {
+            h_flex().gap_2().items_center().child(Icon::new(IconName::Info).small().text_color(Brand::accent(cx))).child(Label::new(text).text_sm()).into_any_element()
+        });
+
+        // ---- the two columns ----
+        let (me, others) = (t("Me", "Ich"), t("The others", "Die anderen"));
+        let lines = call.live.lines.clone();
+        // Follow the newest line, like a chat.
+        if lines.len() != self.shown_lines {
+            self.shown_lines = lines.len();
+            self.lines.scroll_to_bottom();
+        }
+        let live_status = match call.live.status {
+            LiveStatus::Idle | LiveStatus::Loading => Some(t("Loading the speech model …", "Das Sprachmodell wird geladen …")),
+            LiveStatus::NoModel => Some(t(
+                "The preview needs the speech model, which is not on this computer yet. The note is written after the call.",
+                "Die Vorschau braucht das Sprachmodell, das noch nicht auf diesem Rechner ist. Die Notiz entsteht nach dem Gespräch.",
+            )),
+            LiveStatus::Running if lines.is_empty() => Some(t("Waiting for speech …", "Warte auf Sprache …")),
+            LiveStatus::Running => None,
+        };
+        let said = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_2()
+            .child(Label::new(t("What is being said", "Was gesagt wird")).font_semibold())
+            .child(
+                v_flex()
+                    .id("live-lines")
+                    .track_scroll(&self.lines)
+                    .overflow_y_scroll()
+                    .h(px(330.))
+                    .gap(px(10.))
+                    .p(px(16.))
+                    .rounded(px(12.))
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().group_box)
+                    .when_some(live_status, |el, text| el.child(muted(text, cx)))
+                    .children(lines.into_iter().enumerate().map(|(i, l)| {
+                        let who = if l.side == Side::Mic { me } else { others };
+                        // An id per line: two lines with the same speaker or words must not look like one element
+                        // to the screen reader tree.
+                        v_flex()
+                            .id(("live-line", i))
+                            .gap_0p5()
+                            .child(Label::new(who.to_string()).text_xs().font_semibold().text_color(if l.side == Side::Mic { Brand::accent(cx) } else { cx.theme().muted_foreground }))
+                            .child(Label::new(l.text))
+                            .into_any_element()
+                    })),
+            )
+            .child(muted(t("A preview. After the call, everything is transcribed again more accurately.", "Vorschau. Nach dem Gespräch wird noch einmal genauer transkribiert."), cx));
+        let notes = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_2()
+            .child(Label::new(t("Your notes", "Deine Notizen")).font_semibold())
+            .child(Textarea::new(&self.notes).aria_label(t("Your notes", "Deine Notizen")))
+            // Labels are told apart by where they were made: two `muted` in one parent need an id each, or the
+            // screen reader tree sees one element twice.
+            .child(div().id("notes-hint").child(muted(t("One point per line. The summary builds on them.", "Ein Punkt pro Zeile. Die Zusammenfassung baut darauf auf."), cx)))
+            .child(div().id("notes-saved").child(muted(t("Saved as you type.", "Wird beim Tippen gespeichert."), cx)));
+
+        page.child(header)
+            .child(Input::new(&self.title))
+            .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("You", "Du"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("The others", "Die anderen"), &self.wave[1], false, sys_warn, cx)))
+            .child(warnings)
+            .children(device_notice)
+            .child(h_flex().w_full().items_start().gap_6().child(said).child(notes))
+            .into_any_element()
+    }
+}
+
+impl LiveView {
+    /// What the page says without a running call: the note being written, the note ready, or nothing to see.
+    fn after(&self, call: &Call, m: &app::Model, cx: &App) -> AnyElement {
+        let card = |body: AnyElement| {
+            v_flex().gap_3().p_5().rounded_lg().border_1().border_color(cx.theme().border).bg(cx.theme().group_box).child(body)
+        };
+        match &call.after {
+            After::Writing { job, .. } => {
+                let percent = m.jobs.iter().find(|j| j.id == *job).and_then(|j| match j.state {
+                    JobState::Transcribing(f) => Some((f * 100.0) as u32),
+                    _ => None,
+                });
+                card(
+                    v_flex()
+                        .gap_3()
+                        .child(Label::new(format!("{}{}", t("Recorded. Writing the note …", "Aufgenommen. Die Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %")))).text_lg().font_semibold())
+                        .child(Progress::new("live-progress").value(percent.unwrap_or(0) as f32))
+                        .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                        .into_any_element(),
+                )
+                .into_any_element()
+            }
+            After::Done { note, .. } => {
+                let note = note.clone();
+                card(
+                    v_flex()
+                        .gap_3()
+                        .child(Label::new(t("The note is ready", "Die Notiz ist fertig")).text_lg().font_semibold())
+                        .child(muted(t("Your notes from the meeting are in it.", "Deine Notizen aus dem Gespräch stehen darin."), cx))
+                        .child(h_flex().child(Button::new("open-note").primary().label(t("Open note", "Notiz öffnen")).on_click(move |_, _, cx| {
+                            let note = note.clone();
+                            app::model(cx).update(cx, |m, cx| m.open_note(note, Route::Live, cx));
+                        })))
+                        .into_any_element(),
+                )
+                .into_any_element()
+            }
+            After::Failed { error, .. } => card(
+                v_flex()
+                    .gap_3()
+                    .child(Label::new(t("The note could not be written", "Die Notiz ließ sich nicht schreiben")).text_lg().font_semibold())
+                    .child(muted(error.clone(), cx))
+                    .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                    .into_any_element(),
+            )
+            .into_any_element(),
+            _ => card(
+                v_flex()
+                    .gap_3()
+                    .child(Label::new(t("No recording is running", "Es läuft keine Aufnahme")).text_lg().font_semibold())
+                    .child(muted(t("Start one with “Record”, or let Noforgetti notice the next call.", "Starte eine mit „Aufnehmen“, oder lass Noforgetti das nächste Gespräch erkennen."), cx))
+                    .child(h_flex().child(Button::new("live-start").primary().label(t("Start recording", "Aufnahme starten")).on_click(|_, _, cx| rec::toggle(cx))))
+                    .into_any_element(),
+            )
+            .into_any_element(),
+        }
+    }
+}

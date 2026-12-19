@@ -1,0 +1,69 @@
+---
+id: help-record
+slug: hilfe/aufnehmen
+title: Gespräche aufnehmen mit Noforgetti
+description: Was die Karte tut, wenn ein Gespräch beginnt, die drei Modi, die Pille, Aufnehmen von Hand, erkannte Apps, Geräte und was gespeichert bleibt.
+kind: help
+order: 2
+updated: 2026-12-18
+---
+
+Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter Einstellungen → Aufnahme → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
+
+## Was passiert, wenn ein Gespräch beginnt
+
+Ein Gespräch zählt, sobald eine App das Mikrofon ein paar Sekunden hält. Eine kurze Sprachnachricht startet also nichts. Es endet, wenn das Mikrofon etwa zwölf Sekunden frei war.
+
+Im Standardmodus „Fragen“ läuft die Aufnahme von der ersten Sekunde an. Unten rechts über der Taskleiste erscheint eine kleine Karte, die deinem Gespräch nicht den Fokus nimmt. Sie zeigt „Gespräch erkannt · Teams“ mit rotem Punkt und laufender Zeit, darunter den Titel und zwei Knöpfe.
+
+![Die Karte, wenn ein Gespräch erkannt wird](/images/app/card.png)
+
+*Die Karte zeigt die App, die laufende Zeit, „Behalten“ und „Verwerfen“.*
+
+- „Behalten“ macht aus der Karte die Pille. Mit dem Häkchen „Bei ‚…‘ nicht mehr fragen“ merkt sich Noforgetti den Termin als „immer aufnehmen“.
+- „Verwerfen“ stoppt die Aufnahme und löscht alles. Die Karte sagt „Verworfen. Nichts wurde gespeichert.“ Mit dem Häkchen gilt der Termin künftig als „nie aufnehmen“ und wird gar nicht erst gestartet.
+- Antwortest du nicht, schrumpft die Karte nach 20 Sekunden zur Pille mit „Behalten?“. Die Aufnahme läuft weiter. Liegt die Maus auf der Karte, bleibt sie.
+- Endet das Gespräch ohne Antwort, wird die Notiz geschrieben. Löschen kostet danach einen Klick.
+
+Der Link „Hinweis für den Chat kopieren“ legt einen kurzen Satz für den Chat des Gesprächs in die Zwischenablage. Den Text änderst du unter Einstellungen → Datenschutz → Einverständnis. Gemerkte Gespräche stehen unter Automatik → Gemerkte Gespräche, mit „Vergessen“ je Eintrag. Während du präsentierst, erscheint gleich die Pille statt der Karte.
+
+## Die drei Modi
+
+- „Fragen“ (Standard): Die Aufnahme läuft sofort, noch bevor jemand geantwortet hat, eine Karte fragt, ob du sie behalten willst, und bei Nein wird alles gelöscht. Der Teil bis dahin war trotzdem ohne Einwilligung aufgenommen; wähl „Nur von Hand“, wenn das nicht in Frage kommt.
+- „Immer aufnehmen“: Jedes erkannte Gespräch wird aufgenommen, die Pille zeigt es an.
+- „Nur von Hand“: Nichts startet von selbst.
+
+Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol bietet „Für eine Stunde“, „Bis morgen“ und „Bis ich sie wieder einschalte“. Eine laufende Aufnahme lässt die Pause in Ruhe.
+
+## Die Pille
+
+Die Pille ist eine kleine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, einen Stift für Notizen (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
+
+„Verwerfen“ steht bewusst nicht auf der Pille, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + X`, jeweils mit einer Rückfrage. Mit „Pille zeigen“ in den Einstellungen schaltest du die Pille ab.
+
+## Von Hand aufnehmen
+
+Klick auf „Aufnehmen“ in der Seitenleiste, wähle „Aufnahme starten“ im Menü am Symbol oder drück `Strg + Alt + R`. In der Seitenleiste steht dann „Live“ mit zwei Pegeln („Du“ und „Die anderen“), einer Vorschau des Transkripts und einem Feld für deine Notizen. „Pause“ hält die Uhr an, und die Notiz vermerkt später „(Aufnahme pausiert 14:10–14:14)“. Nach sechs Stunden beendet sich eine Aufnahme von selbst.
+
+## Welche Apps erkannt werden
+
+Die Erkennung schaut, wer das Mikrofon nutzt, nicht auf Fenster. Unter Automatik → Erkannte Apps schaltest du jede App einzeln ein oder aus.
+
+- Videokonferenzen: Teams, Zoom, Google Meet, Webex, GoTo.
+- Telefonie und Chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
+
+Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet gibt es nur im Browser, GoTo nur als App.
+
+Den Titel liest Noforgetti aus dem Fenster. Nennt kein Fenster das Gespräch, heißt es zum Beispiel „Teams-Gespräch“ oder „3CX-Anruf“. Eine Zusammenfassung kann diesen Platzhalter später ersetzen.
+
+## Geräte, Audio und kurze Aufnahmen
+
+Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen.
+
+- „In Bildschirmfreigaben verbergen“ (standardmäßig aus) hält Karte und Pille aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
+- „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.
+- „Kurze Aufnahmen verwerfen“ löscht Aufnahmen unter 20 Sekunden, zum Beispiel Testanrufe.
+
+## Einverständnis
+
+Nimm nur auf, wenn alle einverstanden sind. Wer in Deutschland das gesprochene Wort anderer ohne Einwilligung aufnimmt, macht sich nach § 201 StGB strafbar. Wie du nachfragst, steht unter [Gespräch aufnehmen: Wann ist das erlaubt?](/de/gespraeche-aufnehmen-erlaubt/).
