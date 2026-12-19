@@ -834,7 +834,7 @@ impl Render for NoteView {
         let back_label = match back {
             Route::Ask => t("Ask", "Fragen"),
             Route::Live => "Live",
-            _ => t("History", "Verlauf"),
+            _ => t("Conversations", "Gespräche"),
         };
         let view = cx.entity();
         let editing = self.mode == Mode::Edit;
@@ -1028,7 +1028,7 @@ impl NoteView {
                         let path = path.clone();
                         move |_, _, cx| show_in_folder(&path, cx)
                     }))
-                    .child(Button::new("remove-note").outline().label(t("Remove from history", "Aus dem Verlauf entfernen")).on_click(|_, _, cx| {
+                    .child(Button::new("remove-note").outline().label(t("Remove from the list", "Aus der Liste entfernen")).on_click(|_, _, cx| {
                         app::model(cx).update(cx, |m, cx| {
                             m.refresh_history(cx);
                             m.back(cx);

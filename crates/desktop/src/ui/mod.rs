@@ -1,4 +1,5 @@
-//! The main window: sidebar on the left, the current view on the right (App-UX "Fenster", "Seitenleiste").
+//! The main window: its own title bar across the top, the sidebar on the left, the current view on the right
+//! (App-UX "Fenster", "Seitenleiste").
 
 pub mod about;
 pub mod ask;
@@ -26,7 +27,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::sidebar::SidebarMenuItem;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::config::Config;
@@ -53,7 +54,7 @@ pub struct MainView {
 impl MainView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = app::model(cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search", "Suchen")));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search conversations", "Gespräche durchsuchen")));
         let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search settings", "Einstellungen durchsuchen")));
         let focus = cx.focus_handle();
         // The history list is one Tab stop; the arrow keys move inside it (App-UX "Tastatur").
@@ -135,18 +136,21 @@ impl MainView {
             }),
         ];
         license::on_open(window, cx);
-        Self { model, search, note: None, ask: None, live, settings_search, focus, title: "Noforgetti".into(), _subs }
+        Self { model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), _subs }
     }
 
-    /// "Aufnehmen" with the red dot; during a recording it is "Live · 3:07" and leads to the Live page.
+    /// "Aufnehmen" with the red dot, a lime pill at the top of the sidebar; during a recording it is "Live · 3:07" and
+    /// leads to the Live page.
     fn record_button(&self, cx: &App) -> impl IntoElement {
         let running = rec::clock_text(cx);
         let label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
         Button::new("record")
-            .w_full()
             .outline()
+            .w_full()
+            .h(px(34.))
+            .rounded_full()
             .accessibility_label(label.clone())
-            .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(Brand::recording(cx))).child(Label::new(label)))
+            .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(Brand::recording(cx))).child(Label::new(label).text_sm().font_semibold()))
             .on_click(move |_, _, cx| {
                 if running.is_some() {
                     app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
@@ -159,7 +163,8 @@ impl MainView {
     fn content(&self, m: &Model, cx: &App) -> AnyElement {
         match &m.route {
             Route::Settings { section, .. } => settings::render(*section, m, cx),
-            Route::History => history::render(m, cx),
+            Route::History => history::render(m, &self.search, cx),
+            Route::Auto => settings::auto_page(m, cx),
             Route::Ask | Route::Note { .. } => div().into_any_element(), // drawn by their own views in `render`
             Route::Live => self.live.clone().into_any_element(),
         }
@@ -185,7 +190,7 @@ impl Render for MainView {
             }
             Route::Ask => self.ask.get_or_insert_with(|| cx.new(|cx| ask::AskView::new(window, cx))).clone().into_any_element(),
             Route::History => {
-                let (body, focus) = (history::render(model.read(cx), cx), model.read(cx).shell.list_focus.clone());
+                let (body, focus) = (history::render(model.read(cx), &self.search, cx), model.read(cx).shell.list_focus.clone());
                 if let Some(f) = focus.as_ref().filter(|_| model.read(cx).shell.focus_list.take()) {
                     window.focus(f, cx);
                 }
@@ -203,13 +208,21 @@ impl Render for MainView {
             self.title = title;
         }
         let m = model.read(cx);
-        // The first start takes the whole window until it is done.
+        // The first start takes the whole window until it is done, under a title bar with only the caption buttons.
         if !m.config.onboarding.done {
-            return onboarding::render(m, cx).into_any_element();
+            return v_flex()
+                .size_full()
+                .bg(cx.theme().background)
+                .text_color(cx.theme().foreground)
+                .child(gpui_kit::component::TitleBar::new().h(px(chrome::TITLE_HEIGHT)).border_0().bg(cx.theme().background))
+                .child(div().flex_1().min_h_0().child(onboarding::render(m, cx)))
+                .into_any_element();
         }
-        // Below 900 px the sidebar shows only icons, unless the search has opened it.
+        // Below 820 px the sidebar shows only icons, unless the search has opened it.
         let collapsed = window.viewport_size().width < px(chrome::COLLAPSE_BELOW) && !m.shell.search_open;
-        let sidebar = self.sidebar(m, collapsed, cx);
+        let side = Self::sidebar_width(m, collapsed);
+        let title_bar = self.title_bar(m, side, cx);
+        let sidebar = side.map(|_| self.sidebar(m, collapsed, cx));
         let scroll = m.shell.scroll.clone();
         // Polite announcements for screen readers: the recording's story, the model download (at 25, 50, 75 %);
         // a failure interrupts.
@@ -234,7 +247,7 @@ impl Render for MainView {
         if let Some(anchor) = reveal {
             anchor.scroll_to(window, cx);
         }
-        let root = h_flex()
+        let root = v_flex()
             .id("main")
             .key_context(shell::WINDOW)
             .track_focus(&self.focus)
@@ -248,17 +261,24 @@ impl Render for MainView {
                 app::model(cx).update(cx, |m, cx| m.transcribe_files(files, cx));
             });
         self.with_actions(root, cx)
-            .child(sidebar)
+            .child(title_bar)
             .child(
-                div()
-                    .id("content")
+                h_flex()
                     .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .track_scroll(&scroll)
-                    .when(own_scroll, |d| d.overflow_hidden())
-                    .when(!own_scroll, |d| d.overflow_y_scroll())
-                    .child(content),
+                    .min_h_0()
+                    .w_full()
+                    .children(sidebar)
+                    .child(
+                        div()
+                            .id("content")
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .track_scroll(&scroll)
+                            .when(own_scroll, |d| d.overflow_hidden())
+                            .when(!own_scroll, |d| d.overflow_y_scroll())
+                            .child(content),
+                    ),
             )
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-live", said)))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-alert", alert).assertive()))
@@ -271,24 +291,21 @@ impl MainView {
     /// The history, a list with options: one Tab stop, the arrow keys move inside it.
     fn history_list(&self, body: AnyElement, focus: Option<FocusHandle>, cx: &mut Context<Self>) -> AnyElement {
         let Some(focus) = focus else { return body };
-        let list = div().id("history-list").key_context(shell::LIST).track_focus(&focus).role(Role::ListBox).aria_label(t("History", "Verlauf")).child(body);
+        let list = div().id("history-list").key_context(shell::LIST).track_focus(&focus).role(Role::ListBox).aria_label(t("Conversations", "Gespräche")).child(body);
         self.with_list_actions(list, cx).into_any_element()
     }
 }
 
-/// A sidebar entry: icon and label, marked when it is the current place. Every entry leads somewhere else
-/// (App-UX: no entry that leads to the page one is already on does nothing visible).
-fn menu_item(id: &'static str, label: &str, icon: IconName, active: bool, go: impl Fn(&mut App) + 'static) -> SidebarMenuItem {
-    SidebarMenuItem::new(label.to_string()).id(id).icon(icon).active(active).on_click(move |_, _, cx| go(cx))
-}
-
-/// A row at the foot of the sidebar (Settings, Back): left-aligned like the menu entries above it.
-fn footer_row(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut App) + 'static) -> impl IntoElement {
-    Button::new(id)
-        .ghost()
-        .w_full()
-        .accessibility_label(label.to_string())
-        .child(h_flex().w_full().gap_2().items_center().child(Icon::new(icon).small()).child(Label::new(label.to_string())))
+/// A sidebar entry: icon and label, marked when it is the current place, 32 px high with room around the text.
+/// Every entry leads somewhere else (App-UX: no entry that leads to the page one is already on does nothing visible).
+fn menu_item(id: &'static str, label: &str, icon: impl Into<Icon>, active: bool, go: impl Fn(&mut App) + 'static) -> SidebarMenuItem {
+    SidebarMenuItem::new(label.to_string())
+        .id(id)
+        .icon(icon)
+        .active(active)
+        .min_h(px(32.))
+        .px(px(10.))
+        .gap_x(px(10.))
         .on_click(move |_, _, cx| go(cx))
 }
 
@@ -309,8 +326,9 @@ pub fn logo(size: f32) -> impl IntoElement {
         .child(bar(0.24))
 }
 
+/// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.
 pub fn badge(text: &str, cx: &App) -> impl IntoElement {
-    div().px_1p5().rounded_sm().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium())
+    div().px(px(7.)).py(px(1.)).rounded_full().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium().text_color(Brand::accent(cx)))
 }
 
 /// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).

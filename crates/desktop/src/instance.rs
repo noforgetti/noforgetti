@@ -134,6 +134,9 @@ mod tests {
 
     #[test]
     fn a_second_claim_hands_over() {
+        // Its own socket: the installed app (or a test app) may hold the default one on this machine.
+        // Safety: the only test of this module that reads the variable; no other thread reads it at this moment.
+        unsafe { std::env::set_var("NOFORGETTI_DATA_DIR", std::env::temp_dir().join("noforgetti-instance-test")) };
         let rx = claim(&Request::Show).expect("first claim owns the socket");
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(claim(&Request::Open(vec!["x".into()])).is_none(), "second claim must hand over");

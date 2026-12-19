@@ -175,43 +175,94 @@ impl Render for AskView {
         let idle = matches!(m.ask.phase, Phase::Idle);
         let announce = m.ask.announce.clone();
 
+        let dark = cx.theme().mode.is_dark();
+        // Like the conversations: a head in the middle, one large field with the send button in it, the examples
+        // as small chips in a row, the answer under it.
+        let field = h_flex()
+            .w_full()
+            .h(px(56.))
+            .pl(px(20.))
+            .pr(px(8.))
+            .gap_2()
+            .items_center()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
+            .child(div().flex_1().min_w_0().child(Input::new(&self.input).appearance(false).aria_label(t("Your question", "Deine Frage"))))
+            .child(if busy {
+                Button::new("ask-cancel").ghost().rounded_full().h(px(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
+            } else {
+                Button::new("ask-go")
+                    .primary()
+                    .rounded_full()
+                    .size(px(40.))
+                    .icon(Icon::new(IconName::ArrowUp).text_color(cx.theme().primary_foreground))
+                    .accessibility_label(t("Ask", "Fragen"))
+                    .tooltip(t("Ask", "Fragen"))
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+            });
         v_flex()
-            .size_full()
-            .min_h(px(420.))
-            .max_w(px(860.))
-            .px_8()
-            .py_6()
-            .gap_5()
+            .w_full()
+            .max_w(px(784.))
+            .mx_auto()
+            .px(px(32.))
+            .pt(px(28.))
+            .pb(px(40.))
+            .gap(px(20.))
             .child(
                 v_flex()
-                    .gap_1()
-                    .child(Label::new(t("Ask", "Fragen")).text_2xl().font_semibold())
-                    .child(muted(t("Ask your conversations. Answers come from your notes, with their source.", "Frag deine Gespräche. Geantwortet wird aus deinen Notizen, mit Quelle."), cx)),
+                    .w_full()
+                    .items_center()
+                    .gap(px(4.))
+                    .pb(px(8.))
+                    .child(
+                        div()
+                            .size(px(40.))
+                            .rounded(px(12.))
+                            .bg(cx.theme().muted)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .mb(px(8.))
+                            .child(Icon::new(IconName::Bot).text_color(cx.theme().muted_foreground)),
+                    )
+                    .child(Label::new(t("Ask", "Fragen")).text_size(px(28.)).line_height(px(36.)).font_semibold())
+                    .child(muted(t("Ask your conversations. Answers come from your notes, with their source.", "Frag deine Gespräche. Geantwortet wird aus deinen Notizen, mit Quelle."), cx).text_size(px(13.))),
             )
-            .child(
-                h_flex().gap_2().child(div().flex_1().child(Input::new(&self.input).aria_label(t("Your question", "Deine Frage")))).child(if busy {
-                    Button::new("ask-cancel").outline().label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
-                } else {
-                    Button::new("ask-go").primary().label(t("Ask", "Fragen")).on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
-                }),
-            )
+            .child(field)
             .when(idle && !not_set, |el| {
                 el.child(
-                    v_flex().gap_2().items_start().children(examples.into_iter().enumerate().map(|(i, text)| {
-                        Button::new(("example", i)).outline().small().label(text).on_click(cx.listener(move |this, _, window, cx| this.use_example(text, window, cx)))
+                    h_flex().w_full().gap_2().flex_wrap().justify_center().children(examples.into_iter().enumerate().map(|(i, text)| {
+                        Button::new(("example", i))
+                            .ghost()
+                            .small()
+                            .rounded_full()
+                            .h(px(30.))
+                            .px(px(12.))
+                            .border_1()
+                            .border_color(cx.theme().border)
+                            .label(text)
+                            .on_click(cx.listener(move |this, _, window, cx| this.use_example(text, window, cx)))
                     })),
                 )
             })
-            .child(div().flex_1().child(result))
             .child(
-                h_flex().gap_2().items_center().child(Icon::new(if matches!(destination, Destination::Computer) { IconName::EyeOff } else { IconName::Info }).small().text_color(cx.theme().muted_foreground)).child(muted(line, cx)),
+                h_flex()
+                    .w_full()
+                    .justify_center()
+                    .gap_2()
+                    .items_center()
+                    .child(Icon::new(if matches!(destination, Destination::Computer) { IconName::EyeOff } else { IconName::Info }).xsmall().text_color(cx.theme().muted_foreground))
+                    .child(muted(line, cx).text_xs()),
             )
+            .child(div().w_full().pt(px(8.)).child(result))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("ask-live", announce)))
     }
 }
 
 fn card(cx: &App) -> Div {
-    v_flex().gap_3().p_4().rounded_lg().border_1().border_color(cx.theme().border).bg(cx.theme().group_box)
+    v_flex().gap_3().p(px(20.)).rounded(px(12.)).border_1().border_color(cx.theme().border).bg(cx.theme().group_box)
 }
 
 fn setup_card(cx: &App) -> Div {

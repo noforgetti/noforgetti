@@ -1,59 +1,92 @@
-//! The few building blocks every page uses, so pages read like the spec in `reports/App-UX.md`: a page
-//! title with a lead sentence, groups (a box of rows under a heading), rows (title and description left,
-//! control right). Descriptions are always visible under the title, never only in a tooltip.
+//! The few building blocks every page uses: a page (one centred column, a large title with a lead sentence), groups
+//! (a small heading over a rounded card of rows), rows (title and description left, control right, at least 64 px
+//! high). Descriptions are always visible under the title, never only in a tooltip.
 
 use crate::theme::Brand;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+/// A page: one calm column in the middle of the window, a large title with a lead sentence, then the groups.
 pub fn page(title: impl Into<SharedString>, lead: Option<&str>, cx: &App) -> Div {
     v_flex()
         .w_full()
-        .max_w(px(760.))
-        .gap_5()
-        .px_8()
-        .py_6()
+        .max_w(px(PAGE_WIDTH))
+        .mx_auto()
+        .gap(px(32.))
+        .px(px(32.))
+        .pt(px(24.))
+        .pb(px(48.))
         .child(
             v_flex()
-                .gap_1()
-                .child(Label::new(title).text_2xl().font_semibold())
-                .when_some(lead, |el, lead| el.child(Label::new(lead.to_string()).text_color(cx.theme().muted_foreground))),
+                .gap(px(6.))
+                .child(Label::new(title).text_size(px(24.)).line_height(px(32.)).font_semibold())
+                .when_some(lead, |el, lead| el.child(Label::new(lead.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground))),
         )
 }
 
-/// A group: optional heading, then a box with rows separated by lines. `locked` shows the organisation badge.
+/// The column of the settings and the other pages; the history and "Fragen" are a little wider.
+pub const PAGE_WIDTH: f32 = 704.;
+
+/// A group: optional heading, then a rounded card with rows separated by lines. `locked` shows the organisation badge.
 pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App) -> Div {
     let border = cx.theme().border;
+    let separator = if cx.theme().mode.is_dark() { rgb(0x4D4D4B) } else { rgb(0xDCDCD4) };
     let count = rows.len();
     // The settings search can jump to a group (the choices inside have no row of their own).
     let jump = title.is_some_and(|t| crate::shell::is_jump_target(t, cx));
     let header = (title.is_some() || locked).then(|| {
         let line = h_flex()
             .gap_2()
+            .px(px(4.))
             .items_center()
-            .when_some(title, |el, t| el.child(Label::new(t.to_string()).text_sm().font_semibold()))
+            .when_some(title, |el, t| el.child(Label::new(t.to_string()).text_size(px(13.)).line_height(px(18.)).font_medium().text_color(cx.theme().muted_foreground)))
             .when(locked, |el| el.child(locked_badge(cx)));
         if jump {
-            line.id("jump-target").anchor_scroll(Some(crate::shell::anchor_for(cx))).px_2().rounded_md().bg(Brand::accent_soft(cx)).into_any_element()
+            line.id("jump-target").anchor_scroll(Some(crate::shell::anchor_for(cx))).rounded(px(6.)).bg(Brand::accent_soft(cx)).into_any_element()
         } else {
             line.into_any_element()
         }
     });
     v_flex()
-        .gap_2()
+        .gap(px(10.))
         .children(header)
         .child(
             v_flex()
-                .rounded_lg()
+                .rounded(px(12.))
                 .border_1()
                 .border_color(border)
                 .bg(cx.theme().group_box)
+                .overflow_hidden()
+                // Between rows a fine dashed line that stops short of the card's edges.
                 .children(rows.into_iter().enumerate().map(move |(i, row)| {
-                    div().when(i + 1 < count, |el| el.border_b_1().border_color(border)).child(row)
+                    v_flex().child(row).when(i + 1 < count, |el| el.child(dashes(separator)))
                 })),
         )
+}
+
+/// A fine dashed line between two rows, inset from the card's edges. Drawn as short pieces: the renderer has no dashed
+/// borders on every system.
+fn dashes(color: Rgba) -> impl IntoElement {
+    h_flex().mx(px(16.)).h_px().gap(px(3.)).overflow_hidden().children((0..160).map(move |_| div().w(px(4.)).h_px().flex_none().bg(color)))
+}
+
+/// A one-time note at the top of a page ("Automatik ist pausiert"): a softly tinted card with a button.
+pub fn notice_card(text: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
+    let dark = cx.theme().mode.is_dark();
+    h_flex()
+        .w_full()
+        .gap_4()
+        .px(px(18.))
+        .py(px(14.))
+        .items_center()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if dark { rgb(0x3F3149) } else { rgb(0xE4DCE9) })
+        .bg(if dark { rgb(0x2B2233) } else { rgb(0xF6F2F8) })
+        .child(Label::new(text).text_sm().line_height(px(20.)).flex_1().min_w_0())
+        .child(div().flex_none().child(action))
 }
 
 pub fn locked_badge(cx: &App) -> impl IntoElement {
@@ -67,23 +100,47 @@ pub fn locked_badge(cx: &App) -> impl IntoElement {
 }
 
 pub fn row(title: impl Into<SharedString>, description: Option<SharedString>, control: impl IntoElement, cx: &App) -> AnyElement {
-    let title: SharedString = title.into();
+    row_with(None, title.into(), description, control.into_any_element(), cx)
+}
+
+/// A row with a small icon tile on the left, as most settings rows have.
+pub fn row_i(icon: impl Into<Icon>, title: impl Into<SharedString>, description: Option<SharedString>, control: impl IntoElement, cx: &App) -> AnyElement {
+    row_with(Some(icon.into()), title.into(), description, control.into_any_element(), cx)
+}
+
+fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedString>, control: AnyElement, cx: &App) -> AnyElement {
     // The row the settings search jumped to: scrolled into view and coloured for a moment.
     let found = crate::shell::is_jump_target(&title, cx);
+    // Its own id, so the same icon or words in two rows of one card stay two elements for screen readers.
     let line = h_flex()
+        .id(SharedString::from(format!("row:{title}")))
         .w_full()
-        .gap_4()
-        .px_4()
-        .py_3()
+        .min_h(px(64.))
+        .gap(px(14.))
+        .px(px(16.))
+        .py(px(12.))
         .items_center()
         .justify_between()
+        .when_some(icon, |el, icon| {
+            el.child(
+                div()
+                    .size(px(32.))
+                    .flex_none()
+                    .rounded(px(8.))
+                    .bg(cx.theme().muted)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon.small().text_color(cx.theme().muted_foreground)),
+            )
+        })
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap_0p5()
-                .child(Label::new(title))
-                .when_some(description, |el, d| el.child(Label::new(d).text_sm().text_color(cx.theme().muted_foreground))),
+                .gap(px(2.))
+                .child(Label::new(title).text_sm().line_height(px(20.)).font_medium())
+                .when_some(description, |el, d| el.child(Label::new(d).text_size(px(13.)).line_height(px(18.)).text_color(cx.theme().muted_foreground))),
         )
         .child(div().flex_none().child(control));
     if found {
@@ -95,7 +152,7 @@ pub fn row(title: impl Into<SharedString>, description: Option<SharedString>, co
 
 /// A row whose content spans the whole width (radio lists, text fields).
 pub fn wide_row(content: impl IntoElement) -> AnyElement {
-    div().w_full().px_4().py_3().child(content).into_any_element()
+    div().w_full().px(px(16.)).py(px(14.)).child(content).into_any_element()
 }
 
 pub fn muted(text: impl Into<SharedString>, cx: &App) -> Label {

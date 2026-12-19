@@ -1,7 +1,7 @@
 //! Settings → Info (App-UX "Info"): the card with the version and the update state, then Updates, Help and
 //! About. The state is one of eight, and "not checked yet" and "failed" are never shown as "up to date".
 
-use super::widgets::{group, muted, page, row, wide_row};
+use super::widgets::{group, muted, page, wide_row, row_i};
 use crate::app::{self, Model};
 use crate::theme::Brand;
 use crate::update::State;
@@ -10,6 +10,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::config::Config;
@@ -44,33 +45,38 @@ pub fn render(m: &Model, cx: &App) -> Div {
     page(t("About", "Info"), None, cx)
         .child(card(m, cx))
         .child(group(Some(t("Updates", "Updates")), m.policy.locked("updates.auto") || m.policy.locked("updates.beta"), vec![
-            row(t("Check for updates automatically", "Automatisch nach Updates suchen"),
+            row_i(Lucide::RefreshCw, t("Check for updates automatically", "Automatisch nach Updates suchen"),
                 Some(t("Once a day. Nothing is ever installed during a recording.", "Einmal täglich. Installiert wird nie während einer Aufnahme.").into()),
                 switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v, false), cx),
-            row(t("Receive beta versions", "Beta-Versionen erhalten"),
+            row_i(Lucide::FlaskConical, t("Receive beta versions", "Beta-Versionen erhalten"),
                 Some(t("Earlier, less tested.", "Früher dran, weniger erprobt.").into()),
                 // Switching it on looks at once, so the answer to the click is on the card.
                 switch(m, "updates.beta", m.config.updates.beta, |c, v| c.updates.beta = v, true), cx),
         ], cx))
         .child(group(Some(t("Help", "Hilfe")), false, vec![
-            row(t("Guide", "Anleitung"), None,
+            row_i(Lucide::BookOpen, t("Guide", "Anleitung"), None,
                 link_button("guide", t("Open", "Öffnen"), lang("https://noforgetti.com/help/", "https://noforgetti.com/de/hilfe/")), cx),
-            row(t("Send feedback", "Feedback senden"), Some(t("Something is stuck, or you like something?", "Etwas klemmt, oder etwas gefällt dir?").into()),
+            row_i(Lucide::MessageSquare, t("Send feedback", "Feedback senden"), Some(t("Something is stuck, or you like something?", "Etwas klemmt, oder etwas gefällt dir?").into()),
                 Button::new("feedback").label(t("Write…", "Schreiben…")).small().on_click(|_, window, cx| super::feedback::show(window, cx)), cx),
-            row(t("Log", "Protokoll"), Some(t("Helps when something doesn't work.", "Hilft, wenn etwas nicht funktioniert.").into()),
+            row_i(Lucide::ScrollText, t("Log", "Protokoll"), Some(t("Helps when something doesn't work.", "Hilft, wenn etwas nicht funktioniert.").into()),
                 Button::new("open-log").label(t("Open", "Öffnen")).small().on_click(|_, _, cx| {
                     let dir = noforgetti_core::paths::logs_dir();
                     let _ = std::fs::create_dir_all(&dir);
                     cx.open_with_system(&dir);
+                }), cx),
+            row_i(Lucide::FileCog, t("Settings file", "Einstellungsdatei"), Some(t("For options that don't appear here.", "Für Optionen, die hier nicht auftauchen.").into()),
+                Button::new("open-settings-file").label(t("Open", "Öffnen")).small().on_click(|_, _, cx| {
+                    let file = noforgetti_core::paths::settings_file();
+                    cx.open_with_system(&file);
                 }), cx),
         ], cx))
         .child(group(Some(t("About Noforgetti", "Über Noforgetti")), false, vec![
             wide_row(v_flex().gap_0p5()
                 .child(Label::new(t("Free for you, privately and at work in organisations with fewer than 250 people.", "Kostenlos für dich, privat und im Job in Organisationen mit weniger als 250 Personen.")))
                 .child(muted(t("The source code is public (source-available, not open source). No ads, no account, no data trading.", "Der Quellcode ist öffentlich („source-available“, nicht Open Source). Keine Werbung, kein Konto, kein Datenhandel."), cx))),
-            row(t("Licence terms", "Lizenzbedingungen"), Some(t("The Noforgetti Licence, in German and English.", "Die Noforgetti-Lizenz, auf Deutsch und Englisch.").into()),
+            row_i(Lucide::Scale, t("Licence terms", "Lizenzbedingungen"), Some(t("The Noforgetti Licence, in German and English.", "Die Noforgetti-Lizenz, auf Deutsch und Englisch.").into()),
                 Button::new("licence-terms").label(t("Read", "Lesen")).small().outline().on_click(|_, _, cx| open_licence_terms(cx)), cx),
-            row(t("Licences", "Lizenzen"), Some(t("Speech models and libraries that Noforgetti uses.", "Sprachmodelle und Bibliotheken, die Noforgetti nutzt.").into()),
+            row_i(Lucide::Library, t("Licences", "Lizenzen"), Some(t("Speech models and libraries that Noforgetti uses.", "Sprachmodelle und Bibliotheken, die Noforgetti nutzt.").into()),
                 Button::new("licences").label(t("List of licences", "Liste der Lizenzen")).small().outline().on_click(|_, _, cx| open_bundled("THIRD-PARTY-NOTICES.txt", NOTICES_TEXT, cx)), cx),
             wide_row(h_flex().gap_2()
                 .child(link_button("website", t("Website", "Webseite"), WEBSITE))
@@ -85,9 +91,9 @@ fn link_button(id: &'static str, label: &str, url: &'static str) -> Button {
     Button::new(id).label(label.to_string()).small().outline().on_click(move |_, _, cx| cx.open_url(url))
 }
 
-fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool), check_when_on: bool) -> Switch {
+fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool), check_when_on: bool) -> super::settings::Calm {
     let locked = m.policy.locked(key);
-    Switch::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
+    super::settings::Calm(Switch::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
         let checked = *checked;
         app::model(cx).update(cx, |m, cx| {
             m.set(cx, |c| set(c, checked));
@@ -95,7 +101,7 @@ fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool), ch
                 m.check_updates(cx);
             }
         });
-    })
+    }))
 }
 
 /// "Noforgetti 2.0.0" with what the update state says, and the buttons of that state.

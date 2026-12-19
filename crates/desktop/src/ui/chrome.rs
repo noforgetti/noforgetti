@@ -1,27 +1,46 @@
-//! The frame around the pages: the sidebar in its three shapes (full, icons only below 900 px, settings), the
-//! download card, the window shortcuts and the control for the global shortcuts (App-UX "Fenster", "Seitenleiste",
-//! "Tastatur"). `mod.rs` keeps the window itself; this file is what is drawn at its edge.
+//! The frame around the pages: the title bar (the sidebar reaches up to it, the caption buttons sit on the page),
+//! the sidebar in its three shapes (full, icons only below 820 px, settings), the app menu at its foot, the download
+//! card, the window shortcuts and the control for the global shortcuts (App-UX "Fenster", "Seitenleiste", "Tastatur").
+//! `mod.rs` keeps the window itself; this file is what is drawn at its edges.
 
-use super::{MainView, footer_row, logo, menu_item};
+use super::{MainView, logo, menu_item};
 use crate::app::{self, Model, Route, Section};
 use crate::hotkeys::Which;
 use crate::recording as rec;
-use crate::shell::{self, DeleteSelected, FocusSearch, GoAsk, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
+use crate::shell::{self, DeleteSelected, FocusSearch, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, ToggleSidebar, TranscribeFile};
 use crate::theme::Brand;
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::sidebar::{Sidebar, SidebarCollapsible, SidebarMenu, SidebarMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::sidebar::{Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenu, SidebarMenuItem};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use noforgetti_core::i18n::t;
+use noforgetti_core::i18n::{german, t};
 
 /// Below this window width the sidebar shows only its icons (App-UX "Fenster").
-pub const COLLAPSE_BELOW: f32 = 900.;
+pub const COLLAPSE_BELOW: f32 = 820.;
+/// The open sidebar; the title bar's left part has the same width, so the sidebar reaches to the top of the window.
+pub const SIDEBAR_WIDTH: f32 = 232.;
+const ICONS_WIDTH: f32 = 48.;
+/// The title bar: the caption buttons, the sidebar and search buttons, in the settings the way back.
+pub const TITLE_HEIGHT: f32 = 40.;
 
 impl MainView {
+    /// How wide the sidebar is now: hidden, icons only, or open.
+    pub(super) fn sidebar_width(m: &Model, collapsed: bool) -> Option<f32> {
+        if m.shell.sidebar_hidden {
+            None
+        } else if collapsed {
+            Some(ICONS_WIDTH)
+        } else {
+            Some(SIDEBAR_WIDTH)
+        }
+    }
+
     /// The sidebar for the current route in the shape the window width asks for.
     pub(super) fn sidebar(&self, m: &Model, collapsed: bool, cx: &App) -> AnyElement {
         match (&m.route, collapsed) {
@@ -31,52 +50,84 @@ impl MainView {
         }
     }
 
+    /// The window's own title bar: on the left, in the sidebar's colour, the buttons to put the sidebar away and to
+    /// search; in the settings the pill back and the page's name; on the right the caption buttons. It moves the
+    /// window, a double click maximises it, closing goes to the tray as before (the close button sends WM_CLOSE).
+    pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
+        let settings = matches!(m.route, Route::Settings { .. });
+        let hidden = side.is_none();
+        let toggle_label = if hidden { t("Show sidebar", "Seitenleiste einblenden") } else { t("Hide sidebar", "Seitenleiste ausblenden") };
+        let left = h_flex()
+            .id("title-left")
+            .h_full()
+            .flex_none()
+            .items_center()
+            .gap_0p5()
+            .px(px(8.))
+            .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
+            .child(bar_button("toggle-sidebar", IconName::PanelLeft, toggle_label, |window, cx| window.dispatch_action(Box::new(ToggleSidebar), cx)))
+            .when(side != Some(ICONS_WIDTH), |d| {
+                d.child(bar_button("title-search", IconName::Search, if settings { t("Search settings", "Einstellungen durchsuchen") } else { t("Search", "Suchen") }, |window, cx| {
+                    window.dispatch_action(Box::new(FocusSearch), cx)
+                }))
+            });
+        let middle = h_flex().flex_1().min_w_0().h_full().items_center().px(px(16.)).when(settings, |d| {
+            d.child(
+                Button::new("settings-back")
+                    .outline()
+                    .rounded_full()
+                    .h(px(28.))
+                    .px(px(10.))
+                    .accessibility_label(t("Back", "Zurück"))
+                    .tooltip(t("Back", "Zurück"))
+                    .child(h_flex().gap_1p5().items_center().child(Icon::new(IconName::ChevronLeft).small()).child(logo(14.)))
+                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx))),
+            )
+            .child(div().flex_1().flex().justify_center().child(Label::new(t("Settings", "Einstellungen")).text_sm().font_medium().text_color(cx.theme().muted_foreground)))
+            // As wide as the pill, so the name sits in the middle of the page.
+            .child(div().w(px(56.)).flex_none())
+        });
+        TitleBar::new()
+            .h(px(TITLE_HEIGHT))
+            .pl(px(0.))
+            .border_0()
+            .bg(cx.theme().background)
+            .child(h_flex().size_full().items_center().child(left).child(middle))
+    }
+
     fn nav_items(&self, m: &Model, cx: &App) -> SidebarMenu {
         // "Live" stays while one is on the page, also after the call ended (its note is being written).
-        let mut menu = SidebarMenu::new();
+        let mut menu = SidebarMenu::new().gap(px(2.));
         if matches!(m.route, Route::Live) && rec::read(cx, |c| c.active.is_none()) {
             menu = menu.child(menu_item("live", "Live", IconName::Mic, true, |_| {}));
         }
-        menu.child(menu_item("history", t("History", "Verlauf"), IconName::Inbox, matches!(&m.route, Route::History) || matches!(&m.route, Route::Note { back, .. } if !matches!(**back, Route::Ask)), |cx| {
+        let note_from = |ask: bool| matches!(&m.route, Route::Note { back, .. } if matches!(**back, Route::Ask) == ask);
+        menu.child(menu_item("history", t("Conversations", "Gespräche"), IconName::Inbox, matches!(&m.route, Route::History) || note_from(false), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::History, cx))
         }))
-        .child(menu_item("ask", t("Ask", "Fragen"), IconName::Bot, matches!(&m.route, Route::Ask) || matches!(&m.route, Route::Note { back, .. } if matches!(**back, Route::Ask)), |cx| {
+        .child(menu_item("ask", t("Ask", "Fragen"), IconName::Bot, matches!(&m.route, Route::Ask) || note_from(true), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::Ask, cx))
+        }))
+        .child(menu_item("auto", t("Auto-record", "Automatik"), Lucide::Zap, matches!(&m.route, Route::Auto), |cx| {
+            app::model(cx).update(cx, |m, cx| m.go(Route::Auto, cx))
         }))
     }
 
     fn main_sidebar(&self, m: &Model, cx: &App) -> AnyElement {
         let download = m.speech_download();
-        // Wide: a plain sidebar, as before. Only the icon sidebar has the kit's width transition.
         Sidebar::new("sidebar")
             .collapsible(false)
-            .header(
-                v_flex()
-                    .w_full()
-                    .gap_2()
-                    .child(h_flex().gap_2().px_1().items_center().child(logo(22.)).child(Label::new("Noforgetti").font_semibold()))
-                    .child(self.record_button(cx))
-                    .child(Input::new(&self.search).prefix(Icon::new(IconName::Search).small()).cleanable(true).accessibility_id("search").aria_label(t("Search meetings", "Gespräche durchsuchen"))),
-            )
+            .w(px(SIDEBAR_WIDTH))
+            .header(v_flex().w_full().pt(px(4.)).child(self.record_button(cx)))
             .child(self.nav_items(m, cx))
             .footer(
                 v_flex()
                     .w_full()
-                    .gap_1()
+                    .gap(px(10.))
                     .children(download.map(|d| download_card(&d, cx)))
-                    .children(super::license::sidebar_line(m, cx))
-                    .child(footer_row("settings", IconName::Settings, t("Settings", "Einstellungen"), |cx| {
-                        app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx))
-                    }))
-                    .child(
-                        Button::new("version")
-                            .ghost()
-                            .small()
-                            .w_full()
-                            .accessibility_label(crate::update::version_line(m))
-                            .child(h_flex().w_full().px_1().child(super::muted(crate::update::version_line(m), cx)))
-                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::About, cx))),
-                    ),
+                    .children(super::license::pill(m, cx))
+                    .child(div().w_full().h_px().bg(cx.theme().sidebar_border))
+                    .child(app_menu_button(m, false, cx)),
             )
             .into_any_element()
     }
@@ -86,8 +137,9 @@ impl MainView {
         let running = rec::clock_text(cx);
         let record_label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
         let record = Button::new("record")
-            .w_full()
             .outline()
+            .rounded_full()
+            .size(px(32.))
             .accessibility_label(record_label.clone())
             .tooltip(record_label)
             .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
@@ -99,12 +151,11 @@ impl MainView {
                 }
             });
         let download = m.speech_download();
-        let version = crate::update::version_line(m);
         Sidebar::new("sidebar")
             .collapsible(SidebarCollapsible::Icon)
             .collapsed(true)
             .header(
-                v_flex().w_full().gap_2().items_center().child(logo(26.)).child(record).child(icon_button("search", IconName::Search, t("Search", "Suchen"), {
+                v_flex().w_full().gap_2().items_center().pt(px(4.)).child(record).child(icon_button("search", IconName::Search, t("Search", "Suchen"), {
                     let search = self.search.clone();
                     move |window, cx| open_search(search.clone(), window, cx)
                 })),
@@ -114,6 +165,7 @@ impl MainView {
                 v_flex()
                     .w_full()
                     .gap_1()
+                    .items_center()
                     .children(download.map(|d| {
                         let text = download_text(&d);
                         icon_button("download", IconName::ArrowDown, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Transcription, cx)))
@@ -121,38 +173,19 @@ impl MainView {
                     .children(m.lic.state.status.sidebar().map(|text| {
                         icon_button("licence-line", IconName::Building2, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
                     }))
-                    .child(icon_button("settings", IconName::Settings, t("Settings", "Einstellungen"), |_, cx| {
-                        app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx))
-                    }))
-                    .child(icon_button("version", IconName::Info, &version, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::About, cx)))),
+                    .child(app_menu_button(m, true, cx)),
             )
             .into_any_element()
     }
 
-    /// "‹ Zurück", the heading, the search field, then the pages with a line between the three groups; with
-    /// something typed in the search, the rows it finds instead of the pages.
+    /// The product at the top (logo, name, version), then the pages in two groups: how a call becomes a note and the
+    /// app, then "Noforgetti" with the licence and the about page. With something typed in the search, the rows it
+    /// finds instead of the pages.
     fn settings_sidebar(&self, m: &Model, current: Section, collapsed: bool, cx: &App) -> AnyElement {
-        let back = if collapsed {
-            icon_button("settings-back", IconName::ChevronLeft, t("Back", "Zurück"), |_, cx| app::model(cx).update(cx, |m, cx| m.back(cx))).into_any_element()
-        } else {
-            v_flex()
-                .w_full()
-                .gap_1()
-                .child(footer_row("settings-back", IconName::ChevronLeft, t("Back", "Zurück"), |cx| app::model(cx).update(cx, |m, cx| m.back(cx))))
-                .child(Label::new(t("Settings", "Einstellungen")).text_lg().font_semibold().px_2().pt_2())
-                .child(
-                    Input::new(&self.settings_search)
-                        .prefix(Icon::new(IconName::Search).small())
-                        .cleanable(true)
-                        .accessibility_id("settings-search")
-                        .aria_label(t("Search settings", "Einstellungen durchsuchen")),
-                )
-                .into_any_element()
-        };
-        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).header(back);
-        let query = m.shell.settings_query.trim();
+        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).when(!collapsed, |b| b.w(px(SIDEBAR_WIDTH)));
+        let running = rec::clock_text(cx);
         if collapsed {
-            bar = bar.child(SidebarMenu::new().child(
+            bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarGroup::new(t("Search", "Suchen")).child(SidebarMenu::new().child(
                 SidebarMenuItem::new(t("Search settings", "Einstellungen durchsuchen"))
                     .id("settings-search-open")
                     .icon(IconName::Search)
@@ -160,35 +193,137 @@ impl MainView {
                         let search = self.settings_search.clone();
                         move |_, window, cx| open_search(search.clone(), window, cx)
                     }),
-            ));
+            )));
+        } else {
+            let version = crate::update::version_line(m);
+            bar = bar.header(
+                v_flex()
+                    .w_full()
+                    .gap(px(14.))
+                    .child(
+                        v_flex()
+                            .id("settings-product")
+                            .w_full()
+                            .pt(px(8.))
+                            .items_center()
+                            .gap_1()
+                            .cursor_pointer()
+                            .child(logo(40.))
+                            .child(Label::new("Noforgetti").text_base().font_semibold().pt(px(6.)))
+                            .child(super::muted(version, cx).text_xs())
+                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::About, cx))),
+                    )
+                    .children(running.is_some().then(|| self.record_button(cx)))
+                    .child(
+                        div().rounded_full().child(
+                            Input::new(&self.settings_search)
+                                .prefix(Icon::new(IconName::Search).small())
+                                .cleanable(true)
+                                .rounded_full()
+                                .accessibility_id("settings-search")
+                                .aria_label(t("Search settings", "Einstellungen durchsuchen")),
+                        ),
+                    ),
+            );
         }
+        let query = m.shell.settings_query.trim();
         if !query.is_empty() && !collapsed {
             let hits = shell::find_settings(query);
             let menu = if hits.is_empty() {
                 SidebarMenu::new().child(SidebarMenuItem::new(format!("{} „{query}“", t("Nothing found for", "Nichts gefunden für"))).id("settings-nothing").disable(true))
             } else {
-                SidebarMenu::new().children(hits.into_iter().enumerate().map(|(i, f)| {
-                    let (section, title) = (f.section, f.title);
+                SidebarMenu::new().gap(px(2.)).children(hits.into_iter().enumerate().map(|(i, f)| {
+                    let (target, title) = (f.target, f.title);
                     SidebarMenuItem::new(title)
                         .id(SharedString::from(format!("settings-hit-{i}")))
-                        .icon(section.icon())
-                        .accessibility_label(format!("{title}, {}", section.title()))
-                        .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to_setting(section, title, cx)))
+                        .icon(target.icon())
+                        .min_h(px(32.))
+                        .px(px(10.))
+                        .accessibility_label(format!("{title}, {}", target.title()))
+                        .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to(target, title, cx)))
                 }))
             };
-            return bar.child(menu).into_any_element();
+            return bar.child(SidebarGroup::new(t("Found", "Gefunden")).child(menu)).into_any_element();
         }
-        // Three groups: how recording becomes text · the app · licence and info.
-        let groups: [&[Section]; 3] = [&[Section::Recording, Section::Transcription, Section::Summary], &[Section::General, Section::Privacy, Section::License], &[Section::About]];
-        for (i, group) in groups.into_iter().enumerate() {
-            let menu = SidebarMenu::new().children(group.iter().map(|s| {
-                let s = *s;
-                menu_item(s.id(), s.title(), s.icon(), s == current, move |cx| app::model(cx).update(cx, |m, cx| m.open_settings(s, cx)))
-            }));
-            bar = bar.child(if i == 0 { menu } else { menu.border_t_1().border_color(cx.theme().sidebar_border).pt_2().mt_1() });
-        }
-        bar.into_any_element()
+        let page = |s: Section| menu_item(s.id(), s.title(), s.icon(), s == current, move |cx| app::model(cx).update(cx, |m, cx| m.open_settings(s, cx)));
+        let first = SidebarMenu::new().gap(px(2.)).children(
+            [Section::General, Section::Recording, Section::Transcription, Section::Summary, Section::Privacy, Section::Assistants].map(page),
+        );
+        let second = SidebarMenu::new().gap(px(2.)).children([Section::License, Section::About].map(page));
+        bar.child(SidebarGroup::new(t("Settings", "Einstellungen")).child(first)).child(SidebarGroup::new("Noforgetti").child(second)).into_any_element()
     }
+}
+
+/// A small icon button in the title bar.
+fn bar_button(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut Window, &mut App) + 'static) -> Button {
+    Button::new(id).ghost().size(px(28.)).icon(Icon::new(icon).small()).accessibility_label(label.to_string()).tooltip(label.to_string()).on_click(move |_, window, cx| go(window, cx))
+}
+
+/// The row at the foot of the sidebar: logo, name and a dot when an update waits. It opens the app menu above it:
+/// version and update, templates, transcribing a file, the notes folder, the guide, feedback, the settings.
+fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
+    use crate::update::State;
+    let ready = match &m.updates.state {
+        State::Ready(u, _) => Some(u.version.to_string()),
+        _ => None,
+    };
+    let waiting = matches!(m.updates.state, State::Available(_) | State::Downloading(..) | State::Ready(..));
+    let version = crate::update::version_line(m);
+    let dot = |cx: &App| div().size(px(6.)).flex_none().rounded_full().bg(Brand::accent(cx));
+    let button = Button::new("app-menu")
+        .ghost()
+        .accessibility_label(t("Noforgetti menu", "Noforgetti-Menü"))
+        .when(icon_only, |b| b.size(px(32.)).tooltip(t("Noforgetti menu", "Noforgetti-Menü")).child(logo(20.)))
+        .when(!icon_only, |b| {
+            b.w_full().h(px(36.)).px(px(6.)).child(
+                h_flex()
+                    .w_full()
+                    .gap(px(10.))
+                    .items_center()
+                    .child(logo(20.))
+                    .child(Label::new("Noforgetti").text_sm().font_semibold())
+                    .when(waiting, |d| d.child(dot(cx)))
+                    .child(div().flex_1())
+                    .child(Icon::new(IconName::ChevronsUpDown).small().text_color(cx.theme().muted_foreground)),
+            )
+        });
+    button.dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, cx| {
+        let muted = cx.theme().muted_foreground;
+        let head = {
+            let version = version.clone();
+            PopupMenuItem::element(move |_, _| {
+                h_flex()
+                    .gap(px(10.))
+                    .py_1()
+                    .items_center()
+                    .child(logo(28.))
+                    .child(v_flex().child(Label::new("Noforgetti").text_sm().font_semibold()).child(Label::new(version.clone()).text_xs().text_color(muted)))
+            })
+            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::About, cx)))
+        };
+        let guide = if german() { "https://noforgetti.com/de/hilfe/" } else { "https://noforgetti.com/help/" };
+        menu.min_w(px(256.))
+            .item(head)
+            .when_some(ready.clone(), |menu, v| {
+                menu.item(
+                    PopupMenuItem::new(format!("{} {v} {}", t("Install update", "Update"), t("now", "installieren")))
+                        .icon(IconName::ArrowDown)
+                        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.restart_and_install(cx))),
+                )
+            })
+            .item(PopupMenuItem::separator())
+            .item(PopupMenuItem::new(t("Transcribe a file…", "Datei transkribieren…")).icon(IconName::FileText).on_click(|_, _, cx| super::history::pick_files(cx)))
+            .item(PopupMenuItem::new(t("Open the notes folder", "Notizordner öffnen")).icon(IconName::FolderOpen).on_click(|_, _, cx| super::open_notes_folder(cx)))
+            .item(
+                PopupMenuItem::new(t("Manage templates", "Vorlagen verwalten")).icon(IconName::LayoutDashboard)
+                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to_setting(Section::Summary, t("Templates", "Vorlagen"), cx))),
+            )
+            .item(PopupMenuItem::separator())
+            .item(PopupMenuItem::link(t("Guide", "Anleitung"), guide).icon(IconName::BookOpen))
+            .item(PopupMenuItem::new(t("Send feedback…", "Feedback senden…")).icon(Lucide::MessageSquare).on_click(|_, window, cx| super::feedback::show(window, cx)))
+            .item(PopupMenuItem::separator())
+            .item(PopupMenuItem::new(t("Settings", "Einstellungen")).icon(IconName::Settings).action(Box::new(OpenSettings)))
+    })
 }
 
 /// An icon-only button in the narrow sidebar: its name is both the tooltip and what a screen reader says.
@@ -276,9 +411,16 @@ impl MainView {
                 this.focus_list(window, cx);
             }))
             .on_action(cx.listener(|this, _: &GoAsk, _, cx| this.model.update(cx, |m, cx| m.go(Route::Ask, cx))))
+            .on_action(cx.listener(|this, _: &GoAuto, _, cx| this.model.update(cx, |m, cx| m.go(Route::Auto, cx))))
+            .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| {
+                this.model.update(cx, |m, cx| {
+                    m.shell.sidebar_hidden = !m.shell.sidebar_hidden;
+                    cx.notify();
+                })
+            }))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| {
                 if !matches!(this.model.read(cx).route, Route::Settings { .. }) {
-                    this.model.update(cx, |m, cx| m.open_settings(Section::Recording, cx));
+                    this.model.update(cx, |m, cx| m.open_settings_last(cx));
                 }
             }))
             .on_action(cx.listener(|this, _: &GoBack, window, cx| this.go_back(window, cx)))

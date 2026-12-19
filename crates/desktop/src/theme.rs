@@ -1,6 +1,5 @@
-//! Aubergine & Limette (`.intern/docs/docs_design_farbsystem.md`) on top of the kit's default themes: the kit
-//! draws the components, these colours make them Noforgetti. Light uses functional violet for active controls,
-//! dark uses lime.
+//! Noforgetti's colours on top of the kit's default themes: calm warm greys, lime as the one accent colour. In light
+//! mode lime is only a fill (as text it would be unreadable); text accents there are ink or the logo's aubergine.
 
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
@@ -37,97 +36,120 @@ fn brand(dark: bool, cx: &mut App) {
 }
 
 fn brand_colors(dark: bool, t: &mut Theme) {
+    // Calm warm greys with lime as the one accent; aubergine only as the text on lime and in the logo.
+    t.radius = px(8.);
+    t.radius_lg = px(12.);
     let c = &mut t.colors;
     if dark {
-        c.background = hex(0x21162B);
-        c.foreground = hex(0xFAF4FC);
-        c.group_box = hex(0x30213C);
-        c.group_box_foreground = hex(0xFAF4FC);
-        c.secondary = hex(0x30213C);
-        c.secondary_hover = hex(0x3A2948);
-        c.secondary_foreground = hex(0xFAF4FC);
-        c.list_hover = hex(0x2C1E37);
-        c.popover = hex(0x30213C);
-        c.popover_foreground = hex(0xFAF4FC);
-        c.muted = hex(0x422F50);
-        c.muted_foreground = hex(0xC2AECF);
-        c.border = hex(0x493456);
-        c.input = hex(0x9C86AA);
-        c.primary = hex(0xD7F477);
-        c.primary_hover = hex(0xE2F890);
-        c.primary_active = hex(0xC6E35F);
-        c.primary_foreground = hex(0x30213C);
-        c.accent = hex(0x422F50);
-        c.accent_foreground = hex(0xFAF4FC);
+        c.background = hex(0x292929);
+        c.foreground = hex(0xF6F6F2);
+        c.group_box = hex(0x363635);
+        c.group_box_foreground = hex(0xF6F6F2);
+        c.secondary = hex(0x363635);
+        c.secondary_hover = hex(0x3E3E3D);
+        c.secondary_active = hex(0x444443);
+        c.secondary_foreground = hex(0xF6F6F2);
+        c.list = hex(0x292929);
+        c.list_hover = hex(0x2E2E2E);
+        c.list_even = hex(0x292929);
+        c.list_head = hex(0x292929);
+        c.popover = hex(0x363635);
+        c.popover_foreground = hex(0xF6F6F2);
+        c.muted = hex(0x3E3E3D);
+        c.muted_foreground = hex(0xA3A39D);
+        c.border = hex(0x424242);
+        c.input = hex(0x4A4A48);
+        // Buttons are light pills on the dark surface; lime is kept for accents (switches, marks, highlights).
+        c.primary = hex(0xEAEBE5);
+        c.primary_hover = hex(0xF6F6F2);
+        c.primary_active = hex(0xDADBD4);
+        c.primary_foreground = hex(0x1F1F1C);
+        c.accent = hex(0x343433);
+        c.accent_foreground = hex(0xF6F6F2);
         c.ring = hex(0xD7F477);
         c.link = hex(0xDEF889);
-        c.selection = hex(0x422F50);
+        c.link_hover = hex(0xE8FBA8);
+        c.selection = hex(0x4B5A25);
         c.danger = hex(0xFF615A);
         c.success = hex(0x7EDB94);
         c.warning = hex(0xFFC94D);
-        c.sidebar = hex(0x21162B);
-        c.sidebar_foreground = hex(0xFAF4FC);
-        c.sidebar_accent = hex(0x422F50);
-        c.sidebar_accent_foreground = hex(0xFAF4FC);
-        c.sidebar_border = hex(0x493456);
+        c.sidebar = hex(0x212121);
+        c.sidebar_foreground = hex(0xD2D2CC);
+        c.sidebar_accent = hex(0x2E2E2E);
+        c.sidebar_accent_foreground = hex(0xF6F6F2);
+        c.sidebar_border = hex(0x383838);
         c.sidebar_primary = hex(0xD7F477);
         c.sidebar_primary_foreground = hex(0x30213C);
-        c.title_bar = hex(0x21162B);
-        c.title_bar_border = hex(0x21162B);
-        c.list_active = hex(0x422F50);
+        c.title_bar = hex(0x292929);
+        c.title_bar_border = hex(0x292929);
+        c.list_active = hex(0x333333);
         c.list_active_border = hex(0xD7F477);
-        c.switch = hex(0x5A436B);
-        c.switch_thumb = hex(0xFAF4FC);
+        c.switch = hex(0x5A5A57);
+        c.switch_thumb = hex(0xF6F6F2);
         c.progress_bar = hex(0xD7F477);
-        c.button_primary = hex(0xD7F477);
-        c.button_primary_hover = hex(0xE2F890);
-        c.button_primary_active = hex(0xC6E35F);
-        c.button_primary_foreground = hex(0x30213C);
+        c.slider_bar = hex(0xD7F477);
+        c.slider_thumb = hex(0xF6F6F2);
+        c.scrollbar_thumb = hex(0x4A4A48);
+        c.scrollbar_thumb_hover = hex(0x5A5A57);
+        c.button_primary = hex(0xEAEBE5);
+        c.button_primary_hover = hex(0xF6F6F2);
+        c.button_primary_active = hex(0xDADBD4);
+        c.button_primary_foreground = hex(0x1F1F1C);
     } else {
-        c.background = hex(0xF6F3F8);
-        c.foreground = hex(0x2E1F38);
-        c.group_box = hex(0xFFFEFF);
-        c.group_box_foreground = hex(0x2E1F38);
-        c.secondary = hex(0xFFFEFF);
-        c.secondary_hover = hex(0xF1EBF5);
-        c.secondary_foreground = hex(0x2E1F38);
-        c.list_hover = hex(0xEFE8F3);
-        c.popover = hex(0xFFFEFF);
-        c.popover_foreground = hex(0x2E1F38);
-        c.muted = hex(0xE9E0F0);
-        c.muted_foreground = hex(0x6A5B71);
-        c.border = hex(0xE8DFED);
-        c.input = hex(0x8C7B95);
-        c.primary = hex(0x362344);
-        c.primary_hover = hex(0x432C55);
-        c.primary_active = hex(0x2A1B35);
-        c.primary_foreground = hex(0xFFFFFF);
-        c.accent = hex(0xE9E0F0);
-        c.accent_foreground = hex(0x2E1F38);
-        c.ring = hex(0x6A428D);
-        c.link = hex(0x523169);
-        c.selection = hex(0xE9E0F0);
+        c.background = hex(0xFCFCF8);
+        c.foreground = hex(0x1F1F1C);
+        c.group_box = hex(0xFFFFFF);
+        c.group_box_foreground = hex(0x1F1F1C);
+        c.secondary = hex(0xF1F1EC);
+        c.secondary_hover = hex(0xE9E9E3);
+        c.secondary_active = hex(0xE2E2DB);
+        c.secondary_foreground = hex(0x1F1F1C);
+        c.list = hex(0xFCFCF8);
+        c.list_hover = hex(0xF1F1EC);
+        c.list_even = hex(0xFCFCF8);
+        c.list_head = hex(0xFCFCF8);
+        c.popover = hex(0xFFFFFF);
+        c.popover_foreground = hex(0x1F1F1C);
+        c.muted = hex(0xEFEFE9);
+        c.muted_foreground = hex(0x6E6E68);
+        c.border = hex(0xE3E3DB);
+        c.input = hex(0xD3D3CB);
+        // Buttons are dark pills on the light surface; lime is kept for accents.
+        c.primary = hex(0x292929);
+        c.primary_hover = hex(0x3A3A39);
+        c.primary_active = hex(0x1F1F1C);
+        c.primary_foreground = hex(0xFCFCF8);
+        c.accent = hex(0xEDEDE7);
+        c.accent_foreground = hex(0x1F1F1C);
+        c.ring = hex(0x55554F);
+        c.link = hex(0x1F1F1C);
+        c.link_hover = hex(0x362344);
+        c.selection = hex(0xE3F2A3);
         c.danger = hex(0xCE0927);
         c.success = hex(0x1E7A3A);
         c.warning = hex(0xA86500);
-        c.sidebar = hex(0xF6F3F8);
-        c.sidebar_foreground = hex(0x2E1F38);
-        c.sidebar_accent = hex(0xE9E0F0);
-        c.sidebar_accent_foreground = hex(0x2E1F38);
-        c.sidebar_border = hex(0xE8DFED);
-        c.sidebar_primary = hex(0x6A428D);
-        c.sidebar_primary_foreground = hex(0xFFFFFF);
-        c.title_bar = hex(0xF6F3F8);
-        c.title_bar_border = hex(0xF6F3F8);
-        c.list_active = hex(0xE9E0F0);
-        c.list_active_border = hex(0x6A428D);
-        c.switch = hex(0xCBBBD3);
+        c.sidebar = hex(0xF4F4EF);
+        c.sidebar_foreground = hex(0x34342F);
+        c.sidebar_accent = hex(0xE8E8E1);
+        c.sidebar_accent_foreground = hex(0x1F1F1C);
+        c.sidebar_border = hex(0xE6E6DF);
+        c.sidebar_primary = hex(0xD7F477);
+        c.sidebar_primary_foreground = hex(0x30213C);
+        c.title_bar = hex(0xFCFCF8);
+        c.title_bar_border = hex(0xFCFCF8);
+        c.list_active = hex(0xEAEAE3);
+        c.list_active_border = hex(0x362344);
+        c.switch = hex(0xCFCFC7);
         c.switch_thumb = hex(0xFFFFFF);
-        c.progress_bar = hex(0x6A428D);
-        c.button_primary = hex(0x362344);
-        c.button_primary_hover = hex(0x432C55);
-        c.button_primary_active = hex(0x2A1B35);
-        c.button_primary_foreground = hex(0xFFFFFF);
+        c.progress_bar = hex(0xC6E35F);
+        c.slider_bar = hex(0xC6E35F);
+        c.slider_thumb = hex(0xFFFFFF);
+        c.scrollbar_thumb = hex(0xD3D3CB);
+        c.scrollbar_thumb_hover = hex(0xBDBDB5);
+        c.button_primary = hex(0x292929);
+        c.button_primary_hover = hex(0x3A3A39);
+        c.button_primary_active = hex(0x1F1F1C);
+        c.button_primary_foreground = hex(0xFCFCF8);
     }
 }
 
@@ -139,11 +161,15 @@ impl Brand {
         if cx.theme().mode.is_dark() { hex(0xFF615A) } else { hex(0xCE0927) }
     }
     pub fn accent(cx: &App) -> Hsla {
-        if cx.theme().mode.is_dark() { hex(0xD7F477) } else { hex(0x6A428D) }
+        if cx.theme().mode.is_dark() { hex(0xD7F477) } else { hex(0x362344) }
     }
     /// Lime highlights: badges ("Kurzfassung"), the passage being played, search hits.
     pub fn accent_soft(cx: &App) -> Hsla {
-        if cx.theme().mode.is_dark() { hex(0x434634) } else { hex(0xEFF9CE) }
+        if cx.theme().mode.is_dark() { hex(0x393D25) } else { hex(0xEFF9CE) }
+    }
+    /// A switch that is on: the brand's lime in both modes.
+    pub fn switch_on(_cx: &App) -> Hsla {
+        hex(0xD7F477)
     }
     pub fn aubergine() -> Hsla {
         hex(0x362344)

@@ -23,8 +23,15 @@ pub struct LiveView {
     bound: Option<std::path::PathBuf>,
     lines: ScrollHandle,
     shown_lines: usize,
+    /// The last few levels of each side, for the two small waveforms (one sample every `WAVE_STEP`).
+    wave: [std::collections::VecDeque<f32>; 2],
+    wave_at: Option<std::time::Instant>,
     _subs: Vec<Subscription>,
 }
+
+/// How many bars a waveform has, and how often it moves on by one.
+const WAVE_BARS: usize = 36;
+const WAVE_STEP: std::time::Duration = std::time::Duration::from_millis(90);
 
 impl LiveView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -48,7 +55,7 @@ impl LiveView {
                 }
             }),
         ];
-        Self { title, notes, bound: None, lines: ScrollHandle::new(), shown_lines: 0, _subs }
+        Self { title, notes, bound: None, lines: ScrollHandle::new(), shown_lines: 0, wave: Default::default(), wave_at: None, _subs }
     }
 
     /// A new recording starts with an empty notes field and its own title; the live transcript starts too.
@@ -67,20 +74,31 @@ fn level_fraction(rms: f32) -> f32 {
     ((20.0 * rms.max(1e-5).log10() + 60.0) / 50.0).clamp(0.0, 1.0)
 }
 
-fn meter(label: &str, rms: f32, warn: bool, cx: &App) -> impl IntoElement {
-    let accent = if warn { cx.theme().warning } else { Brand::accent(cx) };
-    v_flex()
+/// One side's level as a small waveform: thin rounded bars that move from right to left, calm when nobody speaks.
+/// Lime for the own voice, a quieter tone for the others; amber when that side stays silent.
+fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, mine: bool, warn: bool, cx: &App) -> impl IntoElement {
+    let color = if warn { cx.theme().warning } else if mine { Brand::accent(cx) } else { cx.theme().muted_foreground };
+    let pad = WAVE_BARS.saturating_sub(wave.len());
+    h_flex()
+        .id(id)
         .flex_1()
-        .gap_1()
-        .child(muted(label.to_string(), cx))
+        .min_w_0()
+        .h(px(44.))
+        .px(px(16.))
+        .gap(px(14.))
+        .items_center()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(if warn { cx.theme().warning } else { cx.theme().border })
+        .bg(cx.theme().group_box)
+        .child(div().w(px(84.)).flex_none().child(muted(label.to_string(), cx)))
         .child(
-            div()
-                .h(px(8.))
-                .w_full()
-                .rounded_full()
-                .bg(cx.theme().muted)
-                .when(warn, |el| el.border_1().border_color(cx.theme().warning))
-                .child(div().h_full().w(relative(level_fraction(rms))).rounded_full().bg(accent)),
+            h_flex().flex_1().min_w_0().h(px(24.)).items_center().justify_end().gap(px(3.)).overflow_hidden().children(
+                std::iter::repeat_n(0.0, pad).chain(wave.iter().copied()).enumerate().map(move |(i, rms)| {
+                    let h = 3.0 + 21.0 * level_fraction(rms).powf(1.3);
+                    div().id(("bar", i)).w(px(3.)).h(px(h)).flex_none().rounded_full().bg(color.opacity(if rms > 0.0 { 1.0 } else { 0.35 }))
+                }),
+            ),
         )
 }
 
@@ -108,12 +126,25 @@ impl Render for LiveView {
         let call = call_entity.read(cx);
         let model = app::model(cx);
         let m = model.read(cx);
-        let page = v_flex().w_full().max_w(px(1100.)).gap_4().px_8().py_6();
+        let page = v_flex().w_full().max_w(px(1100.)).mx_auto().gap(px(20.)).px(px(32.)).pt(px(24.)).pb(px(32.));
 
         // ---- header ----
         let Some(a) = &call.active else {
+            self.wave = Default::default();
+            self.wave_at = None;
             return page.child(self.after(call, m, cx)).into_any_element();
         };
+        // The waveforms move on at a steady pace, whatever the rate of redraws; paused, they rest.
+        let now = std::time::Instant::now();
+        if !a.paused && self.wave_at.is_none_or(|at| now.duration_since(at) >= WAVE_STEP) {
+            self.wave_at = Some(now);
+            for (wave, level) in self.wave.iter_mut().zip([a.levels.0, a.levels.1]) {
+                wave.push_back(level);
+                while wave.len() > WAVE_BARS {
+                    wave.pop_front();
+                }
+            }
+        }
         let (dot, state_text) = if a.paused {
             (cx.theme().warning, format!("{} · {}", t("Paused", "Pausiert"), clock(a.seconds())))
         } else if a.receiving {
@@ -125,8 +156,8 @@ impl Render for LiveView {
             .w_full()
             .items_center()
             .gap_3()
-            .child(div().size_2p5().rounded_full().bg(dot))
-            .child(Label::new(state_text).text_xl().font_semibold())
+            .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
+            .child(Label::new(state_text).text_size(px(22.)).line_height(px(30.)).font_semibold())
             .child(div().flex_1())
             .child(
                 Button::new("live-discard")
@@ -139,10 +170,20 @@ impl Render for LiveView {
             )
             .child(
                 Button::new("live-pause")
+                    .rounded_full()
+                    .px(px(16.))
                     .label(if a.paused { t("Resume", "Weiter") } else { t("Pause", "Pause") })
                     .on_click(|_, _, cx| rec::pause_or_resume(cx)),
             )
-            .child(Button::new("live-stop").primary().label(t("Stop", "Stopp")).on_click(|_, _, cx| rec::stop(cx)));
+            .child(
+                Button::new("live-stop")
+                    .primary()
+                    .rounded_full()
+                    .px(px(18.))
+                    .child(Label::new(t("Stop", "Stopp")).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
+                    .accessibility_label(t("Stop", "Stopp"))
+                    .on_click(|_, _, cx| rec::stop(cx)),
+            );
 
         // ---- problems ----
         let mic_warn = a.warnings.contains(&Warning::MicSilent);
@@ -187,9 +228,9 @@ impl Render for LiveView {
                     .track_scroll(&self.lines)
                     .overflow_y_scroll()
                     .h(px(330.))
-                    .gap_2()
-                    .p_3()
-                    .rounded_lg()
+                    .gap(px(10.))
+                    .p(px(16.))
+                    .rounded(px(12.))
                     .border_1()
                     .border_color(cx.theme().border)
                     .bg(cx.theme().group_box)
@@ -206,7 +247,7 @@ impl Render for LiveView {
                             .into_any_element()
                     })),
             )
-            .child(muted(t("A preview. After the meeting, everything is transcribed again more accurately.", "Vorschau. Nach dem Gespräch wird noch einmal genauer transkribiert."), cx));
+            .child(muted(t("A preview. After the call, everything is transcribed again more accurately.", "Vorschau. Nach dem Gespräch wird noch einmal genauer transkribiert."), cx));
         let notes = v_flex()
             .flex_1()
             .min_w_0()
@@ -220,7 +261,7 @@ impl Render for LiveView {
 
         page.child(header)
             .child(Input::new(&self.title))
-            .child(h_flex().w_full().gap_6().child(meter(t("You", "Du"), a.levels.0, mic_warn, cx)).child(meter(t("The others", "Die anderen"), a.levels.1, sys_warn, cx)))
+            .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("You", "Du"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("The others", "Die anderen"), &self.wave[1], false, sys_warn, cx)))
             .child(warnings)
             .children(device_notice)
             .child(h_flex().w_full().items_start().gap_6().child(said).child(notes))
@@ -245,7 +286,7 @@ impl LiveView {
                         .gap_3()
                         .child(Label::new(format!("{}{}", t("Recorded. Writing the note …", "Aufgenommen. Die Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %")))).text_lg().font_semibold())
                         .child(Progress::new("live-progress").value(percent.unwrap_or(0) as f32))
-                        .child(h_flex().child(Button::new("to-history").label(t("To history", "Zum Verlauf")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                        .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
                         .into_any_element(),
                 )
                 .into_any_element()
@@ -270,7 +311,7 @@ impl LiveView {
                     .gap_3()
                     .child(Label::new(t("The note could not be written", "Die Notiz ließ sich nicht schreiben")).text_lg().font_semibold())
                     .child(muted(error.clone(), cx))
-                    .child(h_flex().child(Button::new("to-history").label(t("To history", "Zum Verlauf")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                    .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
                     .into_any_element(),
             )
             .into_any_element(),

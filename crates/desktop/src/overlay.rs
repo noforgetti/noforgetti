@@ -18,6 +18,17 @@ use std::time::{Duration, Instant};
 
 const MARGIN: f32 = 16.0;
 const PILL_HEIGHT: f32 = 40.0;
+/// Room around the pill's shape inside its window, for the soft shadow (the window is transparent).
+const SHADOW: f32 = 10.0;
+
+// The pill's own colours: neutral greys, lime as the one accent; red and amber only say "recording" and "look here".
+const PILL_SURFACE: u32 = 0x292929;
+const PILL_BORDER: u32 = 0x424242;
+const PILL_TEXT: u32 = 0xEDEDED;
+const PILL_DIM: u32 = 0xA3A3A3;
+const PILL_LIME: u32 = 0xD7F477;
+const PILL_RED: u32 = 0xFF615A;
+const PILL_AMBER: u32 = 0xFFC94D;
 const CARD_WIDTH: f32 = 350.0; // 330 plus room for the shadow
 
 /// The pill's states; each has its own width, so the window is opened again when one changes.
@@ -137,7 +148,7 @@ fn close(cx: &mut App) {
 
 fn size_of(key: Key) -> Size<Pixels> {
     match key {
-        Key::Pill(mode) => size(px(mode.width()), px(PILL_HEIGHT)),
+        Key::Pill(mode) => size(px(mode.width() + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
         Key::Card { discarded: true, .. } => size(px(CARD_WIDTH), px(96.)),
         Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(190. + if reminder { 22. } else { 0. } + if remember_box { 32. } else { 0. })),
     }
@@ -148,7 +159,7 @@ fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Poi
     // Windows: bottom right above the taskbar. The Mac puts its card at the top right under the menu bar.
     let at_top = cfg!(target_os = "macos");
     let a = match key {
-        Key::Pill(_) => anchor.unwrap_or(Anchor { right: true, bottom: !at_top, dx: MARGIN, dy: MARGIN }),
+        Key::Pill(_) => anchor.unwrap_or(Anchor { right: true, bottom: !at_top, dx: MARGIN - SHADOW, dy: MARGIN - SHADOW }),
         Key::Card { .. } => Anchor { right: true, bottom: !at_top, dx: MARGIN - 10., dy: MARGIN - 10. },
     };
     let x = if a.right { area.right() - s.width - px(a.dx) } else { area.origin.x + px(a.dx) };
@@ -179,6 +190,7 @@ fn open(key: Key, cx: &mut App) {
         if hide {
             crate::capture::exclude(window);
         }
+        see_through(window, cx);
         // Card and pill are different views; the window holds either behind one type.
         match key {
             Key::Card { .. } => cx.new(|cx| Root(cx.new(|cx| Card::new(key, cx)).into())),
@@ -208,6 +220,44 @@ fn open(key: Key, cx: &mut App) {
     .detach();
 }
 
+/// The kit paints every window's root surface in the theme background; behind the round pill and the card with its
+/// shadow that showed as a dark rectangle with corners. Take the paint off (right after the window is built, before
+/// its first frame) so only the shapes of the views are there.
+fn see_through(window: &mut Window, cx: &mut App) {
+    flatten_frame(window);
+    window.defer(cx, |window, cx| {
+        if let Some(Some(root)) = window.root::<gpui_kit::base::Root>() {
+            root.update(cx, |root, cx| {
+                root.style().background = Some(transparent_black().into());
+                cx.notify();
+            });
+        }
+    });
+}
+
+/// Windows draws its own frame effects around every top-level window, also around ours: a drop shadow along the
+/// rectangle of the window and, on Windows 11, clipped corners (8 px). Both belong to a rectangle and show as one
+/// around the round pill. Switch them off; the pill and the card bring their own shadow.
+#[cfg(windows)]
+fn flatten_frame(window: &Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Graphics::Dwm::{DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DwmSetWindowAttribute};
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(h) = handle.as_raw()
+    {
+        let set = |attribute: i32, value: i32| {
+            // Safety: the handle belongs to the window being opened; the value outlives the call. Windows 10 does not
+            // know the corner attribute and answers with an error, which is fine: it does not round either.
+            unsafe { DwmSetWindowAttribute(h.hwnd.get() as _, attribute as u32, (&value as *const i32).cast(), std::mem::size_of::<i32>() as u32) };
+        };
+        set(DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED);
+        set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
+    }
+}
+
+#[cfg(not(windows))]
+fn flatten_frame(_window: &Window) {}
+
 // ---- views ----------------------------------------------------------------------------------------------
 
 struct Root(AnyView);
@@ -218,7 +268,6 @@ impl Render for Root {
     }
 }
 
-const WHITE: u32 = 0xFAF4FC;
 
 /// "Gespräch erkannt · Teams": the title line of the card.
 fn detected_line(call: &Call) -> String {
@@ -277,7 +326,8 @@ impl Render for Card {
             .border_color(border)
             .bg(surface)
             .text_color(fg)
-            .shadow_lg()
+            // Inside the 10 px margin of the transparent window, so it never ends in a hard edge.
+            .shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.22), offset: point(px(0.), px(2.)), blur_radius: px(7.), spread_radius: px(0.), inset: false }])
             .px_4()
             .py_3()
             .gap_2();
@@ -376,10 +426,10 @@ impl Pill {
 
 /// A small round button on the pill: an icon, a name for the screen reader and the driver.
 fn pill_button(id: &'static str, icon: IconName, label: &'static str, cx: &App, on: impl Fn(&mut App) + 'static) -> impl IntoElement {
-    let style = ButtonCustomVariant::new(cx).foreground(rgb(WHITE).into()).hover(rgba(0xFFFFFF26).into()).active(rgba(0xFFFFFF40).into());
+    let style = ButtonCustomVariant::new(cx).foreground(rgb(PILL_TEXT).into()).hover(rgba(0xFFFFFF1F).into()).active(rgba(0xFFFFFF33).into());
     Button::new(id)
         .custom(style)
-        .icon(Icon::new(icon))
+        .icon(Icon::new(icon).small())
         .rounded_full()
         .compact()
         // No target is smaller than 28 x 28 px (App-UX "Barrierefreiheit").
@@ -394,43 +444,57 @@ impl Render for Pill {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let call = rec::state(cx);
         let call = call.read(cx);
-        let white: Hsla = rgb(WHITE).into();
-        let red: Hsla = rgb(0xFF615A).into();
-        let amber: Hsla = rgb(0xFFC94D).into();
-        let dim: Hsla = rgba(0xFAF4FCB3).into();
+        let white: Hsla = rgb(PILL_TEXT).into();
+        let red: Hsla = rgb(PILL_RED).into();
+        let amber: Hsla = rgb(PILL_AMBER).into();
+        let lime: Hsla = rgb(PILL_LIME).into();
+        let dim: Hsla = rgb(PILL_DIM).into();
         let mode = self.mode;
+        // Round at the left and right whatever the height; a soft shadow below, like a system HUD.
         let shell = h_flex()
             .size_full()
             .items_center()
-            .gap_2()
-            .pl_4()
-            .pr_2()
+            .gap_3()
+            .pl(px(18.))
+            .pr(px(6.))
             .rounded_full()
-            .bg(Brand::aubergine())
+            .bg(rgb(PILL_SURFACE))
             .border_1()
-            .border_color(if mode == Mode::Warning { amber } else { rgba(0xFFFFFF26).into() })
+            .border_color(if mode == Mode::Warning { amber.opacity(0.7) } else { rgb(PILL_BORDER).into() })
+            .shadow(vec![
+                // Small enough to fade out inside the window's margin (`SHADOW`): a shadow cut off at the window's edge
+                // shows as a faint rectangle around the pill.
+                BoxShadow { color: hsla(0., 0., 0., 0.30), offset: point(px(0.), px(2.)), blur_radius: px(6.), spread_radius: px(0.), inset: false },
+                BoxShadow { color: hsla(0., 0., 0., 0.20), offset: point(px(0.), px(1.)), blur_radius: px(2.), spread_radius: px(0.), inset: false },
+            ])
             .text_color(white);
-        let dot = |color: Hsla| div().size_2().flex_none().rounded_full().bg(color);
+        // A small dot with a faint halo: calm, and still clearly a status.
+        let dot = |color: Hsla| {
+            div().size(px(14.)).flex_none().rounded_full().bg(color.opacity(0.18)).flex().items_center().justify_center().child(div().size(px(8.)).rounded_full().bg(color))
+        };
         let text = |s: SharedString, color: Hsla| {
             div().flex_1().min_w_0().overflow_hidden().window_control_area(WindowControlArea::Drag).child(Label::new(s).text_sm().text_color(color).truncate())
         };
         let a = call.active.as_ref();
         let secs = a.map_or(0, |a| a.seconds());
         let title: SharedString = a.map(|a| a.title.clone()).unwrap_or_default().into();
-        let time = |s: u64| Label::new(clock(s)).text_sm().font_semibold().text_color(white);
+        let time = |s: u64| Label::new(clock(s)).text_sm().font_semibold().text_color(white).flex_none();
 
-        match mode {
+        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(2.)).children(buttons);
+        let body = match mode {
             Mode::Asking => shell
                 .child(dot(red))
                 .child(time(secs))
                 .child(text(t("Keep?", "Behalten?").into(), white))
-                .child(pill_button("keep", IconName::Check, t("Keep", "Behalten"), cx, |cx| rec::keep(cx, false)))
-                .child(pill_button("discard", IconName::Close, t("Discard", "Verwerfen"), cx, |cx| rec::discard_from_card(cx, false)))
+                .child(group(vec![
+                    pill_button("keep", IconName::Check, t("Keep", "Behalten"), cx, |cx| rec::keep(cx, false)).into_any_element(),
+                    pill_button("discard", IconName::Close, t("Discard", "Verwerfen"), cx, |cx| rec::discard_from_card(cx, false)).into_any_element(),
+                ]))
                 .into_any_element(),
             Mode::Starting => shell
                 .child(dot(amber))
                 .child(text(format!("{} {}", t("Starting …", "Starte …"), title).into(), white))
-                .child(pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop))
+                .child(group(vec![pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
                 .into_any_element(),
             Mode::Running | Mode::Warning => {
                 let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Speicher voll?").to_string())));
@@ -439,19 +503,24 @@ impl Render for Pill {
                     .child(dot(if warn.is_some() { amber } else { red }))
                     .child(time(secs))
                     .child(text(label, if warn.is_some() { amber } else { dim }))
-                    .child(pill_button("notes", IconName::FileText, t("Take notes", "Notizen machen"), cx, |cx| {
-                        app::model(cx).update(cx, |m, cx| m.go(app::Route::Live, cx));
-                        crate::open_main(cx);
-                    }))
-                    .child(pill_button("pause", IconName::Pause, t("Pause", "Pause"), cx, rec::pause_or_resume))
-                    .child(pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop))
+                    .child(group(vec![
+                        pill_button("notes", IconName::FileText, t("Take notes", "Notizen machen"), cx, |cx| {
+                            app::model(cx).update(cx, |m, cx| m.go(app::Route::Live, cx));
+                            crate::open_main(cx);
+                        })
+                        .into_any_element(),
+                        pill_button("pause", IconName::Pause, t("Pause", "Pause"), cx, rec::pause_or_resume).into_any_element(),
+                        pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                    ]))
                     .into_any_element()
             }
             Mode::Paused => shell
                 .child(dot(amber))
                 .child(text(format!("{} {}", t("Paused", "Pausiert"), clock(secs)).into(), white))
-                .child(pill_button("resume", IconName::Play, t("Resume", "Weiter"), cx, rec::pause_or_resume))
-                .child(pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop))
+                .child(group(vec![
+                    pill_button("resume", IconName::Play, t("Resume", "Weiter"), cx, rec::pause_or_resume).into_any_element(),
+                    pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                ]))
                 .into_any_element(),
             Mode::Writing => {
                 let percent = app::model(cx).read(cx).jobs.iter().find_map(|j| match j.state {
@@ -472,9 +541,9 @@ impl Render for Pill {
                 shell
                     .id("done")
                     .cursor_pointer()
-                    .child(Icon::new(IconName::Check).small().text_color(Brand::lime()))
+                    .child(Icon::new(IconName::Check).small().text_color(lime))
                     .child(text(t("Note ready", "Notiz fertig").into(), white))
-                    .child(Label::new(t("Open", "Öffnen")).text_sm().font_semibold().text_color(Brand::lime()).pr_2())
+                    .child(Label::new(t("Open", "Öffnen")).text_sm().font_semibold().text_color(lime).pr(px(12.)))
                     .on_click(move |_, _, cx| {
                         if let Some(path) = path.clone() {
                             app::model(cx).update(cx, |m, cx| m.open_note(path, app::Route::History, cx));
@@ -483,6 +552,8 @@ impl Render for Pill {
                     })
                     .into_any_element()
             }
-        }
+        };
+        // The window is transparent and a little larger than the pill, so the shadow has room.
+        div().size_full().p(px(SHADOW)).child(body)
     }
 }

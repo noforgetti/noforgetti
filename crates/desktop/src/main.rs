@@ -57,7 +57,7 @@ fn main() {
     let auto_record = arg_value("--auto-record").and_then(|v| v.parse::<u64>().ok());
     let tray_only = std::env::args().any(|a| a == "--tray");
 
-    gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx: &mut App| {
+    gpui_kit::application().with_assets(AppAssets).run(move |cx: &mut App| {
         gpui_kit::init(cx);
         // A tray app lives on when its window closes; it quits from the menu at the icon.
         cx.set_quit_mode(QuitMode::Explicit);
@@ -183,6 +183,26 @@ fn arg_value(name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
 }
 
+// The kit's default icons plus the few of the full catalogue the sidebar and menus use.
+gpui_kit::assets::icon_assets!(ExtraIcons, [
+    Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
+    FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate
+]);
+
+struct AppAssets;
+
+impl AssetSource for AppAssets {
+    fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        gpui_kit::assets::Assets.load(path).or_else(|_| ExtraIcons.load(path))
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut all = gpui_kit::assets::Assets.list(path)?;
+        all.extend(ExtraIcons.list(path)?);
+        Ok(all)
+    }
+}
+
 struct MainWindow(Option<AnyWindowHandle>);
 
 static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -207,11 +227,11 @@ pub fn open_main(cx: &mut App) {
         return;
     }
     let place = app::model(cx).read(cx).config.general.window;
+    // The window draws its own title bar (the sidebar and the page reach to the top, the caption buttons sit on them).
     let options = WindowOptions {
         window_bounds: Some(bounds(place, cx)),
-        titlebar: Some(TitlebarOptions { title: Some("Noforgetti".into()), ..Default::default() }),
-        window_min_size: Some(size(px(760.), px(560.))),
-        ..Default::default()
+        window_min_size: Some(size(px(800.), px(560.))),
+        ..gpui_kit::component::TitleBar::window_options()
     };
     let task = gpui_kit::open_window(options, cx, |window, cx| {
         // Remember size and place when the window closes (it closes to the tray, the app keeps running).
@@ -222,7 +242,7 @@ pub fn open_main(cx: &mut App) {
                 WindowBounds::Windowed(r) => (false, r),
             };
             notify::first_close(cx);
-            let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized };
+            let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized, rule: WindowPlace::RULE };
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.window = Some(place)));
             true
         });
@@ -237,18 +257,19 @@ pub fn open_main(cx: &mut App) {
     .detach();
 }
 
-/// First start: about 72 × 82 % of the work area, at least 1040 × 740, at most 1480 × 1000, centred. After that
-/// the last size and place, if that place is still on a screen.
+/// First start: about 62 × 72 % of the work area, at least 960 × 640, at most 1200 × 820, and 24 px of air on each
+/// side, centred; the size calm desktop apps open at. After that the last size and place, if that place is still
+/// on a screen and was saved under the current rule.
 fn bounds(place: Option<WindowPlace>, cx: &App) -> WindowBounds {
     let area = cx.primary_display().map(|d| d.visible_bounds());
-    if let (Some(p), Some(a)) = (place, area) {
+    if let (Some(p), Some(a)) = (place.filter(|p| p.rule >= WindowPlace::RULE), area) {
         let r = Bounds::new(point(px(p.x), px(p.y)), size(px(p.width), px(p.height)));
         if a.intersects(&r) {
             return if p.maximized { WindowBounds::Maximized(r) } else { WindowBounds::Windowed(r) };
         }
     }
-    let Some(a) = area else { return WindowBounds::centered(None, size(px(1040.), px(740.)), cx) };
-    let fit = |room: Pixels, share: f32, min: f32, max: f32| room.min(px((f32::from(room) * share).clamp(min, max)));
-    let s = size(fit(a.size.width, 0.72, 1040., 1480.), fit(a.size.height, 0.82, 740., 1000.));
+    let Some(a) = area else { return WindowBounds::centered(None, size(px(1100.), px(760.)), cx) };
+    let fit = |room: Pixels, share: f32, min: f32, max: f32| (room - px(48.)).min(px((f32::from(room) * share).clamp(min, max)));
+    let s = size(fit(a.size.width, 0.62, 960., 1200.), fit(a.size.height, 0.72, 640., 820.));
     WindowBounds::Windowed(Bounds::new(point(a.origin.x + (a.size.width - s.width) / 2., a.origin.y + (a.size.height - s.height) / 2.), s))
 }

@@ -14,6 +14,8 @@ use std::sync::{Arc, Mutex};
 pub enum Route {
     History,
     Ask,
+    /// "Automatik": what happens when a call starts, which apps count, the remembered conversations.
+    Auto,
     Live,
     Note { path: std::path::PathBuf, back: Box<Route> },
     Settings { section: Section, back: Box<Route> },
@@ -28,6 +30,7 @@ impl Route {
             _ => match s {
                 "history" => Some(Route::History),
                 "ask" => Some(Route::Ask),
+                "auto" => Some(Route::Auto),
                 "live" => Some(Route::Live),
                 _ => None,
             },
@@ -37,18 +40,29 @@ impl Route {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    General,
     Recording,
     Transcription,
     Summary,
-    General,
     Privacy,
+    Assistants,
     License,
     About,
 }
 
 impl Section {
-    pub const ALL: [Section; 7] =
-        [Section::Recording, Section::Transcription, Section::Summary, Section::General, Section::Privacy, Section::License, Section::About];
+    /// In the order of the settings sidebar: the app and how a call becomes a note, then (under "Noforgetti") the
+    /// licence and the about page.
+    pub const ALL: [Section; 8] = [
+        Section::General,
+        Section::Recording,
+        Section::Transcription,
+        Section::Summary,
+        Section::Privacy,
+        Section::Assistants,
+        Section::License,
+        Section::About,
+    ];
 
     pub fn title(self) -> &'static str {
         use noforgetti_core::i18n::t;
@@ -58,21 +72,24 @@ impl Section {
             Section::Summary => t("Summary", "Zusammenfassung"),
             Section::General => t("General", "Allgemein"),
             Section::Privacy => t("Privacy", "Datenschutz"),
+            Section::Assistants => t("AI assistants", "KI-Assistenten"),
             Section::License => t("Licence", "Lizenz"),
             Section::About => t("About", "Info"),
         }
     }
 
-    pub fn icon(self) -> gpui_kit::component::IconName {
-        use gpui_kit::component::IconName;
+    pub fn icon(self) -> gpui_kit::component::Icon {
+        use gpui_kit::assets::IconName as Lucide;
+        use gpui_kit::component::{Icon, IconName};
         match self {
-            Section::Recording => IconName::Mic,
-            Section::Transcription => IconName::FileText,
-            Section::Summary => IconName::BookOpen,
-            Section::General => IconName::Settings2,
-            Section::Privacy => IconName::EyeOff,
-            Section::License => IconName::Building2,
-            Section::About => IconName::Info,
+            Section::Recording => Icon::new(IconName::Mic),
+            Section::Transcription => Icon::new(IconName::FileText),
+            Section::Summary => Icon::new(IconName::BookOpen),
+            Section::General => Icon::new(IconName::Settings2),
+            Section::Privacy => Icon::new(IconName::EyeOff),
+            Section::Assistants => Icon::new(Lucide::Sparkles),
+            Section::License => Icon::new(IconName::Building2),
+            Section::About => Icon::new(IconName::Info),
         }
     }
 
@@ -83,6 +100,7 @@ impl Section {
             Section::Summary => "summary",
             Section::General => "general",
             Section::Privacy => "privacy",
+            Section::Assistants => "assistants",
             Section::License => "license",
             Section::About => "about",
         }
@@ -279,7 +297,14 @@ impl Model {
             Route::Settings { back, .. } => back.clone(),
             other => Box::new(other.clone()),
         };
+        self.shell.last_section = Some(section);
         self.go(Route::Settings { section, back }, cx);
+    }
+
+    /// "Einstellungen" without a target (menu, Ctrl+,, the icon's menu): the page one looked at last.
+    pub fn open_settings_last(&mut self, cx: &mut Context<Self>) {
+        let section = self.shell.last_section.unwrap_or(Section::General);
+        self.open_settings(section, cx);
     }
 
     pub fn back(&mut self, cx: &mut Context<Self>) {

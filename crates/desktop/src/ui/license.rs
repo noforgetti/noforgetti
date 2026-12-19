@@ -216,20 +216,58 @@ fn confirm_private(window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, _| dialog.title(t("Switch to Private?", "Zu Privat wechseln?")).child(view.clone()));
 }
 
-/// The line above "Settings" in the sidebar, only when there is something to say.
-pub fn sidebar_line(m: &Model, cx: &App) -> Option<AnyElement> {
+/// The pill at the foot of the sidebar, only when the licence has something to say: "Business-Test" over "noch 21
+/// Tage" and a button ("Kaufen", "Verlängern") when there is one to press; the IT's cases have none. A click on the
+/// text opens Settings → Licence. Never a lock, never a window that opens by itself.
+pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {
     let status = &m.lic.state.status;
     let text = status.sidebar()?;
     let warn = !matches!(status, Status::Trial { .. });
-    let tone = if warn { cx.theme().warning } else { cx.theme().muted_foreground };
+    let (title, sub) = match text.split_once(" · ") {
+        Some((a, b)) => (a.to_string(), Some(b.to_string())),
+        None => (text.clone(), None),
+    };
+    let action = status.card().actions.into_iter().next().filter(|a| matches!(a, Action::Buy | Action::Renew));
+    let dark = cx.theme().mode.is_dark();
     Some(
-        Button::new("licence-line")
-            .ghost()
-            .small()
+        h_flex()
+            .id("licence-pill")
             .w_full()
-            .accessibility_label(text.clone())
-            .child(h_flex().w_full().px_1().gap_2().items_center().child(div().size_2().flex_none().rounded_full().bg(tone)).child(Label::new(text).text_sm().text_color(tone)))
+            .min_h(px(48.))
+            .py(px(6.))
+            .pl(px(16.))
+            .pr(px(7.))
+            .gap_2()
+            .items_center()
+            .rounded_full()
+            .border_1()
+            .border_color(if warn { cx.theme().warning.opacity(0.5) } else { cx.theme().border })
+            .bg(if dark { rgb(0x262626) } else { rgb(0xFFFFFF) })
+            .cursor_pointer()
+            .role(Role::Button)
+            .aria_label(text.clone())
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(Label::new(title).text_xs().line_height(px(16.)).font_semibold().when(warn, |l| l.text_color(cx.theme().warning)))
+                    .children(sub.map(|s| Label::new(s).text_xs().line_height(px(16.)).text_color(cx.theme().muted_foreground))),
+            )
+            .children(action.map(|action| {
+                Button::new("licence-pill-action")
+                    .primary()
+                    .small()
+                    .rounded_full()
+                    .px(px(12.))
+                    .flex_none()
+                    .label(if matches!(action, Action::Renew) { t("Renew", "Verlängern") } else { t("Buy", "Kaufen") })
+                    .accessibility_label(action.label())
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        run(action, window, cx);
+                    })
+            }))
             .into_any_element(),
     )
 }

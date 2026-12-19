@@ -3,7 +3,7 @@
 
 use super::settings::{confirm, opener, select, switch};
 use super::settings_state::ui;
-use super::widgets::{group, muted, page, row, wide_row};
+use super::widgets::{group, muted, page, row, wide_row, row_i};
 use crate::app::{self, Model};
 use crate::theme::Brand;
 use gpui_kit::component::button::Button;
@@ -12,6 +12,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::radio::Radio;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::i18n::{self, t};
@@ -101,13 +102,13 @@ pub fn render(m: &Model, cx: &App) -> Div {
 
     // The language: models that hear it themselves have nothing to choose.
     let language_row = if active.languages_mode == Languages::Detects {
-        row(t("Language of your meetings", "Sprache der Gespräche"),
+        row_i(Lucide::Languages, t("Language of your calls", "Sprache der Gespräche"),
             Some(t("{} detects the language anew for every meeting.", "{} erkennt die Sprache bei jedem Gespräch neu.").replace("{}", active.name).into()), div(), cx)
     } else {
         let mut codes = vec!["auto"];
         codes.extend(languages_of(active));
         let current = if codes.contains(&c.language.as_str()) { c.language.clone() } else { "auto".into() };
-        row(t("Language of your meetings", "Sprache der Gespräche"),
+        row_i(Lucide::Languages, t("Language of your calls", "Sprache der Gespräche"),
             Some(t("Automatic detects the language anew for every meeting.", "Automatisch erkennt die Sprache bei jedem Gespräch neu.").into()),
             select("language-of-meetings", language_name(&current), current, m.policy.locked("transcription.language"),
                 move || codes.iter().map(|c| (c.to_string(), language_name(c))).collect(),
@@ -189,18 +190,18 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // Speakers.
     let voices_open = c.remember_voices && c.separate_speakers && s.is_open("voices");
     let mut speaker_rows = vec![
-        row(t("Tell speakers apart", "Sprecher unterscheiden"),
+        row_i(Lucide::Users, t("Tell speakers apart", "Sprecher unterscheiden"),
             Some(t("Splits the others into “Speaker 1”, “Speaker 2”. One click in the note names them.", "Teilt die anderen in „Sprecher 1“, „Sprecher 2“ auf. Ein Klick in der Notiz gibt ihnen Namen.").into()),
             switch(m, "transcription.separate_speakers", c.separate_speakers, |c, v| c.transcription.separate_speakers = v), cx),
     ];
     if c.separate_speakers {
-        speaker_rows.push(row(t("Recognise voices", "Stimmen wiedererkennen"),
+        speaker_rows.push(row_i(Lucide::AudioLines, t("Recognise voices", "Stimmen wiedererkennen"),
             Some(t("Stores a voiceprint on this computer. Only for people who agree.", "Speichert einen Stimmabdruck auf diesem Rechner. Nur bei Menschen, die einverstanden sind.").into()),
             switch(m, "transcription.remember_voices", c.remember_voices, |c, v| c.transcription.remember_voices = v), cx));
     }
     if c.separate_speakers && c.remember_voices {
         let voices: Vec<String> = VoiceLibrary::load().voices().iter().map(|v| v.name.clone()).collect();
-        speaker_rows.push(row(t("Stored voices", "Gespeicherte Stimmen"),
+        speaker_rows.push(row_i(Lucide::UserRound, t("Stored voices", "Gespeicherte Stimmen"),
             Some(if voices.is_empty() { t("None yet.", "Noch keine.").into() } else { i18n::count(voices.len() as u64, "voice", "voices", "Stimme", "Stimmen").into() }),
             if voices.is_empty() { div().into_any_element() } else { opener("voices", t("Manage", "Verwalten").to_string(), voices_open).into_any_element() }, cx));
         if voices_open {
@@ -239,7 +240,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(group(Some(t("Speech model", "Sprachmodell")), locked_model, models_rows, cx))
         .child(group(Some(t("Speakers", "Sprecher")), false, speaker_rows, cx))
         .child(group(Some(t("Word list", "Wortliste")), m.policy.locked("transcription.vocabulary"), vec![
-            row(t("Names and technical terms", "Namen und Fachbegriffe"), Some(t("Whatever often comes out wrong, one term per line.", "Was oft falsch ankommt, ein Begriff pro Zeile.").into()), div(), cx),
+            row_i(Lucide::Tags, t("Names and technical terms", "Namen und Fachbegriffe"), Some(t("Whatever often comes out wrong, one term per line.", "Was oft falsch ankommt, ein Begriff pro Zeile.").into()), div(), cx),
             wide_row(Textarea::new(&ui(cx).vocabulary).aria_label(t("Names and technical terms", "Namen und Fachbegriffe")).disabled(m.policy.locked("transcription.vocabulary"))),
             wide_row(muted(if active.takes_vocabulary() {
                 t("{} listens out for these words, and the summary spells them this way.", "{} achtet gezielt auf diese Wörter, und die Zusammenfassung schreibt sie so.")
@@ -248,7 +249,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
             }.replace("{}", active.name), cx)),
         ], cx))
         .child(group(Some(t("Storage", "Speicher")), false, vec![
-            row(t("Downloaded models", "Geladene Modelle"), Some(storage_text.into()),
+            row_i(Lucide::HardDrive, t("Downloaded models", "Geladene Modelle"), Some(storage_text.into()),
                 if unused.is_empty() { div().into_any_element() } else {
                     Button::new("delete-unused").label(t("Delete unused", "Ungenutzte löschen")).small().outline().on_click(move |_, window, cx| {
                         confirm(window, cx,

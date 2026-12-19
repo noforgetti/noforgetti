@@ -247,57 +247,74 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
         DONE => t("Done", "Fertig"),
         _ => t("Next", "Weiter"),
     };
+    // One calm column in the middle of the window: the step, then its buttons right under it (not at the far edge),
+    // and at the very bottom the dots and the model download.
+    let buttons = h_flex()
+        .w_full()
+        .max_w(px(CARDS))
+        .gap_3()
+        .items_center()
+        .justify_center()
+        .when(!first, |el| {
+            el.child(Button::new("onboarding-back").ghost().rounded_full().h(px(40.)).px(px(20.)).label(t("Back", "Zurück")).on_click(|_, _, cx| {
+                app::model(cx).update(cx, |m, cx| m.onboarding_back(cx))
+            }))
+        })
+        .child(
+            Button::new("onboarding-next")
+                .primary()
+                .rounded_full()
+                .h(px(40.))
+                .px(px(28.))
+                .child(Label::new(label).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
+                .accessibility_label(label)
+                .disabled(!ready)
+                .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.onboarding_next(cx))),
+        );
     v_flex()
         .id("onboarding")
         .size_full()
         .bg(cx.theme().background)
         .text_color(cx.theme().foreground)
         .child(
-            h_flex()
+            v_flex()
                 .id("onboarding-body")
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .justify_center()
-                .overflow_y_scroll()
-                .child(v_flex().w_full().max_w(px(560.)).px_8().py_10().gap_6().line_height(relative(1.3)).child(body)),
-        )
-        .child(
-            h_flex()
-                .w_full()
-                .px_6()
-                .py_3()
-                .gap_4()
                 .items_center()
-                .justify_between()
-                .border_t_1()
-                .border_color(cx.theme().border)
-                .child(footer_left(m, &steps, step, cx))
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .when(!first, |el| {
-                            el.child(Button::new("onboarding-back").ghost().label(t("Back", "Zurück")).on_click(|_, _, cx| {
-                                app::model(cx).update(cx, |m, cx| m.onboarding_back(cx))
-                            }))
-                        })
-                        .child(Button::new("onboarding-next").primary().label(label).disabled(!ready).on_click(|_, _, cx| {
-                            app::model(cx).update(cx, |m, cx| m.onboarding_next(cx))
-                        })),
-                ),
+                .overflow_y_scroll()
+                .child(div().flex_1().min_h(px(16.)))
+                .child(v_flex().w_full().max_w(px(CARDS + 64.)).px(px(32.)).gap(px(32.)).items_center().child(body).child(buttons))
+                .child(div().flex_1().min_h(px(16.))),
         )
+        .child(footer(m, &steps, step, cx))
         .into_any_element()
 }
 
-/// Bottom left: the steps as dots, and the model download under them.
-fn footer_left(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
+/// The widest a step's content gets (two cards side by side); text stays narrower, see `head`.
+const CARDS: f32 = 720.;
+
+/// A step's head: a large title and a sentence under it, centred.
+fn head(title: &str, lead: &str, cx: &App) -> impl IntoElement {
+    v_flex()
+        .w_full()
+        .items_center()
+        .text_center()
+        .gap(px(10.))
+        .child(Label::new(title.to_string()).text_size(px(30.)).line_height(px(38.)).font_semibold())
+        .child(div().max_w(px(500.)).child(Label::new(lead.to_string()).text_size(px(15.)).line_height(px(24.)).text_color(cx.theme().muted_foreground)))
+}
+
+/// At the bottom: the steps as dots, and the model download under them.
+fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
     let number = steps.iter().position(|s| *s == step).map_or(1, |i| i + 1);
     let label = t("Step {n} of {total}", "Schritt {n} von {total}").replace("{n}", &number.to_string()).replace("{total}", &steps.len().to_string());
-    let dots = h_flex().gap_1p5().items_center().children(steps.iter().map(|s| {
-        let on = *s <= step;
-        div().size_2().rounded_full().bg(if on { cx.theme().primary } else { cx.theme().border })
+    let dots = h_flex().id("onboarding-steps").gap(px(8.)).items_center().role(Role::Status).aria_label(label).children(steps.iter().map(|s| {
+        let here = *s == step;
+        div().h(px(6.)).w(px(if here { 18. } else { 6. })).rounded_full().bg(if *s <= step { cx.theme().primary } else { cx.theme().border })
     }));
-    v_flex().gap_1().min_w_0().child(h_flex().gap_3().items_center().child(dots).child(muted(label, cx))).child(download_line(m, cx))
+    v_flex().w_full().items_center().gap(px(8.)).pb(px(20.)).pt(px(8.)).child(dots).child(download_line(m, cx))
 }
 
 fn download_line(m: &Model, cx: &App) -> AnyElement {
@@ -330,18 +347,18 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
 
 fn welcome(m: &Model, cx: &App) -> AnyElement {
     v_flex()
-        .gap_4()
+        .w_full()
+        .gap(px(20.))
         .items_center()
         .text_center()
-        .pt_6()
-        .child(super::logo(72.))
+        .child(super::logo(64.))
         .child(
             v_flex()
                 .items_center()
-                .child(div().h(px(40.)).child(Label::new(t("You talk.", "Du redest.")).text_3xl().font_semibold()))
-                .child(div().h(px(40.)).child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_3xl().font_semibold().text_color(Brand::accent(cx)))),
+                .child(Label::new(t("You talk.", "Du redest.")).text_size(px(34.)).line_height(px(42.)).font_semibold())
+                .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(px(34.)).line_height(px(42.)).font_semibold().text_color(Brand::accent(cx))),
         )
-        .child(Label::new(t("Your meetings become notes. Everything stays on this computer.", "Aus deinen Gesprächen werden Notizen. Alles bleibt auf diesem Rechner.")).text_color(cx.theme().muted_foreground))
+        .child(Label::new(t("Your calls become notes. Everything stays on this computer.", "Aus deinen Gesprächen werden Notizen. Alles bleibt auf diesem Rechner.")).text_size(px(15.)).text_color(cx.theme().muted_foreground))
         .child(agreement(m, cx))
         .into_any_element()
 }
@@ -364,9 +381,10 @@ fn agreement(m: &Model, cx: &App) -> AnyElement {
     };
     v_flex()
         .w_full()
-        .gap_4()
+        .max_w(px(520.))
+        .gap(px(20.))
         .items_center()
-        .pt_4()
+        .pt(px(8.))
         .text_left()
         .child(
             h_flex()
@@ -378,7 +396,7 @@ fn agreement(m: &Model, cx: &App) -> AnyElement {
                 .child(Button::new("licence-terms").link().small().label(t("licence terms", "Lizenzbedingungen")).on_click(|_, _, cx| super::about::open_licence_terms(cx)))
                 .when(noforgetti_core::i18n::german(), |el| el.child(muted("zu.".to_string(), cx))),
         )
-        .children(updates)
+        .children(updates.map(|g| div().w_full().child(g)))
         .into_any_element()
 }
 
@@ -390,19 +408,20 @@ fn picked(m: &Model) -> Option<bool> {
     })
 }
 
-/// A choice as a card: the radio carries the text, the border shows the choice.
+/// A choice as a card: the radio carries the text, the frame and a lime tint show the choice.
 fn card(id: &'static str, chosen: bool, kicker: &str, title: &str, body: &str, pick: impl Fn(&mut Model) + 'static, cx: &App) -> AnyElement {
     let pick = std::rc::Rc::new(pick);
     div()
         .flex_1()
-        .min_w_0()
-        .p_4()
-        .rounded_lg()
-        .border_2()
-        .border_color(if chosen { cx.theme().primary } else { cx.theme().border })
-        .bg(cx.theme().group_box)
+        .min_w(px(260.))
+        .min_h(px(188.))
+        .p(px(24.))
+        .rounded(px(14.))
+        .border_1()
+        .border_color(if chosen { cx.theme().ring } else { cx.theme().border })
+        .bg(if chosen { Brand::accent_soft(cx) } else { cx.theme().group_box })
         .child(
-            Radio::new(id).checked(chosen).on_click(move |_, _, cx| {
+            Radio::new(id).w_full().checked(chosen).on_click(move |_, _, cx| {
                 let pick = pick.clone();
                 app::model(cx).update(cx, |m, cx| {
                     pick(m);
@@ -411,10 +430,12 @@ fn card(id: &'static str, chosen: bool, kicker: &str, title: &str, body: &str, p
             })
             .child(
                 v_flex()
-                    .gap_1()
-                    .child(muted(kicker.to_string(), cx))
-                    .child(Label::new(title.to_string()).font_semibold())
-                    .child(muted(body.to_string(), cx)),
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(4.))
+                    .child(Label::new(kicker.to_string()).text_xs().font_medium().text_color(cx.theme().muted_foreground))
+                    .child(Label::new(title.to_string()).text_size(px(18.)).line_height(px(26.)).font_semibold())
+                    .child(div().pt(px(6.)).child(Label::new(body.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground))),
             ),
         )
         .into_any_element()
@@ -423,17 +444,16 @@ fn card(id: &'static str, chosen: bool, kicker: &str, title: &str, body: &str, p
 fn usage(m: &Model, cx: &App) -> AnyElement {
     let chosen = picked(m);
     v_flex()
-        .gap_5()
-        .child(
-            v_flex()
-                .gap_1()
-                .child(Label::new(t("Private or business?", "Privat oder Business?")).text_2xl().font_semibold())
-                .child(muted(t("The app is the same for everyone. Your answer only decides whether you need a licence.", "Die App ist für alle dieselbe. Deine Antwort entscheidet nur, ob du eine Lizenz brauchst."), cx)),
-        )
+        .w_full()
+        .gap(px(28.))
+        .items_center()
+        .child(head(t("Private or business?", "Privat oder Business?"), t("The app is the same for everyone. Your answer only decides whether you need a licence.", "Die App ist für alle dieselbe. Deine Antwort entscheidet nur, ob du eine Lizenz brauchst."), cx))
         .child(
             h_flex()
-                .gap_3()
+                .w_full()
+                .gap(px(20.))
                 .items_stretch()
+                .flex_wrap()
                 .child(card(
                     "usage-private",
                     chosen == Some(false),
@@ -453,24 +473,28 @@ fn usage(m: &Model, cx: &App) -> AnyElement {
                     cx,
                 )),
         )
-        .child(muted(license::who_applies(), cx))
-        .child(muted(t("You can change this any time under Settings → Licence.", "Ändern kannst du das jederzeit unter Einstellungen → Lizenz."), cx))
+        .child(
+            v_flex()
+                .max_w(px(560.))
+                .items_center()
+                .text_center()
+                .gap(px(6.))
+                .child(muted(license::who_applies(), cx).line_height(px(20.)))
+                .child(muted(t("You can change this any time under Settings → Licence.", "Ändern kannst du das jederzeit unter Einstellungen → Lizenz."), cx)),
+        )
         .into_any_element()
 }
 
 /// Only shown when Windows blocks the microphone for apps: where to switch it on.
 fn access(cx: &App) -> AnyElement {
     v_flex()
-        .gap_5()
-        .child(
-            v_flex()
-                .gap_1()
-                .child(Label::new(t("Windows blocks the microphone", "Windows sperrt das Mikrofon")).text_2xl().font_semibold())
-                .child(muted(t(
-                    "In Windows Settings, microphone access for apps is off. Without it, your voice is missing from the note.",
-                    "In den Windows-Einstellungen ist der Mikrofonzugriff für Apps aus. Ohne ihn fehlt deine Stimme in der Notiz.",
-                ), cx)),
-        )
+        .w_full()
+        .max_w(px(560.))
+        .gap(px(28.))
+        .child(head(t("Windows blocks the microphone", "Windows sperrt das Mikrofon"), t(
+            "In Windows Settings, microphone access for apps is off. Without it, your voice is missing from the note.",
+            "In den Windows-Einstellungen ist der Mikrofonzugriff für Apps aus. Ohne ihn fehlt deine Stimme in der Notiz.",
+        ), cx))
         .child(group(None, false, vec![row(
             t("Microphone access", "Mikrofonzugriff"),
             Some(t("Settings → Privacy & security → Microphone", "Einstellungen → Datenschutz und Sicherheit → Mikrofon").into()),
@@ -484,44 +508,46 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
     let mode = |id: &'static str, title: &str, body: &str, badge: Option<&str>, value: &'static str| {
         let chosen = m.config.recording.start_mode == value;
         div()
-            .p_4()
-            .rounded_lg()
-            .border_2()
-            .border_color(if chosen { cx.theme().primary } else { cx.theme().border })
-            .bg(cx.theme().group_box)
+            .w_full()
+            .px(px(20.))
+            .py(px(16.))
+            .rounded(px(14.))
+            .border_1()
+            .border_color(if chosen { cx.theme().ring } else { cx.theme().border })
+            .bg(if chosen { Brand::accent_soft(cx) } else { cx.theme().group_box })
             .child(
-                Radio::new(id).checked(chosen).on_click(move |_, _, cx| {
+                Radio::new(id).w_full().checked(chosen).on_click(move |_, _, cx| {
                     app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.recording.start_mode = value.into()));
                 })
                 .child(
                     v_flex()
-                        .gap_0p5()
-                        .child(h_flex().gap_2().child(Label::new(title.to_string()).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
-                        .child(muted(body.to_string(), cx)),
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(4.))
+                        .child(h_flex().gap_2().items_center().child(Label::new(title.to_string()).text_size(px(15.)).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
+                        .child(Label::new(body.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground)),
                 ),
             )
     };
     v_flex()
-        .gap_5()
+        .w_full()
+        .max_w(px(600.))
+        .gap(px(28.))
+        .child(head(t("What should happen when a call starts?", "Was soll passieren, wenn ein Gespräch beginnt?"), t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).", "Nimm nur auf, wenn alle einverstanden sind. In Deutschland ist Aufnehmen ohne Einwilligung strafbar (§ 201 StGB)."), cx))
         .child(
             v_flex()
-                .gap_1()
-                .child(Label::new(t("What should happen when a meeting starts?", "Was soll passieren, wenn ein Gespräch beginnt?")).text_2xl().font_semibold())
-                .child(muted(t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).", "Nimm nur auf, wenn alle einverstanden sind. In Deutschland ist Aufnehmen ohne Einwilligung strafbar (§ 201 StGB)."), cx)),
-        )
-        .child(
-            v_flex()
-                .gap_3()
+                .gap(px(12.))
                 .child(mode(
                     "mode-ask",
                     t("Ask", "Fragen"),
-                    t("Recording starts as soon as a meeting is detected, before anyone has answered. A card asks whether to keep it; if the answer is no, everything is deleted. The part until the yes was still recorded without consent.", "Die Aufnahme beginnt, sobald ein Gespräch erkannt ist, noch bevor jemand geantwortet hat. Eine Karte fragt, ob du sie behalten willst; bei Nein wird alles gelöscht. Der Teil bis zum Ja war trotzdem ohne Einwilligung aufgenommen."),
+                    t("Recording starts as soon as a call is detected, before anyone has answered. A card asks whether to keep it; if the answer is no, everything is deleted. The part until the yes was still recorded without consent.", "Die Aufnahme beginnt, sobald ein Gespräch erkannt ist, noch bevor jemand geantwortet hat. Eine Karte fragt, ob du sie behalten willst; bei Nein wird alles gelöscht. Der Teil bis zum Ja war trotzdem ohne Einwilligung aufgenommen."),
                     None,
                     "Ask",
                 ))
-                .child(mode("mode-always", t("Always record", "Immer aufnehmen"), t("Every detected meeting is recorded at once. Tell everyone at the start and wait for a yes.", "Jedes erkannte Gespräch wird sofort aufgenommen. Sag es allen zu Beginn und warte auf ein Ja."), None, "Always"))
+                .child(mode("mode-always", t("Always record", "Immer aufnehmen"), t("Every detected call is recorded at once. Tell everyone at the start and wait for a yes.", "Jedes erkannte Gespräch wird sofort aufgenommen. Sag es allen zu Beginn und warte auf ein Ja."), None, "Always"))
                 .child(mode("mode-manual", t("Only by hand", "Nur von Hand"), t("Nothing starts by itself. Start it after everyone has said yes.", "Nichts startet von selbst. Starte erst, wenn alle Ja gesagt haben."), None, "Manual")),
         )
+        .child(div().w_full().text_center().child(muted(t("You can change this any time under Auto-record.", "Ändern kannst du das jederzeit unter Automatik."), cx)))
         .into_any_element()
 }
 
@@ -536,13 +562,10 @@ fn done(m: &Model, cx: &App) -> AnyElement {
     let (mic, others) = m.start.levels;
     let checking = m.start.checking;
     v_flex()
-        .gap_5()
-        .child(
-            v_flex()
-                .gap_1()
-                .child(Label::new(t("All set.", "Alles bereit.")).text_2xl().font_semibold())
-                .child(muted(t("Noforgetti now waits in the background and speaks up when a meeting starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx)),
-        )
+        .w_full()
+        .max_w(px(600.))
+        .gap(px(28.))
+        .child(head(t("All set.", "Alles bereit."), t("Noforgetti now waits in the background and speaks up when a call starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx))
         .child(group(None, false, vec![
             row(
                 if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Bring the icon into the taskbar", "Hol das Symbol in die Taskleiste") },
@@ -575,6 +598,6 @@ fn done(m: &Model, cx: &App) -> AnyElement {
                     .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("The others", "Die anderen"), cx))).child(level(others, cx))),
             ),
         ], cx))
-        .child(muted(t("Tip: you can simply drag audio files and voice messages into the window.", "Tipp: Audiodateien und Sprachnachrichten kannst du einfach ins Fenster ziehen."), cx))
+        .child(div().w_full().text_center().child(muted(t("Tip: you can simply drag audio files and voice messages into the window.", "Tipp: Audiodateien und Sprachnachrichten kannst du einfach ins Fenster ziehen."), cx)))
         .into_any_element()
 }

@@ -35,7 +35,7 @@ pub enum Group {
 impl Group {
     pub fn label(self) -> &'static str {
         match self {
-            Group::Meetings => t("Meeting apps", "Meeting-Apps"),
+            Group::Meetings => t("Meeting apps", "Videokonferenzen"),
             Group::Phone => t("Phone and chat", "Telefonie und Chat"),
         }
     }

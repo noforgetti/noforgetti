@@ -19,6 +19,8 @@ actions!(
         FocusSearch,
         GoHistory,
         GoAsk,
+        GoAuto,
+        ToggleSidebar,
         OpenSettings,
         GoBack,
         ToggleRecord,
@@ -45,11 +47,14 @@ pub fn init(cx: &mut App) {
     // `KeyBinding::new` wants literals; once at start, a few leaked strings are the price of "Ctrl or Cmd".
     let m = if cfg!(target_os = "macos") { "cmd" } else { "ctrl" };
     let with_mod = |k: &str| -> &'static str { Box::leak(format!("{m}-{k}").into_boxed_str()) };
-    let (f, k1, k2, comma, r, o) = (with_mod("f"), with_mod("1"), with_mod("2"), with_mod(","), with_mod("r"), with_mod("o"));
+    let (f, k1, k2, k3, b, comma, r, o) =
+        (with_mod("f"), with_mod("1"), with_mod("2"), with_mod("3"), with_mod("b"), with_mod(","), with_mod("r"), with_mod("o"));
     cx.bind_keys([
         KeyBinding::new(f, FocusSearch, w),
         KeyBinding::new(k1, GoHistory, w),
         KeyBinding::new(k2, GoAsk, w),
+        KeyBinding::new(k3, GoAuto, w),
+        KeyBinding::new(b, ToggleSidebar, w),
         KeyBinding::new(comma, OpenSettings, w),
         KeyBinding::new("escape", GoBack, w),
         KeyBinding::new(r, ToggleRecord, w),
@@ -74,6 +79,10 @@ pub struct Shell {
     pub selected: Option<PathBuf>,
     /// The collapsed sidebar opened up for the search field, until the search ends.
     pub search_open: bool,
+    /// The sidebar is put away (the button at the top left, Ctrl+B); the page takes the whole window.
+    pub sidebar_hidden: bool,
+    /// The settings page one looked at last; "Einstellungen" opens there again.
+    pub last_section: Option<Section>,
     /// What is typed in the settings search; a row or group with this title is shown in colour for a moment.
     pub settings_query: String,
     pub jump: Option<String>,
@@ -190,7 +199,15 @@ impl Model {
     /// A hit in the settings search was chosen: the page opens and the row is shown and coloured for a moment. The
     /// search stays, so the next hit is one click away; Esc ends it.
     pub fn jump_to_setting(&mut self, section: Section, title: &str, cx: &mut Context<Self>) {
-        self.open_settings(section, cx);
+        self.jump_to(Target::Page(section), title, cx);
+    }
+
+    /// Like `jump_to_setting`, also for the rows that live on the "Automatik" page.
+    pub fn jump_to(&mut self, target: Target, title: &str, cx: &mut Context<Self>) {
+        match target {
+            Target::Page(section) => self.open_settings(section, cx),
+            Target::Auto => self.go(crate::app::Route::Auto, cx),
+        }
         self.shell.jump = Some(title.to_string());
         self.shell.reveal.set(3);
         let mine = title.to_string();
@@ -229,76 +246,101 @@ pub enum Step {
     Last,
 }
 
-/// Row or group titles the settings search can find: the page, the English and German title, and words people
-/// look for that the title does not contain. Groups are listed too: a group has no row of its own for the
+/// Where a row the settings search finds lives: a settings page, or the "Automatik" page of the main window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Target {
+    Page(Section),
+    Auto,
+}
+
+impl Target {
+    pub fn title(self) -> &'static str {
+        match self {
+            Target::Page(s) => s.title(),
+            Target::Auto => t("Auto-record", "Automatik"),
+        }
+    }
+
+    pub fn icon(self) -> gpui_kit::component::Icon {
+        match self {
+            Target::Page(s) => s.icon(),
+            Target::Auto => gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Zap),
+        }
+    }
+}
+
+use Target::{Auto, Page};
+
+/// Row or group titles the settings search can find: where they live, the English and German title, and words
+/// people look for that the title does not contain. Groups are listed too: a group has no row of its own for the
 /// choices that sit in it.
-const INDEX: &[(Section, &str, &str, &str)] = &[
-    (Section::Recording, "When a meeting starts", "Wenn ein Gespräch beginnt", "ask always only by hand automatic fragen immer aufnehmen von hand automatisch"),
-    (Section::Recording, "Detected apps", "Erkannte Apps", "teams zoom meet webex goto 3cx whatsapp slack telefonie meeting-apps"),
-    (Section::Recording, "Remembered meetings", "Gemerkte Termine", "never always forget nie immer vergessen"),
-    (Section::Recording, "While recording", "Während der Aufnahme", ""),
-    (Section::Recording, "Show the pill", "Pille zeigen", "overlay anzeige"),
-    (Section::Recording, "Hide in screen shares", "In Bildschirmfreigaben verbergen", "screen sharing capture bildschirm teilen"),
-    (Section::Recording, "Start and stop recording", "Aufnahme starten und beenden", "shortcut hotkey keys kürzel tastenkombination ändern"),
-    (Section::Recording, "Discard recording", "Aufnahme verwerfen", "shortcut hotkey keys kürzel tastenkombination ändern delete löschen"),
-    (Section::Recording, "Devices", "Geräte", "audio"),
-    (Section::Recording, "Microphone", "Mikrofon", "input eingabe"),
-    (Section::Recording, "Speakers or headset", "Lautsprecher oder Headset", "output ausgabe kopfhörer headphones"),
-    (Section::Recording, "Check sound", "Ton prüfen", "test levels pegel"),
-    (Section::Recording, "Keep audio", "Audio aufbewahren", "days delete storage tage löschen speicher"),
-    (Section::Recording, "Discard short recordings", "Kurze Aufnahmen verwerfen", "test calls testanrufe seconds sekunden"),
-    (Section::Transcription, "Language of your meetings", "Sprache der Gespräche", "automatic automatisch"),
-    (Section::Transcription, "Speech model", "Sprachmodell", "parakeet whisper cohere download modell laden"),
-    (Section::Transcription, "Tell speakers apart", "Sprecher unterscheiden", "diarization"),
-    (Section::Transcription, "Recognise voices", "Stimmen wiedererkennen", "voiceprint stimmabdruck"),
-    (Section::Transcription, "Stored voices", "Gespeicherte Stimmen", "forget vergessen"),
-    (Section::Transcription, "Word list", "Wortliste", "vocabulary names wörterbuch"),
-    (Section::Transcription, "Names and technical terms", "Namen und Fachbegriffe", "vocabulary wörterbuch"),
-    (Section::Transcription, "Downloaded models", "Geladene Modelle", "storage delete speicher löschen"),
-    (Section::Summary, "Summarise every meeting", "Jedes Gespräch zusammenfassen", "automatic automatisch"),
-    (Section::Summary, "Who writes the summary", "Wer zusammenfasst", "chatgpt openai claude gemini mistral ollama api key schlüssel built-in eingebaut"),
-    (Section::Summary, "Templates", "Vorlagen", "prompt standard"),
-    (Section::General, "Notes folder", "Notizen-Ordner", "path pfad speicherort"),
-    (Section::General, "Language", "Sprache", "english deutsch"),
-    (Section::General, "Appearance", "Darstellung", "dark light theme dunkel hell"),
-    (Section::General, "Start at login", "Beim Anmelden starten", "autostart startup"),
-    (Section::General, "Notifications", "Benachrichtigungen", "meldungen"),
-    (Section::General, "For AI assistants (MCP)", "Für KI-Assistenten (MCP)", "claude chatgpt agent"),
-    (Section::General, "Settings file", "Einstellungsdatei", "json"),
-    (Section::Privacy, "Offline mode", "Offline-Modus", "internet network netzwerk"),
-    (Section::Privacy, "Download speech models", "Sprachmodelle laden", "internet"),
-    (Section::Privacy, "Check for updates", "Nach Updates suchen", "internet"),
-    (Section::Privacy, "Summary through an online service", "Zusammenfassung über einen Online-Dienst", "cloud internet"),
-    (Section::Privacy, "Send crash reports", "Absturzberichte senden", "sentry error fehler"),
-    (Section::Privacy, "Remind me when a recording starts", "Beim Start einer Aufnahme erinnern", "consent einverständnis"),
-    (Section::Privacy, "Notice for the meeting chat", "Hinweis für den Chat", "consent einverständnis"),
-    (Section::About, "Check for updates automatically", "Automatisch nach Updates suchen", "version"),
-    (Section::About, "Receive beta versions", "Beta-Versionen erhalten", "preview vorabversion"),
-    (Section::About, "Send feedback", "Feedback senden", "bug problem idea idee"),
-    (Section::About, "Log", "Protokoll", "logfile fehler"),
-    (Section::About, "Licences", "Lizenzen", "open source libraries bibliotheken"),
+const INDEX: &[(Target, &str, &str, &str)] = &[
+    (Auto, "When a call starts", "Wenn ein Gespräch beginnt", "ask always only by hand automatic fragen immer aufnehmen von hand automatisch automatik meeting"),
+    (Auto, "Detected apps", "Erkannte Apps", "teams zoom meet webex goto 3cx whatsapp slack telefonie meeting-apps automatik"),
+    (Auto, "Remembered conversations", "Gemerkte Gespräche", "never always forget nie immer vergessen termine meetings"),
+    (Page(Section::Recording), "While recording", "Während der Aufnahme", ""),
+    (Page(Section::Recording), "Show the pill", "Pille zeigen", "overlay anzeige"),
+    (Page(Section::Recording), "Hide in screen shares", "In Bildschirmfreigaben verbergen", "screen sharing capture bildschirm teilen"),
+    (Page(Section::Recording), "Start and stop recording", "Aufnahme starten und beenden", "shortcut hotkey keys kürzel tastenkombination ändern"),
+    (Page(Section::Recording), "Discard recording", "Aufnahme verwerfen", "shortcut hotkey keys kürzel tastenkombination ändern delete löschen"),
+    (Page(Section::Recording), "Devices", "Geräte", "audio"),
+    (Page(Section::Recording), "Microphone", "Mikrofon", "input eingabe"),
+    (Page(Section::Recording), "Speakers or headset", "Lautsprecher oder Headset", "output ausgabe kopfhörer headphones"),
+    (Page(Section::Recording), "Check sound", "Ton prüfen", "test levels pegel"),
+    (Page(Section::Recording), "Keep audio", "Audio aufbewahren", "days delete storage tage löschen speicher"),
+    (Page(Section::Recording), "Discard short recordings", "Kurze Aufnahmen verwerfen", "test calls testanrufe seconds sekunden"),
+    (Page(Section::Transcription), "Language of your calls", "Sprache der Gespräche", "automatic automatisch meetings"),
+    (Page(Section::Transcription), "Speech model", "Sprachmodell", "parakeet whisper cohere download modell laden"),
+    (Page(Section::Transcription), "Tell speakers apart", "Sprecher unterscheiden", "diarization"),
+    (Page(Section::Transcription), "Recognise voices", "Stimmen wiedererkennen", "voiceprint stimmabdruck"),
+    (Page(Section::Transcription), "Stored voices", "Gespeicherte Stimmen", "forget vergessen"),
+    (Page(Section::Transcription), "Word list", "Wortliste", "vocabulary names wörterbuch"),
+    (Page(Section::Transcription), "Names and technical terms", "Namen und Fachbegriffe", "vocabulary wörterbuch"),
+    (Page(Section::Transcription), "Downloaded models", "Geladene Modelle", "storage delete speicher löschen"),
+    (Page(Section::Summary), "Summarise every call", "Jedes Gespräch zusammenfassen", "automatic automatisch meeting"),
+    (Page(Section::Summary), "Who writes the summary", "Wer zusammenfasst", "chatgpt openai claude gemini mistral ollama api key schlüssel built-in eingebaut"),
+    (Page(Section::Summary), "Templates", "Vorlagen", "prompt standard"),
+    (Page(Section::General), "Notes folder", "Notizen-Ordner", "path pfad speicherort"),
+    (Page(Section::General), "Language of the app", "Sprache der App", "english deutsch"),
+    (Page(Section::General), "Appearance", "Darstellung", "dark light theme dunkel hell"),
+    (Page(Section::General), "Start at login", "Beim Anmelden starten", "autostart startup"),
+    (Page(Section::General), "Notifications", "Benachrichtigungen", "meldungen"),
+    (Page(Section::Assistants), "For AI assistants (MCP)", "Für KI-Assistenten (MCP)", "claude chatgpt agent mcp"),
+    (Page(Section::About), "Settings file", "Einstellungsdatei", "json"),
+    (Page(Section::Privacy), "Offline mode", "Offline-Modus", "internet network netzwerk"),
+    (Page(Section::Privacy), "Download speech models", "Sprachmodelle laden", "internet"),
+    (Page(Section::Privacy), "Check for updates", "Nach Updates suchen", "internet"),
+    (Page(Section::Privacy), "Summary through an online service", "Zusammenfassung über einen Online-Dienst", "cloud internet"),
+    (Page(Section::Privacy), "Send crash reports", "Absturzberichte senden", "sentry error fehler"),
+    (Page(Section::Privacy), "Remind me when a recording starts", "Beim Start einer Aufnahme erinnern", "consent einverständnis"),
+    (Page(Section::Privacy), "Notice for the chat", "Hinweis für den Chat", "consent einverständnis meeting"),
+    (Page(Section::About), "Check for updates automatically", "Automatisch nach Updates suchen", "version"),
+    (Page(Section::About), "Receive beta versions", "Beta-Versionen erhalten", "preview vorabversion"),
+    (Page(Section::About), "Send feedback", "Feedback senden", "bug problem idea idee"),
+    (Page(Section::About), "Log", "Protokoll", "logfile fehler"),
+    (Page(Section::About), "Licences", "Lizenzen", "open source libraries bibliotheken"),
 ];
 
 pub struct Found {
-    pub section: Section,
+    pub target: Target,
     pub title: &'static str,
 }
 
 /// What the settings search finds for `query`: every word has to appear in the title (this language) or in the
-/// extra words. Pages themselves are found by their name.
+/// extra words. Pages themselves are found by their name, "Automatik" too.
 pub fn find_settings(query: &str) -> Vec<Found> {
     let words: Vec<String> = query.to_lowercase().split_whitespace().map(str::to_string).collect();
     if words.is_empty() {
         return Vec::new();
     }
     let rows = INDEX.iter().map(|(s, en, de, kw)| (*s, t(en, de), *kw));
-    let pages = Section::ALL.iter().map(|s| (*s, s.title(), ""));
+    let pages = Section::ALL.iter().map(|s| (Page(*s), s.title(), "")).chain([(Auto, Auto.title(), "")]);
     rows.chain(pages)
         .filter(|(_, title, kw)| {
             let hay = format!("{} {}", title.to_lowercase(), kw.to_lowercase());
             words.iter().all(|w| hay.contains(w.as_str()))
         })
-        .map(|(section, title, _)| Found { section, title })
+        .map(|(target, title, _)| Found { target, title })
         .collect()
 }
 

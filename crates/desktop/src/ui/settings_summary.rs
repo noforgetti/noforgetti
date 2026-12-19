@@ -3,7 +3,7 @@
 
 use super::settings::{Pick, choice, confirm, menu, select};
 use super::settings_state::{Test, ui};
-use super::widgets::{group, muted, page, row, wide_row};
+use super::widgets::{group, muted, page, row, wide_row, row_i};
 use crate::app::{self, Model};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogButtonProps, DialogId};
@@ -12,6 +12,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::config::Config;
@@ -58,7 +59,7 @@ fn after_change(before: Option<String>, window: &mut Window, cx: &mut App) {
 fn ask_consent(window: &mut Window, cx: &mut App) {
     let to = recipient(&app::model(cx).read(cx).config).unwrap_or_default();
     confirm(window, cx,
-        t("Summarise every meeting automatically?", "Jedes Gespräch automatisch zusammenfassen?").to_string(),
+        t("Summarise every call automatically?", "Jedes Gespräch automatisch zusammenfassen?").to_string(),
         t("After every meeting Noforgetti sends the transcript to {} in the background and has it summarised there. You can switch it off here at any time.",
           "Nach jedem Gespräch sendet Noforgetti das Transkript im Hintergrund an {} und lässt es dort zusammenfassen. Du kannst das hier jederzeit wieder ausschalten.").replace("{}", &to),
         t("Allow", "Erlauben"), false,
@@ -138,7 +139,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         Some(t("At the top of every note: a short version, decisions, action items. Marked as AI-generated.",
                "Oben in jeder Notiz: Kurzfassung, Entscheidungen, Aufgaben. Als KI-erstellt gekennzeichnet.")), cx)
         .child(group(None, m.policy.locked("summary.auto"), vec![
-            row(t("Summarise every meeting", "Jedes Gespräch zusammenfassen"),
+            row_i(Lucide::Sparkles, t("Summarise every call", "Jedes Gespräch zusammenfassen"),
                 Some(t("Otherwise with “Summarise” in the note.", "Sonst über „Zusammenfassen“ in der Notiz.").into()),
                 Switch::new("summary.auto").checked(c.auto).disabled(m.policy.locked("summary.auto")).on_click(move |on: &bool, window, cx| {
                     let on = *on;
@@ -375,7 +376,7 @@ fn ollama_group(m: &Model, cx: &App) -> Div {
 
 fn test_group(m: &Model, cx: &App) -> Div {
     let idle = matches!(m.settings.test, Test::Idle);
-    let mut rows = vec![row(t("Test connection", "Verbindung testen"),
+    let mut rows = vec![row_i(Lucide::Plug, t("Test connection", "Verbindung testen"),
         Some(match &m.settings.test {
             Test::Running => t("Testing …", "Wird geprüft …"),
             _ => t("Sends no transcript.", "Sendet kein Transkript."),
@@ -398,7 +399,7 @@ fn templates_group(m: &Model, cx: &App) -> Div {
     let default = m.config.summary.default_template.clone();
     let default_name = all.iter().find(|t| t.id == default).map_or(default.clone(), |t| t.name.clone());
     let names: Vec<(String, String)> = all.iter().map(|t| (t.id.clone(), t.name.clone())).collect();
-    let mut rows = vec![row(t("Default template", "Standardvorlage"), None,
+    let mut rows = vec![row_i(Lucide::LayoutTemplate, t("Default template", "Standardvorlage"), None,
         select("default-template", default_name, default, m.policy.locked("summary.default_template"), move || names.clone(), |c, v| c.summary.default_template = v), cx)];
     for tpl in &all {
         let desc = if !tpl.keywords.trim().is_empty() {

@@ -47,6 +47,15 @@ pub struct WindowPlace {
     pub width: f32,
     pub height: f32,
     pub maximized: bool,
+    /// Which first-start size rule the window was opened with. A place saved under an older rule is dropped once, so
+    /// everyone gets the calmer size of the current rule; what one resizes after that is kept.
+    #[serde(default)]
+    pub rule: u8,
+}
+
+impl WindowPlace {
+    /// 2 (2026-12-19): about 62 × 72 % of the work area, at most 1200 × 820; before that 72 × 82 %, at most 1480 × 1000.
+    pub const RULE: u8 = 2;
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

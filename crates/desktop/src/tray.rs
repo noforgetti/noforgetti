@@ -3,7 +3,7 @@
 //! paused, automatic paused, working, problem) and the menu changes with them. Texts match everywhere they are
 //! mentioned: "das Menü am Symbol", "Automatik pausieren".
 
-use crate::app::{self, Route, Section};
+use crate::app::{self, Route};
 use crate::recording as rec;
 use gpui_kit::*;
 use noforgetti_core::config::Config;
@@ -29,6 +29,12 @@ struct Tray {
     built: Option<Built>,
     status: Option<MenuItem>,
     tooltip: String,
+    /// The recording loop for the current size and colours, and the frame shown now.
+    frames: Vec<tray_icon::Icon>,
+    frame: usize,
+    /// The animation task that is allowed to run (see `animate`); `None` while nothing is recording.
+    anim: Option<u64>,
+    anim_count: u64,
 }
 impl Global for Tray {}
 
@@ -38,6 +44,8 @@ struct Built {
     /// Recording at all, and paused or not: the menu offers different entries.
     running: Option<bool>,
     light: bool,
+    /// Pixels per side Windows draws the icon at; changes with the display scale.
+    size: u32,
     german: bool,
     last_note: Option<String>,
     automatic_until: Option<u64>,
@@ -56,9 +64,9 @@ pub fn setup(cx: &mut App) -> anyhow::Result<()> {
         .with_menu(Box::new(Menu::new()))
         .with_menu_on_left_click(false)
         .with_tooltip(format!("Noforgetti – {}", t("Ready", "Bereit")))
-        .with_icon(draw(Look::Ready, taskbar_is_light()))
+        .with_icon(draw(Look::Ready, taskbar_is_light(), icon_size()))
         .build()?;
-    cx.set_global(Tray { icon: tray, built: None, status: None, tooltip: String::new() });
+    cx.set_global(Tray { icon: tray, built: None, status: None, tooltip: String::new(), frames: Vec::new(), frame: 0, anim: None, anim_count: 0 });
 
     // tray-icon calls these on the UI thread inside the message loop; hand them to a GPUI task, no polling.
     let (tx, rx) = async_channel::unbounded();
@@ -131,13 +139,31 @@ fn act(id: &str, cx: &mut App) {
             cx.write_to_clipboard(ClipboardItem::new_string(notice));
         }
         "settings" => {
-            model.update(cx, |m, cx| m.open_settings(Section::Recording, cx));
+            model.update(cx, |m, cx| m.open_settings_last(cx));
             crate::open_main(cx);
         }
         "update" => model.update(cx, |m, cx| m.restart_and_install(cx)),
         "feedback" => crate::ui::feedback::open(cx),
         "quit" => rec::request_quit(cx),
         _ => {}
+    }
+}
+
+/// "Wieder einschalten" on the Automatik page, the same as the icon menu's entry.
+pub fn resume_automatic(cx: &mut App) {
+    pause_automatic(cx, None);
+}
+
+/// "18:00", or the weekday and time when the pause ends on another day.
+pub fn until_text(until: u64) -> String {
+    let now = noforgetti_core::note::local_now();
+    let at = now + time::Duration::seconds(until.saturating_sub(rec::unix_now()) as i64);
+    if at.date() == now.date() {
+        format!("{:02}:{:02}", at.hour(), at.minute())
+    } else if at.date() == now.date().next_day().unwrap_or(now.date()) && at.hour() == 0 && at.minute() == 0 {
+        t("midnight", "Mitternacht").to_string()
+    } else {
+        format!("{:02}.{:02}. {:02}:{:02}", at.day(), u8::from(at.month()), at.hour(), at.minute())
     }
 }
 
@@ -188,15 +214,22 @@ pub fn refresh(cx: &mut App) {
     let running = rec::read(cx, |c| c.active.as_ref().map(|a| (a.seconds(), a.paused)));
     let until = automatic_paused_until(&config);
     let light = taskbar_is_light();
-    let built = Built { look, running: running.map(|r| r.1), light, german: german(), last_note: last_note.clone(), automatic_until: until, hotkey: config.recording.hotkey_record.clone(), update: update.clone() };
+    let size = icon_size();
+    let built = Built { look, running: running.map(|r| r.1), light, size, german: german(), last_note: last_note.clone(), automatic_until: until, hotkey: config.recording.hotkey_record.clone(), update: update.clone() };
 
     let status = status_text(look, running, until);
     let tooltip = format!("Noforgetti – {}", tooltip_text(look, running, until));
 
     let tray = cx.global_mut::<Tray>();
     if tray.built.as_ref() != Some(&built) {
-        if tray.built.as_ref().is_none_or(|b| (b.look, b.light) != (look, light)) {
-            let _ = tray.icon.set_icon(Some(draw(look, light)));
+        if tray.built.as_ref().is_none_or(|b| (b.look, b.light, b.size) != (look, light, size)) {
+            if look == Look::Recording {
+                tray.frames = recording_frames(light, size);
+                let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % FRAMES].clone()));
+            } else {
+                tray.frames.clear();
+                let _ = tray.icon.set_icon(Some(draw(look, light, size)));
+            }
         }
         let (menu, status_item) = build_menu(running, &status, last_note.as_deref(), until, &config.recording.hotkey_record, update.as_deref());
         tray.icon.set_menu(Some(Box::new(menu)));
@@ -208,6 +241,15 @@ pub fn refresh(cx: &mut App) {
     if tray.tooltip != tooltip {
         let _ = tray.icon.set_tooltip(Some(&tooltip));
         tray.tooltip = tooltip;
+    }
+    // The bars move only while recording; the task ends with the recording.
+    if look != Look::Recording {
+        tray.anim = None;
+    } else if tray.anim.is_none() {
+        tray.anim_count += 1;
+        tray.anim = Some(tray.anim_count);
+        let id = tray.anim_count;
+        animate(id, cx);
     }
 }
 
@@ -315,88 +357,295 @@ fn taskbar_is_light() -> bool {
     false
 }
 
-const N: u32 = 32;
-
-/// Draws the four bars and what the state adds: a red dot, a yellow one, a pause sign, an open ring or a
-/// warning triangle. Plain shapes with a soft edge, so it reads at 16 px and at 32 px.
-fn draw(look: Look, light: bool) -> tray_icon::Icon {
-    let ink = if light { [0x6A, 0x42, 0x8D] } else { [0xD7, 0xF4, 0x77] };
-    let red = if light { [0xCE, 0x09, 0x27] } else { [0xFF, 0x61, 0x5A] };
-    let amber = if light { [0xA8, 0x65, 0x00] } else { [0xFF, 0xC9, 0x4D] };
-    let mut px = vec![0u8; (N * N * 4) as usize];
-    let mut put = |x: u32, y: u32, c: [u8; 3], a: f32| {
-        let i = ((y * N + x) * 4) as usize;
-        let a0 = px[i + 3] as f32 / 255.0;
-        let out = a + a0 * (1.0 - a);
-        if out > 0.0 {
-            for k in 0..3 {
-                px[i + k] = ((c[k] as f32 * a + px[i + k] as f32 * a0 * (1.0 - a)) / out) as u8;
-            }
-            px[i + 3] = (out * 255.0) as u8;
+/// The pixel size Windows draws notification-area icons at: 16 at 100 %, 20 at 125 %, 24 at 150 %, 32 at 200 %.
+/// Drawn at exactly this size the bars stay crisp; a bigger picture would be scaled down and blur.
+#[cfg(windows)]
+fn icon_size() -> u32 {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SM_CXSMICON;
+    // The taskbar with the clock sits on the primary screen; GetSystemMetrics alone would keep the DPI of the
+    // sign-in and miss a scale change while the app runs.
+    let (mut dpi, mut unused) = (96u32, 96u32);
+    // Safety: plain queries with valid out pointers.
+    let size = unsafe {
+        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
+        if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut unused) != 0 {
+            dpi = 96;
         }
+        GetSystemMetricsForDpi(SM_CXSMICON, dpi)
     };
-    // `shape(x, y)` is the signed distance in pixels (negative inside); one pixel of ramp makes the edge soft.
-    let mut fill = |c: [u8; 3], shape: &dyn Fn(f32, f32) -> f32| {
-        for y in 0..N {
-            for x in 0..N {
-                let d = shape(x as f32 + 0.5, y as f32 + 0.5);
-                let a = (0.5 - d).clamp(0.0, 1.0);
-                if a > 0.0 {
-                    put(x, y, c, a);
+    if size > 0 { size as u32 } else { 16 }
+}
+
+#[cfg(not(windows))]
+fn icon_size() -> u32 {
+    32
+}
+
+/// How long one frame of the recording animation shows, and how many there are in one loop (the old app's values).
+const FRAME: std::time::Duration = std::time::Duration::from_millis(110);
+const FRAMES: usize = 16;
+
+/// While recording the bars move: a task swaps the icon every frame and ends by itself when the recording does,
+/// so nothing runs when idle. `id` tells a stale task (one from an earlier recording) to stop.
+fn animate(id: u64, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        let mut n = 0u32;
+        loop {
+            cx.background_executor().timer(FRAME).await;
+            n += 1;
+            let go = cx.update(|cx| {
+                if !cx.has_global::<Tray>() {
+                    return false;
+                }
+                let tray = cx.global_mut::<Tray>();
+                if tray.anim != Some(id) || tray.frames.is_empty() {
+                    return false;
+                }
+                tray.frame = tray.frame.wrapping_add(1);
+                let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % tray.frames.len()].clone()));
+                // About once a second: the running time in the tooltip.
+                if n % 9 == 0 {
+                    refresh(cx);
+                }
+                cx.global::<Tray>().anim == Some(id)
+            });
+            if !go {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+// ---- drawing: pixel-snapped like the old app's icon, at whatever size Windows asks for ---------------------
+
+/// RGBA pixels with premultiplied alpha; shapes are given as "is this point inside" and get a soft edge from
+/// 4 x 4 samples per pixel. Shapes on whole pixels come out exactly crisp.
+struct Canvas {
+    n: u32,
+    px: Vec<f32>,
+}
+
+impl Canvas {
+    fn new(n: u32) -> Self {
+        Self { n, px: vec![0.0; (n * n * 4) as usize] }
+    }
+
+    fn each(&mut self, inside: &dyn Fn(f32, f32) -> bool, mut apply: impl FnMut(&mut [f32], f32)) {
+        for y in 0..self.n {
+            for x in 0..self.n {
+                let mut hit = 0;
+                for j in 0..4 {
+                    for i in 0..4 {
+                        hit += inside(x as f32 + (i as f32 + 0.5) / 4.0, y as f32 + (j as f32 + 0.5) / 4.0) as u32;
+                    }
+                }
+                if hit > 0 {
+                    let i = ((y * self.n + x) * 4) as usize;
+                    apply(&mut self.px[i..i + 4], hit as f32 / 16.0);
                 }
             }
         }
-    };
-    let bar = |x0: f32, h: f32| move |x: f32, y: f32| {
-        let (cx, cy, hw, hh) = (x0 + 1.5, 16.0, 1.5, h / 2.0);
-        let (dx, dy) = ((x - cx).abs() - (hw - 1.5), (y - cy).abs() - (hh - 1.5));
-        (dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0)) - 1.5
-    };
-    let disc = |cx: f32, cy: f32, r: f32| move |x: f32, y: f32| (x - cx).hypot(y - cy) - r;
-    let bars = |fill: &mut dyn FnMut([u8; 3], &dyn Fn(f32, f32) -> f32), c: [u8; 3]| {
-        for (x0, h) in [(8.0, 13.0), (12.5, 19.0), (17.0, 24.0), (21.5, 13.0)] {
-            fill(c, &bar(x0, h));
+    }
+
+    fn paint(&mut self, c: [u8; 3], inside: &dyn Fn(f32, f32) -> bool) {
+        self.each(inside, |p, a| {
+            for k in 0..3 {
+                p[k] = c[k] as f32 / 255.0 * a + p[k] * (1.0 - a);
+            }
+            p[3] = a + p[3] * (1.0 - a);
+        });
+    }
+
+    /// Cuts the shape out again (a clear ring around a badge, the exclamation mark).
+    fn erase(&mut self, inside: &dyn Fn(f32, f32) -> bool) {
+        self.each(inside, |p, a| p.iter_mut().for_each(|v| *v *= 1.0 - a));
+    }
+
+    fn into_icon(self) -> tray_icon::Icon {
+        let mut rgba = Vec::with_capacity(self.px.len());
+        for p in self.px.chunks(4) {
+            let a = p[3];
+            for k in 0..3 {
+                rgba.push(if a > 0.0 { (p[k] / a * 255.0).round().clamp(0.0, 255.0) as u8 } else { 0 });
+            }
+            rgba.push((a * 255.0).round() as u8);
         }
-    };
+        tray_icon::Icon::from_rgba(rgba, self.n, self.n).expect("valid icon")
+    }
+}
+
+/// A rectangle with rounded corners (radius 0 = sharp).
+fn rrect(x: f32, y: f32, w: f32, h: f32, r: f32) -> impl Fn(f32, f32) -> bool {
+    move |px, py| {
+        let dx = (px - (x + w / 2.0)).abs() - (w / 2.0 - r);
+        let dy = (py - (y + h / 2.0)).abs() - (h / 2.0 - r);
+        dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) <= r
+    }
+}
+
+fn disc(cx: f32, cy: f32, r: f32) -> impl Fn(f32, f32) -> bool {
+    move |x, y| (x - cx).hypot(y - cy) <= r
+}
+
+struct Palette {
+    /// The brand colour that stands out on this taskbar: lime on dark, the logo's aubergine on light.
+    brand: [u8; 3],
+    /// Neutral bars next to a badge.
+    ink: [u8; 3],
+    red: [u8; 3],
+    amber: [u8; 3],
+}
+
+fn palette(light: bool) -> Palette {
+    if light {
+        Palette { brand: [0x36, 0x23, 0x44], ink: [0x1F, 0x1F, 0x1C], red: [0xCE, 0x09, 0x27], amber: [0xA8, 0x65, 0x00] }
+    } else {
+        Palette { brand: [0xD7, 0xF4, 0x77], ink: [0xF6, 0xF6, 0xF2], red: [0xFF, 0x61, 0x5A], amber: [0xFF, 0xC9, 0x4D] }
+    }
+}
+
+/// The logo's bar heights as a share of the tallest.
+const LOGO: [f32; 4] = [0.45, 0.78, 1.0, 0.45];
+
+/// Four bars on whole pixels, the tallest nearly the full height of the square, like the system's own glyphs.
+/// With a badge in the corner, a bar that would show only a stub above it is left out: a two-pixel speck next
+/// to the dot reads as dirt, not as a bar.
+fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f32, f32, f32)>) {
+    let n = c.n as i32;
+    let w = ((n as f32 * 0.14).round_ties_even() as i32).max(2);
+    let gap = ((n as f32 * 0.1).round_ties_even() as i32).max(1);
+    let x0 = ((n - (4 * w + 3 * gap)) / 2).max(0);
+    let tallest = (n - 2 * (n / 16).max(1)) as f32;
+    // Bars narrower than 3 px stay square: a round end would only blur them.
+    let r = if w >= 3 { w as f32 / 2.0 } else { 0.0 };
+    for (i, f) in heights.iter().enumerate() {
+        let h = (((tallest * f / 2.0).round_ties_even() as i32) * 2).max(w);
+        let (x, top) = ((x0 + i as i32 * (w + gap)) as f32, ((n - h) / 2) as f32);
+        if let Some((bx, by, br, bgap)) = badge {
+            let (left, cut) = (bx - br - bgap, by - br - bgap);
+            if x + w as f32 > left && top + h as f32 > cut && cut - top < 1.5 * w as f32 {
+                continue;
+            }
+        }
+        c.paint(color, &rrect(x, top, w as f32, h as f32, r));
+    }
+}
+
+/// The round badge in the bottom right corner: (centre x, centre y, radius, clear ring around it).
+fn badge(n: u32) -> (f32, f32, f32, f32) {
+    let d = (n as f32 * 0.5).round_ties_even().max(6.0);
+    (n as f32 - d / 2.0, n as f32 - d / 2.0, d / 2.0, (n as f32 / 16.0).max(1.0))
+}
+
+/// The state's icon at `n` pixels.
+fn draw(look: Look, light: bool, n: u32) -> tray_icon::Icon {
+    canvas(look, light, n).into_icon()
+}
+
+/// Recording is drawn by `recording_canvas`; frame 0 stands in for it.
+fn canvas(look: Look, light: bool, n: u32) -> Canvas {
+    let p = palette(light);
+    let mut c = Canvas::new(n);
+    let nf = n as f32;
     match look {
-        Look::Ready => bars(&mut fill, ink),
-        Look::Recording => {
-            bars(&mut fill, ink);
-            fill(red, &disc(25.0, 7.0, 5.5));
-        }
+        Look::Ready => bars(&mut c, p.brand, LOGO, None),
+        Look::Recording => return recording_canvas(0, light, n),
         Look::RecordingPaused => {
-            bars(&mut fill, ink);
-            fill(amber, &disc(25.0, 7.0, 5.5));
+            bars(&mut c, p.ink, LOGO, Some(badge(n)));
+            let (x, y, r, gap) = badge(n);
+            c.erase(&disc(x, y, r + gap));
+            c.paint(p.amber, &disc(x, y, r));
         }
         Look::AutomaticPaused => {
-            for x0 in [9.5, 18.5] {
-                fill(ink, &bar(x0 + 0.5, 18.0));
+            let w = ((nf * 0.24).round_ties_even()).max(3.0);
+            let gap = ((nf * 0.18).round_ties_even()).max(2.0);
+            let h = nf - 2.0 * (n / 8).max(1) as f32;
+            let x0 = ((nf - (2.0 * w + gap)) / 2.0).floor();
+            for i in 0..2 {
+                c.paint(p.brand, &rrect(x0 + i as f32 * (w + gap), ((nf - h) / 2.0).floor(), w, h, (w / 3.0).max(1.0)));
             }
         }
         Look::Working => {
-            // An open ring: a circle with a gap at the top right.
-            fill(ink, &|x, y| {
-                let (dx, dy) = (x - 16.0, y - 16.0);
-                let ring = ((dx.hypot(dy)) - 10.0).abs() - 1.8;
-                let angle = dy.atan2(dx).to_degrees();
-                if (-80.0..-20.0).contains(&angle) { 1.0 } else { ring }
+            // Neutral bars with an open ring in the brand colour: a circle without its top left quarter.
+            bars(&mut c, p.ink, LOGO, Some(badge(n)));
+            let (x, y, r, gap) = badge(n);
+            c.erase(&disc(x, y, r + gap));
+            let stroke = (nf / 10.0).max(1.5);
+            let mid = r - stroke / 2.0;
+            c.paint(p.brand, &move |px, py| {
+                let (dx, dy) = (px - x, py - y);
+                (dx.hypot(dy) - mid).abs() <= stroke / 2.0 && dy.atan2(dx) >= -std::f32::consts::FRAC_PI_2
             });
-            bars(&mut fill, ink);
         }
         Look::Problem => {
             // A warning triangle with an exclamation mark cut out.
-            fill(amber, &|x, y| {
-                let (top, bottom, half) = (4.0, 28.0, 13.0);
-                let t = ((y - top) / (bottom - top)).clamp(0.0, 1.0);
-                let edge = (x - 16.0).abs() - half * t;
-                edge.max(top - y).max(y - bottom)
-            });
-            fill([0x2E, 0x1F, 0x38], &|x, y| {
-                let stem = ((x - 16.0).abs() - 1.3).max((y - 14.0).abs() - 4.0);
-                let dot = (x - 16.0).hypot(y - 23.0) - 1.6;
-                stem.min(dot)
-            });
+            let m = (nf / 32.0).max(0.5);
+            c.paint(p.amber, &move |px, py| py >= m && py <= nf - m && (px - nf / 2.0).abs() <= (nf / 2.0 - m) * (py - m) / (nf - 2.0 * m));
+            let stem = (nf * 0.13).round_ties_even().max(2.0);
+            let x = ((nf - stem) / 2.0).floor();
+            c.erase(&rrect(x, (nf * 0.36).round_ties_even(), stem, (nf * 0.3).round_ties_even(), 0.0));
+            c.erase(&rrect(x, (nf * 0.74).round_ties_even(), stem, stem, 0.0));
         }
     }
-    tray_icon::Icon::from_rgba(px, N, N).expect("valid icon")
+    c
+}
+
+/// One frame of the recording loop: neutral bars rising and falling a little out of step, a red dot that stays.
+fn recording_canvas(frame: usize, light: bool, n: u32) -> Canvas {
+    let p = palette(light);
+    let t = frame as f32 * std::f32::consts::TAU / FRAMES as f32;
+    let heights = std::array::from_fn(|bar| 0.62 + 0.38 * (t - bar as f32 * 1.1).sin());
+    let mut c = Canvas::new(n);
+    bars(&mut c, p.ink, heights, Some(badge(n)));
+    let (x, y, r, gap) = badge(n);
+    c.erase(&disc(x, y, r + gap));
+    c.paint(p.red, &disc(x, y, r));
+    c
+}
+
+fn recording_frames(light: bool, n: u32) -> Vec<tray_icon::Icon> {
+    (0..FRAMES).map(|f| recording_canvas(f, light, n).into_icon()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `use super::*`: that brings in GPUI Kit's own `test` attribute in place of the standard one.
+    use super::{Canvas, FRAMES, Look, canvas, recording_canvas};
+
+    /// Share of the square the drawn pixels span, per axis, in percent.
+    fn span(c: &Canvas) -> (u32, u32) {
+        let n = c.n;
+        let (mut x0, mut x1, mut y0, mut y1) = (n, 0, n, 0);
+        for y in 0..n {
+            for x in 0..n {
+                if c.px[((y * n + x) * 4 + 3) as usize] > 0.0 {
+                    (x0, x1, y0, y1) = (x0.min(x), x1.max(x + 1), y0.min(y), y1.max(y + 1));
+                }
+            }
+        }
+        ((x1 - x0) * 100 / n, (y1 - y0) * 100 / n)
+    }
+
+    /// The glyph fills the square like the system's own icons, at every size Windows asks for (the .NET app did;
+    /// a 32 px picture with small bars in it showed tiny).
+    #[test]
+    fn glyph_fills_the_square() {
+        for n in [16, 20, 24, 28, 32, 48] {
+            let (w, h) = span(&canvas(Look::Ready, false, n));
+            assert!(w >= 75 && h >= 85, "ready at {n}: {w} x {h} %");
+            for f in 0..FRAMES {
+                let (w, h) = span(&recording_canvas(f, false, n));
+                // The bars move, so a frame may be a little lower; the bars beside the dot can drop out (see `bars`).
+                assert!(w >= 85 && h >= 65, "recording frame {f} at {n}: {w} x {h} %");
+            }
+            for look in [Look::RecordingPaused, Look::AutomaticPaused, Look::Working, Look::Problem] {
+                let (w, h) = span(&canvas(look, true, n));
+                assert!(w >= 60 && h >= 75, "{look:?} at {n}: {w} x {h} %");
+            }
+        }
+    }
 }

@@ -1,10 +1,12 @@
-//! The history (App-UX "Verlauf"): calls by day, newest first, with search. Jobs that are still being
-//! transcribed sit on top with their progress; a failed one says why and offers to try again.
+//! The conversations (App-UX "Verlauf", now "Gespräche"): calls by day, newest first, with the search as a large field
+//! on top. Jobs that are still being transcribed sit on top with their progress; a failed one says why and offers to
+//! try again. One calm column in the middle of the window, rows without boxes, the time on the right.
 
 use super::widgets::muted;
 use crate::app::{self, JobState, JobView, Model, Route};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -13,25 +15,58 @@ use gpui_kit::*;
 use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 
-pub fn render(m: &Model, cx: &App) -> AnyElement {
+pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let query = m.query.trim();
     let hits = if query.is_empty() { None } else { Some(&m.hits) };
     let count = hits.map_or(m.entries.len(), |h| h.len());
-    let header = h_flex()
+    let header = v_flex()
         .w_full()
-        .items_start()
-        .justify_between()
+        .items_center()
+        .gap(px(4.))
         .child(
-            v_flex()
-                .gap_0p5()
-                .child(Label::new(t("History", "Verlauf")).text_2xl().font_semibold())
-                .child(muted(history::count_label(count, query), cx)),
+            div()
+                .size(px(40.))
+                .rounded(px(12.))
+                .bg(cx.theme().muted)
+                .flex()
+                .items_center()
+                .justify_center()
+                .mb(px(8.))
+                .child(Icon::new(IconName::Inbox).text_color(cx.theme().muted_foreground)),
+        )
+        .child(Label::new(t("Conversations", "Gespräche")).text_size(px(28.)).line_height(px(36.)).font_semibold())
+        .child(muted(history::count_label(count, query), cx).text_size(px(13.)));
+    // The search: a large field with the button for files at its end, like the one place to start from.
+    let dark = cx.theme().mode.is_dark();
+    let field = h_flex()
+        .w_full()
+        .h(px(48.))
+        .pl(px(18.))
+        .pr(px(6.))
+        .gap_2()
+        .items_center()
+        .rounded_full()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
+        .child(Icon::new(IconName::Search).small().text_color(cx.theme().muted_foreground))
+        .child(
+            div().flex_1().min_w_0().child(
+                Input::new(search)
+                    .appearance(false)
+                    .cleanable(true)
+                    .accessibility_id("search")
+                    .aria_label(t("Search conversations", "Gespräche durchsuchen")),
+            ),
         )
         .child(
             Button::new("transcribe-file")
-                .outline()
+                .ghost()
+                .rounded_full()
+                .size(px(36.))
                 .icon(IconName::FileText)
-                .label(t("Transcribe file…", "Datei transkribieren…"))
+                .accessibility_label(t("Transcribe file…", "Datei transkribieren…"))
+                .tooltip(t("Transcribe a file", "Datei transkribieren"))
                 .on_click(|_, _, cx| pick_files(cx)),
         );
 
@@ -40,16 +75,18 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
     let selected = m.selected_note();
     let place = std::cell::Cell::new(0usize);
     let list = Place { selected: selected.as_deref(), total: count, next: &place };
-    let mut body = v_flex().w_full().gap_5();
+    let mut body = v_flex().w_full().gap(px(28.));
     if !m.jobs.is_empty() && hits.is_none() {
-        body = body.child(super::widgets::group(None, false, m.jobs.iter().map(|j| job_row(j, cx)).collect(), cx));
+        body = body.child(section(Some(t("Being processed", "Wird verarbeitet")), m.jobs.iter().map(|j| job_row(j, cx)).collect(), cx));
     }
     match hits {
         Some(hits) if hits.is_empty() => {
             body = body.child(
                 v_flex()
+                    .w_full()
                     .gap_3()
-                    .items_start()
+                    .py(px(24.))
+                    .items_center()
                     .child(muted(format!("{} „{query}“", t("Nothing found for", "Nichts gefunden für")), cx))
                     .child(Button::new("clear-search").ghost().label(t("Clear search", "Suche löschen")).on_click(|_, _, cx| {
                         app::model(cx).update(cx, |m, cx| m.search(String::new(), cx))
@@ -58,35 +95,58 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
         }
         Some(hits) => {
             let entries: Vec<(Entry, String)> = hits.iter().map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
-            body = body.child(super::widgets::group(None, false, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx));
+            body = body.child(section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx));
         }
         None if m.entries.is_empty() && m.jobs.is_empty() => body = body.child(empty(cx)),
         None => {
             for (label, items) in history::groups(&m.entries, today, |e| e.start.date()) {
-                body = body.child(super::widgets::group(Some(&label), false, items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx));
+                body = body.child(section(Some(&label), items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx));
             }
         }
     }
-    v_flex().w_full().max_w(px(900.)).gap_5().px_8().py_6().child(header).child(body).into_any_element()
+    v_flex()
+        .w_full()
+        .max_w(px(LIST_WIDTH))
+        .mx_auto()
+        .gap(px(28.))
+        .px(px(32.))
+        .pt(px(28.))
+        .pb(px(48.))
+        .child(header)
+        .child(field)
+        .child(body)
+        .into_any_element()
+}
+
+/// The column of the conversations; a little wider than the settings.
+const LIST_WIDTH: f32 = 784.;
+
+/// A day's rows under a small heading, without a box around them.
+fn section(title: Option<&str>, rows: Vec<AnyElement>, cx: &App) -> Div {
+    v_flex()
+        .w_full()
+        .gap(px(6.))
+        .when_some(title, |el, title| el.child(div().px(px(12.)).child(Label::new(title.to_string()).text_xs().font_medium().text_color(cx.theme().muted_foreground))))
+        .child(v_flex().w_full().gap(px(2.)).children(rows))
 }
 
 fn empty(cx: &App) -> impl IntoElement {
     v_flex()
-        .gap_4()
-        .py_10()
+        .gap(px(12.))
+        .py(px(32.))
         .items_center()
-        .child(Icon::new(IconName::Inbox).size_8().text_color(cx.theme().muted_foreground))
-        .child(Label::new(t("Your conversations land here", "Hier landen deine Gespräche")).text_lg().font_semibold())
-        .child(muted(
+        .child(Label::new(t("Your conversations land here", "Hier landen deine Gespräche")).text_size(px(18.)).line_height(px(26.)).font_semibold())
+        .child(div().max_w(px(420.)).text_center().child(muted(
             t("As soon as your first conversation ends, the note is here. You can also drag an audio file into the window.",
               "Sobald dein erstes Gespräch endet, steht hier die Notiz. Du kannst auch eine Audiodatei ins Fenster ziehen."),
             cx,
-        ))
+        ).line_height(px(22.))))
         .child(
             h_flex()
+                .pt(px(8.))
                 .gap_2()
-                .child(Button::new("empty-record").primary().label(t("Start a test recording", "Probeaufnahme starten")).on_click(|_, _, cx| crate::recording::toggle(cx)))
-                .child(Button::new("empty-file").outline().label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
+                .child(Button::new("empty-record").primary().rounded_full().h(px(36.)).px(px(16.)).label(t("Start a test recording", "Probeaufnahme starten")).on_click(|_, _, cx| crate::recording::toggle(cx)))
+                .child(Button::new("empty-file").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
         )
 }
 
@@ -102,18 +162,21 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
     let failed = matches!(job.state, JobState::Failed(_));
     h_flex()
         .w_full()
-        .gap_3()
-        .px_4()
-        .py_3()
+        .min_h(px(64.))
+        .gap(px(12.))
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(10.))
+        .bg(cx.theme().list_hover)
         .items_center()
         .child(app_badge(None, cx))
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
-                .gap_1()
-                .child(Label::new(job.title.clone()).font_medium())
-                .child(Label::new(status).text_sm().text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground }))
+                .gap(px(4.))
+                .child(Label::new(job.title.clone()).text_sm().font_semibold())
+                .child(Label::new(status).text_size(px(13.)).text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground }))
                 .when_some(fraction, |el, f| el.child(Progress::new(("job-progress", id)).value(f * 100.0).h_1())),
         )
         .when(failed, |row| {
@@ -150,12 +213,9 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
     let position = list.next.get() + 1;
     list.next.set(position);
     let selected = list.selected == Some(e.path.as_path());
-    let meta = [Some(when(e.start, today)), Some(duration(e.duration.as_seconds_f64())), e.app.clone()]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
-    let text = excerpt.cloned().unwrap_or_else(|| e.excerpt.clone());
+    let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64()))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    // The text only under a search hit: the passage that matched, on up to two lines.
+    let text = excerpt.cloned().filter(|t| !t.is_empty());
     div()
         .id(SharedString::from(format!("entry-{}", e.path.display())))
         .w_full()
@@ -165,10 +225,11 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
         .aria_selected(selected)
         .aria_position_in_set(position)
         .aria_size_of_set(list.total)
+        .rounded(px(10.))
         .hover(|s| s.bg(cx.theme().list_hover))
-        // The keyboard's row: tinted, with a bar at the edge (visible without colour: App-UX "Fokus").
-        .border_l_2()
-        .border_color(if selected { Brand::accent(cx) } else { gpui_kit::transparent_black() })
+        // The keyboard's row: tinted and framed (visible without colour: App-UX "Fokus").
+        .border_1()
+        .border_color(if selected { cx.theme().ring } else { gpui_kit::transparent_black() })
         .when(selected, |el| el.bg(cx.theme().list_active))
         .when(selected, |el| el.anchor_scroll(Some(crate::shell::anchor_for(cx))))
         .on_click(move |_, _, cx| {
@@ -178,27 +239,30 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
         .child(
             h_flex()
                 .w_full()
-                .h(px(72.))
-                .gap_3()
-                .px_4()
+                .min_h(px(60.))
+                .gap(px(12.))
+                .px(px(12.))
+                .py(px(10.))
                 .items_center()
                 .child(app_badge(e.app.as_deref(), cx))
                 .child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
-                        .gap_0p5()
+                        .gap(px(2.))
                         .child(
                             h_flex()
                                 .gap_2()
                                 .min_w_0()
-                                .child(Label::new(e.title.clone()).font_medium().truncate())
+                                .items_center()
+                                .child(Label::new(e.title.clone()).text_sm().line_height(px(20.)).font_semibold().truncate())
                                 .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Kurzfassung"), cx)))
                                 .when(e.recovered, |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
                         )
-                        .child(muted(meta, cx))
-                        .when(!text.is_empty(), |el| el.child(Label::new(text).text_sm().truncate())),
-                ),
+                        .child(muted(meta, cx).text_size(px(13.)).line_height(px(18.)))
+                        .when_some(text, |el, text| el.child(div().pt(px(2.)).child(Label::new(text).text_size(px(13.)).line_height(px(20.)).line_clamp(2)))),
+                )
+                .child(Label::new(when(e.start, today)).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
         )
         .into_any_element()
 }
@@ -224,7 +288,7 @@ fn app_badge(app: Option<&str>, cx: &App) -> impl IntoElement {
     div()
         .size(px(36.))
         .flex_none()
-        .rounded_md()
+        .rounded(px(10.))
         .bg(cx.theme().muted)
         .flex()
         .items_center()
