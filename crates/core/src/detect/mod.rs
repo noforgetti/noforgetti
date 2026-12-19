@@ -1,0 +1,42 @@
+//! Knowing when a call starts and ends, which app it runs in and what it is called.
+//!
+//! A call is an app from the catalogue (`apps`) using the microphone: Teams, Zoom, 3CX, WhatsApp and the others,
+//! or a browser while one of its windows shows a meeting. `Monitor` polls every 2 s on its own thread and
+//! reports `Event`s; the rules (apps switched off, start mode, remembered titles, pause) come from
+//! `config::Recording`. What only one system can see lives in `windows.rs` / `macos.rs` behind the same few
+//! functions; everything that decides is platform-neutral and tested everywhere.
+//!
+//! ```ignore
+//! let monitor = detect::Monitor::start(&config.recording, move |event| tx.send(event).ok());
+//! monitor.update(&config.recording);   // after a settings change
+//! monitor.recording_by_hand(true);     // the user pressed "Record"
+//! ```
+
+pub mod apps;
+mod monitor;
+pub mod title;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as platform;
+
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use self::macos as platform;
+
+pub use apps::{APPS, App, Group};
+pub use monitor::{Event, Monitor};
+pub use platform::{Probe, attention, microphone_blocked, window_titles};
+
+/// What the system says about interrupting the user right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attention {
+    Free,
+    /// Presenting, or a full-screen app or game: the call card makes way for the small pill.
+    Presenting,
+    /// Windows' quiet time (the first hour after setting up) or nobody at the screen (locked, screen saver).
+    /// Only system notifications care; the card shows a running recording and appears anyway.
+    Quiet,
+}

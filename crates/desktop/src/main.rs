@@ -1,0 +1,254 @@
+//! Noforgetti desktop app: tray icon, main window, recording card and pill. Records calls as two tracks and
+//! turns them into notes on this computer.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod autostart;
+mod capture;
+mod cli;
+mod hotkeys;
+mod install;
+mod instance;
+mod notify;
+mod overlay;
+mod player;
+mod recording;
+mod shell;
+mod theme;
+mod tray;
+mod ui;
+mod update;
+
+use gpui_kit::*;
+use noforgetti_core::config::{Config, WindowPlace};
+use std::time::Duration;
+
+fn main() {
+    noforgetti_core::logging::init();
+    noforgetti_core::feedback::install_panic_hook();
+    let config = Config::load();
+    noforgetti_core::i18n::set_language(&config.general.language);
+    log::info!("Noforgetti {} starting", env!("CARGO_PKG_VERSION"));
+
+    let args: Vec<String> = std::env::args().collect();
+    // An AI assistant talks to us over stdin and stdout; no window, no single-instance check.
+    if args.iter().any(|a| a == "--mcp") {
+        if let Err(e) = noforgetti_core::mcp::serve(std::io::stdin().lock(), std::io::stdout()) {
+            log::warn!("mcp: {e}");
+        }
+        return;
+    }
+    // Install, uninstall and update from the command line, and the offer when a downloaded exe is started.
+    if let Some(code) = install::handle_args(&args).or_else(|| update::run_cli(&args)).or_else(|| cli::run(&args)) {
+        std::process::exit(code);
+    }
+    if install::offer_install(&args) {
+        return;
+    }
+    // A second start hands over to the running app and ends here.
+    let Some(requests) = instance::claim(&instance::Request::from_args(&args)) else { return };
+    // A crash report from the last run goes out now if the user agreed, otherwise it is dropped.
+    {
+        let config = config.clone();
+        std::thread::spawn(move || noforgetti_core::feedback::send_pending(&config));
+    }
+    let first_request = instance::Request::from_args(&args);
+
+    let auto_record = arg_value("--auto-record").and_then(|v| v.parse::<u64>().ok());
+    let tray_only = std::env::args().any(|a| a == "--tray");
+
+    gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        // A tray app lives on when its window closes; it quits from the menu at the icon.
+        cx.set_quit_mode(QuitMode::Explicit);
+        theme::apply(&config.general.appearance, None, cx);
+        let start_route = arg_value("--route").and_then(|r| app::Route::parse(&r));
+        noforgetti_core::http::set_offline(config.privacy.offline);
+        // The pipeline runs on its own thread; its events come to the UI through a channel.
+        let shared = std::sync::Arc::new(std::sync::Mutex::new(config.clone()));
+        let (events_tx, events_rx) = async_channel::unbounded();
+        let pipeline = noforgetti_core::pipeline::Pipeline::start(shared.clone(), move |e| {
+            let _ = events_tx.send_blocking(e);
+        });
+        let model = cx.new(|_| {
+            let mut m = app::Model::new(config, pipeline, shared);
+            if let Some(r) = start_route {
+                m.route = r;
+            }
+            m
+        });
+        cx.set_global(app::Shared(model.clone()));
+        {
+            let model = model.clone();
+            cx.spawn(async move |cx| {
+                while let Ok(event) = events_rx.recv().await {
+                    cx.update(|cx| model.update(cx, |m, cx| m.on_event(event, cx)));
+                }
+            })
+            .detach();
+        }
+        recording::init(cx);
+        shell::init(cx);
+        ui::onboarding::init(cx);
+        update::setup(cx);
+        // Appearance and autostart changes made in the settings apply at once.
+        let mut autostart_was = model.read(cx).config.general.autostart;
+        cx.observe(&model, move |m, cx| {
+            let autostart = m.read(cx).config.general.autostart;
+            if autostart != autostart_was {
+                autostart_was = autostart;
+                autostart::apply(autostart);
+            }
+            let appearance = m.read(cx).config.general.appearance.clone();
+            let mode_now = gpui_kit::component::Theme::global(cx).mode;
+            let wanted_dark = match appearance.as_str() {
+                "Light" => false,
+                "Dark" => true,
+                _ => matches!(cx.window_appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
+            };
+            if mode_now.is_dark() != wanted_dark {
+                theme::apply(&appearance, None, cx);
+            }
+        })
+        .detach();
+        if let Err(e) = tray::setup(cx) {
+            log::warn!("tray: {e:#}");
+        }
+        {
+            let c = &model.read(cx).config;
+            let (rec, dis, autostart) = (c.recording.hotkey_record.clone(), c.recording.hotkey_discard.clone(), c.general.autostart);
+            hotkeys::setup(&rec, &dis, cx);
+            autostart::apply(autostart);
+        }
+        // Later starts of the app (Start menu, double-click on a file) arrive here.
+        cx.spawn(async move |cx| {
+            while let Ok(req) = requests.recv().await {
+                cx.update(|cx| handle(req, cx));
+            }
+        })
+        .detach();
+        if let instance::Request::Open(_) = first_request {
+            handle(first_request, cx);
+        }
+        if !tray_only {
+            open_main(cx);
+        }
+        // For screenshots and tests: `--route feedback` opens the feedback form.
+        if arg_value("--route").as_deref() == Some("feedback") {
+            ui::feedback::open(cx);
+        }
+        if let Some(secs) = auto_record {
+            // For unattended tests: record, stop after `secs`, transcribe.
+            recording::toggle(cx);
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(Duration::from_secs(secs)).await;
+                cx.update(recording::toggle);
+            })
+            .detach();
+        }
+    });
+}
+
+fn handle(req: instance::Request, cx: &mut App) {
+    match req {
+        instance::Request::Show => open_main(cx),
+        instance::Request::Quit => update::quit_if_idle(cx),
+        // The command line (`--start-recording` and the like). A start while recording and a stop without one do nothing.
+        instance::Request::StartRecording => recording::start(cx),
+        instance::Request::StopRecording => recording::stop(cx),
+        instance::Request::ToggleRecording => recording::toggle(cx),
+        instance::Request::ShowLive => {
+            if recording::read(cx, |c| c.active.is_some()) {
+                app::model(cx).update(cx, |m, cx| m.go(app::Route::Live, cx));
+            }
+            open_main(cx);
+        }
+        instance::Request::Open(files) => {
+            let (licences, media): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| {
+                f.extension().is_some_and(|e| e.eq_ignore_ascii_case("nflicense") || e.eq_ignore_ascii_case("json"))
+            });
+            for file in licences {
+                ui::load_license(&file, cx);
+            }
+            if !media.is_empty() {
+                app::model(cx).update(cx, |m, cx| m.transcribe_files(media, cx));
+            }
+            open_main(cx);
+        }
+    }
+}
+
+fn arg_value(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1).cloned())
+}
+
+struct MainWindow(Option<AnyWindowHandle>);
+
+static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The main window, if it is open.
+pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
+    cx.try_global::<MainWindow>().and_then(|w| w.0).filter(|h| cx.windows().contains(h))
+}
+impl Global for MainWindow {}
+
+/// Brings the window forward, or opens it. The view stays where it was: a click on the icon never takes
+/// away an open note or settings page.
+pub fn open_main(cx: &mut App) {
+    if let Some(h) = cx.try_global::<MainWindow>().and_then(|w| w.0) {
+        if cx.windows().contains(&h) {
+            let _ = h.update(cx, |_, window, _| window.activate_window());
+            return;
+        }
+    }
+    // A second call while the window is still opening (start plus a request) must not open a second one.
+    if OPENING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let place = app::model(cx).read(cx).config.general.window;
+    let options = WindowOptions {
+        window_bounds: Some(bounds(place, cx)),
+        titlebar: Some(TitlebarOptions { title: Some("Noforgetti".into()), ..Default::default() }),
+        window_min_size: Some(size(px(760.), px(560.))),
+        ..Default::default()
+    };
+    let task = gpui_kit::open_window(options, cx, |window, cx| {
+        // Remember size and place when the window closes (it closes to the tray, the app keeps running).
+        window.on_window_should_close(cx, |window, cx| {
+            let b = window.window_bounds();
+            let (maximized, r) = match b {
+                WindowBounds::Maximized(r) | WindowBounds::Fullscreen(r) => (true, r),
+                WindowBounds::Windowed(r) => (false, r),
+            };
+            notify::first_close(cx);
+            let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized };
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.window = Some(place)));
+            true
+        });
+        cx.new(|cx| ui::MainView::new(window, cx))
+    });
+    cx.spawn(async move |cx| {
+        if let Ok((h, _)) = task.await {
+            cx.update(|cx| cx.set_global(MainWindow(Some(h))));
+        }
+        OPENING.store(false, std::sync::atomic::Ordering::SeqCst);
+    })
+    .detach();
+}
+
+/// First start: about 72 × 82 % of the work area, at least 1040 × 740, at most 1480 × 1000, centred. After that
+/// the last size and place, if that place is still on a screen.
+fn bounds(place: Option<WindowPlace>, cx: &App) -> WindowBounds {
+    let area = cx.primary_display().map(|d| d.visible_bounds());
+    if let (Some(p), Some(a)) = (place, area) {
+        let r = Bounds::new(point(px(p.x), px(p.y)), size(px(p.width), px(p.height)));
+        if a.intersects(&r) {
+            return if p.maximized { WindowBounds::Maximized(r) } else { WindowBounds::Windowed(r) };
+        }
+    }
+    let Some(a) = area else { return WindowBounds::centered(None, size(px(1040.), px(740.)), cx) };
+    let fit = |room: Pixels, share: f32, min: f32, max: f32| room.min(px((f32::from(room) * share).clamp(min, max)));
+    let s = size(fit(a.size.width, 0.72, 1040., 1480.), fit(a.size.height, 0.82, 740., 1000.));
+    WindowBounds::Windowed(Bounds::new(point(a.origin.x + (a.size.width - s.width) / 2., a.origin.y + (a.size.height - s.height) / 2.), s))
+}

@@ -1,0 +1,219 @@
+//! `noforgetti --mcp`: a Model Context Protocol server on stdin/stdout, so an AI assistant the user runs
+//! (Claude Desktop, VS Code, …) can search and read their call notes. It only reads notes from the notes
+//! folder and never changes anything. Whatever the assistant reads goes to that assistant's provider;
+//! Noforgetti itself sends nothing.
+
+use crate::history::History;
+use crate::{config::Config, note, paths};
+use serde_json::{Value, json};
+use std::io::{self, BufRead, Write};
+use std::path::Path;
+
+const PROTOCOL: &str = "2025-06-18";
+
+/// Answers JSON-RPC lines from `input` until the client closes it, for the notes in the configured folder.
+pub fn serve(input: impl BufRead, output: impl Write) -> io::Result<()> {
+    serve_notes(input, output, &Config::load().notes_dir())
+}
+
+/// The same for the notes in `notes_dir`.
+pub fn serve_notes(input: impl BufRead, mut output: impl Write, notes_dir: &Path) -> io::Result<()> {
+    log::info!("MCP server started.");
+    let mut history = History::new(notes_dir, &paths::recordings_dir());
+    for line in input.lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let reply = match serde_json::from_str::<Value>(&line) {
+            Ok(request) => handle(&mut history, &request),
+            Err(_) => Some(error(Value::Null, -32700, "Parse error")),
+        };
+        // Notifications (initialized, cancelled) get no answer.
+        if let Some(reply) = reply {
+            writeln!(output, "{reply}")?;
+            output.flush()?;
+        }
+    }
+    log::info!("MCP server stopped.");
+    Ok(())
+}
+
+fn handle(history: &mut History, request: &Value) -> Option<Value> {
+    let id = request.get("id").filter(|id| !id.is_null())?.clone();
+    let method = request["method"].as_str().unwrap_or_default();
+    let params = &request["params"];
+    Some(match method {
+        "initialize" => result(
+            id,
+            json!({
+                "protocolVersion": params["protocolVersion"].as_str().unwrap_or(PROTOCOL),
+                "capabilities": { "tools": {} },
+                "serverInfo": { "name": "noforgetti", "version": env!("CARGO_PKG_VERSION") },
+                "instructions": "Meeting notes recorded and transcribed by Noforgetti on this computer. Search first, then read the notes you need. \"Me\"/\"Ich\" in a note is the user.",
+            }),
+        ),
+        "ping" => result(id, json!({})),
+        "tools/list" => result(id, json!({ "tools": tools() })),
+        "tools/call" => result(
+            id,
+            match call(history, params) {
+                Ok(text) => text_result(&text, false),
+                Err(message) => text_result(&message, true),
+            },
+        ),
+        _ => error(id, -32601, &format!("Method not found: {method}")),
+    })
+}
+
+fn tools() -> Value {
+    let tool = |name: &str, description: &str, properties: Value, required: &[&str]| {
+        json!({
+            "name": name,
+            "description": description,
+            "inputSchema": { "type": "object", "properties": properties, "required": required },
+            "annotations": { "readOnlyHint": true },
+        })
+    };
+    let property = |kind: &str, description: &str| json!({ "type": kind, "description": description });
+    json!([
+        tool(
+            "search_meetings",
+            "Searches the user's meeting notes. Returns the best matching meetings with their id, date, summary and the transcript passages that match.",
+            json!({
+                "query": property("string", "Words to look for: names, topics, products. Several words are combined."),
+                "limit": property("integer", "How many meetings to return (default 5, at most 20)."),
+            }),
+            &["query"],
+        ),
+        tool(
+            "list_meetings",
+            "Lists recent meetings, newest first, with id, title, date, length and whether a summary exists.",
+            json!({
+                "days": property("integer", "How many days back (default 14)."),
+                "limit": property("integer", "At most this many meetings (default 50)."),
+            }),
+            &[],
+        ),
+        tool(
+            "read_meeting",
+            "Returns one meeting note in full: summary (if any) and the whole transcript with timestamps and speakers.",
+            json!({ "id": property("string", "The id from search_meetings or list_meetings.") }),
+            &["id"],
+        ),
+    ])
+}
+
+fn call(history: &mut History, params: &Value) -> Result<String, String> {
+    let args = &params["arguments"];
+    let number = |key: &str, fallback: usize, max: usize| args[key].as_i64().map_or(fallback, |n| n.clamp(1, max as i64) as usize);
+    let when = |start: time::PrimitiveDateTime| format!("{} {}", note::date(start.date()), note::hm(start));
+    match params["name"].as_str().unwrap_or_default() {
+        "search_meetings" => {
+            let query = args["query"].as_str().ok_or("query is required")?;
+            let found = history.find(query, number("limit", 5, 20), 12);
+            if found.is_empty() {
+                return Ok("No meeting notes found.".into());
+            }
+            let mut text = String::new();
+            for f in found {
+                text += &format!("## {}\nid: {}\ndate: {} · {} min\n", f.entry.title, f.entry.path.display(), when(f.entry.start), f.entry.duration.whole_minutes());
+                if !f.summary.is_empty() {
+                    text += &format!("summary:\n{}\n", f.summary);
+                }
+                if !f.passages.is_empty() {
+                    text += &format!("matching passages:\n{}\n", f.passages.join("\n"));
+                }
+                text.push('\n');
+            }
+            Ok(text)
+        }
+        "list_meetings" => {
+            let since = note::local_now() - time::Duration::days(number("days", 14, 3650) as i64);
+            let lines: Vec<String> = history
+                .entries()
+                .into_iter()
+                .filter(|e| e.start >= since)
+                .take(number("limit", 50, 500))
+                .map(|e| {
+                    let summary = if e.has_summary { " (summary)" } else { "" };
+                    format!("- {} · {} min · {}{summary}\n  id: {}", when(e.start), e.duration.whole_minutes(), e.title, e.path.display())
+                })
+                .collect();
+            Ok(if lines.is_empty() { "No meetings in that period.".into() } else { lines.join("\n") })
+        }
+        "read_meeting" => {
+            let id = args["id"].as_str().ok_or("id is required")?;
+            // Only notes from the history, never any other file on this computer.
+            let entry = history.entry(Path::new(id)).ok_or("No meeting with this id. Use search_meetings or list_meetings to get one.")?;
+            let text = note::read(&entry.path).map_err(|e| e.to_string())?;
+            Ok(note::body(&text).trim().to_string())
+        }
+        name => Err(format!("Unknown tool: {name}")),
+    }
+}
+
+fn text_result(text: &str, is_error: bool) -> Value {
+    json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+}
+
+fn result(id: Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+fn error(id: Value, code: i32, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note::Meeting;
+    use crate::transcript::{Line, Speaker};
+
+    #[test]
+    fn answers_the_protocol_and_reads_only_notes_from_the_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = note::local_now();
+        let meeting = Meeting { title: "Weekly".into(), app: None, call_start: now, start: now, end: now + time::Duration::minutes(30), model: String::new(), audio: vec![], recovered: false, pauses: vec![] };
+        let line = Line { start: 3.0, end: 5.0, speaker: Speaker::Named("Mia".into()), text: "Das Angebot für Lindner kommt Freitag.".into() };
+        let path = note::write(dir.path(), &meeting, &[line]).unwrap();
+        let secret = dir.path().join("secret.txt");
+        std::fs::write(&secret, "geheim").unwrap();
+
+        let call = |name: &str, arguments: Value| json!({ "jsonrpc": "2.0", "id": name, "method": "tools/call", "params": { "name": name, "arguments": arguments } });
+        let requests = [
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-03-26" } }),
+            json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+            call("search_meetings", json!({ "query": "Lindner" })),
+            call("list_meetings", json!({})),
+            json!({ "jsonrpc": "2.0", "id": "read", "method": "tools/call", "params": { "name": "read_meeting", "arguments": { "id": path.to_string_lossy() } } }),
+            json!({ "jsonrpc": "2.0", "id": "secret", "method": "tools/call", "params": { "name": "read_meeting", "arguments": { "id": secret.to_string_lossy() } } }),
+            json!({ "jsonrpc": "2.0", "id": 9, "method": "resources/list" }),
+        ];
+        let mut input: String = requests.iter().map(|r| format!("{r}\n")).collect();
+        input.push_str("{not json\n");
+        let mut output = Vec::new();
+        serve_notes(input.as_bytes(), &mut output, dir.path()).unwrap();
+
+        let replies: Vec<Value> = String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(replies.len(), 8, "the notification gets no answer");
+        assert_eq!(replies[0]["result"]["protocolVersion"], "2025-03-26");
+        assert_eq!(replies[0]["result"]["serverInfo"]["name"], "noforgetti");
+        let tools = replies[1]["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.iter().map(|t| t["name"].as_str().unwrap()).collect::<Vec<_>>(), ["search_meetings", "list_meetings", "read_meeting"]);
+        assert!(tools.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
+
+        let text = |reply: &Value| reply["result"]["content"][0]["text"].as_str().unwrap().to_string();
+        assert!(text(&replies[2]).contains("## Weekly\n") && text(&replies[2]).contains("Lindner"));
+        assert!(text(&replies[3]).contains("· 30 min · Weekly"));
+        assert!(text(&replies[4]).starts_with("# Weekly") && text(&replies[4]).contains("**[00:00:03] Mia:** Das Angebot"));
+        assert_eq!(replies[4]["result"]["isError"], false);
+        assert_eq!(replies[5]["result"]["isError"], true);
+        assert!(!text(&replies[5]).contains("geheim"));
+        assert_eq!(replies[6]["error"]["code"], -32601);
+        assert_eq!(replies[7]["error"]["code"], -32700);
+        assert!(replies[7]["id"].is_null());
+    }
+}

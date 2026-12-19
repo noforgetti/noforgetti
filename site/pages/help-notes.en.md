@@ -1,0 +1,68 @@
+---
+id: help-notes
+slug: help/notes-and-history
+title: Notes and history in Noforgetti
+description: The history list and search, the note with summary and transcript, naming speakers, export, the Markdown file, dropped audio files and deleting.
+kind: help
+order: 3
+updated: 2026-12-18
+---
+
+Every call becomes one Markdown note in your notes folder. The History page lists them, and a click opens one.
+
+## The history
+
+History is the start page. It lists your calls by day: Today, Yesterday, This week, then months. Each row shows a mark for the app, the title, a short summary if there is one, and a line such as "13:50 · 24 min · Teams". When you point at a row, **Play** and a menu **…** appear with Summarise, Copy transcript, Rename, Show in folder and Delete.
+
+![The history list](/images/app/history-en.png)
+
+*The history with a running recording at the top and the notes below it.*
+
+A call that is still being processed has its own row. It shows "Transcribing … 40 %" with a bar, or "Waiting for the speech model" while the model downloads. If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". At the top right, **Transcribe a file…** and the menu **…** with "Open notes folder" and "Bin" wait for you.
+
+## Search
+
+Type in the search field, or press `Ctrl + F`. Noforgetti searches titles, summaries and the whole transcript. The head of the list says, for example, "3 results for “budget”", and the hits are marked.
+
+## The note
+
+From top to bottom, a note holds:
+
+1. The title (click or `F2` to rename), and under it the date, duration and app.
+2. A summary card, marked "AI-generated" with the name of the model.
+3. The speaking shares as a thin bar with names and percent.
+4. "My notes", if you wrote some during the call.
+5. The transcript: time, name, text. A click on a time plays from there. The line being played is highlighted.
+6. The player at the bottom: play, position, tempo and "Skip silence".
+
+The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about five minutes.
+
+![A note with summary and transcript](/images/app/note-en.png)
+
+*A note with the summary card, speaking shares and transcript.*
+
+## Naming speakers
+
+On the others' track, Noforgetti tells voices apart and calls them "Speaker 1", "Speaker 2" and so on. Click a name and enter "Name in this note". If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
+
+## Editing, translating and exporting
+
+**Edit** switches to the Markdown text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF or subtitles (.srt). Subtitles need a transcript with times.
+
+## Your notes folder and the Markdown file
+
+Notes are plain files, by default in Documents\Noforgetti. You change the folder under Settings → General → Notes folder. A note lies in `Meetings\2026-12\2026-12-18 1350 Weekly sync.md`. There is no database: the history reads the notes, so you can move, edit or delete them in any file manager or in Obsidian.
+
+The header (frontmatter) holds `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (the kept recording, or the file you transcribed) and `recovered: true` for a rescued recording. A summary adds `ai-generated: summary` and `ai-model`. Then follow the headings Summary, My notes and Transcript. Each transcript line starts with its time, such as `**[00:01:02] Mia:**`.
+
+## Dropping in audio and video files
+
+Drag a file or a folder onto the window, or use **Transcribe a file…** (`Ctrl + O`). A folder gives its audio files, without subfolders. Noforgetti reads MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV and more. WMA, WMV, ASF and AVI also work on Windows. The original stays where it is, and the note points to it. [Transcribe audio files](/transcribe-audio-files/) goes into detail.
+
+## Deleting and the bin
+
+**Delete** asks first. The note and the audio Noforgetti recorded go to the bin (the Recycle Bin on Windows), where you can restore them. For a transcribed file, only the note goes, and the file stays where it is.
+
+## When the notes folder cannot be reached
+
+If the folder is on a drive that is not connected, the history says "The notes folder can't be reached" and shows the path. Connect the drive and click **Try again**, or choose **Choose another folder…**. New recordings wait on this computer until then.

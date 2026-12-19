@@ -1,0 +1,34 @@
+# Licence server: `npx wrangler deploy` from this folder (needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID).
+# Secrets, set once with `npx wrangler secret put <NAME>`: LICENSE_PRIVATE_KEY (PKCS#8 PEM, kept outside the repo)
+# and STRIPE_WEBHOOK_SECRET (from the Stripe webhook endpoint).
+name = "noforgetti-license"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "license.noforgetti.com", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "LICENSES"
+id = "6fcc13b47f5c4ceda678f2fa423aed6f"
+
+[vars]
+# Set when Stripe Managed Payments is switched on: the Payment Link and the customer portal login page.
+BUY_URL = "https://buy.stripe.com/28EeVefbx8ZRaUM8Cn2Fa00"
+PORTAL_URL = "https://billing.stripe.com/p/login/28EeVefbx8ZRaUM8Cn2Fa00"
+
+# Rate limits per client IP (and Cloudflare location). `limit` per `period` (10 or 60 s); the code treats a missing
+# binding as "no limit". RL_LOOKUP guards the endpoints that answer to an ID (guessing), RL_PAGE the pages and redirects.
+# The webhook has none on purpose (see worker.js). Needs wrangler 4.36+.
+[[ratelimits]]
+name = "RL_LOOKUP"
+namespace_id = "7101"
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[ratelimits]]
+name = "RL_PAGE"
+namespace_id = "7102"
+  [ratelimits.simple]
+  limit = 60
+  period = 60

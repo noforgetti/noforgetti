@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Suggest a feature or vote on ideas
+    url: https://github.com/noforgetti/noforgetti/discussions/categories/ideas
+    about: Ideas live in Discussions, where everyone can add details and upvote. The most wanted ones go on the roadmap.
+  - name: Ask a question
+    url: https://github.com/noforgetti/noforgetti/discussions/categories/q-a
+    about: How something works, or whether Noforgetti fits your setup.
+  - name: Report a security vulnerability
+    url: https://github.com/noforgetti/noforgetti/security/advisories/new
+    about: Please report security problems privately, not as a public issue.

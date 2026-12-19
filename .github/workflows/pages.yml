@@ -1,0 +1,56 @@
+# Publishes the website (site/) to GitHub Pages: the start page, the help and the other pages in
+# site/pages (Markdown, English and German) and the link preview picture from docs/images.
+# Runs when any of them change. Enable once: Settings > Pages > Source:
+# GitHub Actions; the custom domain noforgetti.com is set there too.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/images/social-preview.png"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+# Build and deploy are two jobs, as in GitHub's own Pages workflow: in one job the deploy step
+# sometimes did not yet see the artifact uploaded seconds before ("Found 0 artifact(s)").
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # No npm install: the site vendors markdown-it (site/vendor), so Node.js alone builds it.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Assemble the site
+        run: |
+          # English at /, German at de/, the help and the pages in site/pages (site/build.mjs); it stops on a
+          # missing translation or a dead link.
+          node site/build.mjs _site
+          mkdir -p _site/images
+          cp docs/images/social-preview.png _site/images/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

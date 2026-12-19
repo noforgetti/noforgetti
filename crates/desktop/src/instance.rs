@@ -1,0 +1,150 @@
+//! One Noforgetti per user. A second start (from the Start menu, a double-click on a `.nflicense` or on an
+//! audio file) hands its request to the running app over a local socket and exits, so files always land in
+//! the one window that is already there.
+
+use interprocess::local_socket::{ConnectOptions, GenericNamespaced, ListenerOptions, ToNsName as _, traits::*};
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Request {
+    /// Bring the window forward.
+    Show,
+    /// Files to open: licence files are loaded, audio and video files transcribed.
+    Open(Vec<PathBuf>),
+    /// The installer or updater asks the running app to end (not while it records).
+    Quit,
+    /// The command line: `--start-recording`, `--stop-recording`, `--toggle-recording`, `--show-live`.
+    StartRecording,
+    StopRecording,
+    ToggleRecording,
+    ShowLive,
+}
+
+impl Request {
+    pub fn from_args(args: &[String]) -> Self {
+        let files: Vec<PathBuf> = args.iter().skip(1).filter(|a| !a.starts_with("--")).map(PathBuf::from).filter(|p| p.exists()).collect();
+        if files.is_empty() { Request::Show } else { Request::Open(files) }
+    }
+
+    fn encode(&self) -> String {
+        match self {
+            Request::Show => "show".into(),
+            Request::Open(files) => format!("open\t{}", files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join("\t")),
+            Request::Quit => "quit".into(),
+            Request::StartRecording => "start".into(),
+            Request::StopRecording => "stop".into(),
+            Request::ToggleRecording => "toggle".into(),
+            Request::ShowLive => "live".into(),
+        }
+    }
+
+    /// None for a line that asks for nothing: `is_running` connects and hangs up again.
+    fn decode(line: &str) -> Option<Self> {
+        let mut parts = line.trim_end().split('\t');
+        match parts.next() {
+            Some("show") => Some(Request::Show),
+            Some("open") => Some(Request::Open(parts.map(PathBuf::from).collect())),
+            Some("quit") => Some(Request::Quit),
+            Some("start") => Some(Request::StartRecording),
+            Some("stop") => Some(Request::StopRecording),
+            Some("toggle") => Some(Request::ToggleRecording),
+            Some("live") => Some(Request::ShowLive),
+            _ => None,
+        }
+    }
+}
+
+/// The socket name is per user: on a terminal server several people run Noforgetti on one machine.
+/// A test app with its own `NOFORGETTI_DATA_DIR` gets its own socket, so parallel test apps (and a test
+/// install) never hand over to, or quit, each other.
+fn name() -> String {
+    use std::hash::{Hash, Hasher};
+    let user = std::env::var("USERNAME").or_else(|_| std::env::var("USER")).unwrap_or_default();
+    let user: String = user.chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    match std::env::var("NOFORGETTI_DATA_DIR") {
+        Ok(dir) if !dir.is_empty() => {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            dir.hash(&mut h);
+            format!("noforgetti-{user}-{:x}.sock", h.finish())
+        }
+        _ => format!("noforgetti-{user}.sock"),
+    }
+}
+
+/// Whether a Noforgetti is running for this user (and instance name).
+pub fn is_running() -> bool {
+    let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return false };
+    ConnectOptions::new().name(ns).connect_sync().is_ok()
+}
+
+/// Asks the running Noforgetti to end. False when none is running.
+pub fn ask_to_quit() -> bool {
+    send(&Request::Quit)
+}
+
+/// Hands `request` to the running Noforgetti without becoming one. False when none is running.
+pub fn send(request: &Request) -> bool {
+    let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return false };
+    match ConnectOptions::new().name(ns).connect_sync() {
+        Ok(mut stream) => writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok(),
+        Err(_) => false,
+    }
+}
+
+/// Either passes `request` to the running instance (`None`: this process should exit now) or becomes the
+/// instance and returns the channel on which later starts arrive.
+pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
+    let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return Some(async_channel::unbounded().1) };
+    match ConnectOptions::new().name(ns.clone()).connect_sync() {
+        Ok(mut stream) => {
+            if writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok() {
+                log::info!("handed the start over to the running Noforgetti");
+                return None;
+            }
+        }
+        Err(e) => log::info!("no running instance ({e})"),
+    }
+    let (tx, rx) = async_channel::unbounded();
+    match ListenerOptions::new().name(ns).create_sync() {
+        Ok(listener) => {
+            std::thread::Builder::new()
+                .name("instance".into())
+                .spawn(move || {
+                    for conn in listener.incoming().flatten() {
+                        let mut line = String::new();
+                        if BufReader::new(conn).read_line(&mut line).is_ok() {
+                            if let Some(request) = Request::decode(&line) {
+                                let _ = tx.send_blocking(request);
+                            }
+                        }
+                    }
+                })
+                .ok();
+        }
+        // Without the socket the app still works; a second start then opens a second window.
+        Err(e) => log::warn!("single-instance socket: {e}"),
+    }
+    Some(rx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_claim_hands_over() {
+        let rx = claim(&Request::Show).expect("first claim owns the socket");
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(claim(&Request::Open(vec!["x".into()])).is_none(), "second claim must hand over");
+        assert_eq!(rx.recv_blocking().unwrap(), Request::Open(vec!["x".into()]));
+    }
+
+    #[test]
+    fn requests_survive_the_wire() {
+        for r in [Request::Show, Request::Quit, Request::StartRecording, Request::StopRecording, Request::ToggleRecording, Request::ShowLive, Request::Open(vec!["C:\\a b\\Lizenz.nflicense".into(), "x.mp3".into()])] {
+            assert_eq!(Request::decode(&r.encode()), Some(r));
+        }
+        assert_eq!(Request::decode(""), None, "a probe that hangs up asks for nothing");
+    }
+}

@@ -1,0 +1,660 @@
+//! Turns 16 kHz tracks into timed text, fully on this computer: Silero VAD finds the speech, the selected
+//! sherpa-onnx model decodes each passage. `transcribe_call` does a whole call: both tracks, echo filter,
+//! speakers, and one transcript in time order.
+
+use crate::models::{self, Engine, SpeechModel};
+use crate::recorder::RATE;
+use crate::{config, echo, i18n::t, paths, speakers, vocabulary};
+use anyhow::{Context, Result, anyhow, bail};
+use sherpa_onnx::{
+    OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
+    OfflineTransducerModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig, VadModelConfig, VoiceActivityDetector,
+};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// One passage of one track, in seconds from the track's start.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Segment {
+    pub start: f32,
+    pub end: f32,
+    pub text: String,
+}
+
+/// The error a job returns when `cancel` was set; find it with `err.downcast_ref::<Cancelled>()`.
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("cancelled")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
+const SECOND: usize = RATE as usize;
+
+/// The voice detector takes samples in windows of this size.
+const WINDOW: usize = 512;
+
+/// A passage whose loudest 100 ms is quieter than this is noise the model turned into words.
+const SILENCE_RMS: f32 = 0.004;
+
+/// Half the logical processors: on hybrid CPUs that is the performance cores, and more threads measured
+/// twice as slow there.
+pub fn threads() -> i32 {
+    (std::thread::available_parallelism().map_or(4, |n| n.get()) / 2).max(1) as i32
+}
+
+pub struct Transcriber {
+    model: &'static SpeechModel,
+    recognizer: OfflineRecognizer,
+    vad: VadModelConfig,
+    terms: Vec<String>,
+    language: Option<String>,
+}
+
+impl Transcriber {
+    /// Loads `model` (Parakeet takes about 650 MB of memory). Keep it for one job and drop it after:
+    /// the app waiting in the tray should stay small. The word list is read here, so an edit applies to
+    /// the next job.
+    pub fn new(model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
+        Self::open(&paths::models_dir(), model, settings)
+    }
+
+    /// The desktop spike's call (Parakeet from `models`); goes once the app uses `transcribe_call`.
+    pub fn load(models: &Path) -> Result<Self> {
+        Self::open(models, &models::SPEECH[0], &config::Transcription::default())
+    }
+
+    fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
+        if !model.installed_in(models) || !models::VAD.file.present_in(models) {
+            bail!(t("The speech model is not downloaded yet.", "Das Sprachmodell ist noch nicht geladen."));
+        }
+        let file = |part: &str, ext: &str| {
+            model.files.iter().find(|f| f.name().contains(part) && f.name().ends_with(ext)).map(|f| path(&models.join(f.path)))
+        };
+        let onnx = |part: &str| file(part, ".onnx");
+        let language = model.language_for(&settings.language);
+        let terms = vocabulary::terms(&settings.vocabulary);
+
+        let mut cfg = OfflineRecognizerConfig::default();
+        let m = &mut cfg.model_config;
+        match model.engine {
+            Engine::Transducer => {
+                m.transducer = OfflineTransducerModelConfig { encoder: onnx("encoder"), decoder: onnx("decoder"), joiner: onnx("joiner") };
+                m.model_type = Some("nemo_transducer".into());
+            }
+            Engine::Canary => {
+                m.canary = OfflineCanaryModelConfig {
+                    encoder: onnx("encoder"),
+                    decoder: onnx("decoder"),
+                    src_lang: language.clone(),
+                    tgt_lang: language.clone(),
+                    use_pnc: true,
+                }
+            }
+            Engine::Cohere => {
+                m.cohere_transcribe = OfflineCohereTranscribeModelConfig {
+                    encoder: onnx("encoder"),
+                    decoder: onnx("decoder"),
+                    language: language.clone(),
+                    use_punct: true,
+                    use_itn: true,
+                }
+            }
+            Engine::Omnilingual => m.omnilingual.model = onnx("model"),
+            Engine::Whisper => {
+                m.whisper = OfflineWhisperModelConfig {
+                    encoder: onnx("encoder"),
+                    decoder: onnx("decoder"),
+                    // Empty lets Whisper detect the language.
+                    language: Some(language.clone().unwrap_or_default()),
+                    task: Some("transcribe".into()),
+                    ..Default::default()
+                }
+            }
+        }
+        m.tokens = file("tokens", ".txt");
+        m.num_threads = threads();
+        m.provider = Some("cpu".into());
+        cfg.decoding_method = Some("greedy_search".into());
+
+        // Steering needs beam search, which measured no slower here because the encoder dominates.
+        let hotwords = match (&m.tokens, model.takes_vocabulary() && !terms.is_empty()) {
+            (Some(tokens), true) => write_hotwords(Path::new(tokens), &terms)?,
+            _ => None,
+        };
+        if let Some(file) = &hotwords {
+            cfg.decoding_method = Some("modified_beam_search".into());
+            cfg.max_active_paths = 4;
+            cfg.hotwords_file = Some(path(file));
+            cfg.hotwords_score = vocabulary::BOOST;
+        }
+
+        log::info!("loading {} ({}, {} threads)", model.id, language.as_deref().unwrap_or("language detected"), m.num_threads);
+        let recognizer = OfflineRecognizer::create(&cfg);
+        // Read while loading; it holds the user's names, so it does not stay on disk.
+        if let Some(file) = hotwords {
+            let _ = std::fs::remove_file(file);
+        }
+        let recognizer = recognizer.ok_or_else(|| anyhow!("could not load the speech model {}", model.id))?;
+        Ok(Self { model, recognizer, vad: vad_config(models), terms, language })
+    }
+
+    pub fn model(&self) -> &'static SpeechModel {
+        self.model
+    }
+
+    /// The language the model was set to; `None` when it detects it.
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// The desktop spike's call: one 16 kHz mono WAV, no progress.
+    pub fn transcribe(&self, wav: &Path) -> Result<Vec<Segment>> {
+        self.transcribe_samples(&read_wav(wav)?, &mut |_| {}, &AtomicBool::new(false))
+    }
+
+    /// One track of 16 kHz mono samples. `progress` gets 0..=1; setting `cancel` stops with `Cancelled`.
+    pub fn transcribe_samples(&self, samples: &[f32], progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Vec<Segment>> {
+        Ok(self.run(samples, progress, cancel)?.0)
+    }
+
+    /// The segments and the language each passage was heard in (empty where the model does not say).
+    fn run(&self, samples: &[f32], progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(Vec<Segment>, Vec<String>)> {
+        let vad = self.new_vad()?;
+        let (mut out, mut langs) = (Vec::new(), Vec::new());
+        for (i, chunk) in samples.chunks(WINDOW).enumerate() {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Cancelled.into());
+            }
+            vad.accept_waveform(chunk);
+            self.drain(&vad, samples, 0, &mut out, &mut langs);
+            if i % 32 == 0 {
+                progress((i * WINDOW) as f32 / samples.len() as f32);
+            }
+        }
+        vad.flush();
+        self.drain(&vad, samples, 0, &mut out, &mut langs);
+        progress(1.0);
+        log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
+        Ok((out, langs))
+    }
+
+    /// One passage of 16 kHz speech to text, e.g. a piece of a line cut where the speaker changes. Empty
+    /// when nothing was understood.
+    pub fn recognize(&self, samples: &[f32]) -> String {
+        self.decode(samples).map(|(text, _)| text).unwrap_or_default()
+    }
+
+    /// Live text during a call, one per track.
+    pub fn live(&self) -> Result<Live> {
+        Ok(Live { vad: self.new_vad()?, recent: Vec::new(), kept_from: 0, pending: Vec::new() })
+    }
+
+    fn new_vad(&self) -> Result<VoiceActivityDetector> {
+        VoiceActivityDetector::create(&self.vad, 60.0).ok_or_else(|| anyhow!("could not load the voice detector"))
+    }
+
+    /// Decodes every passage the detector has closed. `audio` holds the track from sample `base` on.
+    fn drain(&self, vad: &VoiceActivityDetector, audio: &[f32], base: usize, out: &mut Vec<Segment>, langs: &mut Vec<String>) {
+        while let Some(speech) = vad.front() {
+            let start = speech.start().max(0) as usize;
+            let end = start + speech.samples().len();
+            vad.pop();
+            // Cohere makes up stock phrases for sub-second noise (this also drops a lone short "ja").
+            if self.model.engine == Engine::Cohere && end - start < SECOND * 8 / 10 {
+                continue;
+            }
+            let at = |sample: usize| sample.clamp(base, base + audio.len()) - base;
+            if peak_rms(&audio[at(start)..at(end)]) < SILENCE_RMS {
+                continue;
+            }
+            // Silero reports speech a little late, which swallowed first words ("Guten Morgen" -> "Morgen"):
+            // decode with 0.3 s lead-in and 0.2 s tail from the track instead of the detector's own samples.
+            let passage = &audio[at(start.saturating_sub(SECOND * 3 / 10))..at(end + SECOND / 5)];
+            if let Some((text, lang)) = self.decode(passage) {
+                out.push(Segment { start: start as f32 / RATE as f32, end: end as f32 / RATE as f32, text });
+                langs.push(lang);
+            }
+        }
+    }
+
+    fn decode(&self, samples: &[f32]) -> Option<(String, String)> {
+        // sherpa-onnx caps Cohere at 6 tokens per second of audio, which cut fast speech mid-word;
+        // trailing silence raises the cap without adding text.
+        let padded: Vec<f32>;
+        let samples = if self.model.engine == Engine::Cohere {
+            padded = [&[0.0; SECOND / 5][..], samples, &vec![0.0; SECOND * 2]].concat();
+            &padded
+        } else {
+            samples
+        };
+        let stream = self.recognizer.create_stream();
+        stream.accept_waveform(RATE as i32, samples);
+        self.recognizer.decode(&stream);
+        let result = stream.get_result()?;
+        let mut text = result.text.trim().to_string();
+        if self.model.engine == Engine::Whisper {
+            text = whisper_clean(&text)?;
+        }
+        let text = vocabulary::respell(&text, &self.terms);
+        (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string()))
+    }
+}
+
+/// Live text for one track while a call runs: feed it the new samples every few seconds, it returns the
+/// passages that ended since. sherpa-onnx streams only with separate streaming models, so this runs the
+/// loaded model on each passage the voice detector closes, as the first version did: a line appears a moment
+/// after someone stops talking, and no second model sits in memory.
+pub struct Live {
+    vad: VoiceActivityDetector,
+    /// The last stretch of the track, for the lead-in; `recent[0]` is sample `kept_from`.
+    recent: Vec<f32>,
+    kept_from: usize,
+    pending: Vec<f32>,
+}
+
+impl Live {
+    /// Times are seconds since the first sample fed.
+    pub fn feed(&mut self, transcriber: &Transcriber, samples: &[f32]) -> Vec<Segment> {
+        self.pending.extend_from_slice(samples);
+        let whole = self.pending.len() / WINDOW * WINDOW;
+        let (mut out, mut langs) = (Vec::new(), Vec::new());
+        for chunk in self.pending[..whole].chunks(WINDOW) {
+            self.recent.extend_from_slice(chunk);
+            self.vad.accept_waveform(chunk);
+            transcriber.drain(&self.vad, &self.recent, self.kept_from, &mut out, &mut langs);
+        }
+        self.pending.drain(..whole);
+        // 30 s is more than the longest passage (15 s) plus lead-in, so memory stays flat over hours.
+        let excess = self.recent.len().saturating_sub(30 * SECOND);
+        self.recent.drain(..excess);
+        self.kept_from += excess;
+        out
+    }
+}
+
+fn vad_config(models: &Path) -> VadModelConfig {
+    VadModelConfig {
+        silero_vad: SileroVadModelConfig {
+            model: Some(path(&models.join(models::VAD.file.path))),
+            // The first version's tuning; below the default 0.5 so quiet far-end speech is not clipped.
+            threshold: 0.4,
+            min_silence_duration: 0.5,
+            min_speech_duration: 0.25,
+            // Short passages keep times fine for the echo filter and the speakers; turns join them again.
+            max_speech_duration: 15.0,
+            window_size: WINDOW as i32,
+        },
+        sample_rate: RATE as i32,
+        num_threads: 1,
+        provider: Some("cpu".into()),
+        ..Default::default()
+    }
+}
+
+fn path(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+/// The terms as model tokens in a temporary file; `None` when the tokens can spell none of them.
+fn write_hotwords(tokens: &Path, terms: &[String]) -> Result<Option<PathBuf>> {
+    let text = std::fs::read_to_string(tokens).with_context(|| format!("read {}", tokens.display()))?;
+    let known: HashSet<String> = text.lines().filter_map(|l| l.rsplit_once(' ').map(|(token, _)| token.to_string())).collect();
+    let lines = vocabulary::tokenize(terms, &known);
+    log::info!("word list: {} of {} term(s) steer the decoder", lines.len(), terms.len());
+    if lines.is_empty() {
+        return Ok(None);
+    }
+    let file = std::env::temp_dir().join(format!("noforgetti-hotwords-{}-{:?}.txt", std::process::id(), std::thread::current().id()));
+    std::fs::write(&file, lines.join("\n"))?;
+    Ok(Some(file))
+}
+
+/// Loudest 100 ms (RMS) of a passage.
+fn peak_rms(samples: &[f32]) -> f32 {
+    samples.chunks(SECOND / 10).map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt()).fold(0.0, f32::max)
+}
+
+/// Whisper writes these for silence or noise; they are never speech.
+fn whisper_clean(text: &str) -> Option<String> {
+    const NOISE: &[&str] = &["blank_audio", "silence", "music", "inaudible", "applause", "laughter", "noise"];
+    const INVENTED: &[&str] = &["you", "thank you.", "thanks for watching!", ".", "..."];
+    let (mut kept, mut rest) = (String::new(), text);
+    while let Some(i) = rest.find(['[', '(']) {
+        let close = if rest[i..].starts_with('[') { ']' } else { ')' };
+        match rest[i + 1..].find(close) {
+            Some(j) if NOISE.contains(&rest[i + 1..i + 1 + j].trim().to_lowercase().as_str()) => {
+                kept.push_str(&rest[..i]);
+                kept.push(' ');
+                rest = &rest[i + 2 + j..];
+            }
+            _ => {
+                kept.push_str(&rest[..=i]);
+                rest = &rest[i + 1..];
+            }
+        }
+    }
+    kept.push_str(rest);
+    let text = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!text.is_empty() && !INVENTED.iter().any(|i| i.eq_ignore_ascii_case(&text))).then_some(text)
+}
+
+/// A 16-bit 16 kHz mono WAV, as the recorder writes it; other files are converted before.
+pub fn read_wav(path: &Path) -> Result<Vec<f32>> {
+    let mut r = hound::WavReader::open(path).with_context(|| format!("open {}", path.display()))?;
+    let spec = r.spec();
+    if spec.sample_rate != RATE || spec.channels != 1 || spec.bits_per_sample != 16 || spec.sample_format != hound::SampleFormat::Int {
+        bail!("{} is not 16-bit 16 kHz mono", path.display());
+    }
+    Ok(r.samples::<i16>().map(|s| s.unwrap_or(0) as f32 / i16::MAX as f32).collect())
+}
+
+/// One line of a call's transcript: a turn of one speaker.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    pub start: f32,
+    pub end: f32,
+    pub speaker: String,
+    pub text: String,
+}
+
+#[derive(Debug, Default)]
+pub struct Transcript {
+    /// Both tracks in time order; consecutive lines of one speaker are joined into one turn.
+    pub lines: Vec<Line>,
+    /// The language the model was set to, or the one it heard most; `None` when the model does not say.
+    pub language: Option<String>,
+    /// The others' voiceprints by label, only with `remember_voices` on (they are biometric data). The
+    /// pipeline hands them to `VoiceLibrary::keep_recent` once the note exists, so naming a speaker in the
+    /// note can remember the voice.
+    pub voiceprints: HashMap<String, Vec<f32>>,
+}
+
+/// The label of the microphone track.
+pub fn me_label() -> &'static str {
+    t("Me", "Ich")
+}
+
+/// The label of the others' track when speakers are not told apart.
+pub fn others_label() -> &'static str {
+    t("Participants", "Teilnehmer")
+}
+
+/// Consecutive lines of one speaker closer than this become one turn.
+const TURN_GAP: f32 = 4.0;
+
+/// A whole call: my microphone and what the computer played (either may be missing, e.g. an imported file
+/// is `system` only). Loads the selected model for this job only. `progress` gets 0..=1; setting `cancel`
+/// stops with `Cancelled`.
+pub fn transcribe_call(
+    mic: Option<&Path>,
+    system: Option<&Path>,
+    settings: &config::Transcription,
+    progress: &mut dyn FnMut(f32),
+    cancel: &AtomicBool,
+) -> Result<Transcript> {
+    let transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
+    let mic = mic.map(read_wav).transpose()?.unwrap_or_default();
+    let system = system.map(read_wav).transpose()?.unwrap_or_default();
+
+    // Progress follows the audio length; telling speakers apart gets the last tenth.
+    let total = (mic.len() + system.len()).max(1) as f32;
+    let (mic_share, system_share) = (0.9 * mic.len() as f32 / total, 0.9 * system.len() as f32 / total);
+    let (me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
+    let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
+    langs.extend(heard);
+    let me = echo::remove_echo(me, &others);
+
+    let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
+    let separated = if settings.separate_speakers {
+        speakers::separate(&system, &others, others_label(), &|piece| transcriber.recognize(piece), voices.as_ref())
+    } else {
+        speakers::Separated::single(&others, others_label())
+    };
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled.into());
+    }
+
+    let mut lines: Vec<Line> = me.into_iter().map(|s| Line { start: s.start, end: s.end, speaker: me_label().into(), text: s.text }).collect();
+    lines.extend(separated.lines.into_iter().map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }));
+    progress(1.0);
+    Ok(Transcript {
+        lines: turns(lines),
+        language: transcriber.language.clone().or_else(|| most_common(langs)),
+        voiceprints: separated.voiceprints,
+    })
+}
+
+/// An imported file: one track, so it counts as "the others" and goes through speaker separation like a
+/// call's system track. Same progress and cancel rules as `transcribe_call`.
+pub fn transcribe_file(wav: &Path, settings: &config::Transcription, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Transcript> {
+    transcribe_call(None, Some(wav), settings, progress, cancel)
+}
+
+/// Lines of both tracks in time order, consecutive lines of one speaker joined: reads like a conversation.
+fn turns(mut lines: Vec<Line>) -> Vec<Line> {
+    lines.sort_by(|a, b| a.start.total_cmp(&b.start).then(a.end.total_cmp(&b.end)));
+    let mut out: Vec<Line> = Vec::with_capacity(lines.len());
+    for line in lines {
+        match out.last_mut() {
+            Some(last) if last.speaker == line.speaker && line.start - last.end <= TURN_GAP => {
+                last.end = last.end.max(line.end);
+                last.text = format!("{} {}", last.text, line.text);
+            }
+            _ => out.push(line),
+        }
+    }
+    out
+}
+
+fn most_common(langs: Vec<String>) -> Option<String> {
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for lang in langs.into_iter().filter(|l| !l.is_empty()) {
+        *counts.entry(lang).or_default() += 1;
+    }
+    counts.into_iter().max_by_key(|(_, n)| *n).map(|(lang, _)| lang)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(start: f32, end: f32, speaker: &str, text: &str) -> Line {
+        Line { start, end, speaker: speaker.into(), text: text.into() }
+    }
+
+    #[test]
+    fn turns_interleave_tracks_and_join_one_speaker() {
+        let lines = vec![
+            line(5.0, 7.0, "Teilnehmer 1", "Gut, danke."),
+            line(0.0, 2.0, "Ich", "Hallo."),
+            line(2.5, 4.0, "Ich", "Wie geht's?"),
+            line(7.5, 9.0, "Teilnehmer 2", "Mir auch."),
+            line(20.0, 21.0, "Teilnehmer 2", "Noch etwas."), // long pause: a new turn
+        ];
+        let t = turns(lines);
+        let said: Vec<_> = t.iter().map(|l| (l.speaker.as_str(), l.text.as_str())).collect();
+        assert_eq!(
+            said,
+            [("Ich", "Hallo. Wie geht's?"), ("Teilnehmer 1", "Gut, danke."), ("Teilnehmer 2", "Mir auch."), ("Teilnehmer 2", "Noch etwas.")]
+        );
+        assert_eq!((t[0].start, t[0].end), (0.0, 4.0));
+    }
+
+    #[test]
+    fn whisper_noise_is_dropped() {
+        assert_eq!(whisper_clean("[BLANK_AUDIO]"), None);
+        assert_eq!(whisper_clean("Thank you."), None);
+        assert_eq!(whisper_clean("Hallo (Musik) [ music ] zusammen").as_deref(), Some("Hallo (Musik) zusammen"));
+    }
+
+    #[test]
+    fn silence_is_quiet_and_speech_is_not() {
+        assert!(peak_rms(&vec![0.001; SECOND]) < SILENCE_RMS);
+        let mut loud = vec![0.0; SECOND];
+        loud[8000..9000].fill(0.1);
+        assert!(peak_rms(&loud) > SILENCE_RMS);
+        assert_eq!(most_common(vec!["de".into(), "".into(), "en".into(), "de".into()]).as_deref(), Some("de"));
+    }
+}
+
+/// Live tests with the real models in `paths::models_dir()` (on the Windows laptop the first version's folder):
+/// `cargo test -p noforgetti-core -- --ignored --nocapture`. Speech comes from the Windows voices.
+#[cfg(all(test, windows))]
+pub(crate) mod live {
+    use super::*;
+
+    /// Says each (voice, text) with that Windows voice into one 16 kHz mono WAV, 0.6 s apart.
+    pub(crate) fn say(file: &Path, parts: &[(&str, &str)]) {
+        let script = parts
+            .iter()
+            .map(|(voice, text)| {
+                format!(
+                    "$s.SelectVoice('Microsoft {voice}'); $p = New-Object System.Speech.Synthesis.PromptBuilder; \
+                     $p.AppendText('{}'); $p.AppendBreak([TimeSpan]::FromMilliseconds(600)); $s.Speak($p)",
+                    text.replace('\'', "''")
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("; ");
+        let ps = format!(
+            "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; \
+             $f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono); \
+             $ErrorActionPreference = 'Stop'; $s.SetOutputToWaveFile('{}', $f); {script}; $s.SetOutputToNull(); $s.Dispose()",
+            file.display()
+        );
+        // PowerShell 7 sees the newer voices (Katja, Stefan); Windows PowerShell 5.1 only "Hedda Desktop".
+        let run = |shell: &str| std::process::Command::new(shell).args(["-NoProfile", "-Command", &ps]).status();
+        let ok = run("pwsh").or_else(|_| run("powershell")).unwrap().success();
+        assert!(ok, "Windows speech synthesis failed");
+    }
+
+    pub(crate) fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join("noforgetti-live-tests");
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join(name)
+    }
+
+    /// Word error rate: edits between the word lists over the reference length, ignoring case and punctuation.
+    pub(crate) fn wer(reference: &str, heard: &str) -> f32 {
+        let words = |s: &str| s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect::<Vec<_>>();
+        let (r, h) = (words(reference), words(heard));
+        let mut row: Vec<usize> = (0..=h.len()).collect();
+        for i in 1..=r.len() {
+            let mut prev = row[0];
+            row[0] = i;
+            for j in 1..=h.len() {
+                let here = row[j];
+                row[j] = (prev + usize::from(r[i - 1] != h[j - 1])).min(row[j] + 1).min(row[j - 1] + 1);
+                prev = here;
+            }
+        }
+        row[h.len()] as f32 / r.len() as f32
+    }
+
+    const SENTENCE: &str = "Guten Morgen zusammen. Wir besprechen heute das Angebot für die Kanzlei Müller und die Termine im Frühjahr.";
+
+    #[test]
+    #[ignore]
+    fn every_installed_model_transcribes_german() {
+        let wav = temp("german.wav");
+        say(&wav, &[("Hedda", SENTENCE)]);
+        let samples = read_wav(&wav).unwrap();
+        let settings = config::Transcription { language: "de".into(), ..Default::default() };
+        let mut tried = 0;
+        for model in models::SPEECH.iter().filter(|m| m.installed()) {
+            let started = std::time::Instant::now();
+            let t = Transcriber::new(model, &settings).unwrap();
+            let loaded = started.elapsed();
+            let text = t.transcribe_samples(&samples, &mut |_| {}, &AtomicBool::new(false)).unwrap().into_iter().map(|s| s.text).collect::<Vec<_>>().join(" ");
+            let error = wer(SENTENCE, &text);
+            println!("{}: WER {:.0} % (load {:.1} s, total {:.1} s): {text}", model.id, error * 100.0, loaded.as_secs_f32(), started.elapsed().as_secs_f32());
+            assert!(error <= 0.2, "{} heard: {text}", model.id);
+            tried += 1;
+        }
+        assert!(tried > 0, "no speech model installed in {}", paths::models_dir().display());
+    }
+
+    #[test]
+    #[ignore]
+    fn the_word_list_steers_parakeet() {
+        let wav = temp("names.wav");
+        let said = "Ich habe gestern mit Frau Wojciechowski über Noforgetti und Sherpa gesprochen.";
+        say(&wav, &[("Stefan", said)]);
+        let samples = read_wav(&wav).unwrap();
+        let hear = |vocabulary: &[&str]| {
+            let settings = config::Transcription { vocabulary: vocabulary.iter().map(|v| v.to_string()).collect(), ..Default::default() };
+            let t = Transcriber::new(&models::SPEECH[0], &settings).unwrap();
+            t.transcribe_samples(&samples, &mut |_| {}, &AtomicBool::new(false)).unwrap().into_iter().map(|s| s.text).collect::<Vec<_>>().join(" ")
+        };
+        let plain = hear(&[]);
+        let steered = hear(&["Wojciechowski", "Noforgetti"]);
+        println!("without list: {plain}\nwith list:    {steered}");
+        assert!(steered.contains("Noforgetti") && steered.contains("Wojciechowski"), "{steered}");
+    }
+
+    #[test]
+    #[ignore]
+    fn live_feed_gives_lines_while_the_track_grows() {
+        let wav = temp("live.wav");
+        say(&wav, &[("Hedda", "Erster Satz für die Live-Notizen."), ("Hedda", "Und hier kommt der zweite Satz.")]);
+        let samples = read_wav(&wav).unwrap();
+        let t = Transcriber::new(&models::SPEECH[0], &Default::default()).unwrap();
+        let mut live = t.live().unwrap();
+        // Three seconds at a time, as the app reads the growing file; one second of silence closes the last passage.
+        let mut lines = Vec::new();
+        for chunk in samples.chunks(3 * SECOND).chain([&vec![0.0; SECOND][..]]) {
+            lines.extend(live.feed(&t, chunk));
+        }
+        println!("{lines:?}");
+        assert!(lines.len() >= 2 && lines[0].text.contains("Erster") && lines.last().unwrap().text.contains("zweite"), "{lines:?}");
+    }
+
+    #[test]
+    #[ignore]
+    fn a_whole_call_with_echo_and_two_other_voices() {
+        let (mic, system) = (temp("call-mic.wav"), temp("call-system.wav"));
+        say(&system, &[
+            ("Stefan", "Guten Tag, hier spricht Stefan aus dem Vertrieb. Ich habe das Angebot gestern verschickt und warte auf Ihre Rückmeldung."),
+            ("Katja", "Und ich bin Katja aus der Buchhaltung. Die Rechnung geht nächste Woche raus, sobald der Auftrag bestätigt ist."),
+            ("Stefan", "Wunderbar, dann machen wir es genau so. Ich schicke Ihnen heute noch die Unterlagen."),
+        ]);
+        say(&mic, &[("Hedda", "Vielen Dank, das klingt gut für uns.")]);
+        // Echo: the others leak into the microphone at a third of their level, after my own sentence.
+        let mut mic_samples = read_wav(&mic).unwrap();
+        let theirs = read_wav(&system).unwrap();
+        mic_samples.resize(mic_samples.len().max(theirs.len()), 0.0);
+        let after = mic_samples.len() - theirs.len();
+        for (i, s) in theirs.iter().enumerate().skip(after) {
+            mic_samples[i] += s / 3.0;
+        }
+        write_wav(&mic, &mic_samples);
+
+        let settings = config::Transcription::default();
+        let mut last = 0.0;
+        let call = transcribe_call(Some(&mic), Some(&system), &settings, &mut |p| { assert!(p >= last); last = p; }, &AtomicBool::new(false)).unwrap();
+        for l in &call.lines {
+            println!("[{:5.1}-{:5.1}] {}: {}", l.start, l.end, l.speaker, l.text);
+        }
+        let speakers: HashSet<_> = call.lines.iter().map(|l| l.speaker.as_str()).collect();
+        assert!(speakers.contains(me_label()), "{speakers:?}");
+        assert_eq!(speakers.len(), 3, "me and two other voices: {speakers:?}");
+        let mine: String = call.lines.iter().filter(|l| l.speaker == me_label()).map(|l| l.text.as_str()).collect();
+        assert!(!mine.contains("Buchhaltung"), "echo was not removed: {mine}");
+        assert!(last == 1.0);
+    }
+
+    fn write_wav(file: &Path, samples: &[f32]) {
+        let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create(file, spec).unwrap();
+        for s in samples {
+            w.write_sample((s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+}

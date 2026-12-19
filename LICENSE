@@ -1,0 +1,431 @@
+# Noforgetti-Lizenz
+
+Fassung 1.0, 19. Dezember 2026. Die deutsche Fassung ist maßgeblich. [English version below.](#english)
+
+Copyright (c) 2026 der Betreiber von Noforgetti (Name und Anschrift im Impressum auf https://noforgetti.com/de/#imprint)
+
+## Kurzfassung
+
+Diese Tabelle ist eine Lesehilfe. Maßgeblich sind die Abschnitte 1 bis 14.
+
+| Wer du bist | Was gilt |
+|---|---|
+| Du nutzt Noforgetti privat | Kostenlos |
+| Du nutzt es für die Arbeit in einer Organisation mit weniger als 250 Personen, die es nicht an ihre Leute ausgibt, und du bist nicht selbstständig | Kostenlos |
+| Du bist selbstständig (auch nebenberuflich) | [Business-Lizenz](COMMERCIAL-LICENSE.md) |
+| Deine Organisation hat 250 oder mehr Personen | Business-Lizenz, egal wer es installiert hat |
+| Deine Organisation gibt Noforgetti an ihre Leute aus | Business-Lizenz |
+
+Business kostet 39 € pro Person und Jahr und beginnt mit 30 Tagen Test. Die App sperrt nie etwas. Den Quellcode darfst du lesen, für dich bauen und für dich ändern, aber nicht weitergeben. Noforgetti ist nicht Open Source, sondern „source-available“: Der Quellcode ist öffentlich, damit jeder prüfen kann, was die Software tut.
+
+## 1. Lizenzgeber und Geltungsbereich
+
+(1) Lizenzgeber ist der Betreiber von Noforgetti, der im Impressum unter https://noforgetti.com/de/#imprint mit Namen und Anschrift genannt ist („wir“). Kontakt: hello@noforgetti.com.
+
+(2) Diese Lizenz gilt für Noforgetti in allen Fassungen, die wir unter diesen Bedingungen veröffentlichen: Quellcode, Programme, Installer, Dokumentation, Texte und Bilder im Repository noforgetti/noforgetti, in den Releases und auf noforgetti.com („Software“). Teile von Dritten sind nicht erfasst (Abschnitt 10).
+
+(3) Du kannst diese Bedingungen vor der Installation auf GitHub lesen und in der App vor dem ersten Start. Du darfst die Software nur nutzen, wenn du sie akzeptierst.
+
+## 2. Begriffe
+
+(1) **Person** ist ein Mensch.
+
+(2) **Organisation** ist jede juristische Person, Personengesellschaft, Behörde, Körperschaft, jeder Verein, jede Stiftung, Schule, Hochschule, Kirche oder sonstige Einrichtung, für die Menschen arbeiten, mit oder ohne Gewinnabsicht. Zu einer Organisation zählen ihre verbundenen Unternehmen: Unternehmen, die sie beherrschen, von ihr beherrscht werden oder mit ihr unter gemeinsamer Beherrschung stehen. Beherrschung bedeutet die Mehrheit der Stimmrechte oder die Möglichkeit, die Geschäftsführung zu bestimmen. Bei Behörden und anderen öffentlichen Stellen zählt die einzelne Stelle, nicht ihr Träger.
+
+(3) **Personen einer Organisation** sind alle Menschen, die für sie arbeiten, gezählt nach Köpfen, nicht nach Vollzeitstellen: Arbeitnehmer, Auszubildende, Praktikanten, Beamte, an sie überlassene Arbeitskräfte, Inhaber, Geschäftsführer und Vorstände. Nicht gezählt werden Ehrenamtliche, Mitglieder, Kunden, Schüler und Studierende (soweit sie nicht für die Organisation arbeiten) und Selbstständige, die für sie tätig sind (diese brauchen eine eigene Lizenz, Absatz 5). **Maßgeblich** ist die Zahl am 31. Dezember des Vorjahres, im Jahr der ersten Nutzung die Zahl am Tag der ersten Nutzung.
+
+(4) **Privat** nutzt du Noforgetti, wenn du es für eigene Zwecke einsetzt, die weder zur Arbeit für eine Organisation (bezahlt oder ehrenamtlich) noch zu deiner Selbstständigkeit gehören, etwa für Familie, Freunde, Hobby, dein eigenes Studium oder deine eigene Weiterbildung.
+
+(5) **Selbstständig** bist du, wenn du eine gewerbliche oder selbstständige berufliche Tätigkeit auf eigene Rechnung ausübst (so wie in § 14 Abs. 1 BGB), auch nebenberuflich, auch über eine eigene Gesellschaft. Dazu zählen Inhaber, persönlich haftende Gesellschafter, Partner einer Partnerschaftsgesellschaft und Gesellschafter, die eine Organisation allein oder zusammen mit nahestehenden Personen beherrschen. Freie Mitarbeiter, die für eine Organisation arbeiten, sind selbstständig.
+
+(6) Eine Organisation **gibt Noforgetti aus**, wenn sie selbst oder jemand in ihrem Auftrag (Geschäftsleitung, IT, Vorgesetzte im Rahmen ihrer Rolle) eines der folgenden tut:
+- Noforgetti auf den Geräten ihrer Leute installieren oder verteilen (Softwareverteilung, Gruppenrichtlinie, Intune, Standard-Image, Software-Katalog oder Self-Service-Portal der Organisation),
+- Einstellungen für Noforgetti zentral festlegen (Richtliniendatei, Gruppenrichtlinie),
+- Noforgetti ihren Leuten schriftlich oder in einer Rundmeldung als Arbeitsmittel vorschreiben, anweisen oder offiziell empfehlen,
+- Noforgetti für ihre Leute bezahlen oder die Kosten erstatten.
+
+Bloßes Dulden gehört nicht dazu: Wer Noforgetti selbst installiert und benutzt, und die Organisation lässt es zu, ohne eines der Dinge oben zu tun, bekommt es nicht „ausgegeben“. Die Empfehlung eines Kollegen ist keine Empfehlung der Organisation.
+
+(7) **Business-Lizenz** ist die gesondert bezahlte Lizenz nach [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+## 3. Kostenlose Nutzung
+
+(1) Wir räumen dir ein einfaches, nicht ausschließliches, nicht übertragbares, nicht unterlizenzierbares, weltweites und unentgeltliches Recht ein, die Software auf Geräten, die du selbst nutzt, zu installieren, zu starten und zu benutzen und die dafür nötigen Vervielfältigungen herzustellen. Das Recht gilt für jede Fassung, die wir veröffentlichen, ohne zeitliche Grenze.
+
+(2) Das Recht gilt für
+(a) deinen privaten Gebrauch und
+(b) deine Arbeit für eine Organisation, die am maßgeblichen Tag weniger als 250 Personen hat, wenn sie Noforgetti nicht ausgibt und du nicht selbstständig bist.
+
+(3) Das Recht steht jeder Person einzeln zu. Teilen sich mehrere Personen ein Gerät, braucht jede ihr eigenes Recht.
+
+(4) Fällt eine Voraussetzung weg (die Organisation erreicht 250 Personen, gibt Noforgetti aus, oder du wirst selbstständig), gilt das kostenlose Recht für diese Nutzung noch 30 Tage, danach brauchst du die Business-Lizenz.
+
+(5) Nutzt du Noforgetti auch für eine Tätigkeit, für die du Business brauchst, brauchst du für diese Nutzung die Business-Lizenz. Für deine rein private Nutzung bleibt es kostenlos.
+
+(6) Deine Angabe beim ersten Start („privat“ oder „Business“) prüft die App nicht. Sie ist deine Erklärung dazu, welche Nutzung du beabsichtigst, und ändert nichts an diesen Bedingungen.
+
+## 4. Business-Lizenz und Probezeit
+
+(1) Alle Nutzungen, die Abschnitt 3 nicht erfasst (Selbstständige, Organisationen mit 250 oder mehr Personen, ausgegebenes Noforgetti), brauchen die Business-Lizenz. Sie kostet 39 € pro Person und Jahr; die Bedingungen stehen in COMMERCIAL-LICENSE.md.
+
+(2) Wer Noforgetti geschäftlich nutzen will und noch keine Business-Lizenz hat, darf es 30 Tage zur Probe nutzen, einmal je Person. Die Frist beginnt am ersten Tag der geschäftlichen Nutzung; in der App beginnt sie, wenn du „Business“ wählst. Eine Neuinstallation, ein anderes Gerät oder eine neue Version startet sie nicht neu. Für die Probezeit gilt Abschnitt 11 wie für die kostenlose Nutzung.
+
+(3) Nach der Probezeit brauchst du die Business-Lizenz oder musst die geschäftliche Nutzung beenden. Die App sperrt nichts und erinnert höchstens einmal pro Woche. Dass die App weiterläuft und wir nicht sofort eingreifen, ist keine Erlaubnis und kein Verzicht auf unsere Rechte.
+
+## 5. Quellcode lesen, bauen, ändern
+
+(1) Du darfst den Quellcode lesen, durchsuchen, prüfen und analysieren, auch um Sicherheitslücken zu finden, und darüber berichten. Zitate sind im Rahmen des Gesetzes erlaubt.
+
+(2) Du darfst das Programm aus dem Quellcode selbst bauen und nutzen, im selben Umfang wie das offizielle Programm (Abschnitte 3 und 4).
+
+(3) Du darfst den Quellcode für deinen eigenen Gebrauch ändern (Fehler beheben, anpassen, testen) und die geänderte Fassung im selben Umfang nutzen. Eine Änderung ändert nichts daran, wer eine Business-Lizenz braucht.
+
+(4) Du darfst Änderungen als Beitrag einreichen (Abschnitt 7).
+
+(5) Unberührt bleiben deine gesetzlichen Rechte, etwa die Sicherungskopie, das Beobachten, Untersuchen und Testen der Software und die Dekompilierung zur Herstellung von Interoperabilität nach §§ 69d, 69e UrhG. Vertragliche Bestimmungen dagegen wären nichtig (§ 69g Abs. 2 UrhG). Ebenso bleibt das Forken und Ansehen öffentlicher Repositories auf GitHub nach den GitHub-Nutzungsbedingungen erlaubt.
+
+## 6. Weitergabe und weitere Grenzen
+
+(1) Nicht erlaubt sind, auch nicht in geänderter Form:
+(a) die Software oder Teile davon (Quellcode, Programme, Installer) an Dritte weiterzugeben, zu veröffentlichen, zum Download anzubieten oder zu spiegeln,
+(b) Quellcode oder Teile davon in andere Software oder Dienste zu übernehmen,
+(c) die Software oder Teile davon als Dienst anzubieten, zu verkaufen, zu vermieten oder zu verleihen,
+(d) Urhebervermerke, Lizenzhinweise oder Namen zu entfernen oder zu verändern.
+
+(2) Erlaubt sind:
+(a) auf die offizielle Download-Seite oder das Repository zu verweisen und über Noforgetti zu schreiben, auch mit Bildschirmfotos,
+(b) die Weitergabe der Software innerhalb einer Organisation an die Personen, die ihre Business-Lizenz abdeckt,
+(c) was die GitHub-Nutzungsbedingungen für das Forken öffentlicher Repositories erlauben.
+
+(3) Wir behalten uns die Nutzung von Quellcode, Texten und Dokumentation für das Text- und Data-Mining zum Training von KI-Modellen vor (§ 44b Abs. 3 UrhG, Art. 4 Abs. 3 RL (EU) 2019/790).
+
+(4) Wir räumen dir keine Rechte an Patenten ein, die für die Software gelten könnten, außer soweit du sie für die erlaubte Nutzung brauchst.
+
+## 7. Beiträge
+
+(1) Wenn du uns einen Beitrag schickst (Pull Request, Patch, Text, Übersetzung, Bild), versicherst du, dass er dein eigenes Werk ist oder du ihn einreichen darfst (Beschäftigte: dass dein Arbeitgeber der Einreichung nicht widerspricht, § 69b UrhG) und dass er keine Rechte Dritter verletzt.
+
+(2) Du räumst jedem Menschen und jeder Organisation, auch uns, ein einfaches, unentgeltliches, unwiderrufliches, weltweites und zeitlich unbegrenztes Nutzungsrecht an deinem Beitrag nach der MIT-Lizenz in Anhang B ein (§ 32 Abs. 3 Satz 3 UrhG). Wir dürfen deinen Beitrag deshalb mit der Software unter diesen Bedingungen oder unter anderen Bedingungen lizenzieren, auch entgeltlich.
+
+(3) Dein Name bleibt in der Versionsgeschichte. Du stimmst zu, dass dein Urhebervermerk nicht in jede Kopie aufgenommen werden muss; die Versionsgeschichte und die Seite „Lizenzen“ der App genügen.
+
+(4) Du hast keinen Anspruch darauf, dass wir einen Beitrag übernehmen, und keinen Anspruch auf Vergütung.
+
+## 8. Namen und Marken
+
+„Noforgetti“ und das Logo gehören uns, ob eingetragen oder nicht. Diese Lizenz gibt dir kein Recht daran. Du darfst den Namen wahrheitsgemäß nennen, um auf die Software hinzuweisen, nicht für eigene Produkte, Fassungen oder Dienste und nicht so, dass es nach unserer Billigung aussieht. Namen und Zeichen Dritter (etwa von Anruf-Anwendungen) gehören ihren Inhabern; wir sind mit ihnen nicht verbunden.
+
+## 9. Deine Inhalte und deine Verantwortung
+
+(1) Aufnahmen, Transkripte, Notizen und Zusammenfassungen gehören dir. Wir bekommen sie nicht und erhalten keine Rechte daran. Schickst du uns freiwillig Rückmeldungen oder Fehlerberichte, dürfen wir sie zur Fehlerbehebung und Weiterentwicklung nutzen; wie wir damit umgehen, steht in der Datenschutzerklärung.
+
+(2) Du bist dafür verantwortlich, dass du Gespräche nur aufnimmst, wenn das Recht es erlaubt: Beachte in Deutschland § 201 StGB (Einwilligung aller, deren Worte aufgenommen werden), die Datenschutz-Grundverordnung und Vorgaben deines Arbeitgebers, deiner Kunden und deines Berufsrechts. Noforgetti hilft dir beim Nachfragen, gibt aber keine Rechtsberatung und garantiert nicht, dass eine Aufnahme zulässig ist.
+
+(3) Du darfst Noforgetti nicht einsetzen, um Gespräche ohne die nach dem für dich geltenden Recht nötige Einwilligung aufzunehmen. Ein Verstoß ist ein wichtiger Grund im Sinne von Abschnitt 12 Absatz 4.
+
+## 10. Teile von Dritten
+
+(1) Sprachmodelle, Bibliotheken, Schriften und andere Teile von Dritten stehen unter ihren eigenen Lizenzen. Sie stehen in der App unter „Lizenzen“ und in der Dokumentation. Diese Lizenz erfasst sie nicht. Sie beschränkt keine Rechte, die du nach deren Lizenzen hast, und erweitert sie nicht.
+
+(2) Teile des Codes stammen aus teams-meeting-scribe von Ed Andersen. Dafür gilt die MIT-Lizenz in Anhang A, deren Hinweis erhalten bleibt.
+
+## 11. Gewährleistung und Haftung bei kostenloser Nutzung
+
+(1) Die kostenlose Nutzung (Abschnitt 3) und die Probezeit (Abschnitt 4) sind unentgeltlich. Das Gesetz behandelt eine unentgeltliche Überlassung wie eine Schenkung oder Leihe: Wir haften für Schäden nur bei Vorsatz und grober Fahrlässigkeit (§§ 521, 599 BGB) und für Mängel der Software nur, wenn wir einen Mangel arglistig verschwiegen haben (§§ 523, 524, 600 BGB).
+
+(2) Unbeschränkt haften wir, wo das Gesetz keine Beschränkung zulässt, insbesondere
+(a) bei Vorsatz und Arglist,
+(b) bei der Verletzung von Leben, Körper oder Gesundheit,
+(c) nach dem Produkthaftungsgesetz,
+(d) soweit wir eine Garantie übernommen haben.
+
+(3) Für Dienste Dritter, die du selbst wählst (zum Beispiel eine Online-Zusammenfassung über einen eigenen Schlüssel oder dein ChatGPT-Konto), haften wir nicht. Dort gelten die Bedingungen des Anbieters.
+
+(4) Sichere wichtige Notizen regelmäßig.
+
+(5) Für die Business-Lizenz gilt Abschnitt 6 von COMMERCIAL-LICENSE.md.
+
+## 12. Dauer, neue Versionen, Beendigung
+
+(1) Das Recht nach Abschnitt 3 gilt für jede Fassung, die wir veröffentlicht haben, unbefristet. Wir können es für eine bereits veröffentlichte Fassung nicht ordentlich kündigen. Wer eine Fassung rechtmäßig erhalten hat, darf sie unter den Bedingungen nutzen, unter denen sie veröffentlicht wurde.
+
+(2) Für neue Fassungen können wir die Bedingungen ändern. Wir weisen in den Versionshinweisen und in der App vor dem ersten Start der neuen Fassung darauf hin; du kannst die neue Fassung nutzen, wenn du die geänderten Bedingungen akzeptierst, oder bei der bisherigen bleiben. Laufende Business-Abos behalten ihren Preis (COMMERCIAL-LICENSE.md, Abschnitt 5).
+
+(3) Du kannst jederzeit aufhören, die Software zu nutzen.
+
+(4) Wir können die Lizenz aus wichtigem Grund kündigen, etwa wenn du die Software ohne die nötige Business-Lizenz geschäftlich nutzt, gegen Abschnitt 6 oder Abschnitt 9 Absatz 3 verstößt oder Rechte Dritter verletzt. Vorher mahnen wir dich in Textform ab und setzen eine Frist von 30 Tagen, es sei denn, der Verstoß ist schwerwiegend oder wiederholt. Nach der Kündigung endet das Nutzungsrecht, und du musst die Software löschen.
+
+(5) Hast du die Software ohne die nötige Business-Lizenz geschäftlich genutzt, kannst du das heilen, indem du die Business-Lizenz für die Zeit der Nutzung zum Listenpreis nachkaufst (anteilig nach Monaten). Zahlst du innerhalb von 30 Tagen, nachdem wir dich darauf hingewiesen haben oder du dich gemeldet hast, verzichten wir für diese Nutzung auf weitere Ansprüche.
+
+(6) Abschnitte 6, 7, 8, 10, 11 und 13 gelten nach Ende der Lizenz weiter.
+
+## 13. Recht, Gerichtsstand, Sprache
+
+(1) Es gilt deutsches Recht unter Ausschluss des UN-Kaufrechts. Bist du Verbraucher, bleiben zwingende Verbraucherschutzvorschriften des Staates, in dem du lebst, unberührt (Art. 6 Abs. 2 Rom-I-VO).
+
+(2) Bist du Kaufmann, eine juristische Person des öffentlichen Rechts oder ein öffentlich-rechtliches Sondervermögen, ist Gerichtsstand Berlin. Für Verbraucher gelten die gesetzlichen Gerichtsstände.
+
+(3) Diese Bedingungen gibt es auf Deutsch und Englisch. Bei Abweichungen gilt die deutsche Fassung.
+
+## 14. Unwirksame Teile
+
+Ist eine Bestimmung dieser Lizenz unwirksam oder nicht Vertragsbestandteil geworden, bleibt der Rest wirksam. An die Stelle der Bestimmung tritt das Gesetz (§ 306 Abs. 2 BGB).
+
+## Anhang A: MIT-Lizenz von teams-meeting-scribe
+
+Gilt für die Teile dieses Codes, die von https://github.com/edandersen/teams-meeting-scribe stammen.
+
+Copyright (c) 2026 Ed Andersen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Anhang B: MIT-Lizenz für Beiträge
+
+Für jeden Beitrag nach Abschnitt 7 gilt, mit dem Urhebervermerk „Copyright (c) <Jahr> <Name der Person, die ihn eingereicht hat>“:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this contribution, to deal in it without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of it, subject to the following conditions:
+
+The copyright notice may be kept in the version history and in the licence
+page of the software instead of in every copy.
+
+THE CONTRIBUTION IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE CONTRIBUTION OR ITS
+USE, EXCEPT WHERE THE LAW DOES NOT ALLOW THE LIABILITY TO BE EXCLUDED.
+
+---
+
+<a id="english"></a>
+
+# Noforgetti Licence (English translation)
+
+Version 1.0, 19 December 2026. This is a translation for convenience. If it differs from the German version, the German version applies (section 13).
+
+Copyright (c) 2026 the operator of Noforgetti (name and address in the legal notice at https://noforgetti.com/#imprint)
+
+## Summary
+
+This table is a reading aid. Sections 1 to 14 are what counts.
+
+| Who you are | What applies |
+|---|---|
+| You use Noforgetti privately | Free |
+| You use it for your work in an organisation with fewer than 250 people that does not hand it out to its people, and you are not self-employed | Free |
+| You are self-employed (also on the side) | [Business licence](COMMERCIAL-LICENSE.md) |
+| Your organisation has 250 or more people | Business licence, no matter who installed it |
+| Your organisation hands Noforgetti out to its people | Business licence |
+
+Business costs €39 per person and year and starts with a 30-day trial. The app never locks anything. You may read the source code, build it for yourself and change it for yourself, but not pass it on. Noforgetti is not open source but "source-available": the source code is public so that anyone can check what the software does.
+
+## 1. Licensor and scope
+
+(1) The licensor is the operator of Noforgetti, named with name and address in the legal notice at https://noforgetti.com/#imprint ("we"). Contact: hello@noforgetti.com.
+
+(2) This licence applies to Noforgetti in all versions that we publish under these terms: source code, programs, installers, documentation, texts and images in the repository noforgetti/noforgetti, in the releases and on noforgetti.com (the "Software"). Parts from third parties are not covered (section 10).
+
+(3) You can read these terms on GitHub before installing and in the app before the first start. You may use the Software only if you accept them.
+
+## 2. Definitions
+
+(1) A **person** is a human being.
+
+(2) An **organisation** is any legal entity, partnership, authority, corporation, club, foundation, school, university, church or other body for which people work, with or without a profit motive. An organisation includes its affiliated companies: companies that it controls, that are controlled by it or that are under common control with it. Control means the majority of the voting rights or the ability to determine the management. For authorities and other public bodies, the individual body counts, not its owner.
+
+(3) The **people of an organisation** are all human beings who work for it, counted by head, not by full-time positions: employees, trainees, interns, civil servants, temporary agency workers placed with it, owners, managing directors and board members. Not counted are volunteers, members, customers, pupils and students (unless they work for the organisation) and self-employed people who work for it (they need their own licence, paragraph 5). The **relevant** number is the number on 31 December of the previous year; in the year of first use, the number on the day of first use.
+
+(4) You use Noforgetti **privately** if you use it for your own purposes that belong neither to work for an organisation (paid or voluntary) nor to your self-employment, for example for family, friends, a hobby, your own studies or your own training.
+
+(5) You are **self-employed** if you carry on a trade or independent professional activity on your own account (as in § 14 (1) of the German Civil Code), also on the side and also through a company of your own. This includes owners, general partners, partners of a professional partnership and shareholders who control an organisation alone or together with people close to them. Freelancers who work for an organisation are self-employed.
+
+(6) An organisation **hands Noforgetti out** if it, or someone on its behalf (management, IT, line managers within their role), does any of the following:
+- installs or distributes Noforgetti on its people's devices (software distribution, group policy, Intune, standard image, the organisation's software catalogue or self-service portal),
+- sets settings for Noforgetti centrally (policy file, group policy),
+- prescribes, instructs or officially recommends Noforgetti to its people as a work tool, in writing or in a circular,
+- pays for Noforgetti for its people or reimburses the cost.
+
+Mere tolerance is not enough: if you install and use Noforgetti yourself and the organisation lets you without doing any of the above, it has not handed it out. A colleague's recommendation is not the organisation's recommendation.
+
+(7) The **Business licence** is the separately paid licence under [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+## 3. Free use
+
+(1) We grant you a non-exclusive, non-transferable, non-sublicensable, worldwide and royalty-free right to install, start and use the Software on devices that you use yourself and to make the copies this needs. The right applies to every version we publish, with no time limit.
+
+(2) The right applies to
+(a) your private use and
+(b) your work for an organisation that has fewer than 250 people on the relevant day, if it does not hand Noforgetti out and you are not self-employed.
+
+(3) The right belongs to each person individually. If several people share a device, each needs their own right.
+
+(4) If a condition falls away (the organisation reaches 250 people, hands Noforgetti out, or you become self-employed), the free right continues for that use for another 30 days; after that you need the Business licence.
+
+(5) If you also use Noforgetti for an activity for which you need Business, you need the Business licence for that use. Your purely private use stays free.
+
+(6) What you answer at the first start ("private" or "business") is not checked by the app. It is your statement of the use you intend and does not change these terms.
+
+## 4. Business licence and trial
+
+(1) All use that section 3 does not cover (self-employed people, organisations with 250 or more people, Noforgetti handed out) needs the Business licence. It costs €39 per person and year; the terms are in COMMERCIAL-LICENSE.md.
+
+(2) Anyone who wants to use Noforgetti for business and has no Business licence yet may use it for 30 days as a trial, once per person. The period starts on the first day of business use; in the app it starts when you choose "Business". A reinstall, another device or a new version does not restart it. Section 11 applies to the trial as it does to free use.
+
+(3) After the trial you need the Business licence or must end the business use. The app locks nothing and reminds you at most once a week. That the app keeps running and that we do not step in at once is neither permission nor a waiver of our rights.
+
+## 5. Reading, building and changing the source code
+
+(1) You may read, search, check and analyse the source code, including to find security flaws, and report on it. Quotations are allowed within the limits of the law.
+
+(2) You may build the program from the source code yourself and use it to the same extent as the official program (sections 3 and 4).
+
+(3) You may change the source code for your own use (fix bugs, adapt, test) and use the changed version to the same extent. A change does not alter who needs a Business licence.
+
+(4) You may submit changes as a contribution (section 7).
+
+(5) Your statutory rights remain, such as the backup copy, observing, studying and testing the Software and decompilation to achieve interoperability under §§ 69d, 69e of the German Copyright Act. Contract terms against them would be void (§ 69g (2)). Forking and viewing public repositories on GitHub under the GitHub terms of service also remain allowed.
+
+## 6. Passing on and other limits
+
+(1) Not allowed, also not in changed form:
+(a) passing on, publishing, offering for download or mirroring the Software or parts of it (source code, programs, installers) to third parties,
+(b) taking source code or parts of it into other software or services,
+(c) offering, selling, renting or lending the Software or parts of it as a service,
+(d) removing or changing copyright notices, licence notices or names.
+
+(2) Allowed:
+(a) pointing to the official download page or the repository and writing about Noforgetti, including with screenshots,
+(b) passing the Software on inside an organisation to the people its Business licence covers,
+(c) what the GitHub terms of service allow for forking public repositories.
+
+(3) We reserve the use of source code, texts and documentation for text and data mining to train AI models (§ 44b (3) of the German Copyright Act, Art. 4 (3) Directive (EU) 2019/790).
+
+(4) We grant you no rights in patents that may apply to the Software, except as you need them for the permitted use.
+
+## 7. Contributions
+
+(1) When you send us a contribution (pull request, patch, text, translation, image), you confirm that it is your own work or that you may submit it (employees: that your employer does not object to the submission, § 69b of the German Copyright Act) and that it does not infringe third-party rights.
+
+(2) You grant every person and organisation, including us, a non-exclusive, royalty-free, irrevocable, worldwide right of use of your contribution without time limit under the MIT licence in Annex B (§ 32 (3) sentence 3 of the German Copyright Act). We may therefore license your contribution with the Software under these terms or under other terms, also for a fee.
+
+(3) Your name stays in the version history. You agree that your copyright notice need not be included in every copy; the version history and the app's "Licences" page are enough.
+
+(4) You have no claim that we accept a contribution and no claim to payment.
+
+## 8. Names and trademarks
+
+"Noforgetti" and the logo belong to us, registered or not. This licence gives you no right in them. You may name the product truthfully to refer to the Software, but not for your own products, versions or services and not so that it looks as if we endorse you. Names and marks of third parties (for example of call applications) belong to their owners; we are not affiliated with them.
+
+## 9. Your content and your responsibility
+
+(1) Recordings, transcripts, notes and summaries belong to you. We do not receive them and acquire no rights in them. If you voluntarily send us feedback or error reports, we may use them to fix errors and develop the product; how we handle them is described in the privacy policy.
+
+(2) You are responsible for recording conversations only where the law allows it: in Germany observe § 201 of the Criminal Code (consent of everyone whose words are recorded), the General Data Protection Regulation and the rules of your employer, your clients and your professional law. Noforgetti helps you ask, but it gives no legal advice and does not guarantee that a recording is lawful.
+
+(3) You must not use Noforgetti to record conversations without the consent that the law applicable to you requires. A breach is good cause under section 12 paragraph 4.
+
+## 10. Third-party parts
+
+(1) Speech models, libraries, fonts and other third-party parts are under their own licences. They are listed in the app under "Licences" and in the documentation. This licence does not cover them. It neither restricts rights that you have under their licences nor extends them.
+
+(2) Parts of the code come from teams-meeting-scribe by Ed Andersen. The MIT licence in Annex A applies to them, and its notice is kept.
+
+## 11. Warranty and liability for free use
+
+(1) Free use (section 3) and the trial (section 4) are free of charge. The law treats a free transfer like a gift or loan: we are liable for damage only for intent and gross negligence (§§ 521, 599 of the German Civil Code) and for defects of the Software only if we fraudulently concealed a defect (§§ 523, 524, 600).
+
+(2) Our liability is unlimited where the law does not permit a limit, in particular
+(a) for intent and fraud,
+(b) for injury to life, body or health,
+(c) under the Product Liability Act,
+(d) where we have given a guarantee.
+
+(3) We are not liable for third-party services that you choose yourself (for example an online summary through your own key or your ChatGPT account). The provider's terms apply there.
+
+(4) Back up important notes regularly.
+
+(5) For the Business licence, section 6 of COMMERCIAL-LICENSE.md applies.
+
+## 12. Duration, new versions, termination
+
+(1) The right under section 3 applies to every version we have published, without time limit. We cannot terminate it by ordinary notice for a version already published. Anyone who has lawfully received a version may use it under the terms under which it was published.
+
+(2) We may change the terms for new versions. We point this out in the release notes and in the app before the first start of the new version; you can use the new version if you accept the changed terms, or stay with the previous one. Running Business subscriptions keep their price (COMMERCIAL-LICENSE.md, section 5).
+
+(3) You can stop using the Software at any time.
+
+(4) We may terminate the licence for good cause, for example if you use the Software for business without the necessary Business licence, breach section 6 or section 9 paragraph 3, or infringe third-party rights. Before that we send you a warning in text form and set a period of 30 days, unless the breach is serious or repeated. After termination the right of use ends and you must delete the Software.
+
+(5) If you have used the Software for business without the necessary Business licence, you can put that right by buying the Business licence for the period of use at list price (pro rata by month). If you pay within 30 days after we point it out or after you get in touch, we waive further claims for that use.
+
+(6) Sections 6, 7, 8, 10, 11 and 13 continue to apply after the licence ends.
+
+## 13. Law, venue, language
+
+(1) German law applies, excluding the UN Convention on Contracts for the International Sale of Goods. If you are a consumer, mandatory consumer protection rules of the state where you live remain unaffected (Art. 6 (2) Rome I Regulation).
+
+(2) If you are a merchant, a legal person under public law or a public-law special fund, the place of jurisdiction is Berlin. For consumers the statutory venues apply.
+
+(3) These terms exist in German and English. If they differ, the German version applies.
+
+## 14. Invalid parts
+
+If a provision of this licence is invalid or has not become part of the contract, the rest stays valid. The statute takes the place of the provision (§ 306 (2) of the German Civil Code).
+
+## Annex A: MIT licence of teams-meeting-scribe
+
+Applies to the parts of this code that come from https://github.com/edandersen/teams-meeting-scribe.
+
+Copyright (c) 2026 Ed Andersen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Annex B: MIT licence for contributions
+
+For every contribution under section 7, with the copyright notice "Copyright (c) <year> <name of the person who submitted it>":
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this contribution, to deal in it without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of it, subject to the following conditions:
+
+The copyright notice may be kept in the version history and in the licence
+page of the software instead of in every copy.
+
+THE CONTRIBUTION IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE CONTRIBUTION OR ITS
+USE, EXCEPT WHERE THE LAW DOES NOT ALLOW THE LIABILITY TO BE EXCLUDED.

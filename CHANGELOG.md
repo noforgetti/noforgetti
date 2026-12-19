@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to Noforgetti are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The text of each version section becomes the notes of its GitHub release.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-19
+
+The first release of the new Noforgetti, for Windows 10 and 11 (x64 and ARM64).
+
+### Added
+
+- **Notices your calls** in Microsoft Teams, Zoom, Google Meet, Webex and GoTo, and in 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram and Discord; the big ones also in the browser. No bot joins. A small card asks whether to keep the recording, and any other call starts with one click.
+- **Who said what:** your microphone and what the computer plays are recorded as two tracks, and the voices in the call are told apart into *Participant 1*, *Participant 2* … on your computer. One click names a person.
+- **Transcribed on your computer** with five speech models: Parakeet (default), Cohere Transcribe, Canary, Omnilingual (1,600+ languages) and Whisper. A word list gets names and terms right. Works offline after the one-time model download. Audio and video files you drag into the window are transcribed too.
+- **Markdown notes** with a header for Obsidian and timestamps, in a folder you choose; a history with search and playback; export to Word, PDF and subtitles.
+- **Optional summaries** with decisions, action items and open questions, by a built-in model on your computer, Ollama, your ChatGPT plan or an API key (Claude, OpenAI, Gemini, Mistral, OpenRouter and more). Ask questions across your calls, translate notes, and let an AI assistant read your notes through the built-in MCP server (`--mcp`).
+- **Hard to lose a call:** crash-safe recording that comes back at the next start, a warning when the microphone is muted, and live notes during the call.
+- **Installs and updates itself** per user without admin rights. Every update is checked against a hash and the project's signature and waits until your call is over.
+- **For IT:** rules that fix any setting (registry, Group Policy, `policy.json`), a licence file for every user of a computer, silent install, an offline mode, and the command line `--start-recording`, `--stop-recording`, `--toggle-recording`, `--transcribe`, `--summarize`, `--selftest`.
+- **Licence:** free for you, privately and at work in organisations with fewer than 250 people; Business is 39 € per person and year. The app never locks anything.
+- English and German, light and dark.
+
+[Unreleased]: https://github.com/noforgetti/noforgetti/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/noforgetti/noforgetti/releases/tag/v1.0.0

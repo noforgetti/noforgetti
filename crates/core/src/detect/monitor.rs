@@ -1,0 +1,440 @@
+//! Turns "who uses the microphone" into call events: a call starts after two hits in a row and ends after six
+//! misses in a row (2 s apart), so a short gap in the audio neither ends a call nor does a voice message
+//! start one. The decision logic (`Detector`) is plain data in, events out, and is tested on every system;
+//! `Monitor` runs it on its own thread against the platform probe.
+
+use super::apps::{self, App};
+use super::{platform, title};
+use crate::config::Recording;
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const POLL: Duration = Duration::from_secs(2);
+const START_AFTER_HITS: u32 = 2;
+const STOP_AFTER_MISSES: u32 = 6;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    /// A call began and should be recorded now, from its first second. `ask`: show the card with Keep and
+    /// Discard (mode "Ask"); otherwise record without asking (mode "Always", or the title is on the always
+    /// list). Calls that must not be recorded (mode "Manual", the never list, paused) are not reported at all.
+    Started { app: &'static App, browser: bool, title: String, ask: bool },
+    /// The call's real title turned up after it started with a stand-in like "Teams meeting". It is not held
+    /// against the remembered titles again: the recording already runs, and the card can still discard it.
+    TitleChanged { title: String },
+    /// The call reported by `Started` is over.
+    Ended,
+}
+
+/// Watches for calls on its own thread until dropped.
+pub struct Monitor {
+    tx: Option<Sender<Msg>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+enum Msg {
+    Rules(Recording),
+    ByHand(bool),
+}
+
+impl Monitor {
+    /// Starts watching with these settings. `events` is called on the monitor's thread.
+    pub fn start(rules: &Recording, mut events: impl FnMut(Event) + Send + 'static) -> Self {
+        let (tx, rx) = mpsc::channel();
+        let mut rules = rules.clone();
+        let thread = std::thread::Builder::new()
+            .name("call-monitor".into())
+            .spawn(move || {
+                // Created here: the probe's COM objects belong to this thread.
+                let mut probe = platform::Probe::new();
+                let mut detector = Detector::default();
+                let mut next = Instant::now() + POLL;
+                log::info!("call monitor started");
+                loop {
+                    match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
+                        Ok(Msg::Rules(new)) => rules = new,
+                        Ok(Msg::ByHand(on)) => detector.by_hand(on),
+                        Err(RecvTimeoutError::Disconnected) => break,
+                        Err(RecvTimeoutError::Timeout) => {
+                            next = Instant::now() + POLL;
+                            if let Some(event) = detector.poll(&rules, unix_now(), || probe.mic_users(), platform::window_titles) {
+                                events(event);
+                            }
+                        }
+                    }
+                }
+            })
+            .expect("start the call monitor thread");
+        Self { tx: Some(tx), thread: Some(thread) }
+    }
+
+    /// New settings (apps switched off, start mode, remembered titles, pause) apply from the next poll.
+    pub fn update(&self, rules: &Recording) {
+        self.send(Msg::Rules(rules.clone()));
+    }
+
+    /// The user started (`true`) or stopped or discarded (`false`) a recording by hand, or the app stopped one
+    /// itself (time limit). While a recording runs by hand nothing starts by itself and its end is the user's.
+    /// After a stop, the call that is still going is left alone until it ends, so it does not start again.
+    pub fn recording_by_hand(&self, on: bool) {
+        self.send(Msg::ByHand(on));
+    }
+
+    fn send(&self, msg: Msg) {
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(msg);
+        }
+    }
+}
+
+impl Drop for Monitor {
+    fn drop(&mut self) {
+        self.tx = None; // ends the thread's wait at once
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// What one poll found on the microphone.
+#[derive(Clone, Debug)]
+struct Seen {
+    app: &'static App,
+    browser: bool,
+    /// The process holding the microphone; its windows name the call.
+    process: String,
+}
+
+/// The call being followed, whether it was reported or is left alone.
+struct Call {
+    seen: Seen,
+    title: String,
+    stand_in: bool,
+    reported: bool,
+}
+
+#[derive(Default)]
+struct Detector {
+    hits: u32,
+    misses: u32,
+    call: Option<Call>,
+    by_hand: bool,
+}
+
+impl Detector {
+    fn by_hand(&mut self, on: bool) {
+        self.by_hand = on;
+        if !on && let Some(call) = &mut self.call {
+            call.reported = false;
+        }
+    }
+
+    /// One poll. `users` lists the processes using a microphone now, `titles` gives the visible window titles
+    /// of a process; both are only asked when needed.
+    fn poll(
+        &mut self,
+        rules: &Recording,
+        now: u64,
+        users: impl FnOnce() -> Vec<String>,
+        titles: impl Fn(&str) -> Vec<String>,
+    ) -> Option<Event> {
+        // Paused: nothing new starts, but a call that is already running still ends.
+        if self.call.is_none() && rules.automation_paused_until.is_some_and(|until| now < until) {
+            self.hits = 0;
+            self.misses = 0;
+            return None;
+        }
+
+        let Some(seen) = self.look(rules, &users(), &titles) else {
+            self.hits = 0;
+            self.misses += 1;
+            if self.misses >= STOP_AFTER_MISSES && let Some(call) = self.call.take() {
+                log::info!("call ended ({})", call.seen.app.id);
+                return call.reported.then_some(Event::Ended);
+            }
+            return None;
+        };
+        self.misses = 0;
+        self.hits += 1;
+
+        if let Some(call) = &mut self.call {
+            // A second call during this one starts nothing; only a stand-in title may still give way to the
+            // real one, read from the same app.
+            if !(call.reported && call.stand_in && call.seen.app == seen.app && call.seen.browser == seen.browser) {
+                return None;
+            }
+            let title = resolve(&seen, &titles)?;
+            log::info!("call title found ({})", seen.app.id);
+            (call.title, call.stand_in) = (title.clone(), false);
+            return Some(Event::TitleChanged { title });
+        }
+        if self.hits < START_AFTER_HITS {
+            return None;
+        }
+
+        let (title, stand_in) = match resolve(&seen, &titles) {
+            Some(title) => (title, false),
+            None => (title::stand_in(seen.app), true),
+        };
+        let ask = if self.by_hand { None } else { decide(rules, &title) };
+        log::info!(
+            "call detected: {}{}, {}",
+            seen.app.id,
+            if seen.browser { " in the browser" } else { "" },
+            match ask {
+                _ if self.by_hand => "a recording by hand runs",
+                Some(true) => "asking",
+                Some(false) => "recording",
+                None => "not recorded (manual mode or never list)",
+            }
+        );
+        let event = ask.map(|ask| Event::Started { app: seen.app, browser: seen.browser, title: title.clone(), ask });
+        self.call = Some(Call { seen, title, stand_in, reported: event.is_some() });
+        event
+    }
+
+    /// The call on the microphone now: a switched-on app first; a browser only while one of its windows shows
+    /// a meeting, because browsers use the microphone for dictation and voice messages too.
+    fn look(&self, rules: &Recording, users: &[String], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
+        let on = |app: &&App| app.is_on(&rules.disabled_apps);
+        if let Some(seen) = users.iter().find_map(|p| apps::for_process(p).filter(on).map(|app| Seen { app, browser: false, process: p.clone() })) {
+            return Some(seen);
+        }
+        let mut browsers = users.iter().filter(|p| apps::is_browser(p)).peekable();
+        browsers.peek()?;
+        // Once a browser call runs, the meeting tab need not stay the visible one: the microphone alone keeps it.
+        if let Some(call) = self.call.as_ref().filter(|c| c.seen.browser) {
+            return Some(call.seen.clone());
+        }
+        browsers.find_map(|browser| {
+            titles(browser)
+                .iter()
+                .find_map(|caption| apps::for_browser_title(&title::strip_browser_suffix(caption)).find(on))
+                .map(|app| Seen { app, browser: true, process: browser.clone() })
+        })
+    }
+}
+
+/// The call's real title from its windows, `None` when no window names it. Only the process that holds the
+/// microphone counts, so a Teams window in the background never names a Zoom call. A phone or chat app's
+/// window shows the app, not the call, so it never names one.
+fn resolve(seen: &Seen, titles: &impl Fn(&str) -> Vec<String>) -> Option<String> {
+    if seen.browser {
+        return titles(&seen.process)
+            .iter()
+            .filter(|caption| apps::for_browser_title(&title::strip_browser_suffix(caption)).any(|app| app == seen.app))
+            .find_map(|caption| title::clean_browser(caption));
+    }
+    if seen.app.group == apps::Group::Phone {
+        return None;
+    }
+    titles(&seen.process).iter().find_map(|caption| title::clean(caption))
+}
+
+/// Whether a detected call is recorded: `None` leaves it alone, `Some(ask)` records it, asking or not.
+/// The never list wins over everything, the always list over the mode.
+fn decide(rules: &Recording, title: &str) -> Option<bool> {
+    let listed = |list: &[String]| list.iter().any(|t| t.to_lowercase() == title.to_lowercase());
+    if listed(&rules.never_titles) {
+        return None;
+    }
+    if listed(&rules.always_titles) {
+        return Some(false);
+    }
+    match rules.start_mode.to_ascii_lowercase().as_str() {
+        "manual" => None,
+        "always" => Some(false),
+        _ => Some(true),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fake world: who uses the microphone and which windows are open, per process.
+    #[derive(Default)]
+    struct World {
+        mic: Vec<&'static str>,
+        windows: Vec<(&'static str, &'static str)>,
+    }
+
+    impl World {
+        fn poll(&self, d: &mut Detector, rules: &Recording) -> Option<Event> {
+            self.poll_at(d, rules, 1_000)
+        }
+
+        fn poll_at(&self, d: &mut Detector, rules: &Recording, now: u64) -> Option<Event> {
+            let titles = |p: &str| self.windows.iter().filter(|(proc, _)| proc.eq_ignore_ascii_case(p)).map(|(_, t)| t.to_string()).collect();
+            d.poll(rules, now, || self.mic.iter().map(|s| s.to_string()).collect(), titles)
+        }
+
+        /// Polls `n` times and returns every event.
+        fn polls(&self, d: &mut Detector, rules: &Recording, n: usize) -> Vec<Event> {
+            (0..n).filter_map(|_| self.poll(d, rules)).collect()
+        }
+    }
+
+    fn teams() -> World {
+        World { mic: vec!["ms-teams"], windows: vec![("ms-teams", "Chat | Microsoft Teams"), ("ms-teams", "Weekly sync | Microsoft Teams")] }
+    }
+
+    fn started(events: &[Event]) -> Option<(&'static str, bool, String, bool)> {
+        events.iter().find_map(|e| match e {
+            Event::Started { app, browser, title, ask } => Some((app.id, *browser, title.clone(), *ask)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn starts_after_two_hits_and_ends_after_six_misses() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        assert_eq!(teams().poll(&mut d, &rules), None);
+        let events = teams().polls(&mut d, &rules, 1);
+        assert_eq!(started(&events), Some(("Teams", false, "Weekly sync".into(), true)));
+        assert!(teams().polls(&mut d, &rules, 20).is_empty());
+        let quiet = World::default();
+        assert!(quiet.polls(&mut d, &rules, 5).is_empty(), "five misses are a gap, not the end");
+        assert_eq!(teams().polls(&mut d, &rules, 1), vec![], "the call goes on");
+        assert_eq!(quiet.polls(&mut d, &rules, 6), vec![Event::Ended]);
+    }
+
+    #[test]
+    fn a_single_hit_starts_nothing() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        for _ in 0..5 {
+            assert_eq!(teams().poll(&mut d, &rules), None);
+            assert_eq!(World::default().poll(&mut d, &rules), None);
+        }
+    }
+
+    #[test]
+    fn modes_and_remembered_titles_decide_what_is_recorded() {
+        let rules = |mode: &str, always: &[&str], never: &[&str]| Recording {
+            start_mode: mode.into(),
+            always_titles: always.iter().map(|s| s.to_string()).collect(),
+            never_titles: never.iter().map(|s| s.to_string()).collect(),
+            ..Recording::default()
+        };
+        let ask_of = |rules: &Recording| started(&teams().polls(&mut Detector::default(), rules, 3)).map(|s| s.3);
+        assert_eq!(ask_of(&rules("Ask", &[], &[])), Some(true));
+        assert_eq!(ask_of(&rules("Always", &[], &[])), Some(false));
+        assert_eq!(ask_of(&rules("Manual", &[], &[])), None);
+        assert_eq!(ask_of(&rules("Manual", &["weekly SYNC"], &[])), Some(false), "the always list wins over the mode");
+        assert_eq!(ask_of(&rules("Always", &[], &["Weekly sync"])), None);
+        assert_eq!(ask_of(&rules("Ask", &["Weekly sync"], &["Weekly sync"])), None, "never wins");
+
+        // A call left alone is not reported as ended either.
+        let mut d = Detector::default();
+        assert!(teams().polls(&mut d, &rules("Manual", &[], &[]), 5).is_empty());
+        assert!(World::default().polls(&mut d, &rules("Manual", &[], &[]), 10).is_empty());
+    }
+
+    #[test]
+    fn switched_off_apps_are_not_calls() {
+        let rules = Recording { disabled_apps: vec!["teams".into()], ..Recording::default() };
+        assert!(teams().polls(&mut Detector::default(), &rules, 5).is_empty());
+        let both = World { mic: vec!["ms-teams", "Zoom"], ..World::default() };
+        assert_eq!(started(&both.polls(&mut Detector::default(), &rules, 2)).map(|s| s.0), Some("Zoom"));
+    }
+
+    #[test]
+    fn unknown_programs_and_noforgetti_itself_are_not_calls() {
+        let world = World { mic: vec!["noforgetti", "SoundRecorder", "ZoomIt"], ..World::default() };
+        assert!(world.polls(&mut Detector::default(), &Recording::default(), 5).is_empty());
+    }
+
+    #[test]
+    fn pause_keeps_new_calls_out_but_lets_a_running_one_end() {
+        let paused = Recording { automation_paused_until: Some(2_000), ..Recording::default() };
+        let mut d = Detector::default();
+        for _ in 0..5 {
+            assert_eq!(teams().poll_at(&mut d, &paused, 1_000), None);
+        }
+        assert!(started(&[teams().poll_at(&mut d, &paused, 2_000), teams().poll_at(&mut d, &paused, 2_002)].into_iter().flatten().collect::<Vec<_>>()).is_some(), "the pause is over");
+
+        let until_switched_on = Recording { automation_paused_until: Some(u64::MAX), ..Recording::default() };
+        let mut d = Detector::default();
+        assert!(started(&teams().polls(&mut d, &Recording::default(), 2)).is_some());
+        assert_eq!(World::default().polls(&mut d, &until_switched_on, 6), vec![Event::Ended]);
+    }
+
+    #[test]
+    fn a_second_call_during_a_call_starts_nothing() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        assert!(started(&teams().polls(&mut d, &rules, 2)).is_some());
+        let zoom_too = World { mic: vec!["Zoom", "ms-teams"], ..World::default() };
+        assert!(zoom_too.polls(&mut d, &rules, 5).is_empty());
+        let only_zoom = World { mic: vec!["Zoom"], ..World::default() };
+        assert!(only_zoom.polls(&mut d, &rules, 10).is_empty(), "the call goes on as long as any call does");
+    }
+
+    #[test]
+    fn recording_by_hand_keeps_detection_out_and_a_stop_is_not_undone() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        d.by_hand(true);
+        assert!(teams().polls(&mut d, &rules, 5).is_empty(), "no second recording");
+        d.by_hand(false);
+        assert!(teams().polls(&mut d, &rules, 5).is_empty(), "the call the user stopped does not start again");
+        assert!(World::default().polls(&mut d, &rules, 6).is_empty(), "and its end is not reported");
+        assert!(started(&teams().polls(&mut d, &rules, 2)).is_some(), "the next call is recorded again");
+
+        // Stopping a detected recording by hand: no restart, no Ended.
+        d.by_hand(false);
+        assert!(teams().polls(&mut d, &rules, 5).is_empty());
+        assert!(World::default().polls(&mut d, &rules, 6).is_empty());
+    }
+
+    #[test]
+    fn browsers_count_only_with_a_meeting_window_and_then_by_microphone_alone() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        let dictation = World { mic: vec!["msedge"], windows: vec![("msedge", "Inbox - Outlook - Persönlich - Microsoft Edge")] };
+        assert!(dictation.polls(&mut d, &rules, 5).is_empty());
+        let meet = World { mic: vec!["chrome"], windows: vec![("msedge", "Meet - abc - Microsoft Edge"), ("chrome", "Meet – Projekt - Phase 2 - Google Chrome")] };
+        assert_eq!(started(&meet.polls(&mut d, &rules, 2)), Some(("GoogleMeet", true, "Projekt - Phase 2".into(), true)));
+        let other_tab = World { mic: vec!["chrome"], windows: vec![("chrome", "Gmail - Google Chrome")] };
+        assert!(other_tab.polls(&mut d, &rules, 10).is_empty(), "the meeting tab went to the background");
+        assert_eq!(World::default().polls(&mut d, &rules, 6), vec![Event::Ended]);
+
+        let off = Recording { disabled_apps: vec!["GoogleMeet".into()], ..Recording::default() };
+        assert!(meet.polls(&mut Detector::default(), &off, 5).is_empty());
+    }
+
+    #[test]
+    fn a_stand_in_title_gives_way_to_the_real_one_once() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        let no_window = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Zoom Workplace")] };
+        let (_, _, title, _) = started(&no_window.polls(&mut d, &rules, 2)).unwrap();
+        assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
+        let named = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Kundentermin Müller")] };
+        assert_eq!(named.polls(&mut d, &rules, 3), vec![Event::TitleChanged { title: "Kundentermin Müller".into() }]);
+        let renamed = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Chat with Mia")] };
+        assert!(renamed.polls(&mut d, &rules, 3).is_empty(), "a real title stays");
+    }
+
+    #[test]
+    fn phone_apps_are_named_after_the_app() {
+        let world = World { mic: vec!["3CXSoftphone"], windows: vec![("3CXSoftphone", "3CX")] };
+        let (id, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
+        assert_eq!(id, "3CX");
+        assert!(title::is_stand_in(apps::by_id("3CX").unwrap(), &title), "{title}");
+    }
+
+    #[test]
+    fn windows_of_other_apps_never_name_the_call() {
+        let world = World { mic: vec!["Zoom"], windows: vec![("ms-teams", "Weekly sync | Microsoft Teams")] };
+        let (_, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
+        assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
+    }
+}

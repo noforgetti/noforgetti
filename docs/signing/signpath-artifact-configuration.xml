@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for Noforgetti (paste it into the SignPath project as the default
+  configuration; CONTRIBUTING.md, "Authenticode signing"). The Release workflow uploads the two
+  executables as one GitHub artifact (a zip) and passes the release version as "version". SignPath
+  Foundation requires signed files to carry the project's name and the release's version, so a file
+  with other metadata is refused rather than signed.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="Noforgetti" product-version="${version}">
+      <include path="Noforgetti-*-x64.exe" />
+      <include path="Noforgetti-*-arm64.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

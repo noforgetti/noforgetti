@@ -1,0 +1,24 @@
+# Form for new discussions in the "Ideas" category. The app's "An idea" button opens it with the
+# title filled in; everyone can add details and upvote, which is how we see what matters most.
+title: ""
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Noforgetti has a narrow job: notice calls, transcribe them on your own PC and write a note, with an optional summary. Ideas that keep it local and simple have the best chance. Before posting, have a look whether someone had the same idea and give it an upvote instead. Deutsch ist auch willkommen.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would it help you with?
+      description: The situation or annoyance behind the idea.
+      placeholder: "In our team half the calls are Slack huddles, and they are not recorded."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: As concrete as you like. A sketch or a screenshot of how another app does it helps.
+    validations:
+      required: false

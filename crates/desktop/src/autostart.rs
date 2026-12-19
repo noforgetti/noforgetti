@@ -1,0 +1,45 @@
+//! "Start when signing in" (App-UX Allgemein): the per-user Run key on Windows; the Mac uses a login item
+//! from its bundle (macOS side). Development builds never register themselves.
+
+pub fn apply(enabled: bool) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    #[cfg(windows)]
+    windows(enabled);
+    #[cfg(not(windows))]
+    let _ = enabled;
+}
+
+#[cfg(windows)]
+fn windows(enabled: bool) {
+    // A copy run from Downloads must not make Windows start Downloads\Noforgetti.exe at every sign-in: only
+    // the installed copy registers itself (the installer does it for the copy it installs).
+    if enabled && !crate::install::is_installed_copy() {
+        return;
+    }
+    register(&crate::install::keys().run, &std::env::current_exe().unwrap_or_default(), enabled);
+}
+
+/// Adds or removes the per-user Run entry `Noforgetti` below `run_key` (a registry path under HKCU), starting
+/// `exe --tray`. The installer calls it with the installed exe; tests with a private key.
+#[cfg(windows)]
+pub fn register(run_key: &str, exe: &std::path::Path, enabled: bool) {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    // A test branch does not exist yet; the real Run key always does.
+    let run = hkcu.open_subkey_with_flags(run_key, KEY_SET_VALUE).or_else(|_| hkcu.create_subkey(run_key).map(|(k, _)| k));
+    let Ok(run) = run else { return };
+    let result = if enabled {
+        run.set_value("Noforgetti", &format!("\"{}\" --tray", exe.display()))
+    } else {
+        match run.delete_value("Noforgetti") {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            other => other,
+        }
+    };
+    if let Err(e) = result {
+        log::warn!("autostart not changed: {e}");
+    }
+}

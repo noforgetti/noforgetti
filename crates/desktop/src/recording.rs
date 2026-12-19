@@ -1,0 +1,884 @@
+//! Everything around a running call (App-UX "Live", "Anrufkarte", "Pille"): the detection monitor starts a
+//! recording by the rules in the settings, the user starts and stops one by hand, the recorder's events feed the
+//! pill, the card, the Live page and the icon, and a stopped call goes to the pipeline with its app, title and
+//! pauses. At start, calls the app did not finish are rescued.
+//!
+//! The state is one entity, `Call`, held as a global: the card, the pill, the Live page and the tray all read it
+//! and nothing else. Every change goes through the functions here.
+
+use crate::app::{self, JobState, JobView, Route, Section};
+use gpui_kit::*;
+use noforgetti_core::detect::{self, Attention};
+use noforgetti_core::i18n::{clock, t};
+use noforgetti_core::note;
+use noforgetti_core::pipeline::{CallMeta, Event as JobEvent, JobId, Source};
+use noforgetti_core::recorder::{self, Decision, Event, Options, Recording, Side, Warning};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+use time::PrimitiveDateTime;
+
+/// How long the card waits for an answer before it becomes the pill (App-UX "Anrufkarte", step 4).
+pub const CARD_SECONDS: u64 = 20;
+
+/// One call being recorded.
+pub struct Active {
+    rec: Option<Recording>,
+    pub dir: PathBuf,
+    pub title: String,
+    /// "Teams", "3CX"; none for a recording started by hand.
+    pub app: Option<String>,
+    /// The title is the app's stand-in ("Teams-Gespräch"): remembering it would silence every unnamed call.
+    pub stand_in: bool,
+    pub by_hand: bool,
+    pub call_start: PrimitiveDateTime,
+    /// "Fragen" mode: not yet answered with Keep or Discard.
+    pub asking: bool,
+    /// While asking: the card is open (else the question sits in the pill).
+    pub card: bool,
+    pub paused: bool,
+    pub receiving: bool,
+    /// RMS of the microphone and of the others, 0..1.
+    pub levels: (f32, f32),
+    pub warnings: Vec<Warning>,
+    pub write_failed: Option<String>,
+    /// "Aufnahme läuft auf ‚…‘ weiter." for the Live page.
+    pub notice: Option<String>,
+}
+
+impl Active {
+    pub fn seconds(&self) -> u64 {
+        self.rec.as_ref().map_or(0.0, |r| r.elapsed()) as u64
+    }
+
+    /// The short problem for the pill, if one is open.
+    pub fn warning_text(&self) -> Option<&'static str> {
+        self.warnings.first().map(|w| w.short())
+    }
+}
+
+/// What the call turned into after the stop, for the Live page and the pill.
+#[derive(Clone, Debug, PartialEq)]
+pub enum After {
+    None,
+    /// The card's two seconds of "Verworfen. Nichts wurde gespeichert."
+    Discarded,
+    Writing { job: JobId, title: String },
+    Done { note: PathBuf, title: String, seconds: f64 },
+    Failed { title: String, error: String },
+}
+
+/// One line of the live preview.
+#[derive(Clone, Debug)]
+pub struct LiveLine {
+    pub side: Side,
+    pub start: f32,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum LiveStatus {
+    /// No worker yet: starts when the Live page is first shown.
+    #[default]
+    Idle,
+    Loading,
+    Running,
+    /// The speech model is not on this computer yet.
+    NoModel,
+}
+
+#[derive(Default)]
+pub struct LiveText {
+    pub status: LiveStatus,
+    pub lines: Vec<LiveLine>,
+    /// What the user typed under "Deine Notizen".
+    pub notes: String,
+    stop: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+}
+
+/// What belongs to a job after the stop. (The user's own notes need no carrying: the pipeline reads `notes.txt`
+/// from the recording's folder, where they are saved while typing.)
+struct JobInfo {
+    recovered: bool,
+}
+
+pub struct Call {
+    pub active: Option<Active>,
+    pub after: After,
+    /// Bumped with every change of `after`, so a timer that ends a state does not end a newer one.
+    after_gen: u64,
+    /// Eight seconds after "Notiz fertig" the pill goes; the Live page keeps saying it.
+    pub pill_dismissed: bool,
+    pub live: LiveText,
+    /// A request for the main window to ask "Aufnahme verwerfen?" (shortcut, menu at the icon, Live page).
+    pub discard_dialog: bool,
+    /// "Aufnahme beenden und Noforgetti schließen?"
+    pub quit_dialog: bool,
+    /// Something went wrong that the icon keeps showing until the next recording or a look at the history.
+    pub problem: Option<String>,
+    jobs: HashMap<JobId, JobInfo>,
+    monitor: Option<detect::Monitor>,
+}
+
+pub struct CallState(pub Entity<Call>);
+impl Global for CallState {}
+
+pub fn state(cx: &App) -> Entity<Call> {
+    cx.global::<CallState>().0.clone()
+}
+
+/// Reads the call without keeping a borrow: `f` gets the state, nothing can be left open.
+pub fn read<R>(cx: &App, f: impl FnOnce(&Call) -> R) -> R {
+    f(state(cx).read(cx))
+}
+
+fn change(cx: &mut App, f: impl FnOnce(&mut Call)) {
+    state(cx).update(cx, |c, cx| {
+        f(c);
+        cx.notify();
+    });
+}
+
+fn config(cx: &App) -> noforgetti_core::config::Config {
+    app::model(cx).read(cx).config.clone()
+}
+
+pub fn init(cx: &mut App) {
+    let rules = config(cx).recording;
+    let (tx, rx) = async_channel::unbounded();
+    let monitor = detect::Monitor::start(&rules, move |e| {
+        let _ = tx.send_blocking(e);
+    });
+    let call = cx.new(|_| Call {
+        active: None,
+        after: After::None,
+        after_gen: 0,
+        pill_dismissed: false,
+        live: LiveText::default(),
+        discard_dialog: false,
+        quit_dialog: false,
+        problem: None,
+        jobs: HashMap::new(),
+        monitor: Some(monitor),
+    });
+    cx.set_global(CallState(call.clone()));
+    crate::notify::init(cx);
+    cx.spawn(async move |cx| {
+        while let Ok(event) = rx.recv().await {
+            cx.update(|cx| on_detect(event, cx));
+        }
+    })
+    .detach();
+
+    // New rules (apps switched off, start mode, remembered titles, pause) reach the monitor at once.
+    let mut last = rules;
+    let model = app::model(cx);
+    cx.observe(&model, move |m, cx| {
+        let rules = m.read(cx).config.recording.clone();
+        if rules != last {
+            last = rules.clone();
+            read(cx, |c| c.monitor.as_ref().map(|m| m.update(&rules)));
+        }
+        // Jobs coming and going and a paused automatic change the icon.
+        crate::tray::refresh(cx);
+    })
+    .detach();
+
+    // The card, the pill and the icon follow the state.
+    cx.observe(&call, |_, cx| {
+        crate::overlay::sync(cx);
+        crate::tray::refresh(cx);
+    })
+    .detach();
+    crate::overlay::init(cx);
+    recover_unfinished(cx);
+    #[cfg(debug_assertions)]
+    fake_call(cx);
+}
+
+/// For tests without a real call (debug builds only): `--fake-call Teams:Weekly sync:20` lets the detection
+/// report a Teams call called "Weekly sync" two seconds after the start, and its end 20 seconds later. The rules
+/// still apply as they do for a real call (start mode, remembered titles); the rest of the flow is the real one.
+#[cfg(debug_assertions)]
+fn fake_call(cx: &mut App) {
+    let args: Vec<String> = std::env::args().collect();
+    let Some(spec) = args.iter().position(|a| a == "--fake-call").and_then(|i| args.get(i + 1)) else { return };
+    let mut parts = spec.splitn(3, ':');
+    let (id, title, secs) = (parts.next().unwrap_or("Teams"), parts.next().unwrap_or("Weekly sync").to_string(), parts.next().and_then(|s| s.parse::<u64>().ok()));
+    let Some(app) = detect::APPS.iter().find(|a| a.id == id) else { return };
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_secs(2)).await;
+        let rules = cx.update(|cx| config(cx).recording);
+        let ask = !matches!(rules.start_mode.as_str(), "Always") && !rules.always_titles.iter().any(|t| t.eq_ignore_ascii_case(&title));
+        if rules.start_mode == "Manual" || rules.never_titles.iter().any(|t| t.eq_ignore_ascii_case(&title)) {
+            return;
+        }
+        cx.update(|cx| on_detect(detect::Event::Started { app, browser: false, title: title.clone(), ask }, cx));
+        if let Some(secs) = secs {
+            cx.background_executor().timer(Duration::from_secs(secs)).await;
+            cx.update(|cx| on_detect(detect::Event::Ended, cx));
+        }
+    })
+    .detach();
+}
+
+// ---- starting -----------------------------------------------------------------------------------------
+
+/// The icon, the menu and the shortcut: starts a recording by hand, or ends the running one.
+pub fn toggle(cx: &mut App) {
+    if read(cx, |c| c.active.is_some()) {
+        stop(cx);
+    } else {
+        start_by_hand(cx);
+    }
+}
+
+/// The button in the window: like `toggle`, and a new recording takes the user to the Live page.
+pub fn toggle_from_window(cx: &mut App) {
+    if read(cx, |c| c.active.is_some()) {
+        stop(cx);
+    } else if start_by_hand(cx) {
+        app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
+    }
+}
+
+/// The command line's `--start-recording`: a recording by hand, unless one is running.
+pub fn start(cx: &mut App) {
+    if read(cx, |c| c.active.is_none()) {
+        start_by_hand(cx);
+    }
+}
+
+fn start_by_hand(cx: &mut App) -> bool {
+    begin(cx, t("Conversation", "Gespräch").to_string(), None, false, true, false)
+}
+
+fn on_detect(event: detect::Event, cx: &mut App) {
+    match event {
+        detect::Event::Started { app, browser, title, ask } => {
+            if read(cx, |c| c.active.is_some()) {
+                return; // a second call during a recording starts nothing
+            }
+            let stand_in = title == detect::title::stand_in(app);
+            let name = if browser { format!("{} ({})", app.short, t("browser", "Browser")) } else { app.short.to_string() };
+            if begin(cx, title, Some(name), ask, false, stand_in) {
+                log::info!("recording started by the detection ({})", app.id);
+            }
+        }
+        detect::Event::TitleChanged { title } => change(cx, |c| {
+            if let Some(a) = &mut c.active {
+                a.title = title.clone();
+                a.stand_in = false;
+                if let Some(r) = &a.rec {
+                    r.set_title(&title);
+                }
+            }
+        }),
+        detect::Event::Ended => {
+            // The call is over; a recording the user started by hand is theirs to end.
+            if read(cx, |c| c.active.as_ref().is_some_and(|a| !a.by_hand)) {
+                stop(cx);
+            }
+        }
+    }
+}
+
+/// Starts the recorder. `ask` is "Fragen" mode: the recording runs and the card asks Keep or Discard.
+fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_hand: bool, stand_in: bool) -> bool {
+    let cfg = config(cx);
+    let dir = new_dir();
+    let mut options = Options::from_config(&cfg.recording);
+    options.title = title.clone();
+    options.app = app_name.clone();
+    options.decision = if ask { Decision::Pending } else { Decision::Kept };
+    match Recording::start_with(&dir, options) {
+        Ok(rec) => {
+            // Presenting or a full-screen app: no card, the question goes straight into the pill.
+            let card = ask && detect::attention() != Attention::Presenting;
+            change(cx, |c| {
+                c.problem = None;
+                c.after = After::None;
+                c.after_gen += 1;
+                c.live = LiveText::default();
+                c.active = Some(Active {
+                    rec: Some(rec),
+                    dir,
+                    title,
+                    app: app_name,
+                    stand_in,
+                    by_hand,
+                    call_start: note::local_now(),
+                    asking: ask,
+                    card,
+                    paused: false,
+                    receiving: false,
+                    levels: (0.0, 0.0),
+                    warnings: Vec::new(),
+                    write_failed: None,
+                    notice: None,
+                });
+                if by_hand && let Some(m) = &c.monitor {
+                    m.recording_by_hand(true);
+                }
+            });
+            pump(cx);
+            true
+        }
+        Err(e) => {
+            log::warn!("recording did not start: {e:#}");
+            let text = format!("{} {e}", t("The recording could not start.", "Die Aufnahme ließ sich nicht starten."));
+            change(cx, |c| {
+                c.problem = Some(text.clone());
+                if let Some(m) = &c.monitor {
+                    m.recording_by_hand(false);
+                }
+            });
+            crate::notify::system(cx, "nf:settings:recording", t("Recording failed", "Aufnahme fehlgeschlagen"), &text);
+            false
+        }
+    }
+}
+
+fn new_dir() -> PathBuf {
+    let root = noforgetti_core::paths::recordings_dir();
+    let secs = unix_now();
+    let mut dir = root.join(secs.to_string());
+    let mut n = 1;
+    while dir.exists() {
+        dir = root.join(format!("{secs}-{n}"));
+        n += 1;
+    }
+    dir
+}
+
+pub fn unix_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// A moment in Unix seconds on this computer's clock.
+fn local_from_unix(secs: u64) -> PrimitiveDateTime {
+    note::local_now() - time::Duration::seconds(unix_now().saturating_sub(secs) as i64)
+}
+
+// ---- while recording ----------------------------------------------------------------------------------
+
+/// Every 100 ms: the recorder's events into the state. Ends with the recording.
+fn pump(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_millis(100)).await;
+            if !cx.update(tick) {
+                break;
+            }
+        }
+    })
+    .detach();
+}
+
+enum Follow {
+    MaxLength,
+    WriteFailed(String),
+    DeviceSwitched(String),
+}
+
+/// One pass over the events; false when nothing records any more.
+fn tick(cx: &mut App) -> bool {
+    let mut follow = Vec::new();
+    let mut alive = true;
+    state(cx).update(cx, |c, cx| {
+        let Some(a) = &mut c.active else {
+            alive = false;
+            return;
+        };
+        let Some(rec) = &a.rec else {
+            alive = false;
+            return;
+        };
+        a.paused = rec.is_paused();
+        a.receiving = rec.is_receiving();
+        while let Ok(event) = rec.events.try_recv() {
+            match event {
+                Event::Receiving => a.receiving = true,
+                Event::Levels { mic, system } => a.levels = (mic, system),
+                Event::Warning(w) => {
+                    if !a.warnings.contains(&w) {
+                        a.warnings.push(w);
+                    }
+                }
+                Event::WarningEnded(w) => a.warnings.retain(|x| *x != w),
+                Event::DeviceSwitched { name, .. } => {
+                    let text = recorder::switched_text(&name);
+                    a.notice = Some(text.clone());
+                    follow.push(Follow::DeviceSwitched(text));
+                }
+                Event::MaxLength => follow.push(Follow::MaxLength),
+                Event::WriteFailed(e) => {
+                    a.write_failed = Some(e.clone());
+                    follow.push(Follow::WriteFailed(e));
+                }
+            }
+        }
+        cx.notify();
+    });
+    for f in follow {
+        match f {
+            Follow::DeviceSwitched(text) => {
+                // "Aufnahme läuft auf ‚Laptop-Mikrofon‘ weiter." as a short message in the window.
+                app::model(cx).update(cx, |m, cx| {
+                    m.toast = Some(text.into());
+                    cx.notify();
+                });
+                // The Live page says it; the notice goes after a while so it never looks permanent.
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_secs(8)).await;
+                    cx.update(|cx| {
+                        change(cx, |c| {
+                            if let Some(a) = c.active.as_mut() {
+                                a.notice = None;
+                            }
+                        })
+                    });
+                })
+                .detach();
+            }
+            Follow::MaxLength => {
+                let hours = config(cx).recording.max_hours;
+                crate::notify::system(
+                    cx,
+                    "nf:history",
+                    t("Recording ended", "Aufnahme beendet"),
+                    &t("The recording stopped by itself after {} hours.", "Die Aufnahme wurde nach {} Stunden von selbst beendet.").replace("{}", &format!("{hours}")),
+                );
+                stop(cx);
+                alive = false;
+            }
+            Follow::WriteFailed(e) => {
+                let text = format!("{} {e}", t("The recording could not be saved. Is the disk full?", "Die Aufnahme ließ sich nicht speichern. Ist die Platte voll?"));
+                change(cx, |c| c.problem = Some(text.clone()));
+                crate::notify::system(cx, "nf:live", t("Recording problem", "Problem bei der Aufnahme"), &text);
+            }
+        }
+    }
+    alive
+}
+
+pub fn pause_or_resume(cx: &mut App) {
+    change(cx, |c| {
+        if let Some(a) = &mut c.active
+            && let Some(r) = &a.rec
+        {
+            if r.is_paused() {
+                r.resume();
+            } else {
+                r.pause();
+            }
+            a.paused = r.is_paused();
+            a.levels = (0.0, 0.0);
+        }
+    });
+}
+
+pub fn set_title(cx: &mut App, title: &str) {
+    let title = title.trim().to_string();
+    if title.is_empty() {
+        return;
+    }
+    change(cx, |c| {
+        if let Some(a) = &mut c.active {
+            a.stand_in = false;
+            if let Some(r) = &a.rec {
+                r.set_title(&title);
+            }
+            a.title = title;
+        }
+    });
+}
+
+/// "Behalten" on the card or in the pill. With `remember`, the call is recorded without asking from now on.
+pub fn keep(cx: &mut App, remember: bool) {
+    let title = read(cx, |c| c.active.as_ref().map(|a| a.title.clone()));
+    change(cx, |c| {
+        if let Some(a) = &mut c.active {
+            a.asking = false;
+            a.card = false;
+            if let Some(r) = &a.rec {
+                r.set_decision(Decision::Kept);
+            }
+        }
+    });
+    if let (true, Some(title)) = (remember, title) {
+        remember_title(cx, title, true);
+    }
+}
+
+/// The card's "Verwerfen": stops, deletes everything and says so for two seconds. With `remember`, the call
+/// is never recorded again.
+pub fn discard_from_card(cx: &mut App, remember: bool) {
+    let title = read(cx, |c| c.active.as_ref().map(|a| a.title.clone()));
+    discard(cx, true);
+    if let (true, Some(title)) = (remember, title) {
+        remember_title(cx, title, false);
+    }
+}
+
+fn remember_title(cx: &mut App, title: String, always: bool) {
+    app::model(cx).update(cx, |m, cx| {
+        m.set(cx, |c| {
+            let (add, drop) = if always { (&mut c.recording.always_titles, &mut c.recording.never_titles) } else { (&mut c.recording.never_titles, &mut c.recording.always_titles) };
+            drop.retain(|x| !x.eq_ignore_ascii_case(&title));
+            if !add.iter().any(|x| x.eq_ignore_ascii_case(&title)) {
+                add.push(title.clone());
+            }
+        })
+    });
+}
+
+/// The card shrinks into the pill without an answer: the question stays open there.
+pub fn shrink_card(cx: &mut App) {
+    change(cx, |c| {
+        if let Some(a) = &mut c.active {
+            a.card = false;
+        }
+    });
+}
+
+/// Asks "Aufnahme verwerfen?" in the main window (it comes forward and takes the focus).
+pub fn request_discard(cx: &mut App) {
+    if read(cx, |c| c.active.is_none()) {
+        return;
+    }
+    change(cx, |c| c.discard_dialog = true);
+    crate::open_main(cx);
+}
+
+/// Stops and deletes everything recorded so far.
+pub fn discard(cx: &mut App, said: bool) {
+    let rec = state(cx).update(cx, |c, cx| {
+        let rec = c.active.take().and_then(|mut a| a.rec.take());
+        stop_live(c);
+        c.live = LiveText::default();
+        c.discard_dialog = false;
+        if let Some(m) = &c.monitor {
+            m.recording_by_hand(false);
+        }
+        cx.notify();
+        rec
+    });
+    let Some(rec) = rec else { return };
+    if let Err(e) = rec.discard() {
+        log::warn!("discarding the recording: {e:#}");
+    }
+    if said {
+        set_after(cx, After::Discarded);
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(Duration::from_secs(2)).await;
+            cx.update(|cx| clear_after(cx, |a| *a == After::Discarded));
+        })
+        .detach();
+    } else {
+        set_after(cx, After::None);
+    }
+}
+
+fn set_after(cx: &mut App, after: After) {
+    change(cx, |c| {
+        c.after = after;
+        c.after_gen += 1;
+        c.pill_dismissed = false;
+    });
+}
+
+/// Ends a post-recording state once it has been shown long enough.
+fn clear_after(cx: &mut App, is: impl FnOnce(&After) -> bool) {
+    change(cx, |c| {
+        if is(&c.after) {
+            c.after = After::None;
+            c.after_gen += 1;
+        }
+    });
+}
+
+// ---- stopping -----------------------------------------------------------------------------------------
+
+/// Ends the recording and hands both tracks to the pipeline.
+pub fn stop(cx: &mut App) {
+    let taken = state(cx).update(cx, |c, cx| {
+        let a = c.active.take();
+        if let Some(m) = &c.monitor {
+            m.recording_by_hand(false);
+        }
+        stop_live(c);
+        cx.notify();
+        a
+    });
+    let Some(mut a) = taken else { return };
+    let Some(rec) = a.rec.take() else { return };
+    let title = if a.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { a.title.clone() };
+    match rec.stop() {
+        Ok(tracks) => {
+            let end = note::local_now();
+            let meta = CallMeta {
+                title: title.clone(),
+                app: a.app.clone(),
+                call_start: a.call_start,
+                start: a.call_start,
+                end,
+                recovered: false,
+                pauses: tracks.pauses.iter().map(|p| (local_from_unix(p.from), local_from_unix(p.to.unwrap_or_else(unix_now)))).collect(),
+            };
+            enqueue(cx, a.dir.clone(), meta, false);
+        }
+        Err(e) => {
+            // The files stay as they are; the next start finds and rescues them.
+            log::warn!("recording did not finish cleanly: {e:#}");
+            let error = format!("{e:#}");
+            set_after(cx, After::Failed { title, error: error.clone() });
+            crate::notify::system(cx, "nf:history", t("Recording problem", "Problem bei der Aufnahme"), &error);
+        }
+    }
+}
+
+/// `rescued`: found at start-up, not a call that just ended, so the pill and the Live page have nothing to say.
+fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
+    let title = meta.title.clone();
+    let recovered = meta.recovered;
+    let id = app::model(cx).update(cx, |m, cx| {
+        let id = m.pipeline.enqueue(Source::Call { dir, meta });
+        // The line is in the history at once, before the worker starts.
+        if !m.jobs.iter().any(|j| j.id == id) {
+            m.jobs.insert(0, JobView { id, title: title.clone(), state: JobState::Waiting });
+        }
+        cx.notify();
+        id
+    });
+    change(cx, |c| {
+        c.jobs.insert(id, JobInfo { recovered });
+    });
+    if !rescued {
+        set_after(cx, After::Writing { job: id, title });
+    }
+}
+
+/// The pipeline's events: a note that is written ends the call's story (pill, Live page, notification).
+pub fn on_job(event: JobEvent, cx: &mut App) {
+    match event {
+        JobEvent::Done { id, note: path, title, seconds } => {
+            // No entry: a file the user dropped, which says nothing out loud.
+            let info = state(cx).update(cx, |c, _| c.jobs.remove(&id));
+            let Some(info) = info else { return };
+            app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+            if info.recovered {
+                return;
+            }
+            let was_ours = read(cx, |c| matches!(&c.after, After::Writing { job, .. } if *job == id));
+            if was_ours {
+                set_after(cx, After::Done { note: path.clone(), title: title.clone(), seconds });
+                let gen_ = read(cx, |c| c.after_gen);
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(Duration::from_secs(8)).await;
+                    cx.update(|cx| change(cx, |c| c.pill_dismissed |= c.after_gen == gen_));
+                })
+                .detach();
+            }
+            // Without the pill (switched off, or someone else's call) the note arrives as a system message.
+            let pill_shows_it = was_ours && config(cx).recording.show_pill;
+            if !pill_shows_it {
+                crate::notify::note_ready(cx, &path, &title, seconds);
+            }
+        }
+        JobEvent::Failed { id, error } => {
+            // The entry stays: „Erneut versuchen“ goes on with the same story (`job_retried`).
+            let known = state(cx).update(cx, |c, _| c.jobs.contains_key(&id));
+            if known {
+                change(cx, |c| {
+                    if matches!(&c.after, After::Writing { job, .. } if *job == id) {
+                        c.after = After::Failed { title: String::new(), error: error.clone() };
+                        c.after_gen += 1;
+                    }
+                });
+                crate::notify::system(cx, "nf:history", t("Transcription failed", "Transkription fehlgeschlagen"), &format!("{}: {error}", t("Transcription failed", "Transkription fehlgeschlagen")));
+            }
+        }
+        JobEvent::Summarised { note, title, .. } => crate::notify::summary_ready(cx, &note, &title),
+        JobEvent::Discarded { id } => {
+            // Shorter than the minimum: nothing is kept (settings → Recording → "Kurze Aufnahmen verwerfen").
+            state(cx).update(cx, |c, _| c.jobs.remove(&id));
+            clear_after(cx, |a| matches!(a, After::Writing { job, .. } if *job == id));
+        }
+        _ => {}
+    }
+}
+
+/// A failed job went into the queue again under a new id: its story (rescued or not) goes with it.
+pub fn job_retried(old: JobId, new: JobId, cx: &mut App) {
+    change(cx, |c| {
+        if let Some(info) = c.jobs.remove(&old) {
+            c.jobs.insert(new, info);
+        }
+    });
+}
+
+// ---- leaving the app and the start-up rescue -----------------------------------------------------------
+
+/// "Beenden" in the menu at the icon: while recording, a dialog asks first.
+pub fn request_quit(cx: &mut App) {
+    if read(cx, |c| c.active.is_some()) {
+        change(cx, |c| c.quit_dialog = true);
+        crate::open_main(cx);
+    } else {
+        cx.quit();
+    }
+}
+
+/// Quits with a recording running without losing it: the files are left as a crash would leave them, so the
+/// next start rescues and transcribes them (the app is gone before a note could be written).
+pub fn quit_now(cx: &mut App) {
+    let rec = state(cx).update(cx, |c, _| c.active.take().and_then(|mut a| a.rec.take()));
+    if let Some(rec) = rec {
+        rec.crash_for_test();
+    }
+    cx.quit();
+}
+
+/// Every recording that has no note yet becomes one: calls the app did not finish (crash, power loss, quit while
+/// recording), and finished calls whose transcription failed or was cut off by the app ending, or whose notes
+/// folder could not be reached. Nothing a person recorded stays in the recordings folder without a note.
+fn recover_unfinished(cx: &mut App) {
+    let recordings = noforgetti_core::paths::recordings_dir();
+    noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
+    let mut titles = Vec::new();
+    for u in recorder::find_waiting(&recordings) {
+        let crashed = u.session.state == recorder::State::Recording;
+        let tracks = match recorder::recover(&u.dir) {
+            Ok(tracks) => tracks,
+            Err(e) => {
+                log::warn!("a recording could not be rescued: {e:#}");
+                continue;
+            }
+        };
+        let s = &u.session;
+        let title = if s.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { s.title.clone() };
+        let start = local_from_unix(s.started);
+        let meta = CallMeta {
+            title: title.clone(),
+            app: s.app.clone(),
+            call_start: start,
+            start,
+            end: start + time::Duration::seconds_f64(tracks.duration.max(1.0)),
+            recovered: crashed,
+            pauses: tracks.pauses.iter().map(|p| (local_from_unix(p.from), local_from_unix(p.to.unwrap_or(p.from)))).collect(),
+        };
+        log::info!("a recording without a note is transcribed now (crashed: {crashed})");
+        enqueue(cx, u.dir.clone(), meta, true);
+        titles.push(title);
+    }
+    if !titles.is_empty() {
+        crate::notify::recovered(cx, &titles);
+    }
+}
+
+// ---- live preview --------------------------------------------------------------------------------------
+
+fn stop_live(c: &mut Call) {
+    if let Some(stop) = c.live.stop.take() {
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Starts the live transcription the first time the Live page shows a running call. It loads the speech
+/// model, which takes memory, so it only runs when someone looks.
+pub fn start_live(cx: &mut App) {
+    let Some((dir, running)) = read(cx, |c| c.active.as_ref().map(|a| (a.dir.clone(), c.live.status != LiveStatus::Idle))) else { return };
+    if running {
+        return;
+    }
+    let settings = config(cx).transcription;
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    change(cx, |c| {
+        c.live.status = LiveStatus::Loading;
+        c.live.stop = Some(stop.clone());
+    });
+    let (tx, rx) = async_channel::unbounded::<LiveMsg>();
+    std::thread::Builder::new()
+        .name("live-transcript".into())
+        .spawn(move || live_worker(dir, settings, stop, tx))
+        .ok();
+    cx.spawn(async move |cx| {
+        while let Ok(msg) = rx.recv().await {
+            cx.update(|cx| {
+                change(cx, |c| match msg {
+                    LiveMsg::Status(s) => c.live.status = s,
+                    LiveMsg::Lines(side, segments) => {
+                        for s in segments {
+                            let at = c.live.lines.iter().position(|l| l.start > s.start).unwrap_or(c.live.lines.len());
+                            c.live.lines.insert(at, LiveLine { side, start: s.start, text: s.text });
+                        }
+                    }
+                })
+            });
+        }
+    })
+    .detach();
+}
+
+enum LiveMsg {
+    Status(LiveStatus),
+    Lines(Side, Vec<noforgetti_core::transcribe::Segment>),
+}
+
+/// Reads both tracks as they grow and feeds them to the speech model, a few seconds behind the speaker.
+fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, stop: std::sync::Arc<std::sync::atomic::AtomicBool>, tx: async_channel::Sender<LiveMsg>) {
+    use noforgetti_core::{models, transcribe};
+    use std::sync::atomic::Ordering;
+    let model = models::selected(&settings.model);
+    if !models::missing(model, false).is_empty() {
+        let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
+        return;
+    }
+    let transcriber = match transcribe::Transcriber::new(model, &settings) {
+        Ok(t) => t,
+        Err(e) => {
+            log::warn!("live transcription unavailable: {e:#}");
+            let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
+            return;
+        }
+    };
+    let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
+    let (Ok(mut mic_tail), Ok(mut sys_tail)) = (recorder::Tail::open(&mic), recorder::Tail::open(&system)) else {
+        let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
+        return;
+    };
+    let (Ok(mut mic_live), Ok(mut sys_live)) = (transcriber.live(), transcriber.live()) else { return };
+    let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::Running));
+    while !stop.load(Ordering::Relaxed) {
+        for (side, tail, live) in [(Side::Mic, &mut mic_tail, &mut mic_live), (Side::System, &mut sys_tail, &mut sys_live)] {
+            if let Ok(samples) = tail.read_new() {
+                let segments = live.feed(&transcriber, &samples);
+                if !segments.is_empty() && tx.send_blocking(LiveMsg::Lines(side, segments)).is_err() {
+                    return;
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1500));
+    }
+}
+
+/// "Wird beim Tippen gespeichert": the notes also go to a file next to the audio, so a crash keeps them.
+pub fn set_notes(cx: &mut App, text: &str) {
+    change(cx, |c| {
+        c.live.notes = text.to_string();
+        if let Some(a) = &c.active {
+            let _ = std::fs::write(a.dir.join("notes.txt"), text);
+        }
+    });
+}
+
+/// Where "Gerät wählen" goes.
+pub fn choose_device(cx: &mut App) {
+    app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx));
+}
+
+/// "3:07" of the running call, `None` without one.
+pub fn clock_text(cx: &App) -> Option<String> {
+    read(cx, |c| c.active.as_ref().map(|a| clock(a.seconds())))
+}

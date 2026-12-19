@@ -1,0 +1,340 @@
+//! Updates in the app: the state the Info page shows, the daily check, download and hand-over to the
+//! installer, and the daily audio clean-up (both are "once a day, quietly, in the background").
+//!
+//! The rules (App-UX "Info", neubau plan): never installed during a recording or while a call is being
+//! transcribed (it waits and installs when idle); offline mode and an organisation that fixes "no updates"
+//! mean no connection at all; a failed check or download is its own state, never "up to date".
+
+use crate::app::{self, Model};
+use gpui_kit::*;
+use noforgetti_core::download::Progress;
+use noforgetti_core::i18n::t;
+use noforgetti_core::update::{self, Feed, Update, Version};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Debug)]
+pub enum State {
+    Unchecked,
+    Checking,
+    /// When it was checked.
+    UpToDate(Instant),
+    Available(Update),
+    Downloading(Update, Progress),
+    /// Downloaded and verified; waits for "Restart and install".
+    Ready(Update, PathBuf),
+    /// The whole sentence the page shows.
+    Failed(String),
+}
+
+pub struct Updates {
+    pub state: State,
+    /// "What's new?" is open under the card.
+    pub notes_open: bool,
+    /// "Restart and install" was clicked during a recording: it installs when that is over.
+    pub install_when_idle: bool,
+    cancel: Arc<AtomicBool>,
+    last_check: Option<Instant>,
+    last_cleanup: Option<Instant>,
+}
+
+impl Default for Updates {
+    fn default() -> Self {
+        Self { state: State::Unchecked, notes_open: false, install_when_idle: false, cancel: Arc::default(), last_check: None, last_cleanup: None }
+    }
+}
+
+const DAY: Duration = Duration::from_secs(24 * 3600);
+
+impl Model {
+    /// The organisation fixes "no updates": they come from there, and this app opens no connection for them.
+    pub fn updates_managed(&self) -> bool {
+        self.policy.locked("updates.auto") && !self.config.updates.auto
+    }
+
+    /// Whether a recording runs or a call is being transcribed: nothing is installed then.
+    pub fn busy(&self, cx: &App) -> bool {
+        crate::recording::state(cx).read(cx).active.is_some() || self.jobs.iter().any(|j| !matches!(j.state, app::JobState::Failed(_)))
+    }
+
+    /// "Check now": looks for a newer version in the background.
+    pub fn check_updates(&mut self, cx: &mut Context<Self>) {
+        if self.config.privacy.offline || self.updates_managed() || matches!(self.updates.state, State::Checking | State::Downloading(..)) {
+            return;
+        }
+        self.updates.state = State::Checking;
+        self.updates.last_check = Some(Instant::now());
+        cx.notify();
+        let beta = self.config.updates.beta;
+        let task = cx.background_executor().spawn(async move { update::check(&Feed::from_env(), &Version::current(), beta, update::platform()) });
+        cx.spawn(async move |this, cx| {
+            let result = task.await;
+            this.update(cx, |m, cx| m.checked(result, cx)).ok();
+        })
+        .detach();
+    }
+
+    fn checked(&mut self, result: anyhow::Result<Option<Update>>, cx: &mut Context<Self>) {
+        self.updates.state = match result {
+            // A download that is already done or running for this version stays.
+            Ok(Some(found)) => match std::mem::replace(&mut self.updates.state, State::Unchecked) {
+                State::Ready(u, file) if u.version >= found.version => State::Ready(u, file),
+                _ => State::Available(found),
+            },
+            Ok(None) => State::UpToDate(Instant::now()),
+            Err(e) => {
+                log::warn!("update check failed: {e:#}");
+                let why = format!("{e:#}");
+                // An answer from the server says what it was; everything else is "no connection".
+                let why = if why.contains("HTTP ") { why } else { t("no connection to GitHub", "keine Verbindung zu GitHub").into() };
+                State::Failed(format!("{}: {why}", t("The check failed", "Die Prüfung ist fehlgeschlagen")))
+            }
+        };
+        cx.notify();
+    }
+
+    /// "Install": downloads the update (with progress) and proves it genuine.
+    pub fn download_update(&mut self, cx: &mut Context<Self>) {
+        let State::Available(found) = self.updates.state.clone() else { return };
+        self.updates.cancel.store(false, Ordering::Relaxed);
+        self.updates.state = State::Downloading(found.clone(), Progress::default());
+        cx.notify();
+        let progress = Arc::new(Mutex::new(Progress::default()));
+        let finished = Arc::new(AtomicBool::new(false));
+        let (cancel, shared, done, update_to_get) = (self.updates.cancel.clone(), progress.clone(), finished.clone(), found.clone());
+        let task = cx.background_executor().spawn(async move {
+            let result = update::download(&update_to_get, &update::updates_dir(), &update::public_key_pem(), |p| *shared.lock().unwrap() = p, &cancel);
+            done.store(true, Ordering::Relaxed);
+            result
+        });
+        cx.spawn(async move |this, cx| {
+            while !finished.load(Ordering::Relaxed) {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                let now = *progress.lock().unwrap();
+                this.update(cx, |m, cx| {
+                    if let State::Downloading(_, p) = &mut m.updates.state {
+                        *p = now;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            }
+            let result = task.await;
+            this.update(cx, |m, cx| m.downloaded(found, result, cx)).ok();
+        })
+        .detach();
+    }
+
+    fn downloaded(&mut self, found: Update, result: anyhow::Result<PathBuf>, cx: &mut Context<Self>) {
+        self.updates.state = match result {
+            Ok(file) => State::Ready(found, file),
+            Err(_) if self.updates.cancel.load(Ordering::Relaxed) => State::Available(found),
+            Err(e) => {
+                log::warn!("update download failed: {e:#}");
+                State::Failed(format!("{}: {e:#}", t("The update could not be loaded", "Das Update konnte nicht geladen werden")))
+            }
+        };
+        cx.notify();
+    }
+
+    pub fn cancel_download(&mut self, cx: &mut Context<Self>) {
+        self.updates.cancel.store(true, Ordering::Relaxed);
+        cx.notify();
+    }
+
+    /// "Restart and install": now, or after the recording when one is running.
+    pub fn restart_and_install(&mut self, cx: &mut Context<Self>) {
+        if self.busy(cx) {
+            self.updates.install_when_idle = true;
+            cx.notify();
+        } else {
+            self.install_ready(cx);
+        }
+    }
+
+    fn install_ready(&mut self, cx: &mut Context<Self>) {
+        let State::Ready(_, file) = self.updates.state.clone() else { return };
+        self.start_installer(&file, cx);
+    }
+
+    /// Starts the installer (the downloaded exe) and ends this app, which the installer then replaces.
+    fn start_installer(&mut self, file: &std::path::Path, cx: &mut Context<Self>) {
+        match crate::install::spawn_installer(file) {
+            Ok(()) => {
+                log::info!("Handing over to the installer.");
+                cx.quit();
+            }
+            Err(e) => {
+                log::warn!("installer not started: {e:#}");
+                self.updates.install_when_idle = false;
+                self.updates.state = State::Failed(format!("{}: {e:#}", t("The update could not be installed", "Das Update konnte nicht installiert werden")));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Every half minute: installs what waited for the end of a recording, runs the daily check and clean-up.
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        let busy = self.busy(cx);
+        if !busy {
+            if self.updates.install_when_idle && matches!(self.updates.state, State::Ready(..)) {
+                return self.install_ready(cx);
+            }
+            // An update that arrived while a call was recorded (`--install` found the app busy).
+            if let Some(staged) = crate::install::staged_update() {
+                return self.start_installer(&staged, cx);
+            }
+        }
+        let due = |last: Option<Instant>| last.is_none_or(|t| t.elapsed() >= DAY);
+        if self.config.updates.auto && due(self.updates.last_check) {
+            // Counted even when nothing is done, so a switched-off check does not fire the moment it is on.
+            if self.config.privacy.offline || self.updates_managed() {
+                self.updates.last_check = Some(Instant::now());
+            } else {
+                self.check_updates(cx);
+            }
+        }
+        if due(self.updates.last_cleanup) {
+            self.updates.last_cleanup = Some(Instant::now());
+            self.clean_up_audio(cx);
+        }
+    }
+
+    /// Deletes audio older than "Keep audio" says, in the background; then the history is read again.
+    fn clean_up_audio(&mut self, cx: &mut Context<Self>) {
+        let days = self.config.recording.keep_audio_days;
+        let entries = self.entries.clone();
+        let task = cx.background_executor().spawn(async move {
+            let recordings = noforgetti_core::paths::recordings_dir();
+            // What no note points at (finished folders without audio, old scratch folders) goes whatever the days say.
+            noforgetti_core::retention::sweep(&recordings, days, noforgetti_core::recorder::unix_now());
+            if days <= 0 { 0 } else { noforgetti_core::retention::delete_old_audio(&entries, &recordings, days, std::time::SystemTime::now()) }
+        });
+        cx.spawn(async move |this, cx| {
+            if task.await > 0 {
+                this.update(cx, |m, cx| {
+                    m.history = noforgetti_core::history::History::new(&m.config.notes_dir(), &noforgetti_core::paths::recordings_dir());
+                    m.refresh_history(cx);
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+}
+
+/// The app's line under "Settings" in the sidebar: "v2.0.0 · Up to date", or the update that is waiting.
+pub fn version_line(m: &Model) -> String {
+    let v = Version::current();
+    let status = match &m.updates.state {
+        State::Available(u) | State::Downloading(u, _) | State::Ready(u, _) => format!("{} {}", t("Update", "Update"), u.version) + " " + t("available", "verfügbar"),
+        State::UpToDate(_) => t("Up to date", "Aktuell").into(),
+        State::Failed(_) => t("check failed", "Prüfung fehlgeschlagen").into(),
+        State::Unchecked | State::Checking => t("not checked yet", "noch nicht geprüft").into(),
+    };
+    format!("v{v} · {status}")
+}
+
+/// The one call from `main`: the half-minute tick, and (development builds) a state to look at.
+pub fn setup(cx: &mut App) {
+    update::clean_downloads(None);
+    crate::install::clean_staged();
+    let model = app::model(cx);
+    if cfg!(debug_assertions) {
+        if let Some(fake) = std::env::var("NOFORGETTI_UPDATE_FAKE").ok().filter(|f| !f.is_empty()) {
+            model.update(cx, |m, cx| m.fake_state(&fake, cx));
+        }
+    }
+    cx.spawn(async move |cx| {
+        // Not at the very start: the window and the first transcription come first.
+        cx.background_executor().timer(Duration::from_secs(20)).await;
+        loop {
+            cx.update(|cx| model.update(cx, |m, cx| m.tick(cx)));
+            cx.background_executor().timer(Duration::from_secs(30)).await;
+        }
+    })
+    .detach();
+}
+
+/// The installer asks to quit: yes, unless a recording runs or a call is being transcribed.
+pub fn quit_if_idle(cx: &mut App) {
+    let model = app::model(cx);
+    if model.read(cx).busy(cx) {
+        log::info!("Asked to quit while busy: staying.");
+    } else {
+        cx.quit();
+    }
+}
+
+impl Model {
+    /// For looking at the Info page: `NOFORGETTI_UPDATE_FAKE=checking|uptodate|available|downloading|ready|waiting|failed`.
+    fn fake_state(&mut self, name: &str, cx: &mut Context<Self>) {
+        let fake = Update {
+            version: Version::parse("2.1.0").unwrap(),
+            url: String::new(),
+            sha256: String::new(),
+            signature: String::new(),
+            notes: "- Calls end faster after the last person leaves.\n- The Info page shows the update state.\n- Fixes a rare crash when the headset changes.".into(),
+        };
+        self.updates.state = match name {
+            "checking" => State::Checking,
+            "uptodate" => State::UpToDate(Instant::now() - Duration::from_secs(300)),
+            "available" => State::Available(fake),
+            "downloading" => State::Downloading(fake, Progress { done: 40_000_000, total: Some(100_000_000), speed: 8_500_000.0 }),
+            "ready" => State::Ready(fake, PathBuf::new()),
+            "waiting" => {
+                self.updates.install_when_idle = true;
+                State::Ready(fake, PathBuf::new())
+            }
+            "failed" => State::Failed(format!("{}: {}", t("The check failed", "Die Prüfung ist fehlgeschlagen"), t("no connection to GitHub", "keine Verbindung zu GitHub"))),
+            _ => State::Unchecked,
+        };
+        cx.notify();
+    }
+}
+
+/// `noforgetti --update [--silent]`: look, download, verify and install without a window (scripts, RMM,
+/// and the end-to-end test). Ignores the "check automatically" setting, as a click on "Check now" does.
+pub fn run_cli(args: &[String]) -> Option<i32> {
+    if !args.iter().any(|a| a == "--update") {
+        return None;
+    }
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        AttachConsole(ATTACH_PARENT_PROCESS).ok();
+    }
+    let say = |text: &str| println!("{text}");
+    let beta = noforgetti_core::config::Config::load().updates.beta || args.iter().any(|a| a == "--beta");
+    let found = match update::check(&Feed::from_env(), &Version::current(), beta, update::platform()) {
+        Ok(Some(found)) => found,
+        Ok(None) => {
+            say(&t("Noforgetti is up to date.", "Noforgetti ist aktuell."));
+            return Some(0);
+        }
+        Err(e) => {
+            say(&format!("{}: {e:#}", t("The check failed", "Die Prüfung ist fehlgeschlagen")));
+            return Some(1);
+        }
+    };
+    say(&t("Version {v} is available.", "Version {v} ist da.").replace("{v}", &found.version.to_string()));
+    let mut last = 101;
+    let file = update::download(&found, &update::updates_dir(), &update::public_key_pem(), |p| {
+        if let Some(percent) = p.percent().filter(|&c| c / 10 != last / 10) {
+            last = percent;
+            println!("{percent} %");
+        }
+    }, &AtomicBool::new(false));
+    match file.and_then(|f| crate::install::spawn_installer(&f)) {
+        Ok(()) => {
+            say(&t("The update is installing.", "Das Update wird installiert."));
+            Some(0)
+        }
+        Err(e) => {
+            say(&format!("{e:#}"));
+            Some(1)
+        }
+    }
+}

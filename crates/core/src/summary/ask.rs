@@ -1,0 +1,422 @@
+//! "Fragen": answers a question about past calls. The matching notes are found on this computer by a simple keyword
+//! ranking (rare words count more than common ones, the title counts double), and only excerpts of those notes go to
+//! the model chosen for summaries, which must name its sources as [1], [2] …. The window shows each source as a line
+//! with the note and the time of the passage, and opens the note there.
+
+use super::note_text as nt;
+use super::{Answer, Ctl, Destination, destination, local};
+use crate::config::Config;
+use crate::i18n::{self, t};
+use anyhow::{Result, bail};
+use std::path::{Path, PathBuf};
+
+/// Room for the notes when the model is in the cloud and has a large context.
+const CLOUD_CONTEXT: usize = 120_000;
+
+/// A note, read for searching.
+#[derive(Clone, Debug)]
+pub struct Doc {
+    pub path: PathBuf,
+    pub title: String,
+    /// "2026-12-18 14:05", from the metadata or else the file's date; sorts newest first as text.
+    pub start: String,
+    pub text: String,
+}
+
+/// One spoken turn of a transcript.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turn {
+    /// "05:12" or "00:05:12"; empty when the note has none.
+    pub time: String,
+    pub who: String,
+    pub text: String,
+}
+
+impl Turn {
+    fn line(&self) -> String {
+        if self.time.is_empty() { format!("{}: {}", self.who, self.text) } else { format!("[{}] {}: {}", self.time, self.who, self.text) }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub doc: usize,
+    pub score: f64,
+    pub summary: String,
+    pub passages: Vec<String>,
+    /// The time of the first passage that matched, where the window opens the note.
+    pub at: Option<String>,
+}
+
+/// A source line under the answer: the note and the time in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub path: PathBuf,
+    pub title: String,
+    pub start: String,
+    pub at: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reply {
+    pub text: String,
+    /// Who answered, as in a summary's label.
+    pub model: String,
+    /// In the order of the [1], [2] … the answer uses.
+    pub sources: Vec<Source>,
+}
+
+const STOP_WORDS: &str = "der die das den dem des ein eine einer einem einen und oder aber mit von vom zum zur für auf aus bei nach über unter was wer wie wann wo warum welche \
+    welcher welches ist sind war waren hat haben hatte wird werden wurde ich wir sie ihr mir mich uns nicht noch schon auch nur dass denn als wenn im in am an es zu so da gesagt \
+    meeting meetings call calls gespräch gespräche the and or but with from for about what who how when where why which is are was were has have had will did does do my our your \
+    their we they you not that this said say habe hab hast letzte letzten letzter woche monat heute gestern morgen diese dieser diesem alle alles mal bitte gibt gab sagte soll \
+    sollen muss müssen kann können last week month today yesterday tomorrow all any should must can could would please there";
+
+/// The words of a question that are worth searching for.
+pub fn terms(question: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    for word in question.split(|c: char| !(c.is_alphanumeric() || c == '-')).map(|w| w.trim_matches('-').to_lowercase()) {
+        if word.chars().count() >= 3 && !STOP_WORDS.split_whitespace().any(|s| s == word) && !found.contains(&word) {
+            found.push(word);
+        }
+    }
+    found
+}
+
+/// Reads the notes under `dir`: every Markdown file with a transcript in it.
+pub fn load_notes(dir: &Path) -> Vec<Doc> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = vec![];
+    walk(dir, &mut files);
+    let mut docs: Vec<Doc> = files
+        .into_iter()
+        .filter_map(|path| {
+            let text = std::fs::read_to_string(&path).ok()?;
+            if !nt::has_transcript(&nt::extract_transcript(&text)) {
+                return None;
+            }
+            let front = &text[..nt::frontmatter_len(&text)];
+            let value = |key: &str| front.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(':')).map(|v| v.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty());
+            let title = value("title").or_else(|| Some(nt::title(&text)).filter(|t| !t.is_empty())).unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+            let start = match (value("date"), value("start")) {
+                (Some(d), Some(s)) => format!("{d} {s}"),
+                (Some(d), None) => d,
+                _ => modified(&path),
+            };
+            Some(Doc { path, title, start, text })
+        })
+        .collect();
+    docs.sort_by(|a, b| b.start.cmp(&a.start));
+    docs
+}
+
+fn modified(path: &Path) -> String {
+    let Ok(time) = std::fs::metadata(path).and_then(|m| m.modified()) else { return String::new() };
+    time::OffsetDateTime::from(time).format(time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]")).unwrap_or_default()
+}
+
+/// The spoken turns of a note, in both layouts: `**[00:01:02] Me:** text` and `**Me** \`00:05\`` followed by text.
+pub fn turns(text: &str) -> Vec<Turn> {
+    let mut out: Vec<Turn> = vec![];
+    let body = nt::extract_transcript(text);
+    let mut open = false; // text lines still belong to the last turn header
+    for line in body.lines() {
+        if nt::is_turn_line(line) {
+            let rest = &line[2..];
+            let end = rest.find("**").unwrap_or(rest.len());
+            let (label, after) = (&rest[..end], rest.get(end + 2..).unwrap_or(""));
+            if let Some(who) = label.strip_suffix(':') {
+                // Time and name in front of the colon.
+                let (time, who) = match who.strip_prefix('[').and_then(|w| w.split_once(']')) {
+                    Some((time, who)) => (time.to_string(), who.trim().to_string()),
+                    None => (String::new(), who.trim().to_string()),
+                };
+                out.push(Turn { time, who, text: after.trim().to_string() });
+                open = false;
+            } else {
+                let time = after.trim().trim_matches('`').to_string();
+                out.push(Turn { time, who: label.trim().to_string(), text: String::new() });
+                open = true;
+            }
+        } else if open && !line.starts_with('#') && !line.trim().is_empty() {
+            let turn = out.last_mut().expect("open turn");
+            if !turn.text.is_empty() {
+                turn.text.push(' ');
+            }
+            turn.text.push_str(line.trim());
+        }
+    }
+    out
+}
+
+/// The best `limit` notes for `question`, newest first among equals. A question without useful words ("what did I
+/// promise this week?") gets the newest notes.
+pub fn find(docs: &[Doc], question: &str, limit: usize, passages_per_note: usize) -> Vec<Hit> {
+    let terms = terms(question);
+    let lower: Vec<String> = docs.iter().map(|d| d.text.to_lowercase()).collect();
+    let mut scored: Vec<(usize, f64)> = vec![];
+    if !terms.is_empty() {
+        // Rare words weigh more: a name in 2 of 200 notes beats "Budget" in 150 of them.
+        let idf: Vec<f64> = terms.iter().map(|t| (1.0 + docs.len() as f64 / (1.0 + lower.iter().filter(|d| d.contains(t.as_str())).count() as f64)).ln()).collect();
+        for (i, doc) in docs.iter().enumerate() {
+            let title = doc.title.to_lowercase();
+            let score: f64 = terms.iter().zip(&idf).map(|(t, idf)| idf * ((1.0 + lower[i].matches(t.as_str()).count() as f64).ln() + if title.contains(t.as_str()) { 2.0 } else { 0.0 })).sum();
+            if score > 0.0 {
+                scored.push((i, score));
+            }
+        }
+        // Stable sort on a list that is already newest first keeps the newest among equal scores.
+        scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    } else {
+        scored = (0..docs.len()).map(|i| (i, 0.0)).collect();
+    }
+    scored
+        .into_iter()
+        .take(limit)
+        .map(|(i, score)| {
+            let all = turns(&docs[i].text);
+            let matches = |t: &Turn| terms.iter().any(|w| t.text.to_lowercase().contains(w.as_str()));
+            let mut picked: Vec<usize> = vec![];
+            if terms.is_empty() {
+                picked.extend(0..all.len().min(passages_per_note));
+            } else {
+                for (k, turn) in all.iter().enumerate() {
+                    if picked.len() >= passages_per_note {
+                        break;
+                    }
+                    if matches(turn) {
+                        if k > 0 && !picked.contains(&(k - 1)) {
+                            picked.push(k - 1);
+                        }
+                        picked.push(k);
+                    }
+                }
+                picked.sort_unstable();
+            }
+            let at = all.iter().find(|t| !terms.is_empty() && matches(t) && !t.time.is_empty()).or_else(|| all.first()).map(|t| t.time.clone()).filter(|t| !t.is_empty());
+            Hit { doc: i, score, summary: nt::summary_text(&docs[i].text).unwrap_or_default(), passages: picked.into_iter().map(|k| all[k].line()).collect(), at }
+        })
+        .collect()
+}
+
+/// The notes as one text for the model, numbered [1], [2] … so the answer can name its sources.
+pub fn context(docs: &[Doc], hits: &[Hit], max_len: usize) -> String {
+    let share = max_len / hits.len().max(1);
+    let mut out = String::new();
+    for (n, hit) in hits.iter().enumerate() {
+        let doc = &docs[hit.doc];
+        let mut part = format!("## [{}] {} ({})\n", n + 1, doc.title, doc.start);
+        if !hit.summary.is_empty() {
+            part.push_str(&hit.summary);
+            part.push('\n');
+        }
+        if !hit.passages.is_empty() {
+            part.push_str("Excerpts:\n");
+            part.push_str(&hit.passages.join("\n"));
+            part.push('\n');
+        }
+        if part.chars().count() > share {
+            part = part.chars().take(share).collect::<String>() + " …\n";
+        }
+        out.push_str(&part);
+        out.push('\n');
+    }
+    out
+}
+
+/// The system prompt: only the notes below may be used, every statement names its note, "I don't know" is allowed.
+pub(crate) fn system_prompt(context: &str, today: &str) -> String {
+    format!(
+        "You answer questions about the user's calls, using only the call notes below. \"Me\"/\"Ich\" in the notes is the user.\n\
+         Today is {today}.\n\
+         After each statement, name the note it comes from as [1], [2] and so on. If the notes do not contain the answer, say so plainly instead of guessing.\n\
+         Answer briefly, in Markdown, in the language of the question.\n\n{context}"
+    )
+}
+
+/// Asks the notes in the notes folder. Fails with a plain reason when no model is set up or there are no notes.
+pub fn ask(config: &Config, question: &str, ctl: &mut Ctl) -> Result<Reply> {
+    ask_in(config, &config.notes_dir(), question, ctl)
+}
+
+pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl) -> Result<Reply> {
+    if matches!(destination(config), Destination::NotSet) {
+        return Err(super::not_set_up());
+    }
+    ctl.status(t("Searching your calls…", "Durchsuche deine Gespräche …"));
+    let docs = load_notes(dir);
+    let hits = find(&docs, question, 6, 12);
+    if hits.is_empty() {
+        bail!(t("There are no call notes yet.", "Es gibt noch keine Notizen von Gesprächen."));
+    }
+    ctl.check()?;
+    let room = super::chunk_length(config).unwrap_or(CLOUD_CONTEXT).saturating_sub(question.chars().count() + 2000);
+    let today = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let today = format!("{}, {}", today.weekday(), today.date());
+    let system = system_prompt(&context(&docs, &hits, room), &today);
+
+    ctl.status(&t("{} is answering…", "{} antwortet …").replace("{}", &super::name(config)));
+    let Answer { text, source } = ctl.chat(config, &system, question, true)?;
+    log::info!("Answered a question from {} note(s) with {source}.", hits.len());
+    let sources = hits.iter().map(|h| Source { path: docs[h.doc].path.clone(), title: docs[h.doc].title.clone(), start: docs[h.doc].start.clone(), at: h.at.clone() }).collect();
+    Ok(Reply { text: text.trim().to_string(), model: source, sources })
+}
+
+/// The line at the bottom of the Fragen page that says where a question goes.
+pub fn destination_line(config: &Config) -> String {
+    match destination(config) {
+        Destination::Computer => t("Answers on this computer. Nothing goes online.", "Antwortet auf diesem Rechner. Nichts geht ins Internet.").into(),
+        Destination::Online(who) if who == "OpenAI" && super::provider(config) == super::Provider::ChatGpt => {
+            t("Answers using your ChatGPT plan. Excerpts of the matching notes go to OpenAI.", "Antwortet über dein ChatGPT-Abo. Dafür gehen Auszüge der passenden Notizen an OpenAI.").into()
+        }
+        Destination::Online(who) => t("Answers through {0}. Excerpts of the matching notes go to {0}.", "Antwortet über {0}. Dafür gehen Auszüge der passenden Notizen an {0}.").replace("{0}", &who),
+        Destination::NotSet => needs_model(),
+    }
+}
+
+/// The text of the page when nothing is set up yet; the button "Einrichten" goes with it.
+pub fn needs_model() -> String {
+    t(
+        "Asking needs an AI model. Load the built-in model ({}, stays on this computer) or connect your ChatGPT plan.",
+        "Fragen braucht ein KI-Modell. Lade das eingebaute Modell ({}, bleibt auf diesem Rechner) oder verbinde dein ChatGPT-Abo.",
+    )
+    .replace("{}", &i18n::size(local::recommended().bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::http::test_server::{respond, serve};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Mutex};
+
+    fn doc(title: &str, start: &str, body: &str) -> Doc {
+        Doc { path: PathBuf::from(format!("{title}.md")), title: title.into(), start: start.into(), text: format!("# {title}\n\n## Transcript\n\n{body}") }
+    }
+
+    fn library() -> Vec<Doc> {
+        vec![
+            doc("Budget 2027", "2026-12-10 09:00", "**[00:00:05] Me:** Wir brauchen Budget für das Projekt Falke.\n**[00:01:10] Participant 1:** Mia sagt, der Preis liegt bei 12000 Euro.\n**[00:02:00] Me:** Okay.\n"),
+            doc("Daily", "2026-12-17 09:00", "**[00:00:05] Me:** Nichts Neues. Budget unverändert.\n"),
+            doc("Kunde Müller", "2026-12-18 11:00", "**Ich** `00:00`\n\nGuten Tag Herr Müller.\n\n**Andere** `00:12`\n\nDer Preis für Falke ist zu hoch.\n"),
+        ]
+    }
+
+    #[test]
+    fn questions_are_reduced_to_their_useful_words() {
+        assert_eq!(terms("Was hat Mia über den Preis von Falke gesagt?"), ["mia", "preis", "falke"]);
+        assert!(terms("What did I promise last week?").contains(&"promise".to_string()));
+        assert!(terms("was ist das").is_empty());
+    }
+
+    #[test]
+    fn rare_words_and_titles_decide_which_notes_come_first() {
+        let docs = library();
+        let hits = find(&docs, "Preis Falke", 2, 12);
+        assert_eq!(hits.len(), 2);
+        // Both notes with the words; "Falke" is in two, "Preis" in two: the one with more matches ranks first.
+        assert!(hits.iter().all(|h| docs[h.doc].text.contains("Falke")));
+        let hits = find(&docs, "Budget", 3, 12);
+        assert_eq!(docs[hits[0].doc].title, "Budget 2027", "the title counts double");
+        // No useful words: the newest notes, newest first.
+        let hits = find(&docs, "Was war das letzte Mal?", 2, 12);
+        assert_eq!((docs[hits[0].doc].title.as_str(), hits.len()), ("Budget 2027", 2), "the docs' own order: load_notes hands them over newest first");
+        assert!(find(&docs, "Zebra", 3, 12).is_empty());
+    }
+
+    #[test]
+    fn passages_carry_time_and_speaker_in_both_note_layouts() {
+        let docs = library();
+        let hit = &find(&docs, "Mia Preis", 1, 12)[0];
+        assert_eq!(docs[hit.doc].title, "Budget 2027");
+        assert_eq!(hit.passages, ["[00:00:05] Me: Wir brauchen Budget für das Projekt Falke.", "[00:01:10] Participant 1: Mia sagt, der Preis liegt bei 12000 Euro."]);
+        assert_eq!(hit.at.as_deref(), Some("00:01:10"));
+
+        let other = find(&docs, "Müller", 1, 12);
+        assert_eq!(docs[other[0].doc].title, "Kunde Müller");
+        assert_eq!(other[0].passages[0], "[00:00] Ich: Guten Tag Herr Müller.");
+        let t = turns(&docs[2].text);
+        assert_eq!((t[1].who.as_str(), t[1].time.as_str(), t[1].text.as_str()), ("Andere", "00:12", "Der Preis für Falke ist zu hoch."));
+    }
+
+    #[test]
+    fn the_context_numbers_the_notes_and_stays_within_its_room() {
+        let docs = library();
+        let hits = find(&docs, "Falke", 3, 12);
+        let text = context(&docs, &hits, 100_000);
+        assert!(text.contains("## [1] ") && text.contains("## [2] ") && text.contains("Excerpts:"));
+        let tight = context(&docs, &hits, 120);
+        assert!(tight.chars().count() < 120 + hits.len() * 6, "{tight}");
+        assert!(tight.contains(" …"));
+        assert!(system_prompt("CTX", "Friday, 2026-12-18").contains("name the note it comes from as [1], [2]"));
+    }
+
+    #[test]
+    fn asking_sends_only_excerpts_and_returns_the_sources() {
+        let dir = super::super::secrets::test_support::temp_dir("ask");
+        for (i, d) in library().iter().enumerate() {
+            std::fs::write(dir.join(format!("{i}.md")), format!("---\ntitle: \"{}\"\ndate: {}\nstart: {}\n---\n{}", d.title, &d.start[..10], &d.start[11..], d.text)).unwrap();
+        }
+        std::fs::write(dir.join("readme.md"), "# Not a call\n\nJust text.\n").unwrap();
+
+        let seen = Arc::new(Mutex::new(vec![]));
+        let log = seen.clone();
+        let url = serve(move |r| {
+            let body: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
+            log.lock().unwrap().push((body["messages"][0]["content"].as_str().unwrap().to_string(), body["messages"][1]["content"].as_str().unwrap().to_string()));
+            respond("200 OK", "", b"{\"message\":{\"content\":\"Mia nannte 12000 Euro [1].\"},\"done\":true}\n")
+        });
+        let mut config = Config::default();
+        config.summary.provider = "ollama".into();
+        config.summary.ollama_url = url;
+        config.summary.ollama_model = "m".into();
+
+        let cancel = AtomicBool::new(false);
+        let mut statuses = vec![];
+        let mut ctl = Ctl::new(&cancel).on_status(|s| statuses.push(s.to_string()));
+        let reply = ask_in(&config, &dir, "Was hat Mia über den Preis gesagt?", &mut ctl).unwrap();
+        drop(ctl);
+
+        assert_eq!(reply.text, "Mia nannte 12000 Euro [1].");
+        assert_eq!(reply.model, "Ollama (m)");
+        assert_eq!(reply.sources[0].title, "Budget 2027");
+        assert_eq!(reply.sources[0].at.as_deref(), Some("00:01:10"));
+        assert_eq!(reply.sources.len(), 2, "only notes that match, and readme.md has no transcript at all");
+        let (system, user) = seen.lock().unwrap().pop().unwrap();
+        assert_eq!(user, "Was hat Mia über den Preis gesagt?");
+        assert!(system.contains("## [1] Budget 2027 (2026-12-10 09:00)") && system.contains("Mia sagt, der Preis liegt bei 12000 Euro."));
+        assert!(!system.contains("Just text"));
+        assert!(statuses.iter().any(|s| s.contains("Searching")) && statuses.iter().any(|s| s.contains("is answering")), "{statuses:?}");
+
+        // No notes, no model: plain reasons.
+        let empty = super::super::secrets::test_support::temp_dir("ask-empty");
+        assert!(ask_in(&config, &empty, "x y z", &mut Ctl::new(&cancel)).unwrap_err().to_string().contains("no call notes"));
+        assert!(ask_in(&Config::default(), &dir, "x", &mut Ctl::new(&cancel)).unwrap_err().to_string().contains("No AI model"));
+        config.summary.provider = "chatgpt".into();
+        config.privacy.offline = true;
+        assert!(ask_in(&config, &dir, "Preis", &mut Ctl::new(&cancel)).unwrap_err().is::<crate::http::Offline>());
+    }
+
+    #[test]
+    fn the_page_says_where_the_question_goes() {
+        let mut c = Config::default();
+        assert!(destination_line(&c).starts_with("Asking needs an AI model"));
+        c.summary.provider = "local".into();
+        assert_eq!(destination_line(&c), "Answers on this computer. Nothing goes online.");
+        c.summary.provider = "chatgpt".into();
+        assert!(destination_line(&c).contains("ChatGPT plan") && destination_line(&c).contains("OpenAI"));
+        c.summary.provider = "api".into();
+        c.summary.api_provider = "mistral".into();
+        assert_eq!(destination_line(&c), "Answers through Mistral. Excerpts of the matching notes go to Mistral.");
+    }
+}

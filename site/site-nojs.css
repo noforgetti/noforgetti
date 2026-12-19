@@ -1,0 +1,5 @@
+/* Without JavaScript nothing waits for a scroll or a timer: every picture shows its end state. */
+.rv, .tile .script .ln, .tile .file, .bubble, .todo, .ln { opacity: 1 !important; transform: none !important; }
+.stage-pause { display: none; }
+.tile .a, .mini .a { opacity: 1 !important; max-height: none !important; }
+.demo-card .extra { opacity: 1; }

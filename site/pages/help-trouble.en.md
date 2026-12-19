@@ -1,0 +1,99 @@
+---
+id: help-trouble
+slug: help/troubleshooting
+title: When something is stuck
+description: Symptoms with causes and fixes: no recording, no sound, a failed model download or summary, the log, feedback, crash recovery, uninstalling.
+kind: help
+order: 6
+updated: 2026-12-18
+---
+
+Find your symptom, try the fixes in the order given. If none helps, the log and the feedback form at the end get the problem to the people who can fix it.
+
+## Recording
+
+### Noforgetti did not record my call
+
+Go through these points in order.
+
+1. The mode. Under Settings → Recording, "Only by hand" starts nothing by itself.
+2. Paused automatic. If the icon shows a pause sign and the menu says "Automatic paused until tomorrow", choose "Switch automatic back on".
+3. The app. Under Detected apps, the app may be switched off, or it is not on the list. The [recording page](/help/recording/) has the list. For an app that is not on it, use **Record**.
+4. Remembered as "never record". Under Detected apps → Remembered meetings, **Forget** removes the entry.
+5. A browser call. A browser counts only while a window title shows a meeting of a listed app.
+6. A second call. While one recording runs, a second call starts nothing. A call you stopped by hand is not started again until it ends.
+7. The length. Recordings under 20 seconds are discarded by default.
+
+If it still does not start, record by hand with `Ctrl + Alt + R`.
+
+### There is no sound, or the microphone is silent
+
+In Live you see a yellow hint: "Your microphone delivers no sound. For a minute now. Is it muted, or is the wrong device selected?" The "You" level has a yellow outline, and the pill says "Microphone muted?". **Choose device** takes you to the setting.
+
+![The Live page with the yellow microphone hint](/images/app/live-mic-muted-en.png)
+
+*The hint in Live, with the "You" level outlined in yellow.*
+
+Possible causes:
+
+- Your headset is muted, or its cable is loose.
+- Under Settings → Recording → Microphone, the wrong device is selected. **Check** shows both levels without recording.
+- Windows does not allow apps to use the microphone. Then a hint above the history says "Windows blocks the microphone for apps". **Open settings** goes to Settings → Privacy & security → Microphone. Without access, your voice is missing from the note.
+
+### No sound from the others
+
+The same kind of hint appears when the other side is silent. The call app probably plays on another device than the one under "Speakers or headset". Select that device, or change the output in the call app, and check again with "Check sound". Meanwhile only your words end up in the note.
+
+## Models and summaries
+
+### The speech model download hangs or fails
+
+A hint above the history says "The speech model could not be downloaded" and offers **Try again**. Recordings wait until the model is there. A download continues where it stopped, retries by itself and checks the file at the end. Common causes:
+
+- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` from a computer where the download worked, while Noforgetti is closed. [Deploying Noforgetti](/deploy/) describes it.
+- Offline mode is on. The message says "Offline mode is on: Noforgetti opens no connections." Switch it off under Settings → Privacy.
+- Not enough free disk space. The default model is about 670 MB. Under Settings → Transcription → Storage, **Delete unused** frees space.
+
+### The summary fails
+
+The note stays as it was, and the hint names the reason in plain words, with **Try again** and **Summarise on this computer**. Typical reasons:
+
+- No model is set up yet. Choose one under Settings → Summary.
+- ChatGPT reports a usage limit, or an API key is wrong. **Test connection** checks it.
+- The built-in model needs more free memory. Close a few programs and try again.
+- Ollama is not running at the given address. Start it or correct the address.
+- Offline mode is on while an online provider is chosen.
+
+## Notes and data
+
+### The notes folder cannot be reached
+
+The history says so and shows the path. Connect the drive and click **Try again**, or choose **Choose another folder…**. [Notes and history](/help/notes-and-history/) has the details.
+
+### My settings are gone
+
+If `settings.json` cannot be read, Noforgetti keeps a copy as `settings.json.broken` and starts with the defaults, so a typo in a hand-edited file never stops the app. The copy lies next to it in the data folder.
+
+### After a crash
+
+If Noforgetti or the computer stops during a recording, the audio recorded so far is kept. At the next start Noforgetti finds it and transcribes it. The history marks the row "Recovered" and a notification says that the recording was recovered.
+
+### Where the log and my data are
+
+**Settings → About → Help → Log** opens the log. It is `logs\noforgetti.log` in the data folder, which is `%APPDATA%\Noforgetti` on Windows and `~/Library/Application Support/Noforgetti` on the Mac. It rotates at 5 MB and keeps one older file. It holds no transcripts and no keys, but it can hold titles of calls.
+
+The data folder also has `settings.json`, `models`, `recordings` (the kept audio) and, if you use these, `templates.json` and `voices.json`. Your notes are in the notes folder, by default Documents\Noforgetti. A licence for all users of a computer lies in `C:\ProgramData\Noforgetti`.
+
+### Uninstalling
+
+Switch off "Start when signing in" under Settings → General, choose **Quit** in the menu at the icon, and delete the program. The folders above stay until you delete them. Delete the notes folder only if you no longer need the notes.
+
+## Getting help
+
+### Send feedback
+
+**Settings → About → Help → Send feedback**, or "Send feedback…" in the menu at the icon, opens the form. Pick "Something is stuck", "An idea" or "Praise". Problems and praise go to the project. Version, system, architecture, speech model and app language go along, and the form shows them before you send. You can tick a box to attach the last 300 lines of the log, cleaned of names. No recordings, no transcripts. Ideas open GitHub Discussions in your browser. In offline mode, nothing can be sent.
+
+### Contact
+
+Write to [hello@noforgetti.com](mailto:hello@noforgetti.com). Say what you did, what you expected and what happened, and which version you use. The version is at the top of Settings → About.

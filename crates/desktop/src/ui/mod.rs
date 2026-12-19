@@ -1,0 +1,420 @@
+//! The main window: sidebar on the left, the current view on the right (App-UX "Fenster", "Seitenleiste").
+
+pub mod about;
+pub mod ask;
+pub mod chrome;
+pub mod feedback;
+pub mod history;
+pub mod job;
+pub mod license;
+pub mod live;
+pub mod note;
+pub mod note_doc;
+pub mod onboarding;
+pub mod settings;
+pub mod settings_speech;
+pub mod settings_state;
+pub mod settings_summary;
+pub mod widgets;
+
+use crate::app::{self, Model, Route, Section};
+use crate::recording as rec;
+use crate::theme::Brand;
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::label::Label;
+use gpui_kit::component::live_region::LiveRegion;
+use gpui_kit::component::sidebar::SidebarMenuItem;
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use noforgetti_core::config::Config;
+use noforgetti_core::i18n::t;
+use crate::shell;
+use widgets::muted;
+
+pub struct MainView {
+    model: Entity<Model>,
+    search: Entity<InputState>,
+    /// The note and "Fragen" pages keep their state (inputs, jobs) while one looks at something else.
+    note: Option<Entity<note::NoteView>>,
+    ask: Option<Entity<ask::AskView>>,
+    live: Entity<live::LiveView>,
+    /// The search field of the settings sidebar.
+    settings_search: Entity<InputState>,
+    /// Holds the window's key context, so its shortcuts work wherever the focus is inside it.
+    focus: FocusHandle,
+    /// The window title last set (taskbar, screen readers): "Noforgetti", or the open note's.
+    title: SharedString,
+    _subs: Vec<Subscription>,
+}
+
+impl MainView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let model = app::model(cx);
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search", "Suchen")));
+        let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search settings", "Einstellungen durchsuchen")));
+        let focus = cx.focus_handle();
+        // The history list is one Tab stop; the arrow keys move inside it (App-UX "Tastatur").
+        let list_focus = cx.focus_handle().tab_stop(true);
+        model.update(cx, |m, _| m.shell.list_focus = Some(list_focus));
+        window.focus(&focus, cx);
+        settings_state::init(window, cx);
+        let live = cx.new(|cx| live::LiveView::new(window, cx));
+        let call = rec::state(cx);
+        let _subs = vec![
+            cx.observe(&model, |_, _, cx| cx.notify()),
+            cx.observe(&call, |_, _, cx| cx.notify()),
+            // The shortcut, the menu at the icon and the Live page ask in this window; it takes the focus.
+            cx.observe_in(&call, window, |_, call, window, cx| {
+                let (discard, quit) = call.update(cx, |c, _| (std::mem::take(&mut c.discard_dialog), std::mem::take(&mut c.quit_dialog)));
+                if discard {
+                    confirm_discard(window, cx);
+                }
+                if quit {
+                    confirm_quit(window, cx);
+                }
+            }),
+            // Typing in the search switches to the history, where the results are. Enter moves on to the list.
+            cx.subscribe_in(&search, window, |this, input, ev: &InputEvent, window, cx| match ev {
+                InputEvent::Change => {
+                    let query = input.read(cx).value().to_string();
+                    this.model.update(cx, |m, cx| {
+                        m.search(query, cx);
+                        if !matches!(m.route, Route::History) {
+                            m.go(Route::History, cx);
+                        }
+                    });
+                }
+                InputEvent::PressEnter { .. } => {
+                    this.model.update(cx, |m, cx| m.select_step(shell::Step::First, cx));
+                    this.focus_list(window, cx);
+                }
+                // The narrow sidebar opened up for the search closes again once the search is over.
+                InputEvent::Blur if input.read(cx).value().is_empty() => this.model.update(cx, |m, cx| {
+                    m.shell.search_open = false;
+                    cx.notify();
+                }),
+                _ => {}
+            }),
+            cx.subscribe(&settings_search, |this, input, ev: &InputEvent, cx| match ev {
+                InputEvent::Change => {
+                    let query = input.read(cx).value().to_string();
+                    this.model.update(cx, |m, cx| m.set_settings_query(query, cx));
+                }
+                InputEvent::Blur if input.read(cx).value().is_empty() => this.model.update(cx, |m, cx| {
+                    m.shell.search_open = false;
+                    cx.notify();
+                }),
+                _ => {}
+            }),
+            // The field's Esc empties it without saying so: the history follows what the field shows.
+            cx.observe(&search, |this, input, cx| {
+                let value = input.read(cx).value().to_string();
+                if value != this.model.read(cx).query {
+                    this.model.update(cx, |m, cx| m.search(value, cx));
+                }
+            }),
+            cx.observe(&settings_search, |this, input, cx| {
+                let value = input.read(cx).value().to_string();
+                if value != this.model.read(cx).shell.settings_query {
+                    this.model.update(cx, |m, cx| m.set_settings_query(value, cx));
+                }
+            }),
+            // In-window messages ("Lizenz geladen. Danke!") appear top right for five seconds.
+            cx.observe_in(&model, window, |_, model, window, cx| {
+                if let Some(text) = model.update(cx, |m, _| m.toast.take()) {
+                    window.push_notification(text, cx);
+                }
+            }),
+            // "System" appearance follows the OS when it switches.
+            cx.observe_window_appearance(window, |_, window, cx| {
+                let appearance = app::model(cx).read(cx).config.general.appearance.clone();
+                crate::theme::apply(&appearance, Some(window), cx);
+            }),
+        ];
+        license::on_open(window, cx);
+        Self { model, search, note: None, ask: None, live, settings_search, focus, title: "Noforgetti".into(), _subs }
+    }
+
+    /// "Aufnehmen" with the red dot; during a recording it is "Live · 3:07" and leads to the Live page.
+    fn record_button(&self, cx: &App) -> impl IntoElement {
+        let running = rec::clock_text(cx);
+        let label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
+        Button::new("record")
+            .w_full()
+            .outline()
+            .accessibility_label(label.clone())
+            .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(Brand::recording(cx))).child(Label::new(label)))
+            .on_click(move |_, _, cx| {
+                if running.is_some() {
+                    app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
+                } else {
+                    rec::toggle_from_window(cx);
+                }
+            })
+    }
+
+    fn content(&self, m: &Model, cx: &App) -> AnyElement {
+        match &m.route {
+            Route::Settings { section, .. } => settings::render(*section, m, cx),
+            Route::History => history::render(m, cx),
+            Route::Ask | Route::Note { .. } => div().into_any_element(), // drawn by their own views in `render`
+            Route::Live => self.live.clone().into_any_element(),
+        }
+    }
+}
+
+impl Render for MainView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let model = self.model.clone();
+        let route = model.read(cx).route.clone();
+        let own_scroll = matches!(route, Route::Note { .. });
+        let mut note_title = None;
+        let content = match &route {
+            Route::Note { path, .. } => {
+                let view = self.note.get_or_insert_with(|| cx.new(|cx| note::NoteView::new(window, cx))).clone();
+                view.update(cx, |v, cx| v.show(path, window, cx));
+                // F2 in the history list opens the note with its title ready to type.
+                if model.update(cx, |m, _| std::mem::take(&mut m.shell.rename_on_open)) {
+                    view.update(cx, |v, cx| v.start_rename(window, cx));
+                }
+                note_title = Some(view.read(cx).title().to_string());
+                view.into_any_element()
+            }
+            Route::Ask => self.ask.get_or_insert_with(|| cx.new(|cx| ask::AskView::new(window, cx))).clone().into_any_element(),
+            Route::History => {
+                let (body, focus) = (history::render(model.read(cx), cx), model.read(cx).shell.list_focus.clone());
+                if let Some(f) = focus.as_ref().filter(|_| model.read(cx).shell.focus_list.take()) {
+                    window.focus(f, cx);
+                }
+                self.history_list(body, focus, cx)
+            }
+            _ => self.content(model.read(cx), cx),
+        };
+        // The window's name for the taskbar and screen readers: the open note's title or just the app.
+        let title: SharedString = match note_title {
+            Some(t) if !t.is_empty() => format!("{t} – Noforgetti").into(),
+            _ => "Noforgetti".into(),
+        };
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
+        let m = model.read(cx);
+        // The first start takes the whole window until it is done.
+        if !m.config.onboarding.done {
+            return onboarding::render(m, cx).into_any_element();
+        }
+        // Below 900 px the sidebar shows only icons, unless the search has opened it.
+        let collapsed = window.viewport_size().width < px(chrome::COLLAPSE_BELOW) && !m.shell.search_open;
+        let sidebar = self.sidebar(m, collapsed, cx);
+        let scroll = m.shell.scroll.clone();
+        // Polite announcements for screen readers: the recording's story, the model download (at 25, 50, 75 %);
+        // a failure interrupts.
+        let (said, alert, loading) = (shell::announcement(cx), shell::alert_text(cx), shell::download_announcement(cx));
+        // The settings search or the arrow keys picked a row: scroll to it (it registered itself while it was drawn).
+        let reveal = {
+            let m = model.read(cx);
+            match m.shell.reveal.get() {
+                0 => None,
+                left => match m.shell.anchor.borrow_mut().take() {
+                    Some(anchor) => {
+                        m.shell.reveal.set(0);
+                        Some(anchor)
+                    }
+                    None => {
+                        m.shell.reveal.set(left - 1);
+                        None
+                    }
+                },
+            }
+        };
+        if let Some(anchor) = reveal {
+            anchor.scroll_to(window, cx);
+        }
+        let root = h_flex()
+            .id("main")
+            .key_context(shell::WINDOW)
+            .track_focus(&self.focus)
+            .size_full()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            // Files dropped anywhere on the window are transcribed (audio, video, or a folder with them).
+            .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().muted))
+            .on_drop(|paths: &ExternalPaths, _, cx| {
+                let files = paths.paths().to_vec();
+                app::model(cx).update(cx, |m, cx| m.transcribe_files(files, cx));
+            });
+        self.with_actions(root, cx)
+            .child(sidebar)
+            .child(
+                div()
+                    .id("content")
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .track_scroll(&scroll)
+                    .when(own_scroll, |d| d.overflow_hidden())
+                    .when(!own_scroll, |d| d.overflow_y_scroll())
+                    .child(content),
+            )
+            .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-live", said)))
+            .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-alert", alert).assertive()))
+            .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("download-live", loading)))
+            .into_any_element()
+    }
+}
+
+impl MainView {
+    /// The history, a list with options: one Tab stop, the arrow keys move inside it.
+    fn history_list(&self, body: AnyElement, focus: Option<FocusHandle>, cx: &mut Context<Self>) -> AnyElement {
+        let Some(focus) = focus else { return body };
+        let list = div().id("history-list").key_context(shell::LIST).track_focus(&focus).role(Role::ListBox).aria_label(t("History", "Verlauf")).child(body);
+        self.with_list_actions(list, cx).into_any_element()
+    }
+}
+
+/// A sidebar entry: icon and label, marked when it is the current place. Every entry leads somewhere else
+/// (App-UX: no entry that leads to the page one is already on does nothing visible).
+fn menu_item(id: &'static str, label: &str, icon: IconName, active: bool, go: impl Fn(&mut App) + 'static) -> SidebarMenuItem {
+    SidebarMenuItem::new(label.to_string()).id(id).icon(icon).active(active).on_click(move |_, _, cx| go(cx))
+}
+
+/// A row at the foot of the sidebar (Settings, Back): left-aligned like the menu entries above it.
+fn footer_row(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut App) + 'static) -> impl IntoElement {
+    Button::new(id)
+        .ghost()
+        .w_full()
+        .accessibility_label(label.to_string())
+        .child(h_flex().w_full().gap_2().items_center().child(Icon::new(icon).small()).child(Label::new(label.to_string())))
+        .on_click(move |_, _, cx| go(cx))
+}
+
+/// The four bars on aubergine, the app's mark.
+pub fn logo(size: f32) -> impl IntoElement {
+    let bar = |h: f32| div().w(px(size * 0.075)).h(px(size * h)).rounded_full().bg(Brand::lime());
+    h_flex()
+        .size(px(size))
+        .flex_none()
+        .rounded(px(size * 0.28))
+        .bg(Brand::aubergine())
+        .items_center()
+        .justify_center()
+        .gap(px(size * 0.04))
+        .child(bar(0.24))
+        .child(bar(0.42))
+        .child(bar(0.54))
+        .child(bar(0.24))
+}
+
+pub fn badge(text: &str, cx: &App) -> impl IntoElement {
+    div().px_1p5().rounded_sm().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium())
+}
+
+/// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).
+pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {
+    let text = combo.split('+').map(|k| match k.trim() {
+        "Ctrl" if noforgetti_core::i18n::german() => "Strg",
+        k => k,
+    }).collect::<Vec<_>>().join(" + ");
+    div().px_2().py_0p5().rounded_sm().border_1().border_color(cx.theme().border).child(Label::new(text).text_sm())
+}
+
+/// A small set of exclusive choices as a row of buttons; the chosen one is marked.
+pub fn segmented<T: PartialEq + Clone + 'static>(
+    id: &'static str,
+    options: Vec<(T, String)>,
+    current: T,
+    locked: bool,
+    set: fn(&mut Config, T),
+    _cx: &App,
+) -> impl IntoElement {
+    h_flex().gap_1().children(options.into_iter().enumerate().map(move |(i, (value, label))| {
+        let chosen = value == current;
+        Button::new((id, i))
+            .small()
+            .label(label)
+            .toggled(chosen)
+            .when(chosen, |b| b.primary())
+            .when(!chosen, |b| b.ghost())
+            .disabled(locked)
+            .on_click(move |_, _, cx| {
+                let value = value.clone();
+                app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, value)));
+            })
+    }))
+}
+
+/// "Aufnahme verwerfen?" (App-UX "Dialoge"): the answer that is easy to give by accident is the safe one.
+fn confirm_discard(window: &mut Window, cx: &mut App) {
+    window.open_alert_dialog(cx, |dialog, _, _| {
+        dialog
+            .title(t("Discard the recording?", "Aufnahme verwerfen?"))
+            .description(t(
+                "Everything recorded so far is deleted. This cannot be undone.",
+                "Alles, was bis jetzt aufgenommen wurde, wird gelöscht. Das lässt sich nicht rückgängig machen.",
+            ))
+            .show_cancel(true)
+            .cancel_text(t("Keep recording", "Weiter aufnehmen"))
+            .ok_text(t("Discard", "Verwerfen"))
+            .ok_variant(ButtonVariant::Danger)
+            .on_ok(|_, _, cx| {
+                rec::discard(cx, false);
+                true
+            })
+    });
+}
+
+fn confirm_quit(window: &mut Window, cx: &mut App) {
+    window.open_alert_dialog(cx, |dialog, _, _| {
+        dialog
+            .title(t("Stop the recording and quit Noforgetti?", "Aufnahme beenden und Noforgetti schließen?"))
+            .description(t(
+                "The recording is kept and turned into a note the next time Noforgetti starts.",
+                "Die Aufnahme bleibt erhalten und wird beim nächsten Start von Noforgetti zur Notiz.",
+            ))
+            .show_cancel(true)
+            .cancel_text(t("Cancel", "Abbrechen"))
+            .ok_text(t("Quit", "Beenden"))
+            .on_ok(|_, _, cx| {
+                rec::quit_now(cx);
+                true
+            })
+    });
+}
+
+pub fn load_license(path: &std::path::Path, cx: &mut App) {
+    let path = path.to_path_buf();
+    app::model(cx).update(cx, |m, cx| m.import_license(&path, cx));
+}
+
+pub fn open_notes_folder(cx: &mut App) {
+    let dir = app::model(cx).read(cx).config.notes_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    cx.open_with_system(&dir);
+}
+
+pub fn pick_notes_folder(_window: &mut Window, cx: &mut App) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: Some(t("Choose", "Auswählen").into()),
+    });
+    cx.spawn(async move |cx| {
+        if let Ok(Ok(Some(paths))) = rx.await {
+            if let Some(dir) = paths.into_iter().next() {
+                cx.update(|cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.notes_folder = dir.display().to_string())));
+            }
+        }
+    })
+    .detach();
+}
+
+#[allow(unused)]
+fn unused(cx: &App) -> Section {
+    let _ = cx;
+    Section::General
+}

@@ -1,0 +1,1466 @@
+//! One note (App-UX "Notiz"): back to where one came from, title, date and length, tools, the summary, speaker
+//! shares, the user's own notes, the transcript, and the player. The page is one virtualised list, so a note of two
+//! hours scrolls as smoothly as one of five minutes: only the rows on screen are built.
+//!
+//! The view lives as long as the window; `show` points it at a note. The jobs (summary, translation) run on their
+//! own threads and report back through `job`.
+
+use super::job::{self, Progress};
+use super::note_doc::{self, Doc, Item};
+use super::widgets::muted;
+use crate::app::{self, Model, Route};
+use crate::player::{self, Player};
+use crate::theme::Brand;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::dialog::DialogButtonProps;
+use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::label::Label;
+use gpui_kit::component::live_region::LiveRegion;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
+use gpui_kit::component::text::TextView;
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use noforgetti_core::history::Entry;
+use noforgetti_core::i18n::{duration, t};
+use noforgetti_core::summary::{self, service, templates, translate};
+use noforgetti_core::{export, names, note};
+use std::cell::Cell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Read,
+    Edit,
+}
+
+/// What the page knows about the note's audio.
+enum Audio {
+    /// The note never had audio (kept for 0 days) or is not recorded by Noforgetti.
+    None,
+    /// Listed in the note but deleted since.
+    Gone,
+    Ready(Vec<player::Part>),
+}
+
+enum SummaryJob {
+    Idle,
+    Running { status: String, text: String, cancel: Arc<AtomicBool> },
+    Failed { message: String, not_set_up: bool },
+}
+
+enum Translation {
+    None,
+    Running { status: String, cancel: Arc<AtomicBool> },
+    Done { language: String, text: String },
+    Failed(String),
+}
+
+/// One line of the page's list.
+#[derive(Clone, Copy)]
+enum Row {
+    Title,
+    Tools,
+    Missing,
+    Notice,
+    Suggestion(usize),
+    Summary,
+    Translation,
+    Shares,
+    MyNotes,
+    TranscriptHead,
+    Item(usize),
+    Empty,
+    End,
+}
+
+pub struct NoteView {
+    path: PathBuf,
+    /// Which opening of a note this is (`Model::note_opened`); a new opening reads the file again.
+    opened: u64,
+    text: Option<String>,
+    title: String,
+    entry: Option<Entry>,
+    doc: Doc,
+    suggestions: Vec<(String, String)>,
+    audio: Audio,
+    rows: Vec<Row>,
+    list: ListState,
+    mode: Mode,
+    editor: Entity<EditorState>,
+    /// The text last read from or written to the file; a save only goes through while the file still has it.
+    base: String,
+    saved: bool,
+    save_gen: u64,
+    title_input: Entity<InputState>,
+    renaming: bool,
+    player: Option<Player>,
+    ticking: bool,
+    slider: Entity<SliderState>,
+    /// The user holds the slider: the player does not move it meanwhile.
+    dragging: bool,
+    /// The turn the page was opened at or the player is at; shown in lime.
+    current: Option<usize>,
+    summary: SummaryJob,
+    translation: Translation,
+    copied: Option<&'static str>,
+    announce: SharedString,
+    focus: FocusHandle,
+    _subs: Vec<Subscription>,
+}
+
+impl NoteView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let editor = cx.new(|cx| EditorState::new(window, cx).language("markdown"));
+        let title_input = cx.new(|cx| InputState::new(window, cx));
+        let slider = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(1.0));
+        let subs = vec![
+            cx.subscribe(&editor, |this, _, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    this.edited(cx);
+                }
+            }),
+            cx.subscribe(&title_input, |this, _, ev: &InputEvent, cx| match ev {
+                InputEvent::PressEnter { .. } => this.commit_title(cx),
+                InputEvent::Blur => this.commit_title(cx),
+                _ => {}
+            }),
+            cx.subscribe(&slider, |this, _, ev: &SliderEvent, cx| match ev {
+                SliderEvent::Change(_) => this.dragging = true,
+                SliderEvent::Release(v) => {
+                    this.dragging = false;
+                    this.seek(v.end() as f64, cx);
+                }
+            }),
+        ];
+        Self {
+            path: PathBuf::new(),
+            opened: u64::MAX,
+            text: None,
+            title: String::new(),
+            entry: None,
+            doc: Doc::default(),
+            suggestions: Vec::new(),
+            audio: Audio::None,
+            rows: Vec::new(),
+            list: ListState::new(0, ListAlignment::Top, px(600.)),
+            mode: Mode::Read,
+            editor,
+            base: String::new(),
+            saved: true,
+            save_gen: 0,
+            title_input,
+            renaming: false,
+            player: None,
+            ticking: false,
+            slider,
+            dragging: false,
+            current: None,
+            summary: SummaryJob::Idle,
+            translation: Translation::None,
+            copied: None,
+            announce: SharedString::default(),
+            focus: cx.focus_handle(),
+            _subs: subs,
+        }
+    }
+
+    /// Points the view at the route's note. Opening a note (again) reads it fresh; coming back from the settings
+    /// keeps what was there.
+    pub fn show(&mut self, path: &PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let (opened, at) = app::model(cx).update(cx, |m, _| (m.note_opened, m.note_seek.take()));
+        if opened != self.opened || *path != self.path {
+            self.opened = opened;
+            if *path != self.path {
+                self.summary = SummaryJob::Idle;
+                self.translation = Translation::None;
+            }
+            self.player = None;
+            self.path = path.clone();
+            self.mode = Mode::Read;
+            self.renaming = false;
+            self.load(cx);
+            self.focus.focus(window, cx);
+        }
+        if let Some(secs) = at {
+            self.current = note_doc::turn_at(&self.doc.items, secs);
+            if let Some(i) = self.current {
+                if let Some(row) = self.rows.iter().position(|r| matches!(r, Row::Item(k) if *k == i)) {
+                    self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
+                }
+            }
+            cx.notify();
+        }
+    }
+
+    /// The open note's title, for the window's title (taskbar, screen readers).
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The note has the keyboard (Esc, F2, Entf, Strg E and the player keys are its own then).
+    pub fn owns_keys(&self, window: &Window, cx: &App) -> bool {
+        self.focus.contains_focused(window, cx)
+    }
+
+    /// Reads the file and rebuilds everything shown from it.
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        self.entry = app::model(cx).update(cx, |m, _| m.history.entry(&path));
+        self.title = self
+            .entry
+            .as_ref()
+            .map(|e| e.title.clone())
+            .unwrap_or_else(|| path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
+        match note::read(&path) {
+            Ok(text) => {
+                let mut start = 0.0;
+                let starts: Vec<f64> = self
+                    .entry
+                    .iter()
+                    .flat_map(|e| e.parts.iter())
+                    .map(|p| {
+                        let at = start;
+                        start += p.duration.as_seconds_f64();
+                        at
+                    })
+                    .collect();
+                self.doc = note_doc::parse(&text, &starts);
+                self.suggestions = names::suggested_names(&text);
+                self.audio = self.audio_of(&text, cx);
+                self.base = text.clone();
+                self.text = Some(text);
+            }
+            Err(_) => {
+                self.text = None;
+                self.doc = Doc::default();
+                self.suggestions.clear();
+                self.audio = Audio::None;
+            }
+        }
+        self.current = None;
+        self.rebuild();
+        self.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
+        cx.notify();
+    }
+
+    fn audio_of(&self, text: &str, cx: &App) -> Audio {
+        let parts: Vec<player::Part> = self
+            .entry
+            .iter()
+            .flat_map(|e| e.parts.iter())
+            .filter(|p| !p.audio.is_empty())
+            .map(|p| player::Part { files: p.audio.clone() })
+            .collect();
+        if !parts.is_empty() {
+            Audio::Ready(parts)
+        } else if !note::front_list(text, "audio").is_empty() {
+            let _ = cx;
+            Audio::Gone
+        } else {
+            Audio::None
+        }
+    }
+
+    /// The rows the list shows now. Called whenever what is shown changes; the list keeps its place.
+    fn rebuild(&mut self) {
+        let mut rows = vec![Row::Title, Row::Tools];
+        if self.text.is_none() {
+            rows = vec![Row::Title, Row::Missing];
+        } else {
+            if matches!(self.summary, SummaryJob::Failed { .. }) {
+                rows.push(Row::Notice);
+            }
+            rows.extend((0..self.suggestions.len()).map(Row::Suggestion));
+            if self.doc.summary.is_some() || matches!(self.summary, SummaryJob::Running { .. }) {
+                rows.push(Row::Summary);
+            }
+            if !matches!(self.translation, Translation::None) {
+                rows.push(Row::Translation);
+            }
+            if self.doc.shares.len() > 1 {
+                rows.push(Row::Shares);
+            }
+            if self.doc.my_notes.is_some() {
+                rows.push(Row::MyNotes);
+            }
+            if self.doc.has_transcript {
+                rows.push(Row::TranscriptHead);
+            }
+            if self.doc.items.is_empty() && self.doc.has_transcript {
+                rows.push(Row::Empty);
+            }
+            rows.extend((0..self.doc.items.len()).map(Row::Item));
+        }
+        rows.push(Row::End);
+        let old = self.list.item_count();
+        self.rows = rows;
+        self.list.splice(0..old, self.rows.len());
+    }
+
+    /// Only the summary card changed (text streams in): measure that row again, keep the rest.
+    fn refresh_row(&mut self, row: impl Fn(&Row) -> bool) {
+        if let Some(i) = self.rows.iter().position(row) {
+            self.list.splice(i..i + 1, 1);
+        }
+    }
+
+    fn back_route(&self, cx: &App) -> Route {
+        match &app::model(cx).read(cx).route {
+            Route::Note { back, .. } => (**back).clone(),
+            _ => Route::History,
+        }
+    }
+
+    fn say(&mut self, text: &str) {
+        // The live region only speaks when its text changes: a zero-width mark tells "Kopiert" twice apart.
+        self.announce = if self.announce.as_ref() == text { format!("{text}\u{200b}").into() } else { text.into() };
+    }
+
+    // ---- Playing -----------------------------------------------------------------------------------------------
+
+    fn play_from(&mut self, secs: f64, cx: &mut Context<Self>) {
+        let Audio::Ready(parts) = &self.audio else { return };
+        match &self.player {
+            Some(p) => {
+                p.seek(secs);
+                p.set_playing(true);
+            }
+            None => {
+                let parts = parts.iter().map(|p| player::Part { files: p.files.clone() }).collect();
+                self.player = Some(Player::start(parts, secs, true));
+            }
+        }
+        self.current = note_doc::turn_at(&self.doc.items, secs);
+        self.start_ticking(cx);
+        cx.notify();
+    }
+
+    fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        match &self.player {
+            Some(p) if p.playing() => p.set_playing(false),
+            Some(p) => p.set_playing(true),
+            None => return self.play_from(self.current_secs().unwrap_or(0.0), cx),
+        }
+        self.start_ticking(cx);
+        cx.notify();
+    }
+
+    fn seek(&mut self, secs: f64, cx: &mut Context<Self>) {
+        let Some(p) = &self.player else { return self.play_from(secs, cx) };
+        p.seek(secs);
+        self.current = note_doc::turn_at(&self.doc.items, secs);
+        cx.notify();
+    }
+
+    fn current_secs(&self) -> Option<f64> {
+        match self.doc.items.get(self.current?)? {
+            Item::Turn(t) => Some(t.secs),
+            _ => None,
+        }
+    }
+
+    /// While audio plays the position moves four times a second; paused, nothing runs.
+    fn start_ticking(&mut self, cx: &mut Context<Self>) {
+        if self.ticking {
+            return;
+        }
+        self.ticking = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                let go = this.update(cx, |this, cx| this.tick(cx)).unwrap_or(false);
+                if !go {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn tick(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(p) = &self.player else {
+            self.ticking = false;
+            return false;
+        };
+        let (pos, playing) = (p.position(), p.playing());
+        self.current = note_doc::turn_at(&self.doc.items, pos);
+        cx.notify();
+        if !playing {
+            self.ticking = false;
+        }
+        playing
+    }
+
+    // ---- Title -------------------------------------------------------------------------------------------------
+
+    pub fn start_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.text.is_none() || self.renaming {
+            return;
+        }
+        let title = self.title.clone();
+        self.title_input.update(cx, |i, cx| i.set_value(title, window, cx));
+        self.renaming = true;
+        self.title_input.focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
+
+    fn commit_title(&mut self, cx: &mut Context<Self>) {
+        if !self.renaming {
+            return;
+        }
+        self.renaming = false;
+        let new = self.title_input.read(cx).value().trim().to_string();
+        if new.is_empty() || new == self.title {
+            cx.notify();
+            return;
+        }
+        match note::rename(&self.path, &new) {
+            Ok(path) => {
+                self.path = path.clone();
+                app::model(cx).update(cx, |m, cx| {
+                    m.refresh_history(cx);
+                    if let Route::Note { back, .. } = &m.route {
+                        m.route = Route::Note { path, back: back.clone() };
+                    }
+                });
+                self.load(cx);
+            }
+            Err(e) => toast(cx, format!("{e:#}")),
+        }
+        cx.notify();
+    }
+
+    // ---- Speakers ----------------------------------------------------------------------------------------------
+
+    fn rename_dialog(&mut self, who: String, window: &mut Window, cx: &mut Context<Self>) {
+        let suggestion = self.suggestions.iter().find(|(l, _)| *l == who).map(|(_, n)| n.clone());
+        let numbered = names::unnamed_speakers(self.text.as_deref().unwrap_or("")).contains(&who);
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Name", "Name")));
+        let prefill = suggestion.clone().unwrap_or_else(|| if numbered { String::new() } else { who.clone() });
+        input.update(cx, |i, cx| i.set_value(prefill, window, cx));
+        let remember_possible = app::model(cx).read(cx).config.transcription.remember_voices;
+        let remember = Rc::new(Cell::new(false));
+        let view = cx.entity();
+        let focus_once = Cell::new(true);
+        window.open_alert_dialog(cx, move |dialog, window, cx| {
+            if focus_once.replace(false) {
+                input.focus_handle(cx).focus(window, cx);
+            }
+            let name_now = input.read(cx).value().trim().to_string();
+            let mut body = v_flex().gap_3().w_full().child(muted(t("Name in this note", "Name in dieser Notiz"), cx)).child(Input::new(&input));
+            if remember_possible {
+                let remember = remember.clone();
+                let shown = if name_now.is_empty() { t("this person", "dieser Mensch").to_string() } else { name_now.clone() };
+                body = body.child(
+                    Checkbox::new("remember-voice")
+                        .checked(remember.get())
+                        .label(
+                            t("Recognise this voice in future conversations. Only if {} agrees.", "Diese Stimme in künftigen Gesprächen erkennen. Nur, wenn {} einverstanden ist.")
+                                .replace("{}", &shown),
+                        )
+                        .on_click(move |on, _, _| remember.set(*on)),
+                );
+            }
+            let (view, input, remember, who) = (view.clone(), input.clone(), remember.clone(), who.clone());
+            dialog
+                .title(t("Who is “{}”?", "Wer ist „{}“?").replace("{}", &who))
+                .child(body)
+                .show_cancel(true)
+                .button_props(
+                    DialogButtonProps::default().ok_text(t("Rename", "Umbenennen")).cancel_text(t("Cancel", "Abbrechen")).on_ok(move |_, _, cx| {
+                        let to = input.read(cx).value().to_string();
+                        let Some(to) = note::clean_speaker_name(&to) else { return false };
+                        let (who, keep) = (who.clone(), remember.get());
+                        view.update(cx, |this, cx| this.rename_speaker(&who, &to, keep, cx));
+                        true
+                    }),
+                )
+        });
+    }
+
+    /// Renames a speaker in the whole note, remembers the voice when asked.
+    fn rename_speaker(&mut self, from: &str, to: &str, remember: bool, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        if let Err(e) = note::update(&path, |text| note::rename_speaker(text, from, to)) {
+            return toast(cx, format!("{e:#}"));
+        }
+        let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| {
+            if remember {
+                if let Some(print) = lib.recent_voice(&path, from).map(|p| p.to_vec()) {
+                    lib.remember(to, &print);
+                }
+            }
+            lib.rename_recent(&path, from, to);
+        });
+        self.say(&t("Renamed", "Umbenannt"));
+        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+        self.reload_keeping_place(cx);
+    }
+
+    fn take_suggestion(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some((label, name)) = self.suggestions.get(i).cloned() {
+            self.rename_speaker(&label, &name, false, cx);
+        }
+    }
+
+    fn dismiss_suggestion(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some((label, _)) = self.suggestions.get(i).cloned() {
+            let _ = note::update(&self.path.clone(), |text| names::drop_suggested_name(text, &label));
+            self.reload_keeping_place(cx);
+        }
+    }
+
+    /// Reads the file again without moving the list (a rename changed lines far from the top).
+    fn reload_keeping_place(&mut self, cx: &mut Context<Self>) {
+        let top = self.list.logical_scroll_top();
+        self.load(cx);
+        self.list.scroll_to(top);
+    }
+
+    // ---- Summary and translation -------------------------------------------------------------------------------
+
+    fn summarise(&mut self, template: Option<String>, on_this_computer: bool, cx: &mut Context<Self>) {
+        if matches!(self.summary, SummaryJob::Running { .. }) {
+            return;
+        }
+        let mut config = app::model(cx).read(cx).config.clone();
+        if on_this_computer {
+            config.summary.provider = "local".into();
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.summary = SummaryJob::Running { status: t("Summarising …", "Fasse zusammen …").into(), text: String::new(), cancel: cancel.clone() };
+        self.say(&t("Summarising …", "Fasse zusammen …"));
+        self.rebuild();
+        let path = self.path.clone();
+        let words = config.transcription.vocabulary.clone();
+        let rx = job::spawn(cancel, move |ctl| {
+            let app_names: Vec<&str> = noforgetti_core::detect::APPS.iter().map(|a| a.name).collect();
+            let options = service::Options { template: template.as_deref(), vocabulary: &words, app_names: &app_names };
+            service::summarize_note(&config, &path, &options, ctl)
+        });
+        job::pump(rx, cx, |this: &mut Self, p, cx| this.on_summary(p, cx));
+        cx.notify();
+    }
+
+    fn on_summary(&mut self, p: Progress<service::Summarised>, cx: &mut Context<Self>) {
+        match p {
+            Progress::Status(s) => {
+                if let SummaryJob::Running { status, .. } = &mut self.summary {
+                    *status = s;
+                }
+            }
+            Progress::Text(piece) => {
+                if let SummaryJob::Running { text, .. } = &mut self.summary {
+                    text.push_str(&piece);
+                }
+                self.refresh_row(|r| matches!(r, Row::Summary));
+            }
+            Progress::Done(result) => {
+                self.summary = SummaryJob::Idle;
+                match result {
+                    Ok(_) => {
+                        self.say(&t("Summary ready", "Zusammenfassung fertig"));
+                        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+                        // The title may have changed with it: the file is renamed by the summary only inside, not on disk.
+                        self.load(cx);
+                    }
+                    Err(e) => {
+                        if let Some(message) = job::failure(&e) {
+                            self.say(&t("The summary did not work", "Die Zusammenfassung hat nicht geklappt"));
+                            let not_set_up = matches!(summary::destination(&app::model(cx).read(cx).config), summary::Destination::NotSet);
+                            self.summary = SummaryJob::Failed { message, not_set_up };
+                        }
+                        self.rebuild();
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    fn cancel_summary(&mut self, cx: &mut Context<Self>) {
+        if let SummaryJob::Running { cancel, .. } = &self.summary {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        cx.notify();
+    }
+
+    fn translate(&mut self, code: &'static str, language: &'static str, cx: &mut Context<Self>) {
+        let Some(text) = self.text.clone() else { return };
+        let config = app::model(cx).read(cx).config.clone();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.translation = Translation::Running { status: t("Translating …", "Übersetze …").into(), cancel: cancel.clone() };
+        self.rebuild();
+        // The summary when there is one, else the whole note.
+        let whole = self.doc.summary.is_none();
+        let rx = job::spawn(cancel, move |ctl| translate::translate(&config, &text, code, whole, ctl));
+        job::pump(rx, cx, move |this: &mut Self, p, cx| {
+            match p {
+                Progress::Status(s) => {
+                    if let Translation::Running { status, .. } = &mut this.translation {
+                        *status = s;
+                    }
+                }
+                Progress::Text(_) => {}
+                Progress::Done(Ok(text)) => {
+                    this.translation = Translation::Done { language: language.to_string(), text };
+                    this.rebuild();
+                }
+                Progress::Done(Err(e)) => {
+                    this.translation = job::failure(&e).map_or(Translation::None, Translation::Failed);
+                    this.rebuild();
+                }
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    // ---- Copy, export, folder, delete --------------------------------------------------------------------------
+
+    fn copy(&mut self, what: &'static str, text: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        self.copied = Some(what);
+        self.say(&t("Copied", "Kopiert"));
+        toast(cx, t("Copied", "Kopiert").to_string());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(2)).await;
+            let _ = this.update(cx, |this, cx| {
+                this.copied = None;
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn export(&mut self, kind: ExportKind, cx: &mut Context<Self>) {
+        let Some(text) = self.text.clone() else { return };
+        let stem = note::safe_file_name(&self.title, 80);
+        let suggested = format!("{stem}.{}", kind.extension());
+        let dir = self.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let rx = cx.prompt_for_new_path(&dir, Some(&suggested));
+        let lengths: Vec<f64> = self.entry.iter().flat_map(|e| e.parts.iter()).map(|p| p.duration.as_seconds_f64()).collect();
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(target))) = rx.await else { return };
+            let (tx, done) = async_channel::bounded(1);
+            // A PDF of a long call takes a moment: off the UI thread.
+            std::thread::spawn(move || {
+                let body = note::body(&text);
+                let result = match kind {
+                    ExportKind::Word => export::docx(body).map(|b| (b, true)),
+                    ExportKind::Pdf => export::pdf(body).map(|b| (b, true)),
+                    ExportKind::Srt => export::subtitles(body, &lengths, false).map(|s| (s.into_bytes(), false)),
+                    ExportKind::Vtt => export::subtitles(body, &lengths, true).map(|s| (s.into_bytes(), false)),
+                }
+                .and_then(|(bytes, _)| std::fs::write(&target, bytes).map_err(Into::into).map(|_| target));
+                let _ = tx.send_blocking(result);
+            });
+            let Ok(result) = done.recv().await else { return };
+            let _ = this.update(cx, |this, cx| match result {
+                Ok(target) => {
+                    let name = target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+                    this.say(&t("Saved", "Gespeichert"));
+                    toast(cx, format!("{} {name}", t("Saved:", "Gespeichert:")));
+                }
+                Err(e) => toast(cx, format!("{e:#}")),
+            });
+        })
+        .detach();
+    }
+
+    fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        let (entry, with_audio) = app::model(cx).update(cx, |m, _| {
+            let e = m.history.entry(&path);
+            let audio = e.as_ref().is_some_and(|e| m.history.deletes_audio(e));
+            (e, audio)
+        });
+        let Some(entry) = entry else { return };
+        let description = if with_audio {
+            t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
+        } else if entry.app.is_some() {
+            t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
+        } else {
+            t("The note goes to the bin. The transcribed file stays where it is.", "Die Notiz kommt in den Papierkorb. Die transkribierte Datei bleibt, wo sie ist.")
+        };
+        let view = cx.entity();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let (view, entry) = (view.clone(), entry.clone());
+            dialog
+                .title(t("Delete this conversation?", "Dieses Gespräch löschen?"))
+                .description(description)
+                .show_cancel(true)
+                .button_props(
+                    DialogButtonProps::default()
+                        .ok_text(t("Delete", "Löschen"))
+                        .ok_variant(gpui_kit::component::button::ButtonVariant::Danger)
+                        .cancel_text(t("Cancel", "Abbrechen"))
+                        .on_ok(move |_, _, cx| {
+                            view.update(cx, |this, cx| this.delete(&entry, cx));
+                            true
+                        }),
+                )
+        });
+    }
+
+    fn delete(&mut self, entry: &Entry, cx: &mut Context<Self>) {
+        self.player = None;
+        let result = app::model(cx).update(cx, |m, _| m.history.delete(entry));
+        match result {
+            Ok(()) => {
+                let path = entry.path.clone();
+                let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&path));
+                app::model(cx).update(cx, |m, cx| {
+                    m.refresh_history(cx);
+                    m.back(cx);
+                });
+                toast(cx, t("Moved to the bin", "In den Papierkorb gelegt").to_string());
+            }
+            Err(e) => toast(cx, format!("{e:#}")),
+        }
+    }
+
+    // ---- Editing -----------------------------------------------------------------------------------------------
+
+    fn set_mode(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode == mode || self.text.is_none() {
+            return;
+        }
+        if mode == Mode::Edit {
+            let Ok(text) = note::read(&self.path) else { return };
+            self.base = text.clone();
+            self.saved = true;
+            self.editor.update(cx, |e, cx| e.set_value(text, window, cx));
+            self.editor.focus_handle(cx).focus(window, cx);
+        } else {
+            self.save(cx);
+            self.load(cx);
+            self.focus.focus(window, cx);
+        }
+        self.mode = mode;
+        cx.notify();
+    }
+
+    /// Typing: saved a moment after the last key.
+    fn edited(&mut self, cx: &mut Context<Self>) {
+        self.saved = false;
+        self.save_gen += 1;
+        let serial = self.save_gen;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(800)).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.save_gen == serial {
+                    this.save(cx);
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        if self.saved {
+            return;
+        }
+        let new = self.editor.read(cx).value().to_string();
+        let base = self.base.clone();
+        // Only while the file still is what the editor started from: a summary or the recorder may have written meanwhile.
+        let result = note::update(&self.path, |cur| if cur == base { new.clone() } else { cur.to_string() });
+        match result {
+            Ok(_) if note::read(&self.path).is_ok_and(|now| now == new) => {
+                self.base = new;
+                self.saved = true;
+                self.say(&t("Saved", "Gespeichert"));
+            }
+            Ok(_) => toast(cx, t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()),
+            Err(e) => toast(cx, format!("{e:#}")),
+        }
+        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+        cx.notify();
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ExportKind {
+    Word,
+    Pdf,
+    Srt,
+    Vtt,
+}
+
+impl ExportKind {
+    fn extension(self) -> &'static str {
+        match self {
+            ExportKind::Word => "docx",
+            ExportKind::Pdf => "pdf",
+            ExportKind::Srt => "srt",
+            ExportKind::Vtt => "vtt",
+        }
+    }
+}
+
+pub fn toast(cx: &mut App, text: String) {
+    app::model(cx).update(cx, |m, cx| {
+        m.toast = Some(text.into());
+        cx.notify();
+    });
+}
+
+impl Model {
+    /// Opens a note; `at` is the second to show first (a source in "Fragen"), if any.
+    pub fn open_note_at(&mut self, path: PathBuf, back: Route, at: Option<f64>, cx: &mut Context<Self>) {
+        self.note_opened += 1;
+        self.note_seek = at;
+        self.route = Route::Note { path, back: Box::new(back) };
+        cx.notify();
+    }
+}
+
+// ---- Drawing -----------------------------------------------------------------------------------------------------
+
+impl Render for NoteView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_slider(window, cx);
+        let back = self.back_route(cx);
+        let back_label = match back {
+            Route::Ask => t("Ask", "Fragen"),
+            Route::Live => "Live",
+            _ => t("History", "Verlauf"),
+        };
+        let view = cx.entity();
+        let editing = self.mode == Mode::Edit;
+        let can_edit = self.text.is_some();
+        let top = h_flex()
+            .w_full()
+            .px_6()
+            .pt_4()
+            .pb_2()
+            .items_center()
+            .justify_between()
+            .child(
+                Button::new("note-back")
+                    .ghost()
+                    .icon(IconName::ChevronLeft)
+                    .label(back_label)
+                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx))),
+            )
+            .when(can_edit, |el| {
+                el.child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            Button::new("mode-read")
+                                .small()
+                                .label(t("Read", "Lesen"))
+                                .toggled(!editing)
+                                .when(!editing, |b| b.primary())
+                                .when(editing, |b| b.ghost())
+                                .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Read, window, cx))),
+                        )
+                        .child(
+                            Button::new("mode-edit")
+                                .small()
+                                .label(t("Edit", "Bearbeiten"))
+                                .toggled(editing)
+                                .when(editing, |b| b.primary())
+                                .when(!editing, |b| b.ghost())
+                                .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Edit, window, cx))),
+                        ),
+                )
+            });
+
+        let body = if editing {
+            v_flex()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .px_6()
+                .pb_4()
+                .gap_2()
+                .child(self.title_block(window, cx))
+                .child(muted(if self.saved { t("Saved", "Gespeichert") } else { t("Not saved", "Nicht gespeichert") }, cx))
+                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
+                .into_any_element()
+        } else {
+            let rows_view = view.clone();
+            div()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .child(list(self.list.clone(), move |ix, window, cx| rows_view.update(cx, |this, cx| this.row(ix, window, cx))).size_full())
+                .into_any_element()
+        };
+
+        v_flex()
+            .id("note-view")
+            .key_context("Note")
+            .track_focus(&self.focus)
+            .size_full()
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.key(ev, window, cx)))
+            .child(top)
+            .child(body)
+            .when(!editing, |el| el.child(self.player_bar(cx)))
+            .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("note-live", self.announce.clone())))
+    }
+}
+
+impl NoteView {
+    fn key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
+        match k.key.as_str() {
+            "escape" if self.renaming => {
+                self.renaming = false;
+                self.focus.focus(window, cx);
+                cx.notify();
+            }
+            "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
+            _ if self.renaming || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
+            "space" if plain => self.toggle_play(cx),
+            "left" if plain => self.nudge(-5.0, cx),
+            "right" if plain => self.nudge(5.0, cx),
+            "f2" => self.start_rename(window, cx),
+            "delete" => self.confirm_delete(window, cx),
+            "e" if k.modifiers.control || k.modifiers.platform => {
+                let to = if self.mode == Mode::Read { Mode::Edit } else { Mode::Read };
+                self.set_mode(to, window, cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// The slider follows the player (and knows how long the audio is) unless the user is dragging it.
+    fn sync_slider(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(p) = &self.player else { return };
+        let (pos, len) = (p.position() as f32, p.length() as f32);
+        if self.dragging {
+            return;
+        }
+        self.slider.update(cx, |s, cx| {
+            if len > 0.0 && (s.max_value() - len).abs() > 0.5 {
+                s.set_max(len, window, cx);
+            }
+            if (s.value().end() - pos).abs() > 0.4 {
+                s.set_value(pos, window, cx);
+            }
+        });
+    }
+
+    fn nudge(&mut self, delta: f64, cx: &mut Context<Self>) {
+        if let Some(p) = &self.player {
+            let to = (p.position() + delta).clamp(0.0, p.length().max(1.0));
+            self.seek(to, cx);
+        }
+    }
+
+    fn row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let Some(row) = self.rows.get(ix).copied() else { return div().into_any_element() };
+        match row {
+            Row::Title => column(self.title_block(window, cx)),
+            Row::Tools => column(self.tools(cx)),
+            Row::Missing => column(self.missing(cx)),
+            Row::Notice => column(self.notice(cx)),
+            Row::Suggestion(i) => column(self.suggestion(i, cx)),
+            Row::Summary => column(self.summary_card(cx)),
+            Row::Translation => column(self.translation_card(cx)),
+            Row::Shares => column(self.shares(cx)),
+            Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), "my-notes", cx)),
+            Row::TranscriptHead => column(div().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_lg().font_semibold())),
+            Row::Empty => column(muted(t("No speech was detected in this recording.", "In dieser Aufnahme wurde keine Sprache erkannt."), cx)),
+            Row::Item(i) => column(self.item(i, cx)),
+            Row::End => div().h(px(24.)).into_any_element(),
+        }
+    }
+
+    fn title_block(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let entry = self.entry.clone();
+        let meta = entry.as_ref().map(|e| meta_line(e)).unwrap_or_default();
+        let title = if self.renaming {
+            Input::new(&self.title_input).into_any_element()
+        } else if self.text.is_some() {
+            div()
+                .id("note-title")
+                .cursor_pointer()
+                .rounded_md()
+                .px_1()
+                .mx(px(-4.))
+                .hover(|s| s.bg(cx.theme().list_hover))
+                .tooltip(|window, cx| Tooltip::new(t("Click to rename", "Klicken zum Umbenennen")).build(window, cx))
+                .on_click(cx.listener(|this, _, window, cx| this.start_rename(window, cx)))
+                .child(Label::new(self.title.clone()).text_2xl().font_semibold())
+                .into_any_element()
+        } else {
+            Label::new(self.title.clone()).text_2xl().font_semibold().into_any_element()
+        };
+        v_flex()
+            .gap_1()
+            .pt_2()
+            .child(title)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(muted(meta, cx))
+                    .when(entry.as_ref().is_some_and(|e| e.recovered), |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
+            )
+    }
+
+    fn missing(&self, cx: &mut Context<Self>) -> Div {
+        let path = self.path.clone();
+        v_flex()
+            .gap_3()
+            .py_4()
+            .child(Label::new(t("The note could not be read", "Die Notiz ließ sich nicht lesen")).font_semibold())
+            .child(muted(t("The file was moved or deleted. The folder shows what is still there.", "Die Datei wurde verschoben oder gelöscht. Im Ordner siehst du, was noch da ist."), cx))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(Button::new("show-folder").primary().label(t("Show in folder", "Im Ordner zeigen")).on_click({
+                        let path = path.clone();
+                        move |_, _, cx| show_in_folder(&path, cx)
+                    }))
+                    .child(Button::new("remove-note").outline().label(t("Remove from history", "Aus dem Verlauf entfernen")).on_click(|_, _, cx| {
+                        app::model(cx).update(cx, |m, cx| {
+                            m.refresh_history(cx);
+                            m.back(cx);
+                        })
+                    })),
+            )
+    }
+
+    /// The tools line: the main action on the left, four icons on the right.
+    fn tools(&mut self, cx: &mut Context<Self>) -> Div {
+        let view = cx.entity();
+        let running = matches!(self.summary, SummaryJob::Running { .. });
+        let has_summary = self.doc.summary.is_some();
+        let main: AnyElement = if running {
+            Button::new("summarise").primary().loading(true).disabled(true).label(t("Summarising …", "Fasse zusammen …")).into_any_element()
+        } else if has_summary {
+            let text = self.doc.summary.clone().unwrap_or_default();
+            let copied = self.copied == Some("summary");
+            h_flex()
+                .gap_2()
+                .child(
+                    Button::new("copy-summary")
+                        .primary()
+                        .icon(if copied { IconName::Check } else { IconName::Copy })
+                        .label(if copied { t("Copied", "Kopiert") } else { t("Copy summary", "Zusammenfassung kopieren") })
+                        .on_click(cx.listener(move |this, _, _, cx| this.copy("summary", text.clone(), cx))),
+                )
+                .child(self.again_menu(view.clone(), cx))
+                .into_any_element()
+        } else {
+            Button::new("summarise")
+                .primary()
+                .label(t("Summarise", "Zusammenfassen"))
+                .on_click(cx.listener(|this, _, _, cx| this.summarise(None, false, cx)))
+                .into_any_element()
+        };
+
+        let transcript_copied = self.copied == Some("transcript");
+        let transcript = self.text.as_deref().map(noforgetti_core::history::transcript_text).unwrap_or_default();
+        let icons = h_flex()
+            .gap_1()
+            .child(
+                Button::new("copy-transcript")
+                    .ghost()
+                    .icon(if transcript_copied { IconName::Check } else { IconName::Copy })
+                    .accessibility_label(t("Copy transcript", "Transkript kopieren"))
+                    .tooltip(t("Copy transcript", "Transkript kopieren"))
+                    .on_click(cx.listener(move |this, _, _, cx| this.copy("transcript", transcript.clone(), cx))),
+            )
+            .child({
+                let view = view.clone();
+                Button::new("translate")
+                    .ghost()
+                    .icon(IconName::Globe)
+                    .accessibility_label(t("Translate: choose a language", "Übersetzen: Sprache wählen"))
+                    .tooltip(t("Translate", "Übersetzen"))
+                    .dropdown_menu(move |mut menu, _, _| {
+                        for (code, _, native) in translate::LANGUAGES {
+                            let view = view.clone();
+                            menu = menu.item(PopupMenuItem::new(native).on_click(move |_, _, cx| view.update(cx, |this, cx| this.translate(code, native, cx))));
+                        }
+                        menu
+                    })
+            })
+            .child({
+                let view = view.clone();
+                Button::new("export")
+                    .ghost()
+                    .icon(IconName::ExternalLink)
+                    .accessibility_label(t("Export", "Exportieren"))
+                    .tooltip(t("Export", "Exportieren"))
+                    .dropdown_menu(move |menu, _, _| {
+                        let entries = [
+                            (ExportKind::Word, t("Word document (.docx)", "Word-Dokument (.docx)")),
+                            (ExportKind::Pdf, t("PDF document (.pdf)", "PDF-Dokument (.pdf)")),
+                            (ExportKind::Srt, t("Subtitles (.srt)", "Untertitel (.srt)")),
+                            (ExportKind::Vtt, t("Subtitles (.vtt)", "Untertitel (.vtt)")),
+                        ];
+                        entries.into_iter().fold(menu, |menu, (kind, label)| {
+                            let view = view.clone();
+                            menu.item(PopupMenuItem::new(label).on_click(move |_, _, cx| view.update(cx, |this, cx| this.export(kind, cx))))
+                        })
+                    })
+            })
+            .child({
+                let view = view.clone();
+                let path = self.path.clone();
+                Button::new("more")
+                    .ghost()
+                    .icon(IconName::Ellipsis)
+                    .accessibility_label(t("More", "Mehr"))
+                    .tooltip(t("More", "Mehr"))
+                    .dropdown_menu(move |menu, _, _| {
+                        let (v1, v2, p1, p2) = (view.clone(), view.clone(), path.clone(), path.clone());
+                        menu.item(PopupMenuItem::new(t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))))
+                            .item(PopupMenuItem::new(t("Open as a file", "Als Datei öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
+                            .item(PopupMenuItem::new(t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
+                            .item(PopupMenuItem::separator())
+                            .item(PopupMenuItem::new(t("Delete", "Löschen")).danger().on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))
+                    })
+            });
+        h_flex().w_full().py_2().gap_3().items_center().justify_between().flex_wrap().child(main).child(icons)
+    }
+
+    /// "Neu zusammenfassen" with the choice of template.
+    fn again_menu(&self, view: Entity<NoteView>, cx: &App) -> impl IntoElement {
+        let _ = cx;
+        let german = note::is_german(self.text.as_deref().unwrap_or(""));
+        let all = templates::all(&templates::load_custom(), german);
+        let v2 = view.clone();
+        gpui_kit::component::button::DropdownButton::new("summarise-again")
+            .outline()
+            .button(Button::new("summarise-again-main").label(t("Summarise again", "Neu zusammenfassen")).on_click(move |_, _, cx| v2.update(cx, |this, cx| this.summarise(None, false, cx))))
+            .menu_accessibility_label(t("Choose a template", "Vorlage wählen"))
+            .dropdown_menu(move |mut menu, _, _| {
+                for template in &all {
+                    let (view, id) = (view.clone(), template.id.clone());
+                    menu = menu.item(PopupMenuItem::new(template.name.clone()).on_click(move |_, _, cx| {
+                        let id = id.clone();
+                        view.update(cx, |this, cx| this.summarise(Some(id), false, cx))
+                    }));
+                }
+                menu
+            })
+    }
+
+    fn notice(&self, cx: &mut Context<Self>) -> Div {
+        let SummaryJob::Failed { message, not_set_up } = &self.summary else { return div() };
+        let danger = cx.theme().danger;
+        let on_computer = noforgetti_core::summary::local::supported() && summary::provider(&app::model(cx).read(cx).config) != summary::Provider::Local;
+        v_flex()
+            .gap_2()
+            .p_3()
+            .rounded_lg()
+            .border_1()
+            .border_color(danger)
+            .child(h_flex().gap_2().items_center().child(Icon::new(IconName::TriangleAlert).small().text_color(danger)).child(Label::new(t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")).font_semibold()))
+            .child(muted(format!("{message}{} {}", if message.ends_with(['.', '!', '?']) { "" } else { "." }, t("The note is unchanged.", "Die Notiz ist unverändert.")), cx))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .flex_wrap()
+                    .child(if *not_set_up {
+                        Button::new("notice-setup")
+                            .primary()
+                            .label(t("Set up", "Einrichten"))
+                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(app::Section::Summary, cx)))
+                    } else {
+                        Button::new("notice-retry").primary().label(t("Try again", "Erneut versuchen")).on_click(cx.listener(|this, _, _, cx| this.summarise(None, false, cx)))
+                    })
+                    .when(on_computer && !*not_set_up, |el| {
+                        el.child(
+                            Button::new("notice-local")
+                                .outline()
+                                .label(t("Summarise on this computer", "Auf diesem Rechner zusammenfassen"))
+                                .on_click(cx.listener(|this, _, _, cx| this.summarise(None, true, cx))),
+                        )
+                    }),
+            )
+    }
+
+    fn suggestion(&self, i: usize, cx: &mut Context<Self>) -> Div {
+        let (label, name) = self.suggestions.get(i).cloned().unwrap_or_default();
+        h_flex()
+            .gap_3()
+            .py_1()
+            .items_center()
+            .flex_wrap()
+            .child(Icon::new(IconName::Info).small().text_color(cx.theme().muted_foreground))
+            .child(Label::new(t("“{0}” is probably {1}, going by the conversation", "„{0}“ ist laut Gespräch vermutlich {1}").replace("{0}", &label).replace("{1}", &name)))
+            .child(
+                Button::new(("take-name", i))
+                    .small()
+                    .primary()
+                    .label(t("Use {}", "{} übernehmen").replace("{}", &name))
+                    .on_click(cx.listener(move |this, _, _, cx| this.take_suggestion(i, cx))),
+            )
+            .child(Button::new(("drop-name", i)).small().ghost().label(t("Dismiss", "Verwerfen")).on_click(cx.listener(move |this, _, _, cx| this.dismiss_suggestion(i, cx))))
+    }
+
+    /// A card with a heading and Markdown below it.
+    fn card(&self, heading: &str, mark: Option<String>, markdown: String, id: &str, cx: &App) -> Div {
+        v_flex()
+            .gap_2()
+            .p_4()
+            .my_2()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().group_box)
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(Label::new(heading.to_string()).font_semibold())
+                    .when_some(mark, |el, m| el.child(super::badge(&m, cx))),
+            )
+            .child(TextView::markdown(SharedString::from(format!("{id}-{}", self.path.display())), SharedString::from(markdown)).selectable(true))
+    }
+
+    fn summary_card(&mut self, cx: &mut Context<Self>) -> Div {
+        match &self.summary {
+            SummaryJob::Running { status, text, .. } => {
+                let status = status.clone();
+                let text = text.clone();
+                v_flex()
+                    .gap_2()
+                    .p_4()
+                    .my_2()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().group_box)
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .justify_between()
+                            .child(Label::new(t("Summary", "Zusammenfassung")).font_semibold())
+                            .child(Button::new("cancel-summary").small().ghost().label(t("Cancel", "Abbrechen")).on_click(cx.listener(|this, _, _, cx| this.cancel_summary(cx)))),
+                    )
+                    .child(muted(status, cx))
+                    .when(text.is_empty(), |el| el.child(placeholder_lines(cx)))
+                    .when(!text.is_empty(), |el| el.child(TextView::markdown(SharedString::from(format!("stream-{}", self.path.display())), SharedString::from(text))))
+            }
+            _ => {
+                let model = self.doc.ai_model.clone();
+                let mark = match model {
+                    Some(m) => format!("{} · {m}", t("AI-generated", "KI-erstellt")),
+                    None => t("AI-generated", "KI-erstellt").to_string(),
+                };
+                self.card(t("Summary", "Zusammenfassung"), Some(mark), self.doc.summary.clone().unwrap_or_default(), "summary", cx)
+            }
+        }
+    }
+
+    fn translation_card(&mut self, cx: &mut Context<Self>) -> Div {
+        let heading = |language: &str| format!("{} · {language}", t("Translation", "Übersetzung"));
+        match &self.translation {
+            Translation::Running { status, cancel } => {
+                let cancel = cancel.clone();
+                v_flex()
+                    .gap_2()
+                    .p_4()
+                    .my_2()
+                    .rounded_lg()
+                    .border_1()
+                    .border_color(cx.theme().border)
+                    .bg(cx.theme().group_box)
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .child(Label::new(t("Translation", "Übersetzung")).font_semibold())
+                            .child(Button::new("cancel-translation").small().ghost().label(t("Cancel", "Abbrechen")).on_click(cx.listener(move |this, _, _, cx| {
+                                cancel.store(true, Ordering::Relaxed);
+                                cx.notify();
+                                let _ = this;
+                            }))),
+                    )
+                    .child(muted(status.clone(), cx))
+                    .child(placeholder_lines(cx))
+            }
+            Translation::Done { language, text } => {
+                let (h, text) = (heading(language), text.clone());
+                let copy_text = text.clone();
+                self.card(&h, Some(t("AI-generated", "KI-erstellt").to_string()), text, "translation", cx).child(
+                    h_flex()
+                        .gap_2()
+                        .child(Button::new("copy-translation").small().outline().label(t("Copy", "Kopieren")).on_click(cx.listener(move |this, _, _, cx| this.copy("translation", copy_text.clone(), cx))))
+                        .child(Button::new("close-translation").small().ghost().label(t("Close", "Schließen")).on_click(cx.listener(|this, _, _, cx| {
+                            this.translation = Translation::None;
+                            this.rebuild();
+                            cx.notify();
+                        }))),
+                )
+            }
+            Translation::Failed(message) => v_flex()
+                .gap_2()
+                .p_3()
+                .rounded_lg()
+                .border_1()
+                .border_color(cx.theme().danger)
+                .child(Label::new(t("The translation did not work", "Die Übersetzung hat nicht geklappt")).font_semibold())
+                .child(muted(message.clone(), cx))
+                .child(Button::new("close-translation").small().ghost().label(t("Close", "Schließen")).on_click(cx.listener(|this, _, _, cx| {
+                    this.translation = Translation::None;
+                    this.rebuild();
+                    cx.notify();
+                }))),
+            Translation::None => div(),
+        }
+    }
+
+    fn shares(&self, cx: &App) -> Div {
+        let accent = Brand::accent(cx);
+        v_flex()
+            .gap_2()
+            .py_2()
+            .child(
+                h_flex().w_full().h(px(8.)).rounded_full().overflow_hidden().gap(px(2.)).children(self.doc.shares.iter().enumerate().map(|(i, (_, share))| {
+                    div().h_full().w(relative(*share)).bg(accent).opacity((1.0 - i as f32 * 0.25).max(0.25))
+                })),
+            )
+            .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().map(|(who, share)| muted(format!("{who} {} %", (share * 100.0).round() as u32), cx))))
+    }
+
+    /// One line of the transcript.
+    fn item(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
+        let Some(item) = self.doc.items.get(i).cloned() else { return div().into_any_element() };
+        match item {
+            Item::Marker(text) => div().py_1().child(muted(text, cx)).into_any_element(),
+            Item::Part(text) => div().pt_3().pb_1().child(Label::new(text).font_semibold().text_sm()).into_any_element(),
+            Item::Turn(turn) => {
+                let playable = matches!(self.audio, Audio::Ready(_));
+                let current = self.current == Some(i);
+                let (secs, who) = (turn.secs, turn.who.clone());
+                let time: AnyElement = if playable {
+                    Button::new(("time", i))
+                        .ghost()
+                        .xsmall()
+                        .child(h_flex().w_full().justify_start().child(Label::new(turn.clock.clone()).text_sm().text_color(cx.theme().muted_foreground)))
+                        .accessibility_label(format!("{} {}", t("Play from here", "Ab hier abspielen"), turn.clock))
+                        .on_click(cx.listener(move |this, _, _, cx| this.play_from(secs, cx)))
+                        .into_any_element()
+                } else {
+                    muted(turn.clock.clone(), cx).into_any_element()
+                };
+                h_flex()
+                    .w_full()
+                    .gap_3()
+                    .py_1p5()
+                    .px_2()
+                    .mx(px(-8.))
+                    .rounded_md()
+                    .items_start()
+                    .when(current, |el| el.bg(Brand::accent_soft(cx)))
+                    .child(div().w(px(72.)).flex_none().child(time))
+                    .child(
+                        div().w(px(120.)).flex_none().child(
+                            Button::new(("who", i))
+                                .ghost()
+                                .xsmall()
+                                .w_full()
+                                .child(h_flex().w_full().justify_start().child(Label::new(turn.who.clone()).font_semibold().truncate()))
+                                .accessibility_label(format!("{}: {}", t("Rename speaker", "Sprecher umbenennen"), turn.who))
+                                .on_click(cx.listener(move |this, _, window, cx| this.rename_dialog(who.clone(), window, cx))),
+                        ),
+                    )
+                    .child(div().flex_1().min_w_0().child(Label::new(turn.text.clone())))
+                    .into_any_element()
+            }
+        }
+    }
+
+    /// Below the list: the player, or the line that says why there is none.
+    fn player_bar(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let border = cx.theme().border;
+        let frame = |content: AnyElement| h_flex().w_full().py_2().border_t_1().border_color(border).bg(cx.theme().background).justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element();
+        match &self.audio {
+            Audio::None => div().into_any_element(),
+            Audio::Gone => {
+                let days = app::model(cx).read(cx).config.recording.keep_audio_days;
+                let text = if days > 0 {
+                    t("The audio was deleted after {} days. The note stays.", "Das Audio wurde nach {} Tagen gelöscht. Die Notiz bleibt.").replace("{}", &days.to_string())
+                } else {
+                    t("The audio was deleted. The note stays.", "Das Audio wurde gelöscht. Die Notiz bleibt.").to_string()
+                };
+                frame(muted(text, cx).into_any_element())
+            }
+            Audio::Ready(_) => {
+                let (playing, pos, len) = self.player.as_ref().map_or((false, 0.0, 0.0), |p| (p.playing(), p.position(), p.length()));
+                let total = self.entry.as_ref().map_or(len, |e| e.duration.as_seconds_f64());
+                let len = if len > 0.0 { len } else { total };
+                let error = self.player.as_ref().and_then(|p| p.error());
+                                let content = v_flex()
+                    .gap_1()
+                    .child(
+                        h_flex()
+                            .gap_3()
+                            .items_center()
+                            .child(
+                                Button::new("play")
+                                    .primary()
+                                    .icon(if playing { IconName::Pause } else { IconName::Play })
+                                    .accessibility_label(if playing { t("Pause", "Pause") } else { t("Play", "Abspielen") })
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
+                            )
+                            .child(div().flex_1().child(Slider::new(&self.slider).accessibility_label(t("Position", "Position"))))
+                            .child(muted(format!("{} / {}", clock(pos), clock(len)), cx)),
+                    )
+                    .when_some(error, |el, e| el.child(Label::new(e).text_sm().text_color(cx.theme().danger)));
+                frame(content.into_any_element())
+            }
+        }
+    }
+}
+
+/// Wraps a row's content to the reading width.
+fn column(content: impl IntoElement) -> AnyElement {
+    h_flex().w_full().justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element()
+}
+
+fn clock(secs: f64) -> String {
+    noforgetti_core::i18n::clock(secs.max(0.0) as u64)
+}
+
+fn placeholder_lines(cx: &App) -> impl IntoElement {
+    v_flex().gap_2().children([0.95, 0.8, 0.6].map(|w| div().h(px(10.)).w(relative(w)).rounded_full().bg(cx.theme().muted)))
+}
+
+pub fn show_in_folder(path: &std::path::Path, cx: &mut App) {
+    if path.exists() {
+        cx.reveal_path(path);
+    } else if let Some(dir) = path.parent() {
+        cx.open_with_system(dir);
+    }
+}
+
+/// "Heute, 13:50 · 24 min · Teams".
+fn meta_line(e: &Entry) -> String {
+    let today = note::local_now().date();
+    let days = (today - e.start.date()).whole_days();
+    let hm = format!("{:02}:{:02}", e.start.hour(), e.start.minute());
+    let day = match days {
+        0 => format!("{}, {hm}", t("Today", "Heute")),
+        1 => format!("{}, {hm}", t("Yesterday", "Gestern")),
+        _ => {
+            let (d, m, y) = (e.start.day(), e.start.month() as usize, e.start.year());
+            const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            if noforgetti_core::i18n::german() { format!("{d:02}.{m:02}.{y}, {hm}") } else { format!("{d} {} {y}, {hm}", EN[m - 1]) }
+        }
+    };
+    [Some(day), Some(duration(e.duration.as_seconds_f64())), e.app.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+}

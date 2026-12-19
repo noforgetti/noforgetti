@@ -1,0 +1,485 @@
+//! The speech models Noforgetti offers, and the small helper models every transcription needs (voice
+//! detection, telling speakers apart). Every file is pinned: a URL at a fixed commit plus SHA-256 and size,
+//! so a changed upload never reaches anyone unnoticed. Fetching is `download`'s job; this only says *what*.
+//!
+//! Only models whose licence allows business use are offered, and private and business users see the same
+//! list (`reports/App-UX.md`). Checked against `docs/modell-lizenzen.md`:
+//! - SenseVoice is left out: its FunASR licence calls the model "for reference and learning purposes only",
+//!   Alibaba may change it at will, and it ends on "disparagement". Too shaky for something people pay for.
+//! - Cohere Transcribe is in: Apache-2.0, and the Hugging Face gate adds no terms (the model card has no
+//!   `extra_gated_prompt` or fields and is approved automatically, checked 18.12.2026), only contact details.
+//! - Omnilingual is in: Meta publishes code and models under Apache-2.0.
+
+use crate::{i18n, paths};
+use std::path::{Path, PathBuf};
+
+/// One file to fetch: where it goes under the models folder, where it comes from, and what it must be.
+#[derive(Debug)]
+pub struct ModelFile {
+    /// Relative to `paths::models_dir()`, with `/`.
+    pub path: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+    pub size: u64,
+}
+
+impl ModelFile {
+    pub fn local(&self) -> PathBuf {
+        paths::models_dir().join(self.path)
+    }
+
+    /// There with the right size. A half-copied folder from another computer does not count.
+    pub fn present_in(&self, models: &Path) -> bool {
+        std::fs::metadata(models.join(self.path)).is_ok_and(|m| m.len() == self.size)
+    }
+
+    /// The file name without its folder, which the engines look files up by.
+    pub fn name(&self) -> &'static str {
+        self.path.rsplit('/').next().unwrap_or(self.path)
+    }
+}
+
+/// How sherpa-onnx runs a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Engine {
+    Transducer,
+    Canary,
+    Cohere,
+    Omnilingual,
+    Whisper,
+}
+
+/// How a model treats the language setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Languages {
+    /// Hears the language itself and ignores the setting (Parakeet, Omnilingual).
+    Detects,
+    /// Must be told one of its languages; it never switches (Canary, Cohere).
+    Fixed,
+    /// Detects it, but a set language is more reliable (Whisper).
+    Either,
+}
+
+#[derive(Debug)]
+pub struct SpeechModel {
+    /// Stored in `transcription.model`.
+    pub id: &'static str,
+    pub name: &'static str,
+    pub engine: Engine,
+    /// One sentence in everyday words for the model list: English, German.
+    about: [&'static str; 2],
+    /// 1 to 5, shown as five bars.
+    pub accuracy: u8,
+    pub speed: u8,
+    /// Memory the computer should have to run it.
+    pub ram_gb: u8,
+    pub languages_mode: Languages,
+    /// Language codes it knows; empty means practically all (Omnilingual 1,600, Whisper 99).
+    pub languages: &'static [&'static str],
+    pub licence: &'static str,
+    /// Checked by a test: the list never offers a model a paying company may not use.
+    pub business_use: bool,
+    /// Who the licences page has to name.
+    pub credit: &'static str,
+    /// Folder under the models folder; `files` live in it.
+    pub dir: &'static str,
+    pub files: &'static [ModelFile],
+}
+
+/// A model that is not picked by anyone but needed for transcription (`VAD`) or speaker separation.
+#[derive(Debug)]
+pub struct Helper {
+    pub name: &'static str,
+    pub licence: &'static str,
+    pub credit: &'static str,
+    pub file: ModelFile,
+}
+
+impl SpeechModel {
+    pub fn about(&self) -> &'static str {
+        i18n::t(self.about[0], self.about[1])
+    }
+
+    /// Download size in bytes.
+    pub fn size(&self) -> u64 {
+        self.files.iter().map(|f| f.size).sum()
+    }
+
+    pub fn installed(&self) -> bool {
+        self.installed_in(&paths::models_dir())
+    }
+
+    pub fn installed_in(&self, models: &Path) -> bool {
+        self.files.iter().all(|f| f.present_in(models))
+    }
+
+    /// The language the model gets: `None` lets it detect the language. A model that needs a fixed language
+    /// and does not know the configured one (or "auto") uses the app language, else its first one.
+    pub fn language_for(&self, configured: &str) -> Option<String> {
+        let configured = configured.trim().to_ascii_lowercase();
+        match self.languages_mode {
+            Languages::Detects => None,
+            Languages::Either => (!configured.is_empty() && configured != "auto").then_some(configured),
+            Languages::Fixed if self.languages.contains(&configured.as_str()) => Some(configured),
+            Languages::Fixed => {
+                let app = if i18n::german() { "de" } else { "en" };
+                Some(if self.languages.contains(&app) { app } else { self.languages[0] }.to_string())
+            }
+        }
+    }
+
+    /// Only transducers can be steered towards the word list; the others get their spelling fixed afterwards.
+    pub fn takes_vocabulary(&self) -> bool {
+        self.engine == Engine::Transducer
+    }
+}
+
+const PARAKEET_LANGUAGES: &[&str] = &[
+    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro",
+    "ru", "sk", "sl", "sv", "uk",
+];
+
+/// The list in the settings, in this order; the first is the default.
+pub static SPEECH: &[SpeechModel] = &[
+    SpeechModel {
+        id: "parakeet",
+        name: "Parakeet",
+        engine: Engine::Transducer,
+        about: [
+            "Fast on any computer, never invents text and recognises 25 European languages by itself.",
+            "Schnell auf jedem Rechner, erfindet keinen Text und erkennt 25 europäische Sprachen von selbst.",
+        ],
+        accuracy: 4,
+        speed: 5,
+        ram_gb: 8,
+        languages_mode: Languages::Detects,
+        languages: PARAKEET_LANGUAGES,
+        licence: "CC-BY-4.0",
+        business_use: true,
+        credit: "Parakeet TDT 0.6B v3 by NVIDIA, refined by Moondream (parakeet-ultra), converted to ONNX (int8) by sherpa-onnx",
+        dir: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+        files: &[
+            ModelFile {
+                path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/encoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/encoder.int8.onnx",
+                sha256: "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3",
+                size: 652_282_345,
+            },
+            ModelFile {
+                path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/decoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/decoder.int8.onnx",
+                sha256: "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922",
+                size: 11_845_274,
+            },
+            ModelFile {
+                path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/joiner.int8.onnx",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/joiner.int8.onnx",
+                sha256: "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2",
+                size: 6_355_277,
+            },
+            ModelFile {
+                path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/tokens.txt",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/tokens.txt",
+                sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+                size: 93_939,
+            },
+        ],
+    },
+    SpeechModel {
+        id: "cohere",
+        name: "Cohere Transcribe",
+        engine: Engine::Cohere,
+        about: [
+            "The most faithful wording, especially in German, but about four times slower and needs 16 GB of memory.",
+            "Die genaueste Wortwahl, gerade auf Deutsch, aber etwa viermal langsamer und braucht 16 GB Arbeitsspeicher.",
+        ],
+        accuracy: 5,
+        speed: 2,
+        ram_gb: 16,
+        languages_mode: Languages::Fixed,
+        languages: &["de", "en", "fr", "es", "it", "nl", "pl", "pt", "el", "zh", "ja", "ko", "vi", "ar"],
+        licence: "Apache-2.0",
+        business_use: true,
+        credit: "Cohere Transcribe 03-2026 by Cohere Labs, converted to ONNX (int8) by sherpa-onnx",
+        dir: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+        files: &[
+            ModelFile {
+                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/encoder.int8.onnx",
+                sha256: "cf704f8cfa90e3f0a76f9ffc05998bdf00ba9ae983192c14a85a3a5eb008b367",
+                size: 3_090_822,
+            },
+            ModelFile {
+                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx.data",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/encoder.int8.onnx.data",
+                sha256: "bcf1b7148c8518ae52df1ad2d2fc2b4e89261ea23e6c874eef1d9f55bcbaa4a3",
+                size: 2_731_503_072,
+            },
+            ModelFile {
+                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/decoder.int8.onnx",
+                sha256: "8372ca6c8ff4db8b916ca3592f5c757a715e691b9edec751ba19b29fc854baf9",
+                size: 153_250_705,
+            },
+            ModelFile {
+                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/tokens.txt",
+                sha256: "013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035",
+                size: 207_437,
+            },
+        ],
+    },
+    SpeechModel {
+        id: "canary",
+        name: "Canary",
+        engine: Engine::Canary,
+        about: [
+            "For German, English, Spanish or French; smooths over unclear passages instead of leaving gaps.",
+            "Für Deutsch, Englisch, Spanisch oder Französisch; glättet undeutliche Stellen, statt Lücken zu lassen.",
+        ],
+        accuracy: 4,
+        speed: 2,
+        ram_gb: 8,
+        languages_mode: Languages::Fixed,
+        languages: &["de", "en", "es", "fr"],
+        licence: "CC-BY-4.0",
+        business_use: true,
+        credit: "Canary 1B v2 by NVIDIA, converted to ONNX (int8) by fussraider",
+        dir: "canary-1b-v2-sherpa-onnx-int8",
+        files: &[
+            ModelFile {
+                path: "canary-1b-v2-sherpa-onnx-int8/encoder.int8.onnx",
+                url: "https://huggingface.co/fussraider/canary-1b-v2-sherpa-onnx-int8/resolve/4651944c4e30d708a566cd561867925ea0dccfa9/encoder.int8.onnx",
+                sha256: "0653fdb7fa13a39f5b63016b91c5319cfdf02736f627aebb57b51aec7c63968e",
+                size: 857_603_131,
+            },
+            ModelFile {
+                path: "canary-1b-v2-sherpa-onnx-int8/decoder.int8.onnx",
+                url: "https://huggingface.co/fussraider/canary-1b-v2-sherpa-onnx-int8/resolve/4651944c4e30d708a566cd561867925ea0dccfa9/decoder.int8.onnx",
+                sha256: "e77ad881ee06c0e9f63e9fce0173c446b1e9fae2c7e6ac932d78e8547ad9b6a0",
+                size: 557_033_012,
+            },
+            ModelFile {
+                path: "canary-1b-v2-sherpa-onnx-int8/tokens.txt",
+                url: "https://huggingface.co/fussraider/canary-1b-v2-sherpa-onnx-int8/resolve/4651944c4e30d708a566cd561867925ea0dccfa9/tokens.txt",
+                sha256: "2c9efe6104fd29522ea27ce0e3aef5d37c690af4e5a4232e643e23ca403ffea3",
+                size: 208_022,
+            },
+        ],
+    },
+    SpeechModel {
+        id: "omnilingual",
+        name: "Omnilingual",
+        engine: Engine::Omnilingual,
+        about: [
+            "For languages the others miss, such as Arabic, Hindi or Turkish, but writes lower case without punctuation.",
+            "Für Sprachen, die die anderen nicht können, etwa Arabisch, Hindi oder Türkisch, schreibt aber klein und ohne Satzzeichen.",
+        ],
+        accuracy: 3,
+        speed: 3,
+        ram_gb: 8,
+        languages_mode: Languages::Detects,
+        languages: &[],
+        licence: "Apache-2.0",
+        business_use: true,
+        credit: "Omnilingual ASR 1B CTC v2, Copyright Meta Platforms, converted to ONNX (int8) by sherpa-onnx",
+        // The first version took the release archive; this per-file mirror by the same author has identical files
+        // (both hashes match) and saves unpacking.
+        dir: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05",
+        files: &[
+            ModelFile {
+                path: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/model.int8.onnx",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/resolve/5243e02858d1428b8fbeeb5f7f1cc6fccf4d9433/model.int8.onnx",
+                sha256: "8af72da192fc2c8567c328d4f8059bdf47f182a0369077893c295ef39740c637",
+                size: 1_032_239_439,
+            },
+            ModelFile {
+                path: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/tokens.txt",
+                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05/resolve/5243e02858d1428b8fbeeb5f7f1cc6fccf4d9433/tokens.txt",
+                sha256: "7d99997ef207ff14c2cfe825f2aa037528ea250113cc3c6392bfe49326884ba6",
+                size: 90_630,
+            },
+        ],
+    },
+    SpeechModel {
+        id: "whisper",
+        name: "Whisper",
+        engine: Engine::Whisper,
+        about: [
+            "Knows 99 languages with punctuation, but is slow and can invent text on a bad line.",
+            "Kennt 99 Sprachen mit Satzzeichen, ist aber langsam und erfindet bei schlechter Verbindung manchmal Text.",
+        ],
+        accuracy: 3,
+        // The first version ran it on the graphics card; sherpa-onnx here runs on the processor only.
+        speed: 2,
+        ram_gb: 8,
+        languages_mode: Languages::Either,
+        languages: &[],
+        licence: "MIT",
+        business_use: true,
+        credit: "Whisper large-v3-turbo by OpenAI, converted to ONNX (int8) by sherpa-onnx",
+        dir: "sherpa-onnx-whisper-turbo",
+        files: &[
+            ModelFile {
+                path: "sherpa-onnx-whisper-turbo/turbo-encoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-encoder.int8.onnx",
+                sha256: "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
+                size: 674_716_297,
+            },
+            ModelFile {
+                path: "sherpa-onnx-whisper-turbo/turbo-decoder.int8.onnx",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-decoder.int8.onnx",
+                sha256: "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547",
+                size: 361_080_764,
+            },
+            ModelFile {
+                path: "sherpa-onnx-whisper-turbo/turbo-tokens.txt",
+                url: "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo/resolve/2ca6ff69fc878651b770880507669577ac41c2ff/turbo-tokens.txt",
+                sha256: "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126",
+                size: 816_730,
+            },
+        ],
+    },
+];
+
+/// Silero VAD finds the speech in a track; every model decodes only those parts.
+pub static VAD: Helper = Helper {
+    name: "Silero VAD",
+    licence: "MIT",
+    credit: "Silero VAD by the Silero Team",
+    // A release asset without a commit pin, so the hash is what guards it.
+    file: ModelFile {
+        path: "silero_vad.onnx",
+        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+        sha256: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+        size: 643_854,
+    },
+};
+
+/// pyannote finds who speaks when on the others' track.
+pub static SEGMENTATION: Helper = Helper {
+    name: "pyannote segmentation 3.0",
+    licence: "MIT",
+    credit: "pyannote segmentation-3.0 by pyannote, converted to ONNX by sherpa-onnx",
+    file: ModelFile {
+        path: "speakers/pyannote-segmentation-3-0.onnx",
+        url: "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
+        sha256: "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
+        size: 5_992_913,
+    },
+};
+
+/// WeSpeaker turns a stretch of speech into a voiceprint, to group turns and to recognise saved voices.
+pub static EMBEDDING: Helper = Helper {
+    name: "WeSpeaker ResNet34-LM",
+    licence: "CC-BY-4.0",
+    credit: "WeSpeaker ResNet34-LM by wenet-e2e, trained on VoxCeleb, converted to ONNX by sherpa-onnx",
+    file: ModelFile {
+        path: "speakers/wespeaker_en_voxceleb_resnet34_LM.onnx",
+        url: "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/7829dca2f727a909e19d85983779c16db91a8f98/wespeaker_en_voxceleb_resnet34_LM.onnx",
+        sha256: "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b",
+        size: 26_530_589,
+    },
+};
+
+pub fn get(id: &str) -> Option<&'static SpeechModel> {
+    SPEECH.iter().find(|m| m.id.eq_ignore_ascii_case(id))
+}
+
+/// The configured model; an unknown id (hand-edited file, a model that was dropped) falls back to the default.
+pub fn selected(id: &str) -> &'static SpeechModel {
+    get(id).unwrap_or_else(|| {
+        log::warn!("unknown speech model '{id}', using {}", SPEECH[0].id);
+        &SPEECH[0]
+    })
+}
+
+/// What is still missing for transcribing with `model`, for the downloader: the model, the VAD and, when
+/// speakers are told apart, the two speaker models.
+pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {
+    let models = paths::models_dir();
+    let speakers = [&SEGMENTATION.file, &EMBEDDING.file];
+    model.files.iter()
+        .chain([&VAD.file])
+        .chain(speakers.into_iter().filter(|_| separate_speakers))
+        .filter(|f| !f.present_in(&models))
+        .collect()
+}
+
+/// Speech models on disk other than the selected one: "1,3 GB, davon 670 MB ungenutzt". Only catalogue
+/// folders count, so nothing else in the models folder (the summary model, a user's own files) is ever deleted.
+pub fn unused(selected_id: &str) -> Vec<&'static SpeechModel> {
+    let models = paths::models_dir();
+    SPEECH.iter().filter(|m| m.id != selected(selected_id).id && models.join(m.dir).exists()).collect()
+}
+
+/// Bytes a model takes on disk now, also when only partly downloaded.
+pub fn size_on_disk(model: &SpeechModel) -> u64 {
+    fn walk(path: &Path) -> u64 {
+        match std::fs::read_dir(path) {
+            Ok(entries) => entries.flatten().map(|e| walk(&e.path())).sum(),
+            Err(_) => std::fs::metadata(path).map_or(0, |m| m.len()),
+        }
+    }
+    walk(&paths::models_dir().join(model.dir))
+}
+
+/// Removes a model's folder. The caller asks first; a model still loaded by a running transcription fails
+/// on Windows (files in use) and stays.
+pub fn delete(model: &SpeechModel) -> std::io::Result<()> {
+    std::fs::remove_dir_all(paths::models_dir().join(model.dir))?;
+    log::info!("deleted speech model {}", model.id);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn all_files() -> impl Iterator<Item = &'static ModelFile> {
+        SPEECH.iter().flat_map(|m| m.files).chain([&VAD.file, &SEGMENTATION.file, &EMBEDDING.file])
+    }
+
+    #[test]
+    fn catalogue_is_consistent() {
+        let ids: HashSet<_> = SPEECH.iter().map(|m| m.id).collect();
+        assert_eq!(ids.len(), SPEECH.len(), "ids are unique");
+        assert_eq!(SPEECH[0].id, crate::config::Transcription::default().model, "the default setting is the first model");
+        for m in SPEECH {
+            assert!(m.business_use, "{} must allow business use to be offered", m.id);
+            assert!((1..=5).contains(&m.accuracy) && (1..=5).contains(&m.speed), "{}", m.id);
+            assert!(!m.about[0].is_empty() && !m.about[1].is_empty() && !m.about[1].contains("Meeting"), "{}", m.id);
+            assert!(m.languages_mode != Languages::Fixed || !m.languages.is_empty(), "{} needs languages to pick from", m.id);
+            assert!(m.files.iter().all(|f| f.path.starts_with(&format!("{}/", m.dir))), "{} files sit in its folder", m.id);
+        }
+        let paths: HashSet<_> = all_files().map(|f| f.path).collect();
+        assert_eq!(paths.len(), all_files().count(), "no two files share a path");
+    }
+
+    #[test]
+    fn every_file_is_pinned_and_hashed() {
+        for f in all_files() {
+            assert!(f.sha256.len() == 64 && f.sha256.bytes().all(|b| b.is_ascii_hexdigit()), "{}", f.path);
+            assert!(f.size > 0, "{}", f.path);
+            assert!(f.url.starts_with("https://"), "{}", f.path);
+            if f.url.starts_with("https://huggingface.co/") {
+                let rev = f.url.split("/resolve/").nth(1).and_then(|r| r.split('/').next()).unwrap_or("");
+                assert!(rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit()), "{} is pinned to a commit", f.path);
+            }
+        }
+    }
+
+    #[test]
+    fn languages_resolve_like_the_dotnet_app() {
+        let canary = get("canary").unwrap();
+        assert_eq!(canary.language_for("fr").as_deref(), Some("fr"));
+        // Not one of its languages, or "auto": the app language (other tests switch it, so either).
+        assert!(matches!(canary.language_for("auto").as_deref(), Some("en" | "de")));
+        assert!(matches!(canary.language_for("ja").as_deref(), Some("en" | "de")));
+        assert_eq!(get("parakeet").unwrap().language_for("de"), None);
+        assert_eq!(get("whisper").unwrap().language_for("auto"), None);
+        assert_eq!(get("whisper").unwrap().language_for("DE").as_deref(), Some("de"));
+        assert_eq!(selected("sensevoice").id, "parakeet");
+    }
+}

@@ -1,0 +1,30 @@
+# Build output
+bin/
+target/
+obj/
+publish/
+TestResults/
+*.binlog
+
+# Editors and OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Node
+node_modules/
+web/editor/preview/
+
+# Never commit: secrets, keys, recordings, models, logs
+.env
+*.pem
+!docs/signing/*.pub.pem
+*.pfx
+*.wav
+*.bin
+*.log
