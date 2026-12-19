@@ -19,7 +19,7 @@ sys-locale = "0.3"
 log = { version = "0.4", features = ["std"] }
 # Checks the licence file's ECDSA P-256 signature offline (see license.rs).
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "pem"] }
-base64 = "0.22"
+base64 = "0.23"
 regex = "1"
 symphonia = { version = "0.6.1", features = ["all"] }
 symphonia-opus = "0.1.3"
