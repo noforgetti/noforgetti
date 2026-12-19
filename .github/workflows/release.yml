@@ -460,7 +460,9 @@ jobs:
           # latest.json, or latest-beta.json for a pre-release: the app looks for that name.
           $assets += @(Get-ChildItem publish -Filter 'latest*.json' | ForEach-Object { "publish/$($_.Name)" })
           # A pre-release is never the "latest" release, which is where stable copies look.
-          $channel = if ($env:IS_PRERELEASE -eq 'true') { @('--prerelease', '--latest=false') } else { @('--latest') }
+          # @( … ) around the whole if: a one-element array from inside the if would come back as a plain string,
+          # and splatting a string passes it character by character ("-", "-", "l", …).
+          $channel = @(if ($env:IS_PRERELEASE -eq 'true') { '--prerelease'; '--latest=false' } else { '--latest' })
 
           git config user.name 'Paul-Harald Katio'
           git config user.email '346993729+paul-katio@users.noreply.github.com'
