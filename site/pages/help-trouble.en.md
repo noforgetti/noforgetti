@@ -19,7 +19,7 @@ Go through these points in order.
 1. The mode. Under Settings → Recording, "Only by hand" starts nothing by itself.
 2. Paused automatic. If the icon shows a pause sign and the menu says "Automatic paused until tomorrow", choose "Switch automatic back on".
 3. The app. Under Detected apps, the app may be switched off, or it is not on the list. The [recording page](/help/recording/) has the list. For an app that is not on it, use **Record**.
-4. Remembered as "never record". Under Detected apps → Remembered meetings, **Forget** removes the entry.
+4. Remembered as "never record". Under Auto-record → Remembered conversations, **Forget** removes the entry.
 5. A browser call. A browser counts only while a window title shows a meeting of a listed app.
 6. A second call. While one recording runs, a second call starts nothing. A call you stopped by hand is not started again until it ends.
 7. The length. Recordings under 20 seconds are discarded by default.

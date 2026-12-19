@@ -22,13 +22,13 @@ Every 2 seconds Noforgetti asks the system whether Teams is using a microphone r
 - The note is named after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
 - Noforgetti reads no chats, participant lists or calendars, and nothing else inside Teams.
 
-If you never want Teams calls recorded, switch Teams off under *Settings → Recording → Detected apps*.
+If you never want Teams calls recorded, switch Teams off under *Auto-record → Detected apps*.
 
 ## During the call
 
-In the default mode **Ask**, recording starts at once, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards; choose **Only by hand** if that is not acceptable. A small card says *Meeting detected · Teams* and asks **Keep** or **Discard**. **Discard** deletes everything recorded so far. If you do not answer, the card shrinks to a pill saying *Keep?* after 20 seconds, the recording goes on, and the note is written at the end. For a recurring meeting, tick **Don't ask again for "…"**: meetings with the same title are then always or never recorded without the card, depending on whether you chose **Keep** or **Discard**. You can see the remembered meetings under *Settings → Recording → Detected apps* and forget them there.
+In the default mode **Ask**, recording starts at once, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards; choose **Only by hand** if that is not acceptable. A small card says *Meeting detected · Teams* and asks **Keep** or **Discard**. **Discard** deletes everything recorded so far. If you do not answer, the card shrinks to a pill saying *Keep?* after 20 seconds, the recording goes on, and the note is written at the end. For a recurring meeting, tick **Don't ask again for "…"**: meetings with the same title are then always or never recorded without the card, depending on whether you chose **Keep** or **Discard**. You can see the remembered calls under *Auto-record → Remembered conversations* and forget them there.
 
-The other modes are under *Settings → Recording → When a meeting starts*. With **Always record** no card appears, only the pill. With **Only by hand** nothing starts by itself.
+The other modes are under *Auto-record → When a call starts*. With **Always record** no card appears, only the pill. With **Only by hand** nothing starts by itself.
 
 The pencil on the pill (*Take notes*) opens the Live page during the call. It shows what is being said a few seconds behind, as a preview. After the call, Noforgetti transcribes it again more accurately. You can type your own notes on that page. They end up in the note as a *My notes* section.
 

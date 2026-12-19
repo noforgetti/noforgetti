@@ -4,7 +4,7 @@ slug: granola-alternative
 title: Granola-Alternative: Aufnahme und Transkript bleiben auf deinem Rechner
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot und Konto; standardmäßig gehen nur Downloads und Update-Prüfung ins Netz. Der Vergleich mit Granola.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen, und standardmäßig verlässt nichts außer den Modell-Downloads und der täglichen Update-Prüfung deinen Rechner, kein Bot tritt bei, und du brauchst kein Konto. Granola kommt auch ohne Bot aus, schickt den Ton aber an Transkriptionsanbieter und läuft mit einem Google- oder Microsoft-Konto, und es hat Apps für Mac und Handy, geteilte Notizen und Anbindungen, die Noforgetti nicht hat.
@@ -22,7 +22,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 | Preis | Kostenlos für dich, privat und im Job in Organisationen mit weniger als 250 Personen. Business: 39 € pro Person und Jahr für Organisationen ab 250 Personen, Organisationen, die es an ihre Leute verteilen, und Selbstständige, mit 30 Tagen Test. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und behält 30 Tage Meeting-Verlauf. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bei Basic und Business darf Granola anonymisierte Daten nutzen, um seine Dienste zu verbessern, es sei denn, du schaltest das in den Einstellungen ab. Bei Enterprise ist es von Anfang an aus. KI-Anbieter von Dritten dürfen nicht mit deinen Daten trainieren [1][5]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 31 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
-| Export | Jede Notiz ist eine Markdown-Datei in einem Ordner auf deinem Rechner. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
+| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
 
 ## Wo Granola besser ist
 

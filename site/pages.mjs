@@ -69,7 +69,7 @@ const graph = (...nodes) => ({ "@context": "https://schema.org", "@graph": nodes
 // The visible date and publisher every subpage carries (also in its structured data).
 const stamp = (lang, updated) => `<p class="stamp">${T(lang, "Last updated", "Zuletzt aktualisiert")}: <time datetime="${updated}">${dateLong(lang, updated)}</time> · ${T(lang, "Published by", "Herausgeber")}: Noforgetti</p>`;
 
-const crumbHtml = (lang, trail) => `<nav class="crumbs" aria-label="${T(lang, "Breadcrumb", "Brotkrumen")}">${trail.map(([name, path], i) => i === trail.length - 1 ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${path}">${esc(name)}</a>`).join(" › ")}</nav>`;
+const crumbHtml = (lang, trail) => `<nav class="crumbs" aria-label="${T(lang, "Breadcrumb", "Brotkrumen")}">${trail.map(([name, path], i) => i === trail.length - 1 ? `<span aria-current="page">${esc(name)}</span>` : `<a href="${path}">${esc(name)}</a>`).join("")}</nav>`;
 
 // The questions on a page, also as FAQPage data. Google stopped showing the rich result in May 2026,
 // but assistants still read the markup. Built from the visible text, so the two never differ.
@@ -171,18 +171,22 @@ function renderWritten(chrome, out, id, langs, helpPages, registry) {
     const updated = p.updated ?? UPDATED;
     const isHelp = p.kind === "help";
     const pageTitle = p.title.length + 13 <= 60 && !p.title.includes("Noforgetti") ? `${p.title} · Noforgetti` : p.title;
-    let side = "", pager = "";
+    let side = "", sideMobile = "", pager = "";
     if (isHelp) {
       const list = helpPages;
       const i = list.findIndex((h) => h.id === id);
-      side = `<nav class="side" aria-label="${T(lang, "Help", "Hilfe")}"><h2>${T(lang, "Help", "Hilfe")}</h2><ol><li><a href="${registry.get("help")[lang]}">${T(lang, "Overview", "Übersicht")}</a></li>` +
-        list.map((h) => `<li><a href="${registry.get(h.id)[lang]}"${h.id === id ? ' aria-current="page"' : ""}>${esc(h[lang].title)}</a></li>`).join("") + `</ol></nav>`;
+      // The list is short names ("Gespräche und Notizen", not "… in Noforgetti"); on a phone it folds into one line.
+      const short = (t) => esc(t.replace(/ (in|with|mit) Noforgetti$/, ""));
+      const items = `<li><a href="${registry.get("help")[lang]}">${T(lang, "Overview", "Übersicht")}</a></li>` +
+        list.map((h) => `<li><a href="${registry.get(h.id)[lang]}"${h.id === id ? ' aria-current="page"' : ""}>${short(h[lang].title)}</a></li>`).join("");
+      side = `<nav class="side" aria-label="${T(lang, "Help", "Hilfe")}"><h2>${T(lang, "Help", "Hilfe")}</h2><ol>${items}</ol></nav>`;
+      sideMobile = `<details class="side-m"><summary>${T(lang, "All help topics", "Alle Hilfethemen")}</summary><ol>${items}</ol></details>`;
       const prev = list[i - 1], next = list[i + 1];
       pager = `<div class="pager">${prev ? `<a href="${registry.get(prev.id)[lang]}"><small>${T(lang, "Previous", "Zurück")}</small>${esc(prev[lang].title)}</a>` : ""}` +
         `${next ? `<a class="next" href="${registry.get(next.id)[lang]}"><small>${T(lang, "Next", "Weiter")}</small>${esc(next[lang].title)}</a>` : ""}</div>`;
     }
     const cta = p.kind === "solution" ? `<div class="cta-band"><p>${T(lang, "Free for you. Download Noforgetti.", "Kostenlos für dich. Noforgetti laden.")}</p><div class="cta" data-dl></div></div>` : "";
-    const main = `<main id="main"><div class="wrap doc${isHelp ? " has-side" : ""}">${side}<article>${crumbHtml(lang, trail)}<p class="eyebrow">${esc(label)}</p><h1>${esc(p.title)}</h1>` +
+    const main = `<main id="main"><div class="wrap doc${isHelp ? " has-side" : ""}">${side}<article>${crumbHtml(lang, trail)}${sideMobile}<h1>${esc(p.title)}</h1>` +
       `<div class="prose">${html}</div>${pager}${cta}${stamp(lang, updated)}</article></div></main>`;
     const faq = faqData(html);
     const schema = graph(org, crumbs(lang, trail), article(lang, { title: p.title, description: p.description, path, updated }), ...(faq ? [faq] : []));
@@ -207,10 +211,10 @@ function renderProfession(chrome, out, p, registry) {
   <div class="eyebrow">${esc(c.eyebrow)}</div>
   <h1>${esc(c.h1)}</h1>
   <p class="sub">${esc(c.sub)}</p>
-  <div class="cta" style="justify-content:flex-start" data-dl></div>
+  <div class="cta" data-dl></div>
   <p class="cta-note">${esc(c.note)}</p>
 </section>
-<section class="sec wrap" style="padding-top:72px">
+<section class="sec wrap">
   <div class="bento b4">
     <article class="tile dark w4 h2 hero-tile">
       <div class="eyebrow">${T(lang, "Private", "Privat")}</div>

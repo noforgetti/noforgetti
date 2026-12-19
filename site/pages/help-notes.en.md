@@ -1,24 +1,24 @@
 ---
 id: help-notes
 slug: help/notes-and-history
-title: Notes and history in Noforgetti
-description: The history list and search, the note with summary and transcript, naming speakers, export, the Markdown file, dropped audio files and deleting.
+title: Conversations and notes in Noforgetti
+description: Conversations and search, the note with summary and transcript, naming speakers, export, the Markdown file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
-Every call becomes one Markdown note in your notes folder. The History page lists them, and a click opens one.
+Every call becomes one Markdown note in your notes folder. Conversations lists them, and a click opens one.
 
-## The history
+## Conversations
 
-History is the start page. It lists your calls by day: Today, Yesterday, This week, then months. Each row shows a mark for the app, the title, a short summary if there is one, and a line such as "13:50 · 24 min · Teams". When you point at a row, **Play** and a menu **…** appear with Summarise, Copy transcript, Rename, Show in folder and Delete.
+Conversations is the start page. At the top is the large search field, with the button for **Transcribe a file…** at its end. Below, the list orders your calls by day: Today, Yesterday, This week, then months. Each row shows a mark for the app, the title, the label "Summary" if there is one, the app and length below, and the time or day on the right.
 
-![The history list](/images/app/history-en.png)
+![The list of conversations](/images/app/history-en.png)
 
-*The history with a running recording at the top and the notes below it.*
+*Conversations, by day.*
 
-A call that is still being processed has its own row. It shows "Transcribing … 40 %" with a bar, or "Waiting for the speech model" while the model downloads. If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". At the top right, **Transcribe a file…** and the menu **…** with "Open notes folder" and "Bin" wait for you.
+The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to the bin. A call that is still being processed sits at the top under "Being processed". The row shows "Transcribing … 40 %" with a bar, or "Downloading the speech model". If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". You open the notes folder from the **Noforgetti** menu at the foot of the sidebar.
 
 ## Search
 

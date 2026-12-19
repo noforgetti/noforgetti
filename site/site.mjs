@@ -26,16 +26,16 @@ const appName = (a, lang) => (Array.isArray(a) ? T(lang, a[0], a[1]) : a);
 const ALL = [...CALL_APPS.meetings, ...CALL_APPS.phone, ...CALL_APPS.messengers];
 export const MORE_COUNT = ALL.length - CALL_APPS.featured.length;
 
-// The "and 17 more" button with its list. Opens on hover, keyboard focus or tap (site.js); the plain-CSS
-// fallback shows it on hover and focus without scripts.
-function appsPopover(lang, n, label, cls) {
+// The "+17 more" button with its list. Opens on a click or tap and from the keyboard (site.js); Esc, a click
+// elsewhere or a second click close it. Without scripts the list opens while the button has the focus.
+function appsPopover(lang, n, label) {
   const id = `apps-${n}`;
   const rest = (list) => list.filter((a) => !CALL_APPS.featured.includes(appName(a, "en"))).map((a) => appName(a, lang)).join(", ");
   const b = CALL_APPS.browser;
   const browser = T(lang, `${b.slice(0, -1).join(", ")} and ${b.at(-1)} are also noticed in the browser.`, `${b.slice(0, -1).join(", ")} und ${b.at(-1)} erkennt Noforgetti auch im Browser.`);
-  return `<span class="apps-more"><button type="button" class="${cls}" aria-expanded="false" aria-controls="${id}">${label}</button>` +
+  return `<span class="apps-more"><button type="button" class="apps-btn" aria-expanded="false" aria-controls="${id}">${label}</button>` +
     `<span class="apps-pop" id="${id}" role="group" aria-label="${T(lang, "More apps Noforgetti notices", "Weitere Apps, die Noforgetti erkennt")}">` +
-    `<b>${T(lang, "More meeting apps", "Weitere Meeting-Apps")}</b><span>${rest(CALL_APPS.meetings)}</span>` +
+    `<b>${T(lang, "More video call apps", "Weitere Videokonferenzen")}</b><span>${rest(CALL_APPS.meetings)}</span>` +
     `<b>${T(lang, "Phone systems", "Telefonie")}</b><span>${rest(CALL_APPS.phone)}</span>` +
     `<b>${T(lang, "Messengers", "Messenger")}</b><span>${rest(CALL_APPS.messengers)}</span>` +
     `<small>${browser}</small></span></span>`;
@@ -43,8 +43,7 @@ function appsPopover(lang, n, label, cls) {
 
 const TOKENS = {
   more: () => MORE_COUNT,
-  appsmore: (l, n) => appsPopover(l, n, T(l, `${MORE_COUNT} more`, `${MORE_COUNT} weiteren`), "apps-btn"),
-  appsrow: (l, n) => appsPopover(l, n, T(l, `+${MORE_COUNT} more · and any other app`, `+${MORE_COUNT} weitere · und jede andere App`), "apps-pill"),
+  appsrow: (l, n) => appsPopover(l, n, T(l, `+${MORE_COUNT} more`, `+${MORE_COUNT} weitere`)),
   os: (l) => (MAC_READY ? T(l, "Windows and Mac", "Windows und Mac") : "Windows"),
   sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.4 or later", "Windows 10 und 11 · macOS 14.4 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),
   osApp: () => (MAC_READY ? "Windows, macOS" : "Windows"),

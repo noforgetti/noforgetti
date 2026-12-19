@@ -19,7 +19,7 @@ Your microphone is its own track, so your lines are always labelled *Me*. The ot
 
 ## Transcribing a Zoom recording afterwards
 
-Any Zoom recording that is a file on your computer can be transcribed afterwards. Drag it onto the Noforgetti window, or click **Transcribe a file…** on the History page.
+Any Zoom recording that is a file on your computer can be transcribed afterwards. Drag it onto the Noforgetti window, or click **Transcribe a file…** on the Conversations page.
 
 | What you have | What to drop |
 |---|---|

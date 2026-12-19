@@ -4,7 +4,7 @@ slug: granola-alternative
 title: Granola alternative: recording and transcript stay on your computer
 description: Noforgetti transcribes on your own computer, no bot, no account; by default only downloads and the update check go online. Compared with Granola, with sources.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for Mac and phones, shared notes and integrations that Noforgetti does not have.
@@ -22,7 +22,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 | Price | Free for you, privately and at work in organisations with fewer than 250 people. Business: €39 per person and year for organisations with 250 or more people, organisations that hand it out to their people and the self-employed, with a 30-day trial. Nothing is ever locked. | Basic costs $0 per user per month and keeps 30 days of meeting history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | On Basic and Business, Granola may use anonymized data to improve its services unless you switch it off in Settings. Enterprise is off by default. Third-party AI providers may not train on your data [1][5]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 31 languages on desktop and 17 on mobile, German on both [7]. |
-| Export | Every note is a Markdown file in a folder on your computer. | The help page for exporting notes describes a CSV export under Settings, Profile, which is sent to you by email [9]. |
+| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The help page for exporting notes describes a CSV export under Settings, Profile, which is sent to you by email [9]. |
 
 ## Where Granola is better
 

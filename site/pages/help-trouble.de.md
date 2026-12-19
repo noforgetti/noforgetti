@@ -19,7 +19,7 @@ Geh diese Punkte der Reihe nach durch.
 1. Der Modus. Unter Einstellungen → Aufnahme startet „Nur von Hand“ nichts von selbst.
 2. Automatik pausiert. Zeigt das Symbol ein Pause-Zeichen und steht im Menü „Automatik pausiert bis morgen“, wähle „Automatik wieder einschalten“.
 3. Die App. Unter „Erkannte Apps“ kann die App ausgeschaltet sein, oder sie steht nicht auf der Liste. Die Liste steht auf der Seite [Aufnehmen](/de/hilfe/aufnehmen/). Für eine App, die nicht darauf steht, nimmst du mit „Aufnehmen“ von Hand auf.
-4. Als „nie aufnehmen“ gemerkt. Unter „Erkannte Apps“ → „Gemerkte Termine“ entfernt „Vergessen“ den Eintrag.
+4. Als „nie aufnehmen“ gemerkt. Unter Automatik → „Gemerkte Gespräche“ entfernt „Vergessen“ den Eintrag.
 5. Ein Gespräch im Browser. Es zählt nur, solange ein Fenstertitel ein Gespräch einer gelisteten App zeigt.
 6. Ein zweites Gespräch. Läuft schon eine Aufnahme, startet ein zweites Gespräch nichts. Ein Gespräch, das du von Hand gestoppt hast, startet erst wieder, wenn es geendet hat.
 7. Die Länge. Aufnahmen unter 20 Sekunden werden standardmäßig verworfen.
@@ -38,7 +38,7 @@ Mögliche Ursachen:
 
 - Dein Headset ist stumm geschaltet, oder das Kabel sitzt locker.
 - Unter Einstellungen → Aufnahme → „Mikrofon“ ist nicht das richtige Gerät gewählt. „Prüfen“ zeigt beide Pegel, ohne aufzunehmen.
-- Windows erlaubt Apps den Zugriff aufs Mikrofon nicht. Dann steht über dem Verlauf „Windows sperrt das Mikrofon für Apps“. „Einstellungen öffnen“ führt zu Einstellungen → Datenschutz und Sicherheit → Mikrofon. Ohne Zugriff fehlt deine Stimme in der Notiz.
+- Windows erlaubt Apps den Zugriff aufs Mikrofon nicht. Dann steht über den Gesprächen „Windows sperrt das Mikrofon für Apps“. „Einstellungen öffnen“ führt zu Einstellungen → Datenschutz und Sicherheit → Mikrofon. Ohne Zugriff fehlt deine Stimme in der Notiz.
 
 ### Von den anderen kommt kein Ton
 
@@ -48,7 +48,7 @@ Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Wahrscheinli
 
 ### Der Download des Sprachmodells hängt oder schlägt fehl
 
-Über dem Verlauf steht „Das Sprachmodell ließ sich nicht laden“ mit dem Knopf „Erneut laden“. Aufnahmen warten, bis das Modell da ist. Ein Download macht dort weiter, wo er stehen blieb, versucht es von selbst noch einmal und prüft die Datei am Ende. Häufige Ursachen:
+Über den Gesprächen steht „Das Sprachmodell ließ sich nicht laden“ mit dem Knopf „Erneut laden“. Aufnahmen warten, bis das Modell da ist. Ein Download macht dort weiter, wo er stehen blieb, versucht es von selbst noch einmal und prüft die Datei am Ende. Häufige Ursachen:
 
 - Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. [Noforgetti im Unternehmen verteilen](/de/verteilen/) beschreibt das.
 - Der Offline-Modus ist an. Die Meldung lautet „Offline-Modus ist an: Noforgetti öffnet keine Verbindungen.“ Schalte ihn unter Einstellungen → Datenschutz aus.
@@ -68,7 +68,7 @@ Die Notiz bleibt, wie sie war. Der Hinweis nennt den Grund in einfachen Worten, 
 
 ### Der Notizen-Ordner ist nicht erreichbar
 
-Der Verlauf sagt es und zeigt den Pfad. Verbinde das Laufwerk und klick auf „Erneut versuchen“, oder wähle „Anderen Ordner wählen…“. Die Einzelheiten stehen unter [Notizen und Verlauf](/de/hilfe/notizen-und-verlauf/).
+Die Gesprächsliste sagt es und zeigt den Pfad. Verbinde das Laufwerk und klick auf „Erneut versuchen“, oder wähle „Anderen Ordner wählen…“. Die Einzelheiten stehen unter [Gespräche und Notizen](/de/hilfe/notizen-und-verlauf/).
 
 ### Meine Einstellungen sind weg
 
@@ -76,7 +76,7 @@ Lässt sich `settings.json` nicht lesen, behält Noforgetti eine Kopie als `sett
 
 ### Nach einem Absturz
 
-Hören Noforgetti oder der Rechner mitten in einer Aufnahme auf zu arbeiten, bleibt der bisher aufgenommene Ton erhalten. Beim nächsten Start findet Noforgetti ihn und transkribiert ihn. Im Verlauf trägt die Zeile die Marke „Wiederhergestellt“, und eine Systemmeldung sagt, dass die Aufnahme wiederhergestellt wurde.
+Hören Noforgetti oder der Rechner mitten in einer Aufnahme auf zu arbeiten, bleibt der bisher aufgenommene Ton erhalten. Beim nächsten Start findet Noforgetti ihn und transkribiert ihn. In den Gesprächen trägt die Zeile die Marke „Wiederhergestellt“, und eine Systemmeldung sagt, dass die Aufnahme wiederhergestellt wurde.
 
 ### Wo Protokoll und Daten liegen
 

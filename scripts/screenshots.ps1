@@ -117,12 +117,15 @@ function Stop-App($app) { if (-not $app.HasExited) { Stop-Process -Id $app.Id -F
 # Starts the app on $route, waits, saves the windows as "<lang>-<name>-<n>.png", stops it.
 function Page([string]$lang, [string]$name, [string]$route, [string]$data, [int]$wait = 8, [string[]]$more = @(), [hashtable]$env = @{}, [scriptblock]$steps = $null, [int]$height = 800, [int]$width = 1280) {
     if (-not (Want $name)) { return }
-    Set-Settings $data { param($j) $j.general.window.height = $height; $j.general.window.width = $width }
+    # rule = the app's current first-start rule, or the app drops the saved size once (main.rs, WindowPlace::RULE).
+    Set-Settings $data { param($j) $j.general.window.height = $height; $j.general.window.width = $width; $j.general.window | Add-Member rule 2 -Force }
     "  $lang $name"
     $app = Start-App $data (@("--route", $route) + $more) $env ($null -ne $steps)
     try {
         Start-Sleep $wait
         if ($steps) { & $steps $app }
+        [TrayWin]::SetCursorPos(0, 0) | Out-Null   # no tooltip from wherever the mouse happens to rest
+        Start-Sleep -Milliseconds 600
         Shot $app "$lang-$name"
     } finally { Stop-App $app }
 }
@@ -180,11 +183,11 @@ foreach ($l in $Lang) {
     # The note is taller: the summary, the own notes and the start of the transcript in one picture.
     Page $l "note" "note:$hero" $light 8 @() $fake $null 1200
     Page $l "note-dark" "note:$darkHero" $dark 8 @() $fake $null 1200
-    # The README's pictures are framed windows of 1584 x 1088: shot at that size, so nothing is scaled and the text stays sharp.
-    Page $l "readme-history" "history" $light 8 @() $fake $null 1088 1584
-    Page $l "readme-history-dark" "history" $dark 8 @() $fake $null 1088 1584
-    Page $l "readme-note" "note:$hero" $light 8 @() $fake $null 1088 1584
-    Page $l "readme-note-dark" "note:$darkHero" $dark 8 @() $fake $null 1088 1584
+    # The README's pictures: the window at its usual 1280 x 800, framed afterwards on a lime or aubergine backdrop.
+    Page $l "readme-history" "history" $light 8 @() $fake $null 800 1280
+    Page $l "readme-history-dark" "history" $dark 8 @() $fake $null 800 1280
+    Page $l "readme-note" "note:$hero" $light 8 @() $fake $null 800 1280
+    Page $l "readme-note-dark" "note:$darkHero" $dark 8 @() $fake $null 800 1280
     foreach ($s in "recording", "transcription", "summary", "general", "privacy", "license", "about") { Page $l "settings-$s" "settings:$s" $light 8 @() $fake }
 
     # Ask: a real answer from the built-in model on this computer, with its sources.

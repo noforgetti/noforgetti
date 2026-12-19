@@ -8,7 +8,7 @@ order: 2
 updated: 2026-12-18
 ---
 
-Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Settings → Recording → When a meeting starts decides what happens next.
+Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Auto-record → When a call starts decides what happens next.
 
 ## What happens when a call starts
 
@@ -25,7 +25,7 @@ In the default mode **Ask**, the recording runs from the first second. A small c
 - Without an answer after 20 seconds, the card shrinks to the pill with "Keep?". The recording keeps running. While the mouse rests on the card, it stays.
 - If the call ends unanswered, the note is written. Deleting it later takes one click.
 
-The link "Copy the notice for the chat" copies a short sentence for the meeting chat. You can edit it under Settings → Privacy → Consent. Remembered calls are listed under Settings → Recording → Detected apps, with **Forget** for each. While you present, you get the pill right away instead of the card.
+The link "Copy the notice for the chat" copies a short sentence for the meeting chat. You can edit it under Settings → Privacy → Consent. Remembered calls are listed under Auto-record → Remembered conversations, with **Forget** for each. While you present, you get the pill right away instead of the card.
 
 ## The three modes
 
@@ -47,7 +47,7 @@ Click **Record** in the sidebar, choose "Start recording" in the menu at the ico
 
 ## Which apps are detected
 
-Detection looks at who uses the microphone, not at windows. Under Settings → Recording → Detected apps you switch each app on or off.
+Detection looks at who uses the microphone, not at windows. Under Auto-record → Detected apps you switch each app on or off.
 
 - Meeting apps: Teams, Zoom, Google Meet, Webex, GoTo.
 - Phone and chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.

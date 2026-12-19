@@ -18,13 +18,13 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/note-dark-en.png">
-  <img src="docs/images/readme/note-light-en.png" alt="The Noforgetti window after a 1:1 with Mia: the summary on top of the note with what was decided, three action items and an open question." width="100%">
+  <img src="docs/images/readme/note-light-en.png" alt="The Noforgetti window after the weekly planning with Mia: the summary on top of the note with what was decided, three action items and an open question." width="100%">
 </picture>
 <p align="center"><sub>After every call: the short version on top, the whole conversation below.</sub></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/history-dark-en.png">
-  <img src="docs/images/readme/history-light-en.png" alt="The Noforgetti history: calls grouped by day, each with time, length and the first lines of the transcript." width="100%">
+  <img src="docs/images/readme/history-light-en.png" alt="The list of conversations in Noforgetti: calls grouped by day, each with its title, app, length and time." width="100%">
 </picture>
 <p align="center"><sub>Every call in one place, searchable, with the audio to play back.</sub></p>
 

@@ -18,13 +18,13 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/note-dark-de.png">
-  <img src="docs/images/readme/note-light-de.png" alt="Das Noforgetti-Fenster nach einem Gespräch zu zweit mit Mia: oben die Zusammenfassung mit den Entscheidungen, drei Aufgaben und einer offenen Frage." width="100%">
+  <img src="docs/images/readme/note-light-de.png" alt="Das Noforgetti-Fenster nach der Wochenplanung mit Mia: oben die Zusammenfassung mit den Entscheidungen, drei Aufgaben und einer offenen Frage." width="100%">
 </picture>
 <p align="center"><sub>Nach jedem Gespräch: oben die Kurzfassung, darunter alles Gesagte.</sub></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/history-dark-de.png">
-  <img src="docs/images/readme/history-light-de.png" alt="Der Verlauf in Noforgetti: Gespräche nach Tagen geordnet, mit Uhrzeit, Länge und den ersten Zeilen des Transkripts." width="100%">
+  <img src="docs/images/readme/history-light-de.png" alt="Die Gespräche in Noforgetti: nach Tagen geordnet, jedes mit Titel, App, Länge und Uhrzeit." width="100%">
 </picture>
 <p align="center"><sub>Alle Gespräche an einem Ort, durchsuchbar, mit Ton zum Nachhören.</sub></p>
 

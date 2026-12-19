@@ -38,7 +38,7 @@ Das Fenster zeigt nur den aktuellen Schritt. Unten links stehen die Schritte als
 
 Verwaltet deine IT die Installation, fällt Schritt 2 weg. Schritt 4 fällt weg, wenn eine Regel den Modus festlegt.
 
-Noforgetti fragt nicht nach Sprache, Ordner, Zusammenfassung oder Konto. Ein Konto gibt es nicht. Danach stehst du im leeren Verlauf. Nach deiner ersten Notiz ohne Zusammenfassung fragt ein einmaliger Hinweis, ob Noforgetti Gespräche auch zusammenfassen soll, mit „Einrichten“ und „Nicht jetzt“. Das geht auf deinem Rechner, ohne Internet.
+Noforgetti fragt nicht nach Sprache, Ordner, Zusammenfassung oder Konto. Ein Konto gibt es nicht. Danach stehst du in der leeren Liste der Gespräche. Nach deiner ersten Notiz ohne Zusammenfassung fragt ein einmaliger Hinweis, ob Noforgetti Gespräche auch zusammenfassen soll, mit „Einrichten“ und „Nicht jetzt“. Das geht auf deinem Rechner, ohne Internet.
 
 ## Tastenkürzel
 
@@ -54,7 +54,7 @@ Diese Kürzel gelten im Fenster:
 | Kürzel | Wirkung |
 |---|---|
 | `Strg + F` | Suche |
-| `Strg + 1`, `Strg + 2` | Verlauf, Fragen |
+| `Strg + 1`, `Strg + 2`, `Strg + 3` | Gespräche, Fragen, Automatik |
 | `Strg + ,` | Einstellungen |
 | `Esc` | Schließt Dialog oder Menü, sonst zurück aus Notiz oder Einstellungen |
 | `Strg + R` | Aufnehmen, oder Stopp |

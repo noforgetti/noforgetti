@@ -46,7 +46,7 @@ Download the models you need before you switch it on, because Offline mode also 
 
 ## On your own computer only
 
-Two things listen on `127.0.0.1`. During a ChatGPT sign-in, Noforgetti waits for up to five minutes for the answer of the browser, on port 1455 if it is free. The built-in summary model runs as a small server on a random port, which answers only with a key made at each start, and it stops after a few idle minutes. Both stay on the computer. Offline mode does not block them. For AI assistants, **Settings → General → Advanced → For AI assistants (MCP)** sets up a mode in which an assistant you run reads your notes through a local channel and cannot change them. Whatever the assistant reads goes to its own provider, and Noforgetti itself sends nothing.
+Two things listen on `127.0.0.1`. During a ChatGPT sign-in, Noforgetti waits for up to five minutes for the answer of the browser, on port 1455 if it is free. The built-in summary model runs as a small server on a random port, which answers only with a key made at each start, and it stops after a few idle minutes. Both stay on the computer. Offline mode does not block them. For AI assistants, **Settings → AI assistants** sets up a mode in which an assistant you run reads your notes through a local channel and cannot change them. Whatever the assistant reads goes to its own provider, and Noforgetti itself sends nothing.
 
 ## Links that open in the browser
 

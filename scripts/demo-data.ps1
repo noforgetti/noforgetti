@@ -489,7 +489,7 @@ foreach ($c in $calls) {
 # first start done. No automatic update check: a screenshot must not depend on what the network says today.
 $settings = [ordered]@{
     general       = [ordered]@{ language = $Lang; notes_folder = $NotesFolder; appearance = $Theme; autostart = $false; told_about_tray = $true
-                                window = [ordered]@{ x = 60; y = 40; width = $Width; height = $Height; maximized = $false } }
+                                window = [ordered]@{ x = 60; y = 40; width = $Width; height = $Height; maximized = $false; rule = 2 } }
     license       = [ordered]@{ usage = "business"; business_since = (Get-Date).AddDays(-9).ToString("yyyy-MM-dd") }
     recording     = [ordered]@{ minimum_seconds = 5 }
     transcription = [ordered]@{ model = "parakeet"; language = "auto"; separate_speakers = $true }

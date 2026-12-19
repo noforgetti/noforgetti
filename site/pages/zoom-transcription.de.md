@@ -19,7 +19,7 @@ Dein Mikrofon ist eine eigene Spur, deine Beiträge heißen deshalb immer *Ich*.
 
 ## Zoom-Aufnahme nachträglich transkribieren
 
-Jede Zoom-Aufnahme, die als Datei auf deinem Rechner liegt, kannst du nachträglich transkribieren. Zieh sie ins Noforgetti-Fenster oder klick im Verlauf auf **Datei transkribieren…**.
+Jede Zoom-Aufnahme, die als Datei auf deinem Rechner liegt, kannst du nachträglich transkribieren. Zieh sie ins Noforgetti-Fenster oder klick in den Gesprächen auf **Datei transkribieren…**.
 
 | Was du hast | Was du ablegst |
 |---|---|

@@ -35,7 +35,7 @@ Recorder apps on Android usually save `.m4a` or `.wav`, older phones `.3gp` or `
 
 ## Step 2: drag it onto Noforgetti
 
-Open the Noforgetti window from its icon next to the clock and drag the file onto it. You can also click **Transcribe a file…** on the History page. Several messages, or the folder they are in, work as well; each becomes its own note, one after another, and a line with the progress appears in History at once.
+Open the Noforgetti window from its icon next to the clock and drag the file onto it. You can also click **Transcribe a file…** on the Conversations page. Several messages, or the folder they are in, work as well; each becomes its own note, one after another, and a line with the progress appears in Conversations at once.
 
 Calls that Noforgetti records by itself are discarded by default when they are shorter than 20 seconds (*Settings → Recording → Discard short recordings*), so a voice message recorded on the computer does not end up as a call. Files you add yourself skip that rule, which is why short messages get a note.
 
@@ -45,7 +45,7 @@ A note with the text and a timestamp on each line. It is titled with the file na
 
 A voice message usually has one voice, which appears as *Participants*. Click the name and type who it is. **Copy transcript** puts the spoken text on the clipboard, ready to paste into a reply, an email or a to-do list.
 
-Noforgetti leaves the file where it is and does not change it. The note remembers its path, so you can play the message from the note. **Delete** in History removes only the note; the file stays.
+Noforgetti leaves the file where it is and does not change it. The note remembers its path, so you can play the message from the note. **Delete** in Conversations removes only the note; the file stays.
 
 ## Languages
 
@@ -73,7 +73,7 @@ No. It only reads files you give it. WhatsApp calls on the computer are a differ
 
 ### Why did a recording start when I recorded a voice message in WhatsApp on the computer?
 
-WhatsApp uses the microphone for voice messages too. Recordings shorter than 20 seconds are discarded by default, and **Discard** on the card throws away any longer false start. Each app can also be switched off under *Settings → Recording → Detected apps*.
+WhatsApp uses the microphone for voice messages too. Recordings shorter than 20 seconds are discarded by default, and **Discard** on the card throws away any longer false start. Each app can also be switched off under *Auto-record → Detected apps*.
 
 ### Does it work offline?
 

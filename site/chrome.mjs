@@ -10,6 +10,9 @@ const SHEETS = readFileSync(join(here, "index.html"), "utf8").match(/<template i
 
 export const LOGO = `<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="#362344"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#D7F477"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#D7F477"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#D7F477"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#D7F477"/></svg>`;
 
+// On the dark header: the app icon's colours (lime square, aubergine bars), as in the taskbar.
+export const LOGO_LIME = `<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="118" fill="#D7F477"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#362344"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#362344"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#362344"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#362344"/></svg>`;
+
 const home = (lang) => (lang === "de" ? "/de/" : "/");
 
 // `pages` maps a page id to its address per language; `at(id)` is the address in this language.
@@ -23,11 +26,10 @@ export function makeChrome(pages) {
     const alt = Object.entries(alternates).map(([l, p]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${p}">`).join("\n");
     return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-${noindex ? '<meta name="robots" content="noindex">\n' : ""}<script>try{var t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.classList.add("js")}catch(e){document.documentElement.classList.add("js")}</script>
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fbf9fc">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#120c17">
+${noindex ? '<meta name="robots" content="noindex">\n' : ""}<script>try{var t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="dark"?"dark":t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.classList.add("js")}catch(e){document.documentElement.classList.add("js")}</script>
+<meta name="theme-color" content="#f6f5ef">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -52,14 +54,17 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const switchTo = alternates[other] ?? home(other);
     return `<a class="skip" href="#main">${T(lang, "Skip to content", "Zum Inhalt springen")}</a>
 <header class="top" id="top"><div class="wrap">
-  <a class="brand" href="${home(lang)}">${LOGO}Noforgetti</a>
+  <a class="brand" href="${home(lang)}">${LOGO_LIME}Noforgetti</a>
   <nav aria-label="${T(lang, "Main", "Hauptnavigation")}">
+    <a href="${home(lang)}#pricing">${T(lang, "Pricing", "Preise")}</a>
     <a href="${at("business", lang)}"${cur("business")}>${T(lang, "For companies", "Für Firmen")}</a>
     <a href="${at("help", lang)}"${cur("help")}>${T(lang, "Help", "Hilfe")}</a>
   </nav>
   <div class="switches">
     <a class="chip-btn js-lang" href="${switchTo}" hreflang="${other}" lang="${other}" data-lang="${other}" aria-label="${T(lang, "Auf Deutsch lesen", "Switch to English")}">${other.toUpperCase()}</a>
     <a class="btn small" href="${home(lang)}#download">${T(lang, "Download", "Laden")}</a>
+    <details class="mnav"><summary class="chip-btn" aria-label="${T(lang, "Menu", "Menü")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></summary>
+      <div class="mnav-list"><a href="${home(lang)}#pricing">${T(lang, "Pricing", "Preise")}</a><a href="${at("business", lang)}">${T(lang, "For companies", "Für Firmen")}</a><a href="${at("help", lang)}">${T(lang, "Help", "Hilfe")}</a></div></details>
   </div></div></header>`;
   }
 
@@ -67,18 +72,26 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const col = (title, links) => `<div><h4>${title}</h4>${links.map(([href, text]) => `<a href="${href}">${text}</a>`).join("")}</div>`;
     const other = lang === "de" ? "en" : "de";
     const langLink = (l, label) => `<a href="${l === lang ? "#" : alternates[l] ?? home(l)}" hreflang="${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="true"' : ""}>${label}</a>`;
-    const theme = (v, en, de) => `<button type="button" aria-pressed="false" data-theme-set="${v}">${T(lang, en, de)}</button>`;
+    const ICON = {
+      light: '<path d="M12 4V2M12 22v-2M4.9 4.9 3.5 3.5M20.5 20.5l-1.4-1.4M4 12H2M22 12h-2M4.9 19.1l-1.4 1.4M20.5 3.5l-1.4 1.4"/><circle cx="12" cy="12" r="4"/>',
+      dark: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+      system: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+    };
+    const theme = (v, en, de) => `<button type="button" aria-pressed="false" data-theme-set="${v}" aria-label="${T(lang, en, de)}" title="${T(lang, en, de)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg></button>`;
     return `<footer id="foot"><div class="wrap">
   <div class="foot">
     <div><a class="brand" href="${home(lang)}">${LOGO}Noforgetti</a><div>${T(lang, "Free for you.<br>The source code is public.", "Kostenlos für dich.<br>Der Quellcode ist öffentlich.")}</div></div>
     ${col(T(lang, "Solutions", "Lösungen"), [
       [at("solutions", lang), T(lang, "All solutions", "Alle Lösungen")], [at("teams-meeting-notes", lang), T(lang, "Teams meeting notes", "Teams-Meetings")],
+      [at("google-meet-transcription", lang), T(lang, "Google Meet", "Google Meet")], [at("transcribe-interviews", lang), T(lang, "Interviews", "Interviews")],
       [at("transcribe-audio-files", lang), T(lang, "Audio files", "Audiodateien")], [at("gdpr-transcription", lang), T(lang, "GDPR", "DSGVO")]])}
     ${col(T(lang, "Professions", "Berufe"), [
       [at("practice", lang), T(lang, "Practice and therapy", "Praxis und Therapie")], [at("law-firm", lang), T(lang, "Law firm", "Kanzlei")],
       [at("tax-advice", lang), T(lang, "Tax advice", "Steuerberatung")], [at("consulting", lang), T(lang, "Consulting", "Beratung")]])}
     ${col(T(lang, "Compare", "Vergleiche"), [
-      [at("otter-alternative", lang), T(lang, "Otter alternative", "Otter-Alternative")], [at("granola-alternative", lang), T(lang, "Granola alternative", "Granola-Alternative")]])}
+      [at("ai-note-taker-without-bot", lang), T(lang, "Without a bot: all tools", "Ohne Bot: alle Werkzeuge")],
+      [at("otter-alternative", lang), T(lang, "Otter alternative", "Otter-Alternative")], [at("granola-alternative", lang), T(lang, "Granola alternative", "Granola-Alternative")],
+      [at("fireflies-alternative", lang), T(lang, "Fireflies alternative", "Fireflies-Alternative")], [at("jamie-alternative", lang), T(lang, "Jamie alternative", "Jamie-Alternative")]])}
     ${col(T(lang, "Companies", "Firmen"), [
       [at("business", lang), T(lang, "For companies", "Für Firmen")], [at("deploy", lang), T(lang, "Deploy in a company", "Im Unternehmen verteilen")],
       [at("privacy-pack", lang), T(lang, "Privacy documents", "Datenschutz-Unterlagen")]])}
@@ -87,10 +100,10 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
       ["mailto:hello@noforgetti.com", "hello@noforgetti.com"], [REPO, "GitHub"]])}
   </div>
   <div class="foot-b">
-    <a href="#imprint">${T(lang, "Legal notice", "Impressum")}</a><a href="#privacy">${T(lang, "Privacy", "Datenschutz")}</a>
+    <span>© 2026 Noforgetti</span><a href="#imprint">${T(lang, "Legal notice", "Impressum")}</a><a href="#privacy">${T(lang, "Privacy", "Datenschutz")}</a>
     <span class="sp"></span>
     <span class="seg" role="group" aria-label="${T(lang, "Language", "Sprache")}">${langLink("de", "Deutsch")}${langLink("en", "English")}</span>
-    <span class="seg js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("system", "System", "System")}${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}</span>
+    <span class="theme js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}${theme("system", "Like the system", "Wie das System")}</span>
   </div>
   <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p></div></footer>`;
   }

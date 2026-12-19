@@ -45,7 +45,7 @@ Der Satz mit der Löschung stimmt, wenn du *Audio aufbewahren* auf *Nie* stellst
 - Mit dem Modus **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Sag es allen zu Beginn und warte auf ein Ja.
 - Sagt jemand Nein, löscht **Verwerfen** auf der Karte alles, was bis dahin aufgenommen wurde. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + X` löscht nach einer Rückfrage die ganze Aufnahme.
 
-Eine Sache zur Standardeinstellung: Im Modus **Fragen** beginnt die Aufnahme, sobald Noforgetti ein Gespräch erkennt, also bevor jemand geantwortet hat. Der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn danach verwirfst. Antwortest du nicht, läuft die Aufnahme weiter, und am Ende wird die Notiz geschrieben. Wenn das für dich nicht in Frage kommt, wähl unter *Einstellungen → Aufnahme → Wenn ein Gespräch beginnt* den Modus **Nur von Hand** und starte die Aufnahme nach dem Ja über **Aufnehmen**, über *Aufnahme starten* im Menü am Symbol oder mit `Strg + Alt + R`.
+Eine Sache zur Standardeinstellung: Im Modus **Fragen** beginnt die Aufnahme, sobald Noforgetti ein Gespräch erkennt, also bevor jemand geantwortet hat. Der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn danach verwirfst. Antwortest du nicht, läuft die Aufnahme weiter, und am Ende wird die Notiz geschrieben. Wenn das für dich nicht in Frage kommt, wähl unter *Automatik → Wenn ein Gespräch beginnt* den Modus **Nur von Hand** und starte die Aufnahme nach dem Ja über **Aufnehmen**, über *Aufnahme starten* im Menü am Symbol oder mit `Strg + Alt + R`.
 
 ## Kundengespräche und DSGVO
 

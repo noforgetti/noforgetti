@@ -25,7 +25,7 @@ Im Standardmodus „Fragen“ läuft die Aufnahme von der ersten Sekunde an. Unt
 - Antwortest du nicht, schrumpft die Karte nach 20 Sekunden zur Pille mit „Behalten?“. Die Aufnahme läuft weiter. Liegt die Maus auf der Karte, bleibt sie.
 - Endet das Gespräch ohne Antwort, wird die Notiz geschrieben. Löschen kostet danach einen Klick.
 
-Der Link „Hinweis für den Chat kopieren“ legt einen kurzen Satz für den Chat des Gesprächs in die Zwischenablage. Den Text änderst du unter Einstellungen → Datenschutz → Einverständnis. Gemerkte Termine stehen unter Einstellungen → Aufnahme → Erkannte Apps, mit „Vergessen“ je Eintrag. Während du präsentierst, erscheint gleich die Pille statt der Karte.
+Der Link „Hinweis für den Chat kopieren“ legt einen kurzen Satz für den Chat des Gesprächs in die Zwischenablage. Den Text änderst du unter Einstellungen → Datenschutz → Einverständnis. Gemerkte Gespräche stehen unter Automatik → Gemerkte Gespräche, mit „Vergessen“ je Eintrag. Während du präsentierst, erscheint gleich die Pille statt der Karte.
 
 ## Die drei Modi
 
@@ -47,9 +47,9 @@ Klick auf „Aufnehmen“ in der Seitenleiste, wähle „Aufnahme starten“ im 
 
 ## Welche Apps erkannt werden
 
-Die Erkennung schaut, wer das Mikrofon nutzt, nicht auf Fenster. Unter Einstellungen → Aufnahme → Erkannte Apps schaltest du jede App einzeln ein oder aus.
+Die Erkennung schaut, wer das Mikrofon nutzt, nicht auf Fenster. Unter Automatik → Erkannte Apps schaltest du jede App einzeln ein oder aus.
 
-- Meeting-Apps: Teams, Zoom, Google Meet, Webex, GoTo.
+- Videokonferenzen: Teams, Zoom, Google Meet, Webex, GoTo.
 - Telefonie und Chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
 
 Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet gibt es nur im Browser, GoTo nur als App.

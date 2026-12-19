@@ -7,15 +7,15 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the History page, and you get a Markdown note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
+Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the Conversations page, and you get a Markdown note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
 
 ## How to transcribe a file
 
 1. Install Noforgetti. On first start it downloads the speech model once in the background (about 670 MB for Parakeet, the default). After that, transcription works offline.
 2. Open the window from the Noforgetti icon next to the clock.
-3. Drag one or more files onto the window. You can also drop a folder: Noforgetti then takes the audio and video files that sit directly in it, without its subfolders. If you prefer a dialog, click **Transcribe a file…** on the History page and pick a file.
-4. A line with the progress appears in History at once, and the X cancels it. The files wait in a queue and are transcribed one after another. While it works, the icon shows an open ring.
-5. Each finished file is in History as its own note. A click on the title opens it.
+3. Drag one or more files onto the window. You can also drop a folder: Noforgetti then takes the audio and video files that sit directly in it, without its subfolders. If you prefer a dialog, click **Transcribe a file…** on the Conversations page and pick a file.
+4. A line with the progress appears in Conversations at once, and the X cancels it. The files wait in a queue and are transcribed one after another. While it works, the icon shows an open ring.
+5. Each finished file is in Conversations as its own note. A click on the title opens it.
 
 ## Which formats work
 
@@ -52,7 +52,7 @@ In the note you can copy the transcript, edit it, translate it, export it to Wor
 
 Noforgetti reads the file where it is. It does not move, rename or change it, and it never deletes it after transcribing. The note records the file's path in its frontmatter.
 
-**Delete** in History moves only the note to the bin. The file it was made from stays where it is.
+**Delete** in Conversations moves only the note to the bin. The file it was made from stays where it is.
 
 ## What does not work
 

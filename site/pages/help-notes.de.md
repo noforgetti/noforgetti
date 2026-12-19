@@ -1,24 +1,24 @@
 ---
 id: help-notes
 slug: hilfe/notizen-und-verlauf
-title: Notizen und Verlauf in Noforgetti
-description: Verlauf und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Markdown-Datei, Dateien hineinziehen und Löschen.
+title: Gespräche und Notizen in Noforgetti
+description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Markdown-Datei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
-Aus jedem Gespräch wird eine Markdown-Notiz in deinem Notizen-Ordner. Der Verlauf listet sie auf, ein Klick öffnet eine.
+Aus jedem Gespräch wird eine Markdown-Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
 
-## Der Verlauf
+## Gespräche
 
-Der Verlauf ist die Startseite. Er ordnet deine Gespräche nach Tagen: Heute, Gestern, Diese Woche, danach Monate. Jede Zeile zeigt ein Kürzel der App, den Titel, eine Kurzfassung, falls es eine gibt, und eine Zeile wie „13:50 · 24 min · Teams“. Fährst du mit der Maus über eine Zeile, erscheinen „Abspielen“ und ein Menü „…“ mit Zusammenfassen, Transkript kopieren, Umbenennen, Im Ordner zeigen und Löschen.
+„Gespräche“ ist die Startseite. Oben steht das große Suchfeld, rechts darin der Knopf für „Datei transkribieren…“. Darunter ordnet die Liste deine Gespräche nach Tagen: Heute, Gestern, Diese Woche, danach Monate. Jede Zeile zeigt ein Kürzel der App, den Titel, die Marke „Kurzfassung“, falls es eine gibt, darunter App und Dauer, rechts die Uhrzeit oder den Tag.
 
-![Die Liste im Verlauf](/images/app/history.png)
+![Die Liste der Gespräche](/images/app/history.png)
 
-*Der Verlauf mit einer laufenden Aufnahme ganz oben und den Notizen darunter.*
+*Die Gespräche, nach Tagen geordnet.*
 
-Ein Gespräch, das noch verarbeitet wird, hat eine eigene Zeile. Sie zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Wartet auf das Sprachmodell“, solange das Modell noch lädt. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Oben rechts warten „Datei transkribieren…“ und das Menü „…“ mit „Notizen-Ordner öffnen“ und „Papierkorb“.
+Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Sprachmodell wird geladen“. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
 
 ## Suche
 
@@ -51,7 +51,7 @@ Auf der Spur der anderen unterscheidet Noforgetti die Stimmen und nennt sie „S
 
 ## Dein Notizen-Ordner und die Markdown-Datei
 
-Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den Ordner änderst du unter Einstellungen → Allgemein → Notizen-Ordner. Eine Notiz liegt zum Beispiel unter `Meetings\2026-12\2026-12-18 1350 Wochenrunde.md`. Es gibt keine Datenbank: Der Verlauf liest die Notizen. Du kannst sie in jedem Dateimanager oder in Obsidian verschieben, bearbeiten oder löschen.
+Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den Ordner änderst du unter Einstellungen → Allgemein → Notizen-Ordner. Eine Notiz liegt zum Beispiel unter `Meetings\2026-12\2026-12-18 1350 Wochenrunde.md`. Es gibt keine Datenbank: Die Gesprächsliste liest die Notizen. Du kannst sie in jedem Dateimanager oder in Obsidian verschieben, bearbeiten oder löschen.
 
 Der Kopf (Frontmatter) enthält `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (die aufbewahrte Aufnahme oder die transkribierte Datei) und `recovered: true` bei einer geretteten Aufnahme. Eine Zusammenfassung ergänzt `ai-generated: summary` und `ai-model`. Danach folgen die Überschriften Zusammenfassung, Meine Notizen und Transkript. Jede Zeile des Transkripts beginnt mit ihrer Zeit, etwa `**[00:01:02] Mia:**`.
 
@@ -65,4 +65,4 @@ Zieh eine Datei oder einen Ordner ins Fenster, oder nutze „Datei transkribiere
 
 ## Wenn der Notizen-Ordner nicht erreichbar ist
 
-Liegt der Ordner auf einem Laufwerk, das nicht verbunden ist, steht im Verlauf „Der Notizen-Ordner ist nicht erreichbar“, dazu der Pfad. Verbinde das Laufwerk und klick auf „Erneut versuchen“, oder wähle „Anderen Ordner wählen…“. Neue Aufnahmen warten bis dahin auf diesem Rechner.
+Liegt der Ordner auf einem Laufwerk, das nicht verbunden ist, steht über den Gesprächen „Der Notizen-Ordner ist nicht erreichbar“, dazu der Pfad. Verbinde das Laufwerk und klick auf „Erneut versuchen“, oder wähle „Anderen Ordner wählen…“. Neue Aufnahmen warten bis dahin auf diesem Rechner.

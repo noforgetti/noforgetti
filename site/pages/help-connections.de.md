@@ -46,7 +46,7 @@ Lade die Modelle, die du brauchst, bevor du ihn einschaltest, denn der Offline-M
 
 ## Nur auf deinem eigenen Rechner
 
-Zwei Dinge horchen auf `127.0.0.1`. Bei der Anmeldung mit ChatGPT wartet Noforgetti bis zu fünf Minuten auf die Antwort des Browsers, auf Port 1455, wenn er frei ist. Das eingebaute Zusammenfassungsmodell läuft als kleiner Server auf einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet, und er endet nach einigen Minuten ohne Nutzung. Beides bleibt auf dem Rechner. Der Offline-Modus sperrt es nicht. Für KI-Assistenten richtest du unter Einstellungen → Allgemein → Erweitert → „Für KI-Assistenten (MCP)“ einen Modus ein, in dem ein Assistent, den du selbst startest, deine Notizen über einen lokalen Kanal liest und nichts ändern kann. Was der Assistent liest, geht an dessen eigenen Anbieter. Noforgetti selbst sendet nichts.
+Zwei Dinge horchen auf `127.0.0.1`. Bei der Anmeldung mit ChatGPT wartet Noforgetti bis zu fünf Minuten auf die Antwort des Browsers, auf Port 1455, wenn er frei ist. Das eingebaute Zusammenfassungsmodell läuft als kleiner Server auf einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet, und er endet nach einigen Minuten ohne Nutzung. Beides bleibt auf dem Rechner. Der Offline-Modus sperrt es nicht. Für KI-Assistenten richtest du unter Einstellungen → KI-Assistenten einen Modus ein, in dem ein Assistent, den du selbst startest, deine Notizen über einen lokalen Kanal liest und nichts ändern kann. Was der Assistent liest, geht an dessen eigenen Anbieter. Noforgetti selbst sendet nichts.
 
 ## Links, die im Browser öffnen
 

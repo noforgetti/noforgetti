@@ -1,6 +1,6 @@
 // Noforgetti website: everything here is an addition. The pages read fine without it (all text is in the
-// HTML); the script handles light/dark, the download buttons, the hero scene, the small tile animations,
-// the question "what applies to me?", the help search and the imprint/privacy sheets.
+// HTML); the script handles light/dark, the download buttons, the list of more apps, the phone menu, the
+// help search and the imprint/privacy sheets.
 // URL switches for screenshots: ?static=1 (every animation in its end state), ?os=mac|win|phone.
 (() => {
   const qs = new URLSearchParams(location.search);
@@ -10,9 +10,9 @@
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage blocked */ } return null; };
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
-  // ---- appearance: System follows the computer; Light and Dark are remembered on this device ----
+  // ---- appearance: light unless Dark (or System on a dark computer) was chosen on this device ----
   const media = matchMedia("(prefers-color-scheme: dark)");
-  const chosen = () => { const t = store("theme"); return t === "light" || t === "dark" ? t : "system"; };
+  const chosen = () => { const t = store("theme"); return t === "dark" || t === "system" ? t : "light"; };
   function applyTheme() {
     const c = chosen();
     root.dataset.theme = c === "system" ? (media.matches ? "dark" : "light") : c;
@@ -22,7 +22,7 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-theme-set]");
     if (!b) return;
-    store("theme", b.dataset.themeSet === "system" ? null : b.dataset.themeSet);
+    store("theme", b.dataset.themeSet === "light" ? null : b.dataset.themeSet);
     applyTheme();
   });
   if (qs.get("theme") === "dark" || qs.get("theme") === "light") root.dataset.theme = qs.get("theme"); else applyTheme();
@@ -65,27 +65,27 @@
   // visitor's IP address to GitHub before they clicked anything. The buttons point at the release page
   // (releases/latest) and GitHub serves the files only after the click.
 
-  // ---- the app window in the hero is drawn at its own size and scaled to the width it gets ----
-  $$(".nfwin").forEach((w) => {
-    const fit = () => w.style.setProperty("--k", String(w.clientWidth / w.firstElementChild.offsetWidth));
-    new ResizeObserver(fit).observe(w);
-    fit();
-  });
-
-  // ---- "and 17 more": opens on hover, keyboard focus or tap; Esc and a click elsewhere close it ----
+  // ---- "+17 more": a click or tap opens the list, a second click, Esc or a click elsewhere closes it ----
+  const closeApps = (except) => $$(".apps-more[data-open]").forEach((w) => { if (w !== except) { w.toggleAttribute("data-open", false); w.querySelector("button").setAttribute("aria-expanded", "false"); } });
   $$(".apps-more").forEach((w) => {
     const b = w.querySelector("button");
-    let pinned = false;
-    const set = (on) => { w.toggleAttribute("data-open", on); b.setAttribute("aria-expanded", String(on)); };
-    w.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") set(true); });
-    w.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !pinned) set(false); });
-    b.addEventListener("focus", () => { if (b.matches(":focus-visible")) set(true); });
-    b.addEventListener("blur", () => { if (!pinned) set(false); });
-    b.addEventListener("click", () => { pinned = !pinned; set(pinned); });
-    w.addEventListener("close", () => { pinned = false; set(false); });
+    b.addEventListener("click", () => {
+      const on = !w.hasAttribute("data-open");
+      closeApps(w);
+      w.toggleAttribute("data-open", on);
+      b.setAttribute("aria-expanded", String(on));
+    });
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $$(".apps-more[data-open]").forEach((w) => w.dispatchEvent(new Event("close"))); });
-  document.addEventListener("click", (e) => $$(".apps-more[data-open]").forEach((w) => { if (!w.contains(e.target)) w.dispatchEvent(new Event("close")); }));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeApps(null); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".apps-more")) closeApps(null); });
+
+  // ---- the small menu on phones closes after a choice, Esc or a tap elsewhere ----
+  const menu = document.querySelector(".mnav");
+  if (menu) {
+    menu.addEventListener("click", (e) => { if (e.target.closest("a")) menu.open = false; });
+    document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu.open = false; });
+  }
 
   // ---- forward a page, copy a link ----
   document.addEventListener("click", (e) => {
@@ -134,5 +134,118 @@
   };
   addEventListener("hashchange", onHash);
   onHash();
+
+
+
+
+  // ---- before, during, after: tabs that move on by themselves until someone picks one ----
+  const steps = document.querySelector(".steps3");
+  if (steps) {
+    const tabs = [...steps.querySelectorAll(".st-tab")], panes = [...steps.querySelectorAll(".st-pane")];
+    let at = 0;
+    const pick = (i, focus) => {
+      at = i;
+      tabs.forEach((t, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; });
+      panes.forEach((p, k) => p.classList.toggle("on", k === i));
+      if (focus) tabs[i].focus();
+    };
+    const manual = () => steps.classList.remove("auto");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) steps.classList.add("auto");
+    tabs.forEach((t, k) => {
+      t.addEventListener("click", () => { manual(); pick(k); });
+      t.querySelector(".st-bar").addEventListener("animationend", () => {
+        if (steps.classList.contains("auto") && k === at) pick((at + 1) % tabs.length);
+      });
+    });
+    steps.querySelector(".st-tabs").addEventListener("keydown", (e) => {
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!d) return;
+      e.preventDefault(); manual(); pick((at + d + tabs.length) % tabs.length, true);
+    });
+    new IntersectionObserver(([e]) => steps.classList.toggle("paused", !e.isIntersecting)).observe(steps);
+    steps.addEventListener("mouseenter", () => steps.classList.add("hold"));
+    steps.addEventListener("mouseleave", () => steps.classList.remove("hold"));
+  }
+
+  // ---- the note in the hero: points typed during the call, then the summary when it ends ----
+  // Typed letter by letter at a human pace; after the last point the "listening" pill turns into
+  // "Summarizing", the typed points give way to the summary and the tasks, line by line. Then again.
+  const win = document.querySelector(".win");
+  if (win && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    let seen = true;
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(win);
+    const typed = win.querySelector(".typed"), lines = [...typed.querySelectorAll("p")];
+    const texts = lines.map((p) => p.textContent);
+    const made = [...win.querySelectorAll(".made .x")];
+    const pill = win.querySelector(".win-pill"), gen = win.querySelector(".win-gen");
+    const caretOn = (p) => lines.forEach((q) => q.classList.toggle("caret", q === p));
+    (async () => {
+      for (;;) {
+        while (!seen || document.hidden) await wait(500);
+        lines.forEach((p) => { p.textContent = ""; });
+        typed.classList.remove("out"); pill.classList.remove("off"); gen.classList.remove("on");
+        made.forEach((x) => x.classList.remove("on"));
+        await wait(900);
+        for (const [i, p] of lines.entries()) {
+          caretOn(p);
+          for (const ch of texts[i]) { p.textContent += ch; await wait(ch === " " ? rnd(60, 140) : rnd(35, 95)); }
+          await wait(rnd(700, 1100));
+        }
+        await wait(1400);
+        caretOn(null);
+        pill.classList.add("off"); gen.classList.add("on");
+        await wait(1900);
+        typed.classList.add("out");
+        await wait(350);
+        for (const x of made) { x.classList.add("on"); await wait(260); }
+        gen.classList.remove("on");
+        await wait(5200);
+        made.forEach((x) => x.classList.remove("on"));
+        await wait(700);
+      }
+    })();
+  }
+
+  // ---- the call in the hero: Mia and Ben take turns, calmly ----
+  // Short phrases with pauses; the mouth changes about three times a second between a resting smile and three
+  // small shapes. Only while the hero is on screen, and not at all for people who asked for less motion.
+  const call = document.querySelector(".call");
+  if (call && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    let seen = true;
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(call);
+    const show = (t, i) => t.querySelectorAll("img").forEach((im, k) => im.classList.toggle("on", k === i && i > 0));
+    const phrase = async (t) => {
+      const end = performance.now() + rnd(1400, 2800);
+      let last = 0;
+      while (performance.now() < end) {
+        let i = 1 + Math.floor(Math.random() * 3);
+        if (i === last) i = 1 + (i % 3);
+        if (Math.random() < 0.22) i = 0;
+        show(t, i); last = i;
+        await wait(rnd(240, 380));
+      }
+      show(t, 0);
+    };
+    (async () => {
+      const [mia, ben] = call.querySelectorAll(".cv");
+      let who = mia;
+      await wait(900);
+      for (;;) {
+        while (!seen || document.hidden) await wait(500);
+        mia.classList.toggle("speaking", who === mia);
+        ben.classList.toggle("speaking", who === ben);
+        await phrase(who);
+        if (Math.random() < 0.5) { await wait(rnd(450, 800)); await phrase(who); }
+        await wait(rnd(500, 900));
+        who.classList.remove("speaking");
+        await wait(rnd(300, 600));
+        who = who === mia ? ben : mia;
+      }
+    })();
+  }
 
 })();

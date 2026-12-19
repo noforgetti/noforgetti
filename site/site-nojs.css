@@ -3,3 +3,7 @@
 .stage-pause { display: none; }
 .tile .a, .mini .a { opacity: 1 !important; max-height: none !important; }
 .demo-card .extra { opacity: 1; }
+/* The three moments: every text and every picture, one after the other. */
+.st-text { grid-template-rows: 1fr; opacity: 1; margin-top: 10px; }
+.st-panes { gap: 24px; }
+.st-pane { grid-area: auto; opacity: 1; visibility: visible; }

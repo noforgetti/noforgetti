@@ -22,13 +22,13 @@ Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt.
 - Die Notiz heißt wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
 - Chats, Teilnehmerlisten und Kalender liest Noforgetti nicht, und auch sonst nichts aus Teams.
 
-Sollen Teams-Gespräche nie aufgenommen werden, schalte Teams unter *Einstellungen → Aufnahme → Erkannte Apps* ab.
+Sollen Teams-Gespräche nie aufgenommen werden, schalte Teams unter *Automatik → Erkannte Apps* ab.
 
 ## Während des Gesprächs
 
-Im Standardmodus **Fragen** startet die Aufnahme sofort, noch bevor jemand geantwortet hat. Der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn danach verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt. Eine kleine Karte meldet *Gespräch erkannt · Teams* und fragt **Behalten** oder **Verwerfen**. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde. Antwortest du nicht, schrumpft die Karte nach 20 Sekunden zu einer Pille mit *Behalten?*, die Aufnahme läuft weiter, und am Ende wird die Notiz geschrieben. Bei Serienterminen setzt du den Haken **Bei „…“ nicht mehr fragen**. Gespräche mit demselben Titel werden dann ohne Karte immer oder nie aufgenommen, je nachdem, ob du **Behalten** oder **Verwerfen** gewählt hast. Die gemerkten Termine siehst du unter *Einstellungen → Aufnahme → Erkannte Apps*, und dort kannst du sie wieder vergessen.
+Im Standardmodus **Fragen** startet die Aufnahme sofort, noch bevor jemand geantwortet hat. Der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn danach verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt. Eine kleine Karte meldet *Gespräch erkannt · Teams* und fragt **Behalten** oder **Verwerfen**. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde. Antwortest du nicht, schrumpft die Karte nach 20 Sekunden zu einer Pille mit *Behalten?*, die Aufnahme läuft weiter, und am Ende wird die Notiz geschrieben. Bei Serienterminen setzt du den Haken **Bei „…“ nicht mehr fragen**. Gespräche mit demselben Titel werden dann ohne Karte immer oder nie aufgenommen, je nachdem, ob du **Behalten** oder **Verwerfen** gewählt hast. Die gemerkten Gespräche siehst du unter *Automatik → Gemerkte Gespräche*, und dort kannst du sie wieder vergessen.
 
-Die anderen Modi stehen unter *Einstellungen → Aufnahme → Wenn ein Gespräch beginnt*. Bei **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Bei **Nur von Hand** startet nichts von selbst.
+Die anderen Modi stehen unter *Automatik → Wenn ein Gespräch beginnt*. Bei **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Bei **Nur von Hand** startet nichts von selbst.
 
 Über den Stift in der Pille (*Notizen machen*) öffnest du während des Gesprächs die Seite *Live*. Sie zeigt, was gesagt wird, ein paar Sekunden versetzt, als Vorschau. Nach dem Gespräch transkribiert Noforgetti noch einmal genauer. Auf der Seite kannst du eigene Notizen tippen. Die landen in der Notiz im Abschnitt *Meine Notizen*.
 

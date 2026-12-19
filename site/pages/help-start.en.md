@@ -54,7 +54,7 @@ These work in the window:
 | Shortcut | What it does |
 |---|---|
 | `Ctrl + F` | Search |
-| `Ctrl + 1`, `Ctrl + 2` | History, Ask |
+| `Ctrl + 1`, `Ctrl + 2`, `Ctrl + 3` | Conversations, Ask, Auto-record |
 | `Ctrl + ,` | Settings |
 | `Esc` | Closes a dialog or menu, otherwise goes back from a note or from the settings |
 | `Ctrl + R` | Record, or stop |

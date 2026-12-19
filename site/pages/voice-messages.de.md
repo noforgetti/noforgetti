@@ -35,9 +35,9 @@ Rekorder-Apps auf Android speichern meist `.m4a` oder `.wav`, ältere Handys `.3
 
 ## Schritt 2: Die Datei auf Noforgetti ziehen
 
-Öffne das Noforgetti-Fenster über das Symbol neben der Uhr und zieh die Datei hinein. Alternativ klickst du im Verlauf auf **Datei transkribieren…**. Mehrere Nachrichten oder der Ordner, in dem sie liegen, gehen genauso. Jede wird nacheinander zu einer eigenen Notiz, und im Verlauf siehst du sofort eine Zeile mit dem Fortschritt.
+Öffne das Noforgetti-Fenster über das Symbol neben der Uhr und zieh die Datei hinein. Alternativ klickst du in den Gesprächen auf **Datei transkribieren…**. Mehrere Nachrichten oder der Ordner, in dem sie liegen, gehen genauso. Jede wird nacheinander zu einer eigenen Notiz, und in den Gesprächen siehst du sofort eine Zeile mit dem Fortschritt.
 
-Gespräche, die Noforgetti von selbst aufnimmt, verwirft es standardmäßig, wenn sie kürzer als 20 Sekunden sind (*Einstellungen → Aufnahme → Kurze Aufnahmen verwerfen*). So landet eine Sprachnachricht, die du am Rechner aufnimmst, nicht als Gespräch im Verlauf. Für Dateien, die du selbst hinzufügst, gilt diese Grenze nicht, deshalb bekommen auch kurze Nachrichten eine Notiz.
+Gespräche, die Noforgetti von selbst aufnimmt, verwirft es standardmäßig, wenn sie kürzer als 20 Sekunden sind (*Einstellungen → Aufnahme → Kurze Aufnahmen verwerfen*). So landet eine Sprachnachricht, die du am Rechner aufnimmst, nicht als Gespräch in der Liste. Für Dateien, die du selbst hinzufügst, gilt diese Grenze nicht, deshalb bekommen auch kurze Nachrichten eine Notiz.
 
 ## Was du bekommst
 
@@ -45,7 +45,7 @@ Eine Notiz mit dem Text und einem Zeitstempel an jeder Zeile. Sie heißt wie die
 
 Eine Sprachnachricht hat meist eine Stimme, die als *Teilnehmer* erscheint. Klick auf den Namen und tipp ein, wer das ist. **Transkript kopieren** legt den gesprochenen Text in die Zwischenablage, fertig für eine Antwort, eine Mail oder deine Aufgabenliste.
 
-Die Datei bleibt, wo sie ist, und Noforgetti verändert sie nicht. Die Notiz merkt sich ihren Pfad, damit du die Nachricht von der Notiz aus anhören kannst. **Löschen** im Verlauf entfernt nur die Notiz, die Datei bleibt.
+Die Datei bleibt, wo sie ist, und Noforgetti verändert sie nicht. Die Notiz merkt sich ihren Pfad, damit du die Nachricht von der Notiz aus anhören kannst. **Löschen** in den Gesprächen entfernt nur die Notiz, die Datei bleibt.
 
 ## Sprachen
 
@@ -73,7 +73,7 @@ Nein. Es liest nur Dateien, die du ihm gibst. Anders ist es bei WhatsApp-Anrufen
 
 ### Warum startete eine Aufnahme, als ich in WhatsApp am Rechner eine Sprachnachricht aufgenommen habe?
 
-WhatsApp nutzt das Mikrofon auch für Sprachnachrichten. Aufnahmen unter 20 Sekunden werden standardmäßig verworfen, und mit **Verwerfen** auf der Karte wirfst du jeden längeren Fehlstart weg. Unter *Einstellungen → Aufnahme → Erkannte Apps* lässt sich außerdem jede App einzeln abschalten.
+WhatsApp nutzt das Mikrofon auch für Sprachnachrichten. Aufnahmen unter 20 Sekunden werden standardmäßig verworfen, und mit **Verwerfen** auf der Karte wirfst du jeden längeren Fehlstart weg. Unter *Automatik → Erkannte Apps* lässt sich außerdem jede App einzeln abschalten.
 
 ### Geht das offline?
 

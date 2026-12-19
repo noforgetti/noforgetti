@@ -7,15 +7,15 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Mit Noforgetti wandelst du Audio- und Videodateien auf deinem eigenen Rechner ({{os}}) in Text um. Du ziehst eine Datei oder einen ganzen Ordner ins Fenster oder klickst im Verlauf auf **Datei transkribieren…**, und Noforgetti schreibt daraus eine Markdown-Notiz mit Zeitstempeln, in der die Sprecher unterschieden sind. Es liest MP3, M4A, WAV, FLAC, OGG, Sprachnachrichten aus WhatsApp und Telegram, MP4, MOV, MKV und die weiteren Formate unten in der Tabelle. Die Spracherkennung läuft lokal auf dem Rechner. Die Datei wird also nirgends hochgeladen, und anmelden musst du dich auch nicht. Für dich ist Noforgetti kostenlos, privat und im Job.
+Mit Noforgetti wandelst du Audio- und Videodateien auf deinem eigenen Rechner ({{os}}) in Text um. Du ziehst eine Datei oder einen ganzen Ordner ins Fenster oder klickst in den Gesprächen auf **Datei transkribieren…**, und Noforgetti schreibt daraus eine Markdown-Notiz mit Zeitstempeln, in der die Sprecher unterschieden sind. Es liest MP3, M4A, WAV, FLAC, OGG, Sprachnachrichten aus WhatsApp und Telegram, MP4, MOV, MKV und die weiteren Formate unten in der Tabelle. Die Spracherkennung läuft lokal auf dem Rechner. Die Datei wird also nirgends hochgeladen, und anmelden musst du dich auch nicht. Für dich ist Noforgetti kostenlos, privat und im Job.
 
 ## So transkribierst du eine Datei
 
 1. Installiere Noforgetti. Beim ersten Start lädt es einmal im Hintergrund das Sprachmodell herunter (bei Parakeet, dem Standard, etwa 670 MB). Danach geht das Transkribieren auch offline.
 2. Öffne das Fenster über das Noforgetti-Symbol neben der Uhr.
-3. Zieh eine oder mehrere Dateien ins Fenster. Ein Ordner geht auch: Dann nimmt Noforgetti die Audio- und Videodateien, die direkt darin liegen, Unterordner nicht. Lieber mit Dialog? Dann klick im Verlauf auf **Datei transkribieren…** und wähl eine Datei aus.
-4. Im Verlauf erscheint sofort eine Zeile mit dem Fortschritt, ein Klick auf das X bricht ab. Die Dateien kommen in eine Warteschlange und werden nacheinander transkribiert. Solange das läuft, zeigt das Symbol einen offenen Ring.
-5. Jede fertige Datei steht im Verlauf als eigene Notiz. Ein Klick auf den Titel öffnet sie.
+3. Zieh eine oder mehrere Dateien ins Fenster. Ein Ordner geht auch: Dann nimmt Noforgetti die Audio- und Videodateien, die direkt darin liegen, Unterordner nicht. Lieber mit Dialog? Dann klick in den Gesprächen auf **Datei transkribieren…** und wähl eine Datei aus.
+4. In den Gesprächen erscheint sofort eine Zeile mit dem Fortschritt, ein Klick auf das X bricht ab. Die Dateien kommen in eine Warteschlange und werden nacheinander transkribiert. Solange das läuft, zeigt das Symbol einen offenen Ring.
+5. Jede fertige Datei steht in den Gesprächen als eigene Notiz. Ein Klick auf den Titel öffnet sie.
 
 ## Welche Formate gehen
 
@@ -52,7 +52,7 @@ In der Notiz kannst du das Transkript kopieren, bearbeiten, übersetzen oder als
 
 Noforgetti liest die Datei dort, wo sie liegt. Es verschiebt sie nicht, benennt sie nicht um, verändert sie nicht und löscht sie nach dem Transkribieren auch nicht. Die Notiz vermerkt den Pfad der Datei im Frontmatter.
 
-**Löschen** im Verlauf verschiebt nur die Notiz in den Papierkorb. Die Datei, aus der sie entstanden ist, bleibt, wo sie ist.
+**Löschen** in den Gesprächen verschiebt nur die Notiz in den Papierkorb. Die Datei, aus der sie entstanden ist, bleibt, wo sie ist.
 
 ## Was nicht geht
 

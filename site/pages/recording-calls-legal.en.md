@@ -45,7 +45,7 @@ The sentence about deletion is true if you set *Keep audio* to *Never*. With the
 - With the mode **Always record** no card appears, only the pill. Tell everyone at the start and wait for a yes.
 - If someone says no, **Discard** on the card deletes everything recorded so far. That also works late in the call: *Discard recording…* in the icon's menu, or `Ctrl + Alt + X`, deletes the whole recording after a confirmation.
 
-One thing to know about the default: in the mode **Ask**, recording starts as soon as Noforgetti detects a call, that is, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards. If you do not answer, the recording goes on, and the note is written at the end. If that is not acceptable for you, choose **Only by hand** under *Settings → Recording → When a meeting starts*, and start the recording after the yes with **Record**, with *Start recording* in the icon's menu, or with `Ctrl + Alt + R`.
+One thing to know about the default: in the mode **Ask**, recording starts as soon as Noforgetti detects a call, that is, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards. If you do not answer, the recording goes on, and the note is written at the end. If that is not acceptable for you, choose **Only by hand** under *Auto-record → When a call starts*, and start the recording after the yes with **Record**, with *Start recording* in the icon's menu, or with `Ctrl + Alt + R`.
 
 ## Customer calls and the GDPR
 

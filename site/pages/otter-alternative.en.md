@@ -4,7 +4,7 @@ slug: otter-alternative
 title: Otter alternative that runs on your computer
 description: Noforgetti transcribes calls on your own computer: no bot, no account, no upload. Compared with Otter, with a source for every fact about Otter.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes, so no bot joins the call, no audio is uploaded and you need no account. Otter works with cloud providers and needs an account, but it also has mobile apps, shared workspaces and integrations that Noforgetti does not have.
@@ -22,7 +22,7 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 | Price | Free for you, privately and at work in organisations with fewer than 250 people. Business: €39 per person and year for organisations with 250 or more people, organisations that hand it out to their people and the self-employed, with a 30-day trial. Nothing is ever locked. | Basic is free, with 300 minutes a month and 30 minutes per conversation. Pro costs $16.99 a month, or $8.33 a month billed annually. Business costs $30 a month, or $19.99 a month billed annually. Enterprise has custom pricing [2]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy lists training Otter's own AI on de-identified audio recordings and on transcriptions as a use, and says Otter will not try to re-identify the data [1]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 17 languages, German among them, with 14 more announced for a total of 31 [2][7]. |
-| Export | Every note is a Markdown file in a folder on your computer. | Basic exports mp3 and txt. Pro adds pdf, docx and srt [2]. |
+| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Basic exports mp3 and txt. Pro adds pdf, docx and srt [2]. |
 
 ## Where Otter is better
 
@@ -30,7 +30,6 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 - **A bot that joins for you.** Otter can join Zoom, Teams and Meet meetings from your calendar by itself [3]. Noforgetti reads no calendars. It notices a call when the call app starts using your microphone.
 - **Sharing and workspaces.** Otter's plans have workspaces with up to 5, 25 or unlimited members and several meetings recorded at the same time [2]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Otter lists connections to tools such as Slack, Salesforce, HubSpot, Notion, Zapier and Google Drive [8]. Noforgetti has no ready-made connections to these tools.
-- **Export formats.** From the Pro plan on, Otter exports pdf, docx and srt [2]. Noforgetti writes Markdown.
 - **Certifications.** Otter states that it holds SOC 2 Type II certification, complies with GDPR and CCPA, and offers SSO and HIPAA support on Enterprise [5].
 
 ## Who should pick which
