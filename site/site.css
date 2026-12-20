@@ -709,7 +709,7 @@ footer .wrap { container-type: inline-size; }
 @media (max-width: 900px) { .foot-mark { margin-top: 48px; } .fin-card { padding: 24px 24px 32px; } .finale { padding: 64px 16px; } }
 
 /* Features: a big heading, then one row per feature: title left, words right, a wide picture below. */
-.feats-h { max-width: 900px; font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.015em; }
+.feats-h { font-size: clamp(34px, calc((100vw - 48px) / 13.1), 98px); line-height: 1.04; letter-spacing: -.015em; }
 .feats > .cta { margin-top: 32px; }
 .feat { margin-top: 96px; padding-top: 22px; border-top: 1px solid var(--line); }
 .feat-head { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -719,14 +719,14 @@ footer .wrap { container-type: inline-size; }
 .feat-pic.fp-split { grid-template-columns: 70% 30%; gap: 4px; }
 .fp { position: relative; overflow: hidden; container-type: inline-size; }
 .fe-win { left: 6%; top: 10%; width: 74%; }
-.fp-split .fe-win { width: 62%; }
+.fp-split .fe-win { top: 12%; width: 62%; height: 76%; border-radius: 22px; }
 .fe-win .win-chips { margin-bottom: 0; }
 .fe-notes { margin-top: 2.6cqw; }
 .fe-notes p { font-size: clamp(12px, 1.5cqw, 14px); font-weight: 600; color: #8A8A84; }
 .fe-notes ul { margin: 6px 0 0; padding-left: 18px; font-size: clamp(13px, 1.75cqw, 16px); line-height: 1.6; color: #1F1F1C; }
 .fe-notes :is(p, li):empty { visibility: hidden; }
 .fe-win .win-pill { left: 50%; bottom: 4cqw; }
-.fe-call { left: auto; right: 6%; top: 12%; width: 26%; }
+.fe-call { left: auto; right: 8%; top: 50%; width: 19%; transform: translateY(-50%); }
 .fe-capsule { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 22px; padding: 30px 26px; border-radius: 999px; background: #161615; box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .7); }
 .fe-capsule svg { width: 54px; height: 54px; }
 .fe-capsule .wave { height: 40px; gap: 5px; }
@@ -742,7 +742,7 @@ footer .wrap { container-type: inline-size; }
   .feat-pic { aspect-ratio: 1.1; }
   .feat-pic.fp-split { grid-template-columns: 1fr; grid-template-rows: 70% 30%; }
   .fe-win, .fp-split .fe-win { width: 86%; }
-  .fe-call { width: 34%; top: auto; bottom: 8%; }
+  .fe-call { width: 34%; top: auto; bottom: 8%; transform: none; }
   .fe-share { width: 70%; top: auto; bottom: 8%; }
   .fe-apps { gap: 8px; padding: 24px 5%; }
   .fe-apps span { padding: 8px 12px; font-size: 13px; }
