@@ -727,10 +727,12 @@ footer .wrap { container-type: inline-size; }
 .fe-notes :is(p, li):empty { visibility: hidden; }
 .fe-win .win-pill { left: 50%; bottom: 4cqw; }
 .fe-call { left: auto; right: 8%; top: 50%; width: 19%; transform: translateY(-50%); }
-.fe-capsule { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 22px; padding: 30px 26px; border-radius: 999px; background: #161615; box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .7); }
-.fe-capsule svg { width: 54px; height: 54px; }
-.fe-capsule .wave { height: 40px; gap: 5px; }
-.fe-capsule .wave i { width: 5px; background: var(--lime); }
+/* The recorder as Granola shows it: the mark in grey on top, only the recording itself in colour, a pulsing dot. */
+.fe-capsule { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 37%; aspect-ratio: 1 / 2; display: grid; grid-template-rows: 1fr 1fr; place-items: center; padding: 14% 0; border-radius: 999px; background: #1E1E1D; color: #D9D9D3; box-shadow: 0 0 0 2px #3A3A38, 0 30px 60px -24px rgba(0, 0, 0, .6); }
+.fe-capsule svg { width: 42%; height: auto; }
+.fe-capsule .rec { width: 24%; aspect-ratio: 1; border-radius: 50%; background: var(--lime); animation: rec-pulse 1.8s ease-out infinite; }
+@keyframes rec-pulse { 0% { box-shadow: 0 0 0 0 rgba(215, 244, 119, .55); } 70%, 100% { box-shadow: 0 0 0 14px rgba(215, 244, 119, 0); } }
+@media (prefers-reduced-motion: reduce) { .fe-capsule .rec { animation: none; } }
 .fe-apps { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px; padding: 40px 8%; }
 .fe-apps span { position: relative; padding: 11px 18px; border-radius: 999px; background: #F8F8F3; color: #1F1F1C; font-size: 16px; font-weight: 500; box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); }
 .fe-apps span:nth-child(-n+4) { background: var(--lime); }
@@ -746,9 +748,9 @@ footer .wrap { container-type: inline-size; }
   .fe-share { width: 70%; top: auto; bottom: 8%; }
   .fe-apps { gap: 8px; padding: 24px 5%; }
   .fe-apps span { padding: 8px 12px; font-size: 13px; }
-  .fe-capsule { grid-auto-flow: column; gap: 14px; padding: 12px 20px; }
-  .fe-capsule svg { width: 34px; height: 34px; }
-  .fe-capsule .wave { height: 26px; }
+  .fe-capsule { width: auto; aspect-ratio: auto; grid-template-rows: none; grid-auto-flow: column; gap: 18px; padding: 12px 22px; }
+  .fe-capsule svg { width: 26px; }
+  .fe-capsule .rec { width: 14px; }
 }
 
 /* Asking, as Granola shows its chat: the words small on the left, the question very large, typed, and the answer in
