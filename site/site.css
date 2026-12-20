@@ -620,8 +620,8 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
   .pile-flow, .pile-art { grid-area: 1 / 1; }
   .pile-art { pointer-events: none; }
   .pile-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; height: 100%; }
-  .pile-stick { grid-column: 2; align-self: start; position: sticky; top: 0; height: 100vh; display: flex; align-items: center; padding-top: 56px; pointer-events: auto; }
-  .pile-stick .art { width: min(100%, calc((100vh - 230px) * .9)); margin-inline: auto; }
+  .pile-stick { grid-column: 2; align-self: start; position: sticky; top: 0; height: 100vh; display: flex; align-items: center; padding-top: 48px; pointer-events: auto; }
+  .pile-stick .art { width: min(100%, calc((100vh - 110px) * .9)); margin-inline: auto; }
   .pile .hero { min-height: calc(100vh - 40px); align-items: center; }
   .pile .rows-sec { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; align-content: center; }
   .pile .rows-sec > * { grid-column: 1; }
@@ -634,7 +634,7 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
   .pile .rows-sec::after { right: calc(-1 * var(--side)); }
   .pile .rows-head { margin-bottom: 64px; }
   .pile .lines { position: relative; }
-  .pile .lines::before { content: ""; position: absolute; z-index: -1; top: 0; left: calc(-1 * var(--side)); width: calc(215% + 56px + 2 * var(--side)); height: 480px; background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 80px); }
+  .pile .lines::before { content: ""; position: absolute; z-index: -1; top: 0; left: calc(-1 * var(--side)); width: calc(215% + 56px + 2 * var(--side)); height: 480px; background: repeating-linear-gradient(#DEDEDE 0 1px, transparent 1px 80px); -webkit-mask-image: linear-gradient(to right, #000 0%, transparent 32%, transparent 68%, #000 100%); mask-image: linear-gradient(to right, #000 0%, transparent 32%, transparent 68%, #000 100%); }
   .pile .lines li { height: 80px; padding: 0 !important; border: 0; font-size: 16px; line-height: 1.35; }
   .pile .lines .ico, .pile .lines .ico svg { width: 34px; height: 34px; }
 }
