@@ -108,7 +108,8 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     <span class="seg" role="group" aria-label="${T(lang, "Language", "Sprache")}">${langLink("de", "Deutsch")}${langLink("en", "English")}</span>
     <span class="theme js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}${theme("system", "Like the system", "Wie das System")}</span>
   </div>
-  <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p></div></footer>`;
+  <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p>
+  <div class="foot-mark" aria-hidden="true">${LOGO}Noforgetti</div></div></footer>`;
   }
 
   // The imprint and privacy sheets are on every page (opened by their address, :target), so nobody leaves the page.

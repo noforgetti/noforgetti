@@ -667,6 +667,22 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 @media (prefers-reduced-motion: reduce) { .st-chips span:first-child { animation: none; } }
 @media (max-width: 600px) { .st-chips { gap: 6px; } .st-chips span { padding: 7px 11px; font-size: 12px; } .st-chips span:nth-child(3) { display: none; } }
 
+/* The end of the start page: a window over the hero's pieces, lime stripes on the left, the burst on the right. */
+.finale { position: relative; display: grid; place-items: center; margin-top: 96px; padding: 104px 20px; overflow: hidden; }
+.fin-l, .fin-r { position: absolute; top: 0; bottom: 0; }
+.fin-l { left: 0; width: 30%; background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .07) 0 1px, transparent 1px 26px); }
+.fin-r { right: 0; width: 70%; background: radial-gradient(circle at 62% 50%, rgba(54, 35, 68, 0) 0 5%, rgba(54, 35, 68, .5) 30%, #2A1B36 70%), repeating-conic-gradient(from 8deg at 62% 50%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
+.fin-card { --ink: #1F1F1C; --mute: #5A5A54; --btn: #1F1F1C; --btn-hover: #000000; --on-btn: #F6F6F2; --line: #E2E1D9; position: relative; width: min(660px, 100%); padding: 30px 48px 46px; border-radius: 22px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 50px 100px -40px rgba(0, 0, 0, .6); }
+.fin-card .win-cap { margin-bottom: 0; }
+.fin-card .win-cap i { width: 11px; height: 11px; }
+.fin-card h2 { margin-top: 30px; font-size: clamp(40px, 5.4vw, 74px); line-height: 1; letter-spacing: -.045em; }
+.fin-card > p:not(.cta-sys) { margin-top: 20px; max-width: 470px; font-size: 18px; color: #5A5A54; }
+.fin-card .cta { margin-top: 30px; }
+/* The name, very large, at the foot of every page on wide screens. */
+.foot-mark { display: flex; align-items: center; gap: .14em; margin-top: 72px; font-size: clamp(90px, 15.6vw, 236px); font-weight: 800; line-height: .9; letter-spacing: -.055em; color: var(--ink); white-space: nowrap; }
+.foot-mark svg { flex: none; width: .82em; height: .82em; }
+@media (max-width: 900px) { .foot-mark { display: none; } .fin-l { width: 16%; } .fin-r { width: 84%; } .fin-card { padding: 24px 24px 32px; } .finale { padding: 64px 16px; } }
+
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
   .foot { grid-template-columns: repeat(3, 1fr); }
