@@ -175,6 +175,7 @@
     const anchor = () => {
       cols.style.height = "";
       pile.style.paddingBottom = "";
+      pile.style.marginBottom = "";
       if (!wide.matches) return;
       const art = note.offsetParent;
       const noteTop = art.offsetTop + note.offsetTop;
@@ -183,6 +184,12 @@
       const room = cols.offsetHeight;
       if (end > room) pile.style.paddingBottom = `${end - room}px`;
       cols.style.height = `${end}px`;
+      // Below the note the sticky box is empty once the coloured pieces have faded, so the next section may start
+      // right under the note (or under the list, whichever is lower) instead of under that empty box.
+      const shown = top(cols) + end - stick.offsetHeight + noteTop + note.offsetHeight;
+      const last = list.closest(".rows-sec").lastElementChild.getBoundingClientRect().bottom + scrollY;
+      const cut = top(pile) + pile.offsetHeight - (Math.max(shown, last) + 24);
+      if (cut > 0) pile.style.marginBottom = `${-cut}px`;
     };
     anchor();
     document.fonts?.ready.then(anchor);
