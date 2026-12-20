@@ -243,7 +243,7 @@ img { max-width: 100%; height: auto; display: block; }
 .hiw-step h3 { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.15; letter-spacing: -.02em; }
 .hiw-step > p:not(.hiw-label) { margin-top: 8px; max-width: 460px; font-size: 16px; color: var(--mute); }
 /* Pictures stand upright; the app floats in the middle of its colour field and runs off the right edge. */
-.hiw-step .stage { margin-top: 24px; aspect-ratio: 7 / 8; display: flex; flex-direction: column; justify-content: safe center; padding-top: 0; }
+.hiw-step .stage { margin-top: 24px; aspect-ratio: 1; border-radius: 16px; display: flex; flex-direction: column; justify-content: safe center; padding-top: 0; }
 .hiw-step .stage > .mock { border-radius: 14px 0 0 14px; }
 .hiw-step .stage.s-aub { display: grid; place-content: center; place-items: center; }
 .hiw-label { display: none; }
@@ -617,15 +617,23 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
   .pile-flow, .pile-art { grid-area: 1 / 1; }
   .pile-art { pointer-events: none; }
   .pile-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; height: 100%; }
-  .pile-stick { grid-column: 2; align-self: start; position: sticky; top: 96px; pointer-events: auto; }
-  .pile-stick .art { width: min(100%, calc((100vh - 140px) * .9)); margin-inline: auto; }
+  .pile-stick { grid-column: 2; align-self: start; position: sticky; top: 0; height: 100vh; display: flex; align-items: center; padding-top: 56px; pointer-events: auto; }
+  .pile-stick .art { width: min(100%, calc((100vh - 230px) * .9)); margin-inline: auto; }
   .pile .hero { min-height: calc(100vh - 40px); align-items: center; }
   .pile .rows-sec { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; align-content: center; }
   .pile .rows-sec > * { grid-column: 1; }
   .pile .rows-sec .split2 { display: block; }
-  /* A fine dashed frame around the section, the lines Granola draws behind its feature list. */
-  .pile .rows-sec { position: relative; }
-  .pile .rows-sec::before { content: ""; position: absolute; inset: 48px max(16px, calc((100% - 1240px) / 2)) 48px; border: 1px dashed var(--line2); border-bottom: 0; pointer-events: none; }
+  /* Granola's raster: a dashed line at each side of the content, a hairline every 80 px under the list that runs
+     behind the note, one row of the list per line. */
+  .pile .rows-sec { position: relative; isolation: isolate; --side: min(40px, (100vw - 100%) / 2 - 8px); }
+  .pile .rows-sec::before, .pile .rows-sec::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: repeating-linear-gradient(var(--line2) 0 8px, transparent 8px 22px); }
+  .pile .rows-sec::before { left: calc(-1 * var(--side)); }
+  .pile .rows-sec::after { right: calc(-1 * var(--side)); }
+  .pile .rows-head { margin-bottom: 64px; }
+  .pile .lines { position: relative; }
+  .pile .lines::before { content: ""; position: absolute; z-index: -1; top: 0; left: calc(-1 * var(--side)); width: calc(215% + 56px + 2 * var(--side)); height: 480px; background: repeating-linear-gradient(var(--line) 0 1px, transparent 1px 80px); }
+  .pile .lines li { height: 80px; padding: 0 !important; border: 0; font-size: 16px; line-height: 1.35; }
+  .pile .lines .ico, .pile .lines .ico svg { width: 34px; height: 34px; }
 }
 @supports (animation-timeline: scroll()) {
   @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
@@ -650,10 +658,10 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .st-burst { background: radial-gradient(circle at 72% 38%, rgba(54, 35, 68, 0) 0 6%, rgba(54, 35, 68, .55) 34%, #2A1B36 72%), repeating-conic-gradient(from 8deg at 72% 38%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
 .st-stripes { background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .07) 0 1px, transparent 1px 26px); }
 .st-ink { background: #22221F radial-gradient(rgba(246, 245, 239, .09) 1px, transparent 1.6px) 0 0 / 22px 22px; }
-.sw { position: absolute; left: 9%; top: 9%; width: 100%; height: 100%; padding: 5cqw 5.4cqw; border-radius: 14px 0 0 0; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 40px 80px -30px rgba(0, 0, 0, .5); }
+.sw { position: absolute; left: 7%; top: 6.5%; width: 96.4%; height: 87.3%; padding: 4.6cqw 5cqw; border-radius: 24px 0 0 24px; background: #F7F7F2; overflow: hidden; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 40px 80px -30px rgba(0, 0, 0, .5); }
 .sw h4 { margin: 0 0 3cqw; font-size: clamp(17px, 4.6cqw, 26px); letter-spacing: -.03em; }
 .sw .typed { margin-top: 4cqw; }
-.sw .win-pill { left: 41%; bottom: 18%; }
+.sw .win-pill { left: 46%; bottom: 76px; }
 .sw-sk i { display: block; height: 2.2cqw; min-height: 9px; margin: 3.4cqw 0; border-radius: 99px; background: #E9E8E0; }
 .sw-sk i:nth-child(1) { width: 46%; height: 3.4cqw; background: #DEDDD4; }
 .sw-sk i:nth-child(2) { width: 30%; } .sw-sk i:nth-child(3) { width: 70%; } .sw-sk i:nth-child(4) { width: 62%; } .sw-sk i:nth-child(5) { width: 40%; }
@@ -735,6 +743,36 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .ask2 .askbox .a { margin-top: 0; font-size: 18px; color: #3D3D38; }
 .ask2 .chips2 { margin-top: 18px; }
 @media (max-width: 900px) { .ask2 .band-in { grid-template-columns: 1fr; gap: 28px; padding: 72px 0 80px; } }
+
+/* Inside the step windows: the list of calls, and the ask bar at the bottom, as in the app. */
+.sw-list { padding: 4.4cqw 5cqw; }
+.sw-list .m-h { font-size: clamp(18px, 4cqw, 24px); }
+.sw-ask { position: absolute; left: 16px; right: 16px; bottom: 18px; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 5px 0 16px; border-radius: 999px; background: #ECEBE4; color: #A3A39D; font-size: 13px; }
+.sw-ask i, .ask-bar i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #1F1F1C; color: #F6F6F2; }
+.sw-ask svg, .ask-bar svg { width: 14px; height: 14px; }
+.st .st-card { top: auto; bottom: 9%; transform: translateX(-50%); }
+.st-chips { bottom: calc(6.2% + 70px); }
+/* The ask band as Granola's chat: label and a very large line on the left, a white input card on the right. */
+.ask2 .band-in { grid-template-columns: minmax(0, .83fr) minmax(0, 1fr); gap: 48px; padding: 112px 0; }
+.ask2 h2 { font-size: clamp(48px, 6vw, 88px); line-height: .97; letter-spacing: -.045em; margin-top: 8px; }
+.ask2 .band-text { padding-top: 0; }
+.ask2 .band-text p:not(.eyebrow) { margin-top: 22px; font-size: 18px; max-width: 420px; }
+.ask2 .askbox { display: grid; grid-template-rows: 1fr auto auto; gap: 24px; min-height: 260px; padding: 24px 24px 18px; border-radius: 28px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(31, 31, 28, .06); }
+.ask2 .askbox .q { min-height: 0; padding: 0 6px; font-size: clamp(22px, 2vw, 26px); font-weight: 400; line-height: 1.2; letter-spacing: -.01em; }
+.ask2 .ans { margin: 0; max-width: none; padding: 0 6px; background: none; box-shadow: none; border-radius: 0; }
+.ask2 .askbox .a { font-size: 16px; color: #6A6A63; min-height: 3em; }
+.ask-bar { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid #EEEDE6; font-size: 14px; color: #6A6A63; }
+/* The share picture: a real note, its Share button, and the menu beside it. */
+.fe-note { left: 6%; top: 11%; width: 64%; height: 100%; padding: 2.4cqw 2.8cqw; border-radius: 22px 22px 0 0; }
+.fe-note-top { display: flex; justify-content: space-between; align-items: center; }
+.fe-sharebtn { padding: 7px 16px; border-radius: 999px; background: #1F1F1C; color: #F6F6F2; font-size: 14px; font-weight: 600; }
+.fe-note h4 { margin: 2cqw 0 1.4cqw; font-size: clamp(20px, 2.6cqw, 34px); }
+.fe-chips { display: flex; gap: 8px; margin-bottom: 1.8cqw; }
+.fe-chips span { padding: 5px 12px; border-radius: 999px; background: #ECEBE4; font-size: 13px; color: #55554F; }
+.fe-note .fe-sub { margin-top: 1.2cqw; font-size: 13px; font-weight: 600; color: #8A8A84; }
+.fe-note ul { margin: 6px 0 0; padding-left: 20px; font-size: clamp(14px, 1.5cqw, 18px); line-height: 1.55; color: #1F1F1C; }
+.fe-share { top: 16%; right: 4%; }
+@media (max-width: 900px) { .ask2 .band-in { grid-template-columns: 1fr; padding: 72px 0; } .fe-note { width: 88%; } .fe-note ul { font-size: 13px; } .sw .win-pill { bottom: 66px; } }
 
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
