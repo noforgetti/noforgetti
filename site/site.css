@@ -644,6 +644,29 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 @keyframes drift-paper { to { transform: translate(-4%, -40%) scale(.75); } }
 @keyframes p-fade { to { opacity: 0; } }
 
+/* Pictures in the steps: an app window cut off by the edge of a coloured field, something floating over it. The
+   fields reuse the hero's pieces: the burst, the lime stripes, the dark dotted paper. */
+.hiw-step .st { padding: 0; container-type: inline-size; }
+.st-burst { background: radial-gradient(circle at 72% 38%, rgba(54, 35, 68, 0) 0 6%, rgba(54, 35, 68, .55) 34%, #2A1B36 72%), repeating-conic-gradient(from 8deg at 72% 38%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
+.st-stripes { background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .07) 0 1px, transparent 1px 26px); }
+.st-ink { background: #22221F radial-gradient(rgba(246, 245, 239, .09) 1px, transparent 1.6px) 0 0 / 22px 22px; }
+.sw { position: absolute; left: 9%; top: 9%; width: 100%; height: 100%; padding: 5cqw 5.4cqw; border-radius: 14px 0 0 0; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 40px 80px -30px rgba(0, 0, 0, .5); }
+.sw h4 { margin: 0 0 3cqw; font-size: clamp(17px, 4.6cqw, 26px); letter-spacing: -.03em; }
+.sw .typed { margin-top: 4cqw; }
+.sw .win-pill { left: 41%; bottom: 18%; }
+.sw-sk i { display: block; height: 2.2cqw; min-height: 9px; margin: 3.4cqw 0; border-radius: 99px; background: #E9E8E0; }
+.sw-sk i:nth-child(1) { width: 46%; height: 3.4cqw; background: #DEDDD4; }
+.sw-sk i:nth-child(2) { width: 30%; } .sw-sk i:nth-child(3) { width: 70%; } .sw-sk i:nth-child(4) { width: 62%; } .sw-sk i:nth-child(5) { width: 40%; }
+.st .st-card { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: min(82%, 400px); }
+.st-call { left: auto; right: 6%; top: auto; bottom: 7%; width: 30%; }
+.st .m-note.sw { border-radius: 14px 0 0 0; }
+.st-chips { position: absolute; left: 6%; right: 6%; bottom: 7%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.st-chips span { padding: 9px 15px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 0 0 1px #E2E1D9, 0 12px 28px -14px rgba(0, 0, 0, .5); font-size: 13px; font-weight: 500; color: #1F1F1C; white-space: nowrap; }
+.st-chips span:first-child { background: linear-gradient(100deg, #FFFFFF 0 40%, #EEF8C7 50%, #FFFFFF 60% 100%) 0 0 / 300% 100%; animation: chip-shine 2.6s linear infinite; }
+@keyframes chip-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .st-chips span:first-child { animation: none; } }
+@media (max-width: 600px) { .st-chips { gap: 6px; } .st-chips span { padding: 7px 11px; font-size: 12px; } .st-chips span:nth-child(3) { display: none; } }
+
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
   .foot { grid-template-columns: repeat(3, 1fr); }

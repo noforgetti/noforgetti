@@ -243,11 +243,11 @@
     })();
   }
 
-  // ---- the call in the hero: Mia and Ben take turns, calmly ----
+  // ---- the calls: Mia and Ben take turns, calmly ----
   // Short phrases with pauses; the mouth changes about three times a second between a resting smile and three
   // small shapes. Only while the hero is on screen, and not at all for people who asked for less motion.
-  const call = document.querySelector(".call");
-  if (call && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  // The same pair also sits in the "during the call" picture further down; each call runs on its own.
+  for (const call of matchMedia("(prefers-reduced-motion: reduce)").matches ? [] : document.querySelectorAll(".call")) {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const rnd = (a, b) => a + Math.random() * (b - a);
     let seen = true;
