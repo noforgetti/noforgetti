@@ -88,7 +88,7 @@ img { max-width: 100%; height: auto; display: block; }
 .news b { padding: 3px 9px; border-radius: 999px; background: var(--lime); color: #1F1F1C; font-size: 13px; font-weight: 600; }
 .news svg { width: 15px; height: 15px; color: var(--mute); }
 .news:hover { color: var(--ink); }
-.hero h1 { margin-top: 28px; font-size: clamp(48px, 6.4vw, 92px); line-height: 1.05; letter-spacing: -.015em; font-weight: 450; }
+.hero h1 { margin-top: 28px; font-size: clamp(48px, 6.4vw, 92px); line-height: 1.1; letter-spacing: -.015em; font-weight: 450; }
 .hero .sub { margin-top: 30px; font-size: clamp(19px, 1.7vw, 22px); line-height: 1.45; color: var(--ink); }
 .cta { margin-top: 36px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .hero .cta .btn { height: 56px; padding: 0 30px; font-size: 17px; }
