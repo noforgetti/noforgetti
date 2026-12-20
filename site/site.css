@@ -602,6 +602,48 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .nav-sup svg { width: 18px; height: 18px; color: var(--lime); }
 .mnav-list .nav-sup svg { color: currentColor; }
 
+/* Hero and "Notes without the effort" share one picture. On wide screens the note stays in view while the page
+   scrolls from the hero to the list and settles beside it, a little smaller; the coloured pieces behind it drift
+   in and fade out behind the note (CSS scroll timelines, as Granola's start page does). Phones and browsers
+   without scroll timelines show the picture once, below the hero. */
+.pile { display: flex; flex-direction: column; }
+.pile-flow { display: contents; }
+.pile-flow > .hero { order: 1; }
+.pile-art { order: 2; }
+.pile-flow > .rows-sec { order: 3; }
+@media (min-width: 1024px) {
+  .pile { display: grid; }
+  .pile-flow { display: block; }
+  .pile-flow, .pile-art { grid-area: 1 / 1; }
+  .pile-art { pointer-events: none; }
+  .pile-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; height: 100%; }
+  .pile-stick { grid-column: 2; align-self: start; position: sticky; top: 96px; pointer-events: auto; }
+  .pile-stick .art { width: min(100%, calc((100vh - 140px) * .9)); margin-inline: auto; }
+  .pile .hero { min-height: calc(100vh - 40px); align-items: center; }
+  .pile .rows-sec { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 56px; align-content: center; }
+  .pile .rows-sec > * { grid-column: 1; }
+  .pile .rows-sec .split2 { display: block; }
+  /* A fine dashed frame around the section, the lines Granola draws behind its feature list. */
+  .pile .rows-sec { position: relative; }
+  .pile .rows-sec::before { content: ""; position: absolute; inset: 48px max(16px, calc((100% - 1240px) / 2)) 48px; border: 1px dashed var(--line2); border-bottom: 0; pointer-events: none; }
+}
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    .pile-stick .art { animation: art-land linear both; animation-timeline: scroll(root); animation-range: 0 100vh; }
+    .pile-stick .p { animation-timing-function: linear, linear; animation-fill-mode: both, both; animation-timeline: scroll(root), scroll(root); animation-range: 6vh 56vh, 52vh 78vh; }
+    .pile-stick .p-lime { animation-name: drift-lime, p-fade; }
+    .pile-stick .p-burst { animation-name: drift-burst, p-fade; }
+    .pile-stick .p-ink { animation-name: drift-ink, p-fade; }
+    .pile-stick .p-paper { animation-name: drift-paper, p-fade; }
+  }
+}
+@keyframes art-land { from { transform: translate(5%, 1vh) scale(1.07); } to { transform: none; } }
+@keyframes drift-lime { to { transform: translate(60%, 4%) scale(.75); } }
+@keyframes drift-burst { to { transform: translate(-12%, 14%) scale(.75); } }
+@keyframes drift-ink { to { transform: translate(28%, -30%) scale(.75); } }
+@keyframes drift-paper { to { transform: translate(-4%, -40%) scale(.75); } }
+@keyframes p-fade { to { opacity: 0; } }
+
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
   .foot { grid-template-columns: repeat(3, 1fr); }
