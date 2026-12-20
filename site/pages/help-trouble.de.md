@@ -92,7 +92,7 @@ Schalte unter Einstellungen → Allgemein „Beim Anmelden starten“ aus, wähl
 
 ### Feedback senden
 
-Einstellungen → Info → Hilfe → „Feedback senden“ oder „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Probleme und Lob gehen an das Projekt. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Protokolls an, von Namen bereinigt. Keine Aufnahmen, keine Transkripte. Ideen öffnen GitHub Discussions in deinem Browser. Im Offline-Modus lässt sich nichts senden.
+Einstellungen → Info → Hilfe → „Feedback senden“ oder „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Alles geht direkt an das Projekt, ohne Konto. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Protokolls an, von Namen bereinigt. Keine Aufnahmen, keine Transkripte. Eine Idee kannst du stattdessen auch öffentlich in GitHub Discussions stellen, dort stimmen andere dafür. Im Offline-Modus lässt sich nichts senden, der Weg zu GitHub bleibt offen.
 
 ### Kontakt
 

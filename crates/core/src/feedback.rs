@@ -1,7 +1,8 @@
 //! Feedback and crash reports to the project's Sentry (EU, Frankfurt), without the Sentry SDK: one envelope
 //! per report over the app's own HTTP stack, so the system proxy and offline mode apply as everywhere else.
 //! What goes along is fixed and shown before sending: version, system, architecture, speech model, app
-//! language. Never recordings, transcripts, user or computer names. Ideas go to GitHub Discussions instead.
+//! language. Never recordings, transcripts, user or computer names. Ideas come here too, so nobody needs a
+//! GitHub account; who wants a public vote opens the idea in GitHub Discussions instead.
 //! Crash reports are sent only with the switch "Absturzberichte senden" (off by default), cleaned first.
 
 use crate::config::Config;
@@ -72,13 +73,15 @@ pub fn system_name() -> String {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
     Problem,
+    Idea,
     Praise,
 }
 
-/// Sends a problem or praise as Sentry user feedback, optionally with the cleaned last 300 log lines.
+/// Sends a problem, an idea or praise as Sentry user feedback, optionally with the cleaned last 300 log lines.
 pub fn send_feedback(kind: Kind, message: &str, facts: &[Fact], with_log: bool) -> Result<()> {
     let kind = match kind {
         Kind::Problem => "problem",
+        Kind::Idea => "idea",
         Kind::Praise => "praise",
     };
     let event = json!({

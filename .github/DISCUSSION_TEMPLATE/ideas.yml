@@ -1,4 +1,4 @@
-# Form for new discussions in the "Ideas" category. The app's "An idea" button opens it with the
+# Form for new discussions in the "Ideas" category. The app's "Post publicly on GitHub" link opens it with the
 # title filled in; everyone can add details and upvote, which is how we see what matters most.
 title: ""
 labels: ["idea"]

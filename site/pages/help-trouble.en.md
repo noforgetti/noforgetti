@@ -92,7 +92,7 @@ Switch off "Start when signing in" under Settings → General, choose **Quit** i
 
 ### Send feedback
 
-**Settings → About → Help → Send feedback**, or "Send feedback…" in the menu at the icon, opens the form. Pick "Something is stuck", "An idea" or "Praise". Problems and praise go to the project. Version, system, architecture, speech model and app language go along, and the form shows them before you send. You can tick a box to attach the last 300 lines of the log, cleaned of names. No recordings, no transcripts. Ideas open GitHub Discussions in your browser. In offline mode, nothing can be sent.
+**Settings → About → Help → Send feedback**, or "Send feedback…" in the menu at the icon, opens the form. Pick "Something is stuck", "An idea" or "Praise". Everything goes straight to the project, no account needed. Version, system, architecture, speech model and app language go along, and the form shows them before you send. You can tick a box to attach the last 300 lines of the log, cleaned of names. No recordings, no transcripts. You can also post an idea publicly in GitHub Discussions instead, where others vote for it. In offline mode, nothing can be sent; the way to GitHub stays open.
 
 ### Contact
 

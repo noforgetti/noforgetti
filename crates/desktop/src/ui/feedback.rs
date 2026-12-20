@@ -1,6 +1,6 @@
 //! "Feedback senden" (from Settings → Info and the menu at the tray icon): something is stuck,
-//! an idea, praise. Problems and praise go straight to the project (core `feedback`), ideas open GitHub
-//! Discussions, where people vote. What goes along is listed under the field before sending.
+//! an idea, praise. Everything goes straight to the project (core `feedback`), no account needed; an idea
+//! can also go to GitHub Discussions instead, where others vote. What goes along is listed before sending.
 
 use crate::app;
 use gpui_kit::component::WindowExt as _;
@@ -72,12 +72,11 @@ impl FeedbackForm {
         if message.is_empty() || self.sending {
             return;
         }
-        if self.choice == Choice::Idea {
-            cx.open_url(&feedback::idea_url(&message));
-            window.close_dialog(cx);
-            return;
-        }
-        let kind = if self.choice == Choice::Problem { Kind::Problem } else { Kind::Praise };
+        let kind = match self.choice {
+            Choice::Problem => Kind::Problem,
+            Choice::Idea => Kind::Idea,
+            Choice::Praise => Kind::Praise,
+        };
         let with_log = self.with_log && kind == Kind::Problem;
         let facts = feedback::facts(&app::model(cx).read(cx).config);
         self.sending = true;
@@ -124,11 +123,7 @@ impl Render for FeedbackForm {
                     cx.notify();
                 }))
         }));
-        let fine_print = if self.choice == Choice::Idea {
-            t("Opens GitHub Discussions in the browser, where others can vote for it.", "Öffnet GitHub Discussions im Browser, dort können andere dafür stimmen.")
-        } else {
-            t("Version and system are included. No recordings, no transcripts.", "Version und System gehen mit. Keine Aufnahmen, keine Transkripte.")
-        };
+        let fine_print = t("Version and system are included. No recordings, no transcripts.", "Version und System gehen mit. Keine Aufnahmen, keine Transkripte.");
         let facts = feedback::facts(&app::model(cx).read(cx).config)
             .into_iter()
             .map(|f| format!("{}: {}", f.label, f.value))
@@ -139,7 +134,7 @@ impl Render for FeedbackForm {
         v_flex()
             .gap_3()
             .child(tabs)
-            .child(Label::new(if self.choice == Choice::Problem { t("What happened?", "Was ist passiert?") } else { "" }).font_medium())
+            .when(self.choice == Choice::Problem, |el| el.child(Label::new(t("What happened?", "Was ist passiert?")).font_medium()))
             .child(Textarea::new(&self.text).h(px(140.)))
             .when(self.choice == Choice::Problem, |el| {
                 el.child(
@@ -153,20 +148,37 @@ impl Render for FeedbackForm {
                 )
             })
             .child(Label::new(fine_print).text_sm().text_color(cx.theme().muted_foreground))
-            .when(self.choice != Choice::Idea, |el| el.child(Label::new(facts).text_xs().text_color(cx.theme().muted_foreground)))
-            .when(offline && self.choice != Choice::Idea, |el| {
+            .child(Label::new(facts).text_xs().text_color(cx.theme().muted_foreground))
+            .when(offline, |el| {
                 el.child(Label::new(t("Offline mode is on: nothing is sent.", "Offline-Modus ist an: Es wird nichts gesendet.")).text_sm().text_color(cx.theme().danger))
             })
             .when_some(self.error.clone(), |el, e| el.child(Label::new(e).text_sm().text_color(cx.theme().danger)))
             .child(
-                h_flex().justify_end().child(
-                    Button::new("feedback-send")
-                        .primary()
-                        .label(if self.choice == Choice::Idea { t("Open GitHub", "GitHub öffnen") } else { t("Send", "Senden") })
-                        .loading(self.sending)
-                        .disabled(empty || (offline && self.choice != Choice::Idea))
-                        .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
-                ),
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    // A public idea opens in the browser: not a connection of the app, so offline mode allows it.
+                    .when(self.choice == Choice::Idea, |el| {
+                        el.child(
+                            Button::new("feedback-public")
+                                .link()
+                                .small()
+                                .label(t("Post publicly on GitHub instead", "Lieber öffentlich auf GitHub"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    let message = this.text.read(cx).value().trim().to_string();
+                                    cx.open_url(&feedback::idea_url(&message));
+                                    window.close_dialog(cx);
+                                })),
+                        )
+                    })
+                    .child(
+                        Button::new("feedback-send")
+                            .primary()
+                            .label(t("Send", "Senden"))
+                            .loading(self.sending)
+                            .disabled(empty || offline)
+                            .on_click(cx.listener(|this, _, window, cx| this.send(window, cx))),
+                    ),
             )
     }
 }
