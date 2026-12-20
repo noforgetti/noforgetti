@@ -85,7 +85,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const theme = (v, en, de) => `<button type="button" aria-pressed="false" data-theme-set="${v}" aria-label="${T(lang, en, de)}" title="${T(lang, en, de)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg></button>`;
     return `<footer id="foot"><div class="wrap">
   <div class="foot">
-    <div><a class="brand" href="${home(lang)}">${LOGO}Noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
+    <div><a class="brand" href="${home(lang)}">${LOGO_MONO}Noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
     ${col(T(lang, "Solutions", "Lösungen"), [
       [at("solutions", lang), T(lang, "All solutions", "Alle Lösungen")], [at("teams-meeting-notes", lang), T(lang, "Teams meeting notes", "Teams-Meetings")],
       [at("google-meet-transcription", lang), T(lang, "Google Meet", "Google Meet")], [at("transcribe-interviews", lang), T(lang, "Interviews", "Interviews")],

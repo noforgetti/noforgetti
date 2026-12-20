@@ -160,61 +160,96 @@
     btns.forEach((b, i) => b.addEventListener("click", () => steps[i].scrollIntoView({ behavior: "smooth", block: "center" })));
   }
 
-  // ---- the note in the hero: points typed during the call, then the summary, as on Granola ----
-  // The points appear letter by letter at a human pace. When the call ends "Summarizing" runs from the top down
-  // over the points like a scan; what it has passed fades, and behind it the summary builds up line by line:
-  // the own points in black, what the AI adds in grey.
+  // ---- the hero note and the live page tell the story of one call ----
+  // Mia and Ben talk; what each says appears word by word while that person's mouth moves (the call card offers
+  // say()). In the hero the call then ends: a fine bar reads down the conversation and marks each line for a
+  // moment, and the long talk gives way to a much shorter summary with the tasks. On the live page further down
+  // your own points get typed beside the conversation. Without script, or with less motion, the end state stands.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const watch = (el) => { const o = { seen: false }; new IntersectionObserver(([e]) => { o.seen = e.isIntersecting; }).observe(el); return o; };
+  const idle = async (o) => { while (!o.seen || document.hidden) await pause(400); };
+  const shown = (el) => getComputedStyle(el).display !== "none";
+  const speak = async (call, p, text) => {
+    const words = text.split(" "), span = p.querySelector("span");
+    span.textContent = "";
+    p.classList.remove("wait");
+    const talk = call?.say?.(+p.dataset.who, words.length * 180 + 300);
+    for (const [i, w] of words.entries()) { span.textContent += (i ? " " : "") + w; await pause(rand(120, 220)); }
+    await talk;
+  };
+  const type = async (el, text) => {
+    el.classList.add("caret");
+    for (const ch of text) { el.textContent += ch; await pause(ch === " " ? rand(40, 90) : rand(22, 50)); }
+    el.classList.remove("caret");
+  };
+
   const win = document.querySelector(".win");
-  if (win && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    let seen = true;
-    new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(win);
-    const typed = win.querySelector(".typed"), body = win.querySelector(".win-body");
-    const mine = [...win.querySelectorAll(".pt p:first-child")], ai = [...win.querySelectorAll(".pt .ai")];
-    const mineText = mine.map((p) => p.textContent), aiText = ai.map((p) => p.textContent);
+  if (win && !calm) {
+    const o = watch(win);
+    const call = win.closest(".art").querySelector(".call");
+    const body = win.querySelector(".win-body"), tx = win.querySelector(".tx"), bar = win.querySelector(".bar");
+    const lines = [...tx.querySelectorAll("p")], said = lines.map((p) => p.querySelector("span").textContent);
     const pill = win.querySelector(".win-pill"), gen = win.querySelector(".win-gen");
-    const scan = document.createElement("i");
-    scan.className = "scan";
-    body.append(scan);
-    const caretOn = (p) => mine.forEach((q) => q.classList.toggle("caret", q === p));
-    const write = async (p, text) => {
-      caretOn(p);
-      for (const ch of text) { p.textContent += ch; await wait(ch === " " ? rnd(40, 90) : rnd(20, 48)); }
-    };
-    const SWEEP = 1700;
+    const SWEEP = 2800;
     (async () => {
       for (;;) {
-        while (!seen || document.hidden) await wait(500);
-        [...mine, ...ai].forEach((p) => { p.textContent = ""; p.classList.remove("gone", "in"); p.style.animationDelay = ""; });
-        typed.classList.remove("out", "done"); pill.classList.remove("off"); gen.classList.remove("on", "ride"); gen.style.top = "";
-        await wait(500);
-        for (const [i, p] of mine.entries()) { await write(p, mineText[i]); await wait(rnd(350, 600)); }
-        await wait(700);
-        caretOn(null);
+        await idle(o);
+        win.classList.remove("sum-on");
+        tx.classList.remove("out");
+        lines.forEach((p) => { p.className = "wait"; });
+        pill.classList.remove("off");
+        body.classList.remove("fade");
+        await pause(600);
+        for (const [i, p] of lines.entries()) {
+          if (!shown(p)) continue;
+          await speak(call, p, said[i]);
+          await pause(rand(250, 500));
+        }
+        await pause(900);
         pill.classList.add("off");
-        // The pill rides down the body; it starts on the first line and ends under the last one.
-        const top = body.offsetTop, h = body.offsetHeight, half = gen.offsetHeight / 2;
-        gen.classList.add("ride");
-        gen.style.top = `${top - half}px`;
         gen.classList.add("on");
-        await wait(550);
-        const ease = "cubic-bezier(.45, 0, .25, 1)";
-        gen.animate([{ top: `${top - half}px` }, { top: `${top + h - half}px` }], { duration: SWEEP, easing: ease, fill: "forwards" });
-        scan.animate([{ top: "-60px", opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.85 }, { top: `${h}px`, opacity: 0 }], { duration: SWEEP, easing: ease, fill: "forwards" });
-        for (const p of mine) setTimeout(() => p.classList.add("gone"), SWEEP * Math.min(1, (p.offsetTop + p.offsetHeight / 2) / h));
-        await wait(SWEEP);
+        await pause(500);
+        const top = tx.offsetTop, h = tx.offsetHeight;
+        bar.animate([{ top: `${top}px`, opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.94 }, { top: `${top + h}px`, opacity: 0 }], { duration: SWEEP });
+        for (const p of lines.filter(shown)) {
+          const at = SWEEP * ((p.offsetTop - top + p.offsetHeight / 2) / h);
+          setTimeout(() => p.classList.add("hit"), at);
+          setTimeout(() => p.classList.add("gone"), at + 550);
+        }
+        await pause(SWEEP + 500);
+        tx.classList.add("out");
+        await pause(500);
         gen.classList.remove("on");
-        await wait(250);
-        // The summary: each point comes back with the AI's addition under it, one line after the other.
-        typed.classList.add("done");
-        ai.forEach((p, i) => { p.textContent = aiText[i]; });
-        [...win.querySelectorAll(".pt p")].forEach((p, i) => { p.classList.remove("gone"); p.style.animationDelay = `${i * 110}ms`; p.classList.add("in"); });
-        await wait(5200);
-        typed.classList.add("out");
-        await wait(700);
-        gen.getAnimations().forEach((a) => a.cancel());
-        scan.getAnimations().forEach((a) => a.cancel());
+        win.classList.add("sum-on");
+        win.querySelectorAll(".sum > *").forEach((el, i) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; el.style.animationDelay = `${i * 140}ms`; });
+        await pause(6500);
+        body.classList.add("fade");
+        await pause(700);
+      }
+    })();
+  }
+
+  const live = document.querySelector(".lv");
+  if (live && !calm) {
+    const o = watch(live);
+    const call = live.closest(".stage").querySelector(".call");
+    const lines = [...live.querySelectorAll(".lv-tx p")], said = lines.map((p) => p.querySelector("span").textContent);
+    const own = [...live.querySelectorAll(".lv-own li")], mine = own.map((li) => li.textContent);
+    (async () => {
+      for (;;) {
+        await idle(o);
+        lines.forEach((p) => p.classList.add("wait"));
+        own.forEach((li) => { li.textContent = ""; });
+        await pause(700);
+        // They talk; you note a point while they go on, then a second one.
+        await speak(call, lines[0], said[0]); await pause(300);
+        await speak(call, lines[1], said[1]); await pause(400);
+        await Promise.all([type(own[0], mine[0]), speak(call, lines[2], said[2])]); await pause(300);
+        await speak(call, lines[3], said[3]); await pause(400);
+        await type(own[1], mine[1]);
+        await pause(5000);
       }
     })();
   }
@@ -278,8 +313,8 @@
     let seen = true;
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(call);
     const show = (t, i) => t.querySelectorAll("img").forEach((im, k) => im.classList.toggle("on", k === i));
-    const phrase = async (t) => {
-      const end = performance.now() + rnd(1400, 2800);
+    const phrase = async (t, ms = rnd(1400, 2800)) => {
+      const end = performance.now() + ms;
       let last = 0;
       while (performance.now() < end) {
         let i = 1 + Math.floor(Math.random() * 3);
@@ -300,6 +335,13 @@
         t.classList.remove("nod");
       }
     });
+    // In the hero and on the live page the story decides who talks: the call only moves the mouth it is told to.
+    if (call.matches(".art .call, .st-call")) {
+      const cv = call.querySelectorAll(".cv");
+      cv.forEach((t) => t.classList.remove("speaking"));
+      call.say = async (i, ms) => { cv[i].classList.add("speaking"); await phrase(cv[i], ms); cv[i].classList.remove("speaking"); };
+      continue;
+    }
     (async () => {
       const [mia, ben] = call.querySelectorAll(".cv");
       let who = mia;
