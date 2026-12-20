@@ -53,7 +53,7 @@ img { max-width: 100%; height: auto; display: block; }
 .mnav-list { background: #292929 !important; box-shadow: 0 0 0 1px #3A3A39, 0 20px 40px -16px rgba(0, 0, 0, .6) !important; }
 .mnav-list a { color: #F6F6F2; }
 .mnav-list a:hover { background: #363635 !important; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--text); font-weight: 800; font-size: 24px; letter-spacing: -.045em; text-decoration: none; color: var(--ink); }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--text); font-weight: 700; font-size: 20px; letter-spacing: 0; text-decoration: none; color: var(--ink); }
 .brand svg { width: 28px; height: 28px; flex: none; }
 .top nav { display: flex; gap: 26px; margin-left: auto; font-size: 15px; }
 .top nav a { text-decoration: none; font-weight: 500; transition: color .15s; }
@@ -427,7 +427,7 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .foot h4 { margin: 0 0 14px; font-size: 13px; font-weight: 450; color: var(--ink); }
 .foot a { display: block; padding: 5px 0; text-decoration: none; color: var(--mute); line-height: 1.4; transition: color .15s; }
 .foot a:hover { color: var(--ink); }
-.foot .brand { display: inline-flex; align-items: center; gap: 10px; padding: 0; font-size: 24px; color: var(--ink); }
+.foot .brand { display: inline-flex; align-items: center; gap: 10px; padding: 0; font-size: 20px; color: var(--ink); }
 .foot .brand svg { width: 26px; height: 26px; }
 .foot-b { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
 .foot-b a { text-decoration: none; color: var(--mute); }
@@ -704,7 +704,7 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .fin-card .cta { margin-top: 30px; }
 /* The name, very large, at the foot of every page on wide screens. */
 footer .wrap { container-type: inline-size; }
-.foot-mark { font-family: var(--text); display: flex; align-items: center; gap: .12em; width: max-content; margin-top: 72px; font-size: 19.8cqw; font-weight: 800; line-height: .9; letter-spacing: -.055em; color: var(--ink); white-space: nowrap; }
+.foot-mark { font-family: var(--text); display: flex; align-items: center; gap: .12em; width: max-content; margin-top: 72px; font-size: 20.3cqw; font-weight: 700; line-height: .9; letter-spacing: -.05em; color: var(--ink); white-space: nowrap; }
 .foot-mark svg { flex: none; width: .82em; height: .82em; }
 @media (max-width: 900px) { .foot-mark { margin-top: 48px; } .fin-card { padding: 24px 24px 32px; } .finale { padding: 64px 16px; } }
 

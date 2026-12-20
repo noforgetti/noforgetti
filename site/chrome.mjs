@@ -59,7 +59,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const switchTo = alternates[other] ?? home(other);
     return `<a class="skip" href="#main">${T(lang, "Skip to content", "Zum Inhalt springen")}</a>
 <header class="top" id="top"><div class="wrap">
-  <a class="brand" href="${home(lang)}">${LOGO_LIME}Noforgetti</a>
+  <a class="brand" href="${home(lang)}">${LOGO_LIME}noforgetti</a>
   <nav aria-label="${T(lang, "Main", "Hauptnavigation")}">
     <a href="${home(lang)}#pricing">${T(lang, "Pricing", "Preise")}</a>
     <a href="${at("business", lang)}"${cur("business")}>${T(lang, "For companies", "Für Firmen")}</a>
@@ -85,7 +85,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const theme = (v, en, de) => `<button type="button" aria-pressed="false" data-theme-set="${v}" aria-label="${T(lang, en, de)}" title="${T(lang, en, de)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg></button>`;
     return `<footer id="foot"><div class="wrap">
   <div class="foot">
-    <div><a class="brand" href="${home(lang)}">${LOGO_MONO}Noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
+    <div><a class="brand" href="${home(lang)}">${LOGO_MONO}noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
     ${col(T(lang, "Solutions", "Lösungen"), [
       [at("solutions", lang), T(lang, "All solutions", "Alle Lösungen")], [at("teams-meeting-notes", lang), T(lang, "Teams meeting notes", "Teams-Meetings")],
       [at("google-meet-transcription", lang), T(lang, "Google Meet", "Google Meet")], [at("transcribe-interviews", lang), T(lang, "Interviews", "Interviews")],
@@ -111,7 +111,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     <span class="theme js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}${theme("system", "Like the system", "Wie das System")}</span>
   </div>
   <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p>
-  <div class="foot-mark" aria-hidden="true">${LOGO_MONO}<span>Noforgetti</span></div></div></footer>`;
+  <div class="foot-mark" aria-hidden="true">${LOGO_MONO}<span>noforgetti</span></div></div></footer>`;
   }
 
   // The imprint and privacy sheets are on every page (opened by their address, :target), so nobody leaves the page.
