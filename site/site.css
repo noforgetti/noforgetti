@@ -228,27 +228,36 @@ img { max-width: 100%; height: auto; display: block; }
 .apps-pop span { display: block; }
 .apps-pop small { display: block; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mute); font-size: 13px; }
 
-/* before, during, after: text on the left, the app on a colour field on the right */
-/* Before, during, after: the section stays in place while the page scrolls through its track, and each moment
-   takes over from the one before, words and picture together. Where the window is too short for that, they stand
-   one below the other ("flat"). */
-.f3-track { position: relative; height: 290vh; }
-.f3-stage { position: sticky; top: max(104px, calc(50vh - 290px)); display: grid; }
-.f3 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 64px; align-items: center; }
-.f3-stage .f3 { grid-area: 1 / 1; align-content: center; opacity: 0; transform: translateY(-16px); transition: opacity .25s ease, transform .25s ease; pointer-events: none; }
-/* The one leaving fades first, the next one comes in right after, so the two never overlap. */
-.f3-stage .f3.on { opacity: 1; transform: none; pointer-events: auto; transition: opacity .5s ease .22s, transform .5s ease .22s; }
-.f3-track.flat { height: auto; }
-.f3-track.flat .f3-stage { position: static; gap: 80px; }
-.f3-track.flat .f3 { grid-area: auto; opacity: 1; transform: none; }
-.f3-step { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--ink); }
-.f3-step span:nth-child(2) { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--lime); color: #1F1F1C; font-size: 14px; }
-.f3-dots { display: flex; gap: 6px; width: 100%; margin-bottom: 14px; }
-.f3-dots i { width: 28px; height: 3px; border-radius: 3px; background: var(--line2); }
-.f3-dots i.on { background: var(--ink); }
-.f3-track.flat .f3-dots { display: none; }
-.f3 h3 { margin-top: 18px; font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.03em; }
-.f3-text p:not(.f3-step) { margin-top: 12px; max-width: 440px; font-size: 17px; color: var(--mute); }
+/* Before, during, after: the three steps scroll by normally, words above the picture. On wide screens a list on
+   the left stays in view; under the step being read a line fills while it passes the middle of the window, and
+   wipes away once it is done. The line runs on CSS scroll timelines; without them it is left out. */
+.hiw { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); grid-template-areas: ". head" "nav steps"; column-gap: 64px; }
+.hiw-h { grid-area: head; max-width: 620px; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.05; letter-spacing: -.035em; }
+.hiw-nav { grid-area: nav; position: relative; }
+.hiw-nav-in { position: sticky; top: 112px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 56px 0; }
+.hiw-btn { display: flex; flex-direction: column; align-items: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 20px; font-weight: 600; letter-spacing: -.015em; color: var(--mute); text-align: left; cursor: pointer; transition: color .5s; }
+.hiw-btn.on { color: var(--ink); }
+.hiw-line { position: relative; width: 210px; height: 1px; margin-top: 8px; background: var(--line2); }
+.hiw-fill { position: absolute; left: 0; top: -1px; width: 100%; height: 3px; border-radius: 3px; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
+.hiw-steps { grid-area: steps; display: flex; flex-direction: column; gap: 96px; padding: 56px 0 24px; }
+.hiw-step h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.1; letter-spacing: -.03em; }
+.hiw-step > p:not(.hiw-label) { margin-top: 10px; max-width: 480px; font-size: 17px; color: var(--mute); }
+.hiw-step .stage { margin-top: 28px; }
+.hiw-label { display: none; }
+@supports (animation-timeline: view()) {
+  .hiw { timeline-scope: --hiw-0, --hiw-1, --hiw-2; }
+  .hiw-src-0 { view-timeline-name: --hiw-0; }
+  .hiw-src-1 { view-timeline-name: --hiw-1; }
+  .hiw-src-2 { view-timeline-name: --hiw-2; }
+  .hiw-fill { animation: hiw-fill auto linear both; animation-range: cover 50vh cover calc(100% - 50vh); }
+  .hiw-fill-0 { animation-timeline: --hiw-0; }
+  .hiw-fill-1 { animation-timeline: --hiw-1; }
+  .hiw-fill-2 { animation-timeline: --hiw-2; }
+  .hiw-fill.passed { transform-origin: 100% 50%; animation: hiw-out .5s ease both; }
+}
+@supports not (animation-timeline: view()) { .hiw-line { display: none; } }
+@keyframes hiw-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes hiw-out { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* The pictures of the app, drawn rather than screenshots: calm, readable at any size, in the app's own colours. */
 .mock { position: relative; padding: 22px 26px 26px; border-radius: 14px 0 0 0; background: #FCFCF8; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 30px 60px -30px rgba(31, 31, 28, .4); font-size: 14px; line-height: 1.45; }
@@ -585,7 +594,11 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 }
 @media (max-width: 960px) {
   .hero, .split2, .band-in { grid-template-columns: 1fr; gap: 40px; }
-  .f3 { grid-template-columns: 1fr; gap: 24px; }
+  .hiw { grid-template-columns: 1fr; grid-template-areas: "head" "steps"; }
+  .hiw-nav { display: none; }
+  .hiw-steps { gap: 0; padding: 16px 0 0; }
+  .hiw-step { padding: 32px 0; }
+  .hiw-label { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 600; color: var(--mute); }
   .hero { padding-top: 72px; }
   .art { max-width: 620px; width: 100%; margin-inline: auto; }
   .facts { grid-template-columns: 1fr; }

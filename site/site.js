@@ -139,30 +139,25 @@
 
 
 
-  // ---- before, during, after: while the section scrolls by, each moment takes over from the one before ----
-  const track = document.querySelector(".f3-track");
-  if (track) {
-    const stage = track.querySelector(".f3-stage"), moments = [...track.querySelectorAll(".f3")];
-    let at = 0;
-    const fit = () => {
-      // Too short a window for the pinned stage: let them stand one below the other.
-      const tallest = Math.max(...moments.map((m) => m.offsetHeight));
-      track.classList.toggle("flat", tallest + 140 > innerHeight);
-      // Centred in the window below the floating header (about 90 px), never under it, never past the bottom.
-      const free = innerHeight - stage.offsetHeight;
-      stage.style.top = `${Math.round(Math.max(96, Math.min(free / 2 + 40, free - 24)))}px`;
+  // ---- before, during, after: the list on the left follows the step being read ----
+  // Lines of steps already read wipe away; a click on a list entry scrolls to its step.
+  const hiw = document.querySelector(".hiw");
+  if (hiw) {
+    const btns = [...hiw.querySelectorAll(".hiw-btn")], steps = [...hiw.querySelectorAll(".hiw-step")];
+    const fills = btns.map((b) => b.querySelector(".hiw-fill"));
+    const mark = (i) => {
+      btns.forEach((b, k) => b.classList.toggle("on", k === i));
+      fills.forEach((f, k) => f.classList.toggle("passed", k < i));
     };
+    // The step whose top has passed the middle of the window is the one being read (the line's own start).
+    let at = -1, frame = 0;
     const follow = () => {
-      if (track.classList.contains("flat")) return;
-      const top = parseFloat(getComputedStyle(stage).top) || 0;
-      const span = Math.max(1, track.offsetHeight - stage.offsetHeight);
-      const progress = Math.min(0.9999, Math.max(0, (top - track.getBoundingClientRect().top) / span));
-      const i = Math.floor(progress * moments.length);
-      if (i !== at) { at = i; moments.forEach((m, k) => m.classList.toggle("on", k === i)); }
+      const i = Math.max(0, steps.filter((st) => st.getBoundingClientRect().top < innerHeight / 2).length - 1);
+      if (i !== at) { at = i; mark(i); }
     };
-    fit(); follow();
-    addEventListener("scroll", follow, { passive: true });
-    addEventListener("resize", () => { fit(); follow(); });
+    addEventListener("scroll", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(follow); }, { passive: true });
+    follow();
+    btns.forEach((b, i) => b.addEventListener("click", () => steps[i].scrollIntoView({ behavior: "smooth", block: "center" })));
   }
 
   // ---- the note in the hero: points typed during the call, then the summary, as on Granola ----
