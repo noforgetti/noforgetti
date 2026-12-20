@@ -188,7 +188,7 @@
       // right under the note (or under the list, whichever is lower) instead of under that empty box.
       const shown = top(cols) + end - stick.offsetHeight + noteTop + note.offsetHeight;
       const last = list.closest(".rows-sec").lastElementChild.getBoundingClientRect().bottom + scrollY;
-      const cut = top(pile) + pile.offsetHeight - (Math.max(shown, last) + 24);
+      const cut = top(pile) + pile.offsetHeight - (Math.max(shown, last) + 64);
       if (cut > 0) pile.style.marginBottom = `${-cut}px`;
     };
     anchor();
