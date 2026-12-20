@@ -48,6 +48,8 @@ function appsPopover(lang, n, label) {
 
 const TOKENS = {
   more: () => MORE_COUNT,
+  // Every app Noforgetti notices, as chips for the features picture (no logos: the names are trademarks).
+  appchips: (l) => ALL.map((a) => `<span>${appName(a, l)}</span>`).join(""),
   appsrow: (l, n) => appsPopover(l, n, T(l, `${MORE_COUNT} more apps`, `${MORE_COUNT} weiteren Apps`)),
   os: (l) => (MAC_READY ? T(l, "Windows and Mac", "Windows und Mac") : "Windows"),
   sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.4 or later", "Windows 10 und 11 · macOS 14.4 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),
