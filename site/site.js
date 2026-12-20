@@ -219,6 +219,31 @@
     })();
   }
 
+  // ---- people in the call: while Mia and Ben talk, the notes write themselves line by line ----
+  // Without script (or with less motion) the finished notes simply stand there.
+  const fen = document.querySelector(".fe-notes");
+  if (fen && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    let seen = false;
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(fen);
+    const lines = [...fen.querySelectorAll("p, li")], text = lines.map((l) => l.textContent);
+    (async () => {
+      for (;;) {
+        while (!seen || document.hidden) await wait(400);
+        lines.forEach((l) => { l.textContent = ""; });
+        await wait(700);
+        for (const [i, l] of lines.entries()) {
+          l.classList.add("caret");
+          for (const ch of text[i]) { l.textContent += ch; await wait(ch === " " ? rnd(40, 90) : rnd(20, 48)); }
+          l.classList.remove("caret");
+          await wait(rnd(500, 900));
+        }
+        await wait(5000);
+      }
+    })();
+  }
+
   // ---- ask: the question types itself, the answer follows with its sources, while the band is on screen ----
   const ask = document.querySelector(".askbox");
   if (ask && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
