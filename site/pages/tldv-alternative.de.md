@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. tl;dv speichert Aufnahmen in seiner Cloud, überwiegend im Europäischen Wirtschaftsraum, und arbeitet mit einem Bot oder einer Desktop-App, die nur den Ton aufnimmt. Dafür hat tl;dv Videoaufnahmen, Clips, eine App fürs Handy und Tausende Anbindungen.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. tl;dv speichert Aufnahmen in seiner Cloud, überwiegend im Europäischen Wirtschaftsraum, und arbeitet mit einem Bot oder einer Desktop-App, die nur den Ton aufnimmt. Dafür hat tl;dv Videoaufnahmen, Clips, eine App fürs Handy und Tausende Anbindungen.
 
 ## Noforgetti und tl;dv im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu tl;dv stammt von den eigenen Seiten von tl;dv. Sie stehen unter �
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzten Aufnahmen und 10 Meetings mit KI-Notizen. Pro 29 € oder 18 € bei jährlicher Zahlung, Business 39 € oder 29 €, Enterprise auf Anfrage [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | tl;dv schreibt, es nutze Inhalte seiner Kunden, auch Aufnahmen und Transkripte, nicht zum Training von KI-Modellen [2][3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen laut Preisseite, die Hilfe listet 42 Einträge, darunter Deutsch [1][7]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich in bezahlten Tarifen als Text kopieren, einen Download dafür gibt es nicht [8]. Aufnahmen als MP4 ab Pro [9]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich in bezahlten Tarifen als Text kopieren, einen Download dafür gibt es nicht [8]. Aufnahmen als MP4 ab Pro [9]. |
 
 ## Wo tl;dv besser ist
 

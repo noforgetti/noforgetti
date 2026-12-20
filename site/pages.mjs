@@ -120,8 +120,8 @@ const homeSchema = (lang) => graph(
   org,
   { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Noforgetti", url: `${SITE}/`, inLanguage: ["de", "en"], publisher: { "@id": `${SITE}/#org` } },
   { "@type": "SoftwareApplication", name: "Noforgetti", applicationCategory: "BusinessApplication", operatingSystem: expand("{{osLd}}", lang),
-    description: T(lang, "Records meetings, transcribes them on your own computer and writes Markdown notes. No bot, no upload.",
-      "Nimmt Meetings auf, transkribiert sie auf dem eigenen Rechner und schreibt Markdown-Notizen. Ohne Bot, ohne Upload."),
+    description: T(lang, "Records meetings, transcribes them on your own computer and writes notes as plain text files. No bot, no upload.",
+      "Nimmt Meetings auf, transkribiert sie auf dem eigenen Rechner und schreibt Notizen als einfache Textdateien. Ohne Bot, ohne Upload."),
     offers: [
       { "@type": "Offer", name: T(lang, "Free, open source", "Kostenlos, Open Source"), price: "0", priceCurrency: "EUR" },
       { "@type": "Offer", name: T(lang, "Organisation package", "Organisationspaket"), price: "39", priceCurrency: "EUR", description: T(lang, "per person per year", "pro Person und Jahr") }],

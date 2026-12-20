@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti turns an interview recording into a transcript on your own computer ({{os}}). You drop the file into the window, Noforgetti separates the voices into *Participant 1* and *Participant 2*, puts a timestamp on every line and saves the result as a Markdown file. The recording is never uploaded and you need no account. For students and private use Noforgetti is free.
+Noforgetti turns an interview recording into a transcript on your own computer ({{os}}). You drop the file into the window, Noforgetti separates the voices into *Participant 1* and *Participant 2*, puts a timestamp on every line and saves the result as a text file. The recording is never uploaded and you need no account. For students and private use Noforgetti is free.
 
 ## From recording to transcript
 
@@ -16,7 +16,7 @@ Noforgetti turns an interview recording into a transcript on your own computer (
 3. Wait a little. As a rule of thumb, an hour of audio takes about twelve minutes on a current laptop with Parakeet. The app shows the progress.
 4. Open the note and click *Participant 1*. Type who it is, for example "Interviewer" or a code like "R1". The name changes throughout the note.
 5. Listen again where you want to quote and correct the text right in the note.
-6. Export the transcript as a Word document or PDF, or keep working with the Markdown file.
+6. Export the transcript as a Word document or PDF, or keep working with the text file.
 
 This is what the result looks like, here from a short test interview with two voices recorded on a single device (German, as it came out):
 

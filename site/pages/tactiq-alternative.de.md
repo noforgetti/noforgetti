@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Tactiq kommt wie Noforgetti ohne Bot aus: Die Browser-Erweiterung liest die Untertitel der Meeting-Plattform mit, die Desktop-App nimmt den Ton des Rechners auf. Die Transkripte liegen dann aber in der Cloud von Tactiq bei Google Cloud in den USA, und die KI-Funktionen laufen über Azure OpenAI. Dafür hat Tactiq viele Anbindungen und gemeinsame Bereiche für Teams.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Tactiq kommt wie Noforgetti ohne Bot aus: Die Browser-Erweiterung liest die Untertitel der Meeting-Plattform mit, die Desktop-App nimmt den Ton des Rechners auf. Die Transkripte liegen dann aber in der Cloud von Tactiq bei Google Cloud in den USA, und die KI-Funktionen laufen über Azure OpenAI. Dafür hat Tactiq viele Anbindungen und gemeinsame Bereiche für Teams.
 
 ## Noforgetti und Tactiq im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Tactiq stammt von den eigenen Seiten von Tactiq. Sie stehen unter
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 10 Transkripten im Monat. Pro 6,67 €, Team 13,33 €, Business 25,50 €, Enterprise auf Anfrage [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Tactiq schreibt, Transkripte und Ergebnisse trainieren nie Modelle [4], und Azure OpenAI nutze die übermittelten Daten nicht zum Training [5]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 60 Sprachen laut Startseite [6], die Hilfe nennt über 50, darunter Deutsch. Sie hängen an den Untertiteln der Plattform [10]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | PDF und TXT, ein Transkript nach dem anderen [11]. Dazu Anbindungen an Slack, Notion, Jira, HubSpot und andere [6]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | PDF und TXT, ein Transkript nach dem anderen [11]. Dazu Anbindungen an Slack, Notion, Jira, HubSpot und andere [6]. |
 
 ## Wo Tactiq besser ist
 

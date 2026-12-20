@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. No bot joins the call, no audio is uploaded and you need no account. Fireflies is a cloud service with an account, a bot that joins the meetings in your calendar, and a desktop app without a bot. In return Fireflies has mobile apps, many integrations and team features that Noforgetti does not have.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Fireflies is a cloud service with an account, a bot that joins the meetings in your calendar, and a desktop app without a bot. In return Fireflies has mobile apps, many integrations and team features that Noforgetti does not have.
 
 ## Noforgetti vs Fireflies
 
@@ -22,7 +22,7 @@ Every statement about Fireflies comes from Fireflies's own pages, listed under S
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 400 minutes of storage per team. Pro $18, or $10 billed annually; Business $29 or $19; Enterprise $39, annual only [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Fireflies says it does not use personal information to train AI models and contractually forbids its vendors to do so [3][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages, German included [13]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF, DOCX, SRT, CSV, JSON and MD, from the Pro plan [12]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF, DOCX, SRT, CSV, JSON and MD, from the Pro plan [12]. |
 
 ## Where Fireflies is better
 

@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. Amberscript is a transcription service in the browser: you upload files, a machine or, if you want, a person writes the text, and according to Amberscript the data stays in Europe. For meetings it has a separate product, Amber Notes, with a bot or a desktop app.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Amberscript is a transcription service in the browser: you upload files, a machine or, if you want, a person writes the text, and according to Amberscript the data stays in Europe. For meetings it has a separate product, Amber Notes, with a bot or a desktop app.
 
 ## Noforgetti vs Amberscript
 
@@ -22,7 +22,7 @@ Every statement about Amberscript comes from Amberscript's own pages, listed und
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Starter €19 a month for 5 hours, Pro €29 for 10, Power €49 for 25; one-off €10 per hour. Written by people from €1.85 per minute [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Amberscript never used to train the language models [2]; Amber Notes does not use audio, transcripts or summaries for training [6]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 90 languages by machine according to the pricing page, more than 18 by people, German in both [1]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Word, TXT, JSON, VTT, SRT and EBU-STL [4][5]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Word, TXT, JSON, VTT, SRT and EBU-STL [4][5]. |
 
 ## Where Amberscript is better
 

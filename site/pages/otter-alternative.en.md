@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes, so no bot joins the call, no audio is uploaded and you need no account. Otter works with cloud providers and needs an account, but it also has mobile apps, shared workspaces and integrations that Noforgetti does not have.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, so no bot joins the call, no audio is uploaded and you need no account. Otter works with cloud providers and needs an account, but it also has mobile apps, shared workspaces and integrations that Noforgetti does not have.
 
 ## Noforgetti vs Otter
 
@@ -22,7 +22,7 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Basic is free, with 300 minutes a month and 30 minutes per conversation. Pro costs $16.99 a month, or $8.33 a month billed annually. Business costs $30 a month, or $19.99 a month billed annually. Enterprise has custom pricing [2]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy lists training Otter's own AI on de-identified audio recordings and on transcriptions as a use, and says Otter will not try to re-identify the data [1]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 17 languages, German among them, with 14 more announced for a total of 31 [2][7]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Basic exports mp3 and txt. Pro adds pdf, docx and srt [2]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Basic exports mp3 and txt. Pro adds pdf, docx and srt [2]. |
 
 ## Where Otter is better
 
@@ -34,7 +34,7 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 
 ## Who should pick which
 
-Pick Noforgetti if you take calls with clients, customers or patients and the audio should stay on your computer. It also fits if you want no bot in the call and no account, if you work on Windows, or if you want plain Markdown files that you keep. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](/business/).
+Pick Noforgetti if you take calls with clients, customers or patients and the audio should stay on your computer. It also fits if you want no bot in the call and no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](/business/).
 
 Pick Otter if you need apps for Mac or phone today, a bot that joins scheduled meetings, shared workspaces for a team, or connections to your CRM and chat tools.
 
@@ -44,9 +44,9 @@ Details on what leaves your computer in Noforgetti are in [What goes online](/he
 
 ## Switching from Otter
 
-Otter lists mp3 as an export format on every plan [2]. Download your recordings from Otter, then drag the audio files onto the Noforgetti window. Each file becomes a Markdown note with a transcript, in which the voices are numbered. MP3, M4A, WAV, MP4 and many other formats work. More in [Transcribe audio files offline](/transcribe-audio-files/).
+Otter lists mp3 as an export format on every plan [2]. Download your recordings from Otter, then drag the audio files onto the Noforgetti window. Each file becomes a note with a transcript, in which the voices are numbered. MP3, M4A, WAV, MP4 and many other formats work. More in [Transcribe audio files offline](/transcribe-audio-files/).
 
-Noforgetti's notes are plain Markdown files in a folder on your computer. You can open them in any editor, search them with any tool and move them wherever you like.
+Noforgetti's notes are plain text files in a folder on your computer. You can open them in any editor, search them with any tool and move them wherever you like.
 
 ## Sources
 

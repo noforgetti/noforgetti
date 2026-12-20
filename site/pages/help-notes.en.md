@@ -2,13 +2,13 @@
 id: help-notes
 slug: help/notes-and-history
 title: Conversations and notes in Noforgetti
-description: Conversations and search, the note with summary and transcript, naming speakers, export, the Markdown file, dropped audio files and deleting.
+description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
 updated: 2026-12-19
 ---
 
-Every call becomes one Markdown note in your notes folder. Conversations lists them, and a click opens one.
+Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
 
 ## Conversations
 
@@ -47,9 +47,9 @@ On the others' track, Noforgetti tells voices apart and calls them "Speaker 1", 
 
 ## Editing, translating and exporting
 
-**Edit** switches to the Markdown text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF or subtitles (.srt). Subtitles need a transcript with times.
+**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF or subtitles (.srt). Subtitles need a transcript with times.
 
-## Your notes folder and the Markdown file
+## Your notes folder and the text file
 
 Notes are plain files, by default in Documents\Noforgetti. You change the folder under Settings → General → Notes folder. A note lies in `Meetings\2026-12\2026-12-18 1350 Weekly sync.md`. There is no database: the history reads the notes, so you can move, edit or delete them in any file manager or in Obsidian.
 

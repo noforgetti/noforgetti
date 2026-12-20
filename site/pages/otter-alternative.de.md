@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Dabei tritt kein Bot dem Gespräch bei, es wird kein Ton hochgeladen, und du brauchst kein Konto. Otter arbeitet mit Cloud-Anbietern und verlangt ein Konto, hat dafür aber Apps fürs Handy, gemeinsame Arbeitsbereiche und Anbindungen, die Noforgetti nicht hat.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Dabei tritt kein Bot dem Gespräch bei, es wird kein Ton hochgeladen, und du brauchst kein Konto. Otter arbeitet mit Cloud-Anbietern und verlangt ein Konto, hat dafür aber Apps fürs Handy, gemeinsame Arbeitsbereiche und Anbindungen, die Noforgetti nicht hat.
 
 ## Noforgetti und Otter im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Basic ist kostenlos, mit 300 Minuten im Monat und 30 Minuten pro Gespräch. Pro kostet 16,99 $ im Monat oder 8,33 $ im Monat bei jährlicher Zahlung. Business kostet 30 $ im Monat oder 19,99 $ im Monat bei jährlicher Zahlung. Enterprise hat individuelle Preise [2]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung nennt als Verwendung, Otters eigene KI mit Tonaufnahmen, die Otter als „de-identified“ bezeichnet, und mit Transkripten zu trainieren. Otter schreibt, es werde nicht versuchen, die Daten wieder einer Person zuzuordnen [1]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 17 Sprachen, darunter Deutsch. 14 weitere sind angekündigt, zusammen 31 [2][7]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Basic exportiert mp3 und txt. Pro bringt pdf, docx und srt dazu [2]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Basic exportiert mp3 und txt. Pro bringt pdf, docx und srt dazu [2]. |
 
 ## Wo Otter besser ist
 
@@ -34,7 +34,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton auf deinem Rechner bleiben soll. Es passt auch, wenn du keinen Bot im Gespräch und kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Markdown-Dateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
+Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton auf deinem Rechner bleiben soll. Es passt auch, wenn du keinen Bot im Gespräch und kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
 
 Nimm Otter, wenn du heute Apps für Mac oder Handy brauchst, einen Bot, der bei geplanten Meetings beitritt, gemeinsame Arbeitsbereiche für ein Team oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 
@@ -44,9 +44,9 @@ Was bei Noforgetti ins Internet geht, steht unter [Was ins Internet geht](/de/hi
 
 ## Wechseln von Otter
 
-Otter nennt mp3 bei jedem Tarif als Exportformat [2]. Lade deine Aufnahmen bei Otter herunter und zieh die Audiodateien ins Noforgetti-Fenster. Aus jeder Datei wird eine Markdown-Notiz mit Transkript, in dem die Stimmen durchnummeriert sind. MP3, M4A, WAV, MP4 und viele weitere Formate gehen. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
+Otter nennt mp3 bei jedem Tarif als Exportformat [2]. Lade deine Aufnahmen bei Otter herunter und zieh die Audiodateien ins Noforgetti-Fenster. Aus jeder Datei wird eine Notiz mit Transkript, in dem die Stimmen durchnummeriert sind. MP3, M4A, WAV, MP4 und viele weitere Formate gehen. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
 
-Die Notizen von Noforgetti sind einfache Markdown-Dateien in einem Ordner auf deinem Rechner. Du kannst sie mit jedem Editor öffnen, mit jedem Werkzeug durchsuchen und ablegen, wo du willst.
+Die Notizen von Noforgetti sind einfache Textdateien in einem Ordner auf deinem Rechner. Du kannst sie mit jedem Editor öffnen, mit jedem Werkzeug durchsuchen und ablegen, wo du willst.
 
 ## Quellen
 

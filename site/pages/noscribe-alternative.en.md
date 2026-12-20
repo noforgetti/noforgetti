@@ -22,7 +22,7 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free, open source under the GPL-3.0; donations welcome [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Nothing leaves the computer [1][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | Around 60 languages through Whisper, without a published list. There is a Whisper model tuned for German [1][5]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | HTML (opens in Word), TXT and WebVTT, with timestamps that suit MAXQDA [3][4]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | HTML (opens in Word), TXT and WebVTT, with timestamps that suit MAXQDA [3][4]. |
 
 ## Where noScribe is better
 

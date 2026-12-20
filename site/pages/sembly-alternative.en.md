@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. Sembly works with a bot that joins Zoom, Google Meet, Teams and Webex from your calendar; without a bot only the mobile app records in-person meetings. The data lives on Microsoft Azure in the United States or, if you choose, in the EU. In return Sembly has team features and turns calls into documents.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Sembly works with a bot that joins Zoom, Google Meet, Teams and Webex from your calendar; without a bot only the mobile app records in-person meetings. The data lives on Microsoft Azure in the United States or, if you choose, in the EU. In return Sembly has team features and turns calls into documents.
 
 ## Noforgetti vs Sembly
 
@@ -22,7 +22,7 @@ Every statement about Sembly comes from Sembly's own pages, listed under Sources
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 5 hours. Basic $10 billed annually, $14 monthly; Pro $20 or $29; MAX $30 or $39; Enterprise on request [6]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to its privacy policy, Sembly does not train on Enterprise customers' content, and other plans can opt out [2]. Its terms grant Sembly a licence to recordings and transcripts, including for AI development and training [8]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 45 languages, German included [3]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Transcript as PDF, HTML, DOCX or Markdown, audio as MP3, video as MP4; no downloads on the free plan [7]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Transcript as PDF, HTML, DOCX or Markdown, audio as MP3, video as MP4; no downloads on the free plan [7]. |
 
 ## Where Sembly is better
 
@@ -39,7 +39,7 @@ Pick Sembly if a bot should record your meetings without you and your team wants
 
 ## Switching from Sembly
 
-Download transcripts as Markdown or DOCX and audio as MP3, which needs a paid plan [7]. Put the Markdown files into your Noforgetti folder and drop the MP3 files into the window, see [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+Download transcripts as Markdown or DOCX and audio as MP3, which needs a paid plan [7]. Put the text files into your Noforgetti folder and drop the MP3 files into the window, see [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

@@ -7,7 +7,7 @@ kind: privacy
 updated: 2026-12-18
 ---
 
-Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Markdown-Notizen. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 1.0.0 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
+Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 1.0.0 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
 
 ## Systembeschreibung
 
@@ -15,7 +15,7 @@ Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzer
 
 Noforgetti läuft im Infobereich der Taskleiste und merkt, wenn eine App für Gespräche das Mikrofon benutzt. Es kennt 21 Apps: Teams, Zoom, Google Meet, Webex und GoTo, Telefonsysteme und Chat-Apps wie 3CX, Phone Link, WhatsApp oder Slack, außerdem Teams, Google Meet, Zoom, Webex, 3CX und WhatsApp im Browser. Jede App lässt sich einzeln abschalten. Für den Namen der Notiz liest Noforgetti den Fenstertitel der App oder des Browser-Tabs. Chats, Teilnehmerlisten, Kalender oder andere Inhalte der App liest es nicht.
 
-Aufgenommen werden zwei getrennte Spuren: das eigene Mikrofon („Ich“) und der Ton, den der Rechner abspielt („Teilnehmer“). Nach dem Gespräch wandelt ein Sprachmodell auf dem Rechner beide Spuren in Text um und trennt auf der Teilnehmerspur die Stimmen (Teilnehmer 1, Teilnehmer 2 und so weiter). Das Ergebnis ist eine Markdown-Datei in einem Notizen-Ordner, den der Benutzer festlegt. Auf Wunsch kommt eine Zusammenfassung dazu. Sie entsteht auf dem Rechner oder bei einem Anbieter, den der Benutzer selbst wählt und mit eigenem Konto nutzt.
+Aufgenommen werden zwei getrennte Spuren: das eigene Mikrofon („Ich“) und der Ton, den der Rechner abspielt („Teilnehmer“). Nach dem Gespräch wandelt ein Sprachmodell auf dem Rechner beide Spuren in Text um und trennt auf der Teilnehmerspur die Stimmen (Teilnehmer 1, Teilnehmer 2 und so weiter). Das Ergebnis ist eine Textdatei in einem Notizen-Ordner, den der Benutzer festlegt. Auf Wunsch kommt eine Zusammenfassung dazu. Sie entsteht auf dem Rechner oder bei einem Anbieter, den der Benutzer selbst wählt und mit eigenem Konto nutzt.
 
 Es gibt keinen Server des Herstellers, der Gesprächsdaten annimmt, kein Benutzerkonto und keine Telemetrie. Ein Offline-Modus schaltet jede Verbindung nach außen ab.
 
@@ -236,7 +236,7 @@ Als Grundlage empfehlen wir das [Gesamtkonzept „KI-Protokoll“ der GDD](https
 | System | Noforgetti [Version], Programm für {{os}}, läuft pro Benutzer |
 | Hersteller | Siehe [Impressum](https://noforgetti.com/de/#imprint) |
 | Zweck | Notizen zu Gesprächen, an denen die nutzende Person selbst teilnimmt |
-| Funktionen | Erkennen von Gesprächen, Aufnahme in zwei Spuren, Spracherkennung und Sprechertrennung auf dem Rechner, Notiz als Markdown-Datei, auf Wunsch eine Zusammenfassung |
+| Funktionen | Erkennen von Gesprächen, Aufnahme in zwei Spuren, Spracherkennung und Sprechertrennung auf dem Rechner, Notiz als Textdatei, auf Wunsch eine Zusammenfassung |
 | Ort der Verarbeitung | Der Rechner der nutzenden Person. Außerhalb nur Zusammenfassungen, wenn ein Cloud-Anbieter freigegeben ist |
 | Speicherort | Notizen-Ordner der nutzenden Person. Audio nur befristet |
 | Zugriff | Die nutzende Person. Der Hersteller hat keinen Zugriff. Noforgetti selbst gibt dem Arbeitgeber keinen Zugriff; wie bei allen Dateien auf dem Rechner können Administratorrechte, Datensicherungen oder Synchronisierung ihn ermöglichen, deshalb regelt die Vereinbarung das |

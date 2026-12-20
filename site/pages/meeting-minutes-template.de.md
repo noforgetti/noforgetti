@@ -68,7 +68,7 @@ Ein KI-Protokoll ist ein Entwurf. Lies es, bevor du es verschickst: Namen, Zahle
 
 ### Kann ich das Protokoll in Word bearbeiten?
 
-Ja. Jede Notiz exportierst du als Word-Dokument oder PDF. Die Notiz selbst ist eine Markdown-Datei, die du in jedem Editor öffnen kannst.
+Ja. Jede Notiz exportierst du als Word-Dokument oder PDF. Die Notiz selbst ist eine Textdatei, die du in jedem Editor öffnen kannst.
 
 ### Geht das auch ohne Copilot in Teams?
 

@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen, und standardmäßig verlässt nichts außer den Modell-Downloads und der täglichen Update-Prüfung deinen Rechner, kein Bot tritt bei, und du brauchst kein Konto. Granola kommt auch ohne Bot aus, schickt den Ton aber an Transkriptionsanbieter und läuft mit einem Google- oder Microsoft-Konto, und es hat Apps für Mac und Handy, geteilte Notizen und Anbindungen, die Noforgetti nicht hat.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien, und standardmäßig verlässt nichts außer den Modell-Downloads und der täglichen Update-Prüfung deinen Rechner, kein Bot tritt bei, und du brauchst kein Konto. Granola kommt auch ohne Bot aus, schickt den Ton aber an Transkriptionsanbieter und läuft mit einem Google- oder Microsoft-Konto, und es hat Apps für Mac und Handy, geteilte Notizen und Anbindungen, die Noforgetti nicht hat.
 
 ## Noforgetti und Granola im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und behält 30 Tage Meeting-Verlauf. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bei Basic und Business darf Granola anonymisierte Daten nutzen, um seine Dienste zu verbessern, es sei denn, du schaltest das in den Einstellungen ab. Bei Enterprise ist es von Anfang an aus. KI-Anbieter von Dritten dürfen nicht mit deinen Daten trainieren [1][5]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 31 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
 
 ## Wo Granola besser ist
 
@@ -36,7 +36,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton nicht an einen Transkriptionsanbieter gehen soll. Es passt auch, wenn du kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Markdown-Dateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
+Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton nicht an einen Transkriptionsanbieter gehen soll. Es passt auch, wenn du kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
 
 Nimm Granola, wenn du heute Apps für Mac oder Handy brauchst, Notizen, die ihr im Team teilt, einen Kalender, der deine Notizen startet, oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 
@@ -48,7 +48,7 @@ Was bei Noforgetti ins Internet geht, steht unter [Was ins Internet geht](/de/hi
 
 Granola behält unter macOS und Windows keinen Ton [3][6], es gibt also keine Aufnahmen zum Mitnehmen. Du kannst bei Granola einen CSV-Export deiner Notizen anfordern [9] und ihn als Archiv aufheben. Ab deinem nächsten Gespräch schreibt Noforgetti die Notizen.
 
-Die Notizen von Noforgetti sind einfache Markdown-Dateien in einem Ordner auf deinem Rechner. Du kannst sie mit jedem Editor öffnen, mit jedem Werkzeug durchsuchen und ablegen, wo du willst. Hast du Audiodateien aus anderen Quellen, zieh sie ins Noforgetti-Fenster, und aus jeder wird eine Notiz. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
+Die Notizen von Noforgetti sind einfache Textdateien in einem Ordner auf deinem Rechner. Du kannst sie mit jedem Editor öffnen, mit jedem Werkzeug durchsuchen und ablegen, wo du willst. Hast du Audiodateien aus anderen Quellen, zieh sie ins Noforgetti-Fenster, und aus jeder wird eine Notiz. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
 
 ## Quellen
 

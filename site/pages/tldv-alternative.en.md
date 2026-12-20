@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. No bot joins the call, no audio is uploaded and you need no account. tl;dv keeps recordings in its cloud, mostly in the European Economic Area, and works with a bot or a desktop app that records audio only. In return tl;dv has video recordings, clips, a mobile app and thousands of integrations.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. tl;dv keeps recordings in its cloud, mostly in the European Economic Area, and works with a bot or a desktop app that records audio only. In return tl;dv has video recordings, clips, a mobile app and thousands of integrations.
 
 ## Noforgetti vs tl;dv
 
@@ -22,7 +22,7 @@ Every statement about tl;dv comes from tl;dv's own pages, listed under Sources w
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with unlimited recordings and 10 meetings with AI notes. Pro €29, or €18 billed annually; Business €39 or €29; Enterprise on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | tl;dv says it does not use customer content, recordings and transcripts included, to train AI models [2][3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 according to the pricing page; the help center lists 42 entries, German included [1][7]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | On paid plans the transcript can be copied as text; there is no download for it [8]. Recordings as MP4 from Pro [9]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | On paid plans the transcript can be copied as text; there is no download for it [8]. Recordings as MP4 from Pro [9]. |
 
 ## Where tl;dv is better
 

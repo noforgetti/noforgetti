@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Read AI speichert standardmäßig in den USA und arbeitet mit einem Assistenten, der Meetings beitritt, oder einer Desktop-App. Dafür misst Read AI Stimmung und Beteiligung im Meeting, durchsucht auch E-Mails und Nachrichten und hat Apps fürs Handy.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Read AI speichert standardmäßig in den USA und arbeitet mit einem Assistenten, der Meetings beitritt, oder einer Desktop-App. Dafür misst Read AI Stimmung und Beteiligung im Meeting, durchsucht auch E-Mails und Nachrichten und hat Apps fürs Handy.
 
 ## Noforgetti und Read AI im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Read AI stammt von den eigenen Seiten von Read AI. Sie stehen unt
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 5 Transkripten im Monat und höchstens einer Stunde pro Meeting. Pro 19,75 $ oder 15 $ bei jährlicher Zahlung, Enterprise 29,75 $ oder 22,50 $, Enterprise+ 39,75 $ oder 29,75 $ [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung nennt das Training eigener Modelle als Zweck, „im Einklang mit deinen Kontoeinstellungen“ [2]. Auf seiner Datenschutzseite schreibt Read AI, das Training sei Opt-in und standardmäßig aus [3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 35 Sprachen laut Hilfe, darunter Deutsch [7]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Zusammenfassung und Transkript als TXT, Aufnahme als MP4 bei Enterprise und Enterprise+ [8]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Zusammenfassung und Transkript als TXT, Aufnahme als MP4 bei Enterprise und Enterprise+ [8]. |
 
 ## Wo Read AI besser ist
 

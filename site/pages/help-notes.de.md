@@ -2,13 +2,13 @@
 id: help-notes
 slug: hilfe/notizen-und-verlauf
 title: Gespräche und Notizen in Noforgetti
-description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Markdown-Datei, Dateien hineinziehen und Löschen.
+description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
 updated: 2026-12-19
 ---
 
-Aus jedem Gespräch wird eine Markdown-Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
+Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
 
 ## Gespräche
 
@@ -47,9 +47,9 @@ Auf der Spur der anderen unterscheidet Noforgetti die Stimmen und nennt sie „S
 
 ## Bearbeiten, übersetzen und exportieren
 
-„Bearbeiten“ zeigt den Markdown-Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF oder Untertitel (.srt). Untertitel brauchen ein Transkript mit Zeiten.
+„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF oder Untertitel (.srt). Untertitel brauchen ein Transkript mit Zeiten.
 
-## Dein Notizen-Ordner und die Markdown-Datei
+## Dein Notizen-Ordner und die Textdatei
 
 Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den Ordner änderst du unter Einstellungen → Allgemein → Notizen-Ordner. Eine Notiz liegt zum Beispiel unter `Meetings\2026-12\2026-12-18 1350 Wochenrunde.md`. Es gibt keine Datenbank: Die Gesprächsliste liest die Notizen. Du kannst sie in jedem Dateimanager oder in Obsidian verschieben, bearbeiten oder löschen.
 

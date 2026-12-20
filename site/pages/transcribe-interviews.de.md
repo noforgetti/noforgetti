@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti macht aus der Aufnahme eines Interviews ein Transkript, auf deinem eigenen Rechner ({{os}}). Du ziehst die Datei ins Fenster, Noforgetti trennt die Stimmen in *Teilnehmer 1* und *Teilnehmer 2*, setzt an jede Zeile einen Zeitstempel und legt das Ergebnis als Markdown-Datei ab. Die Aufnahme wird nirgends hochgeladen, und du brauchst kein Konto. Für Studierende und privat ist Noforgetti kostenlos.
+Noforgetti macht aus der Aufnahme eines Interviews ein Transkript, auf deinem eigenen Rechner ({{os}}). Du ziehst die Datei ins Fenster, Noforgetti trennt die Stimmen in *Teilnehmer 1* und *Teilnehmer 2*, setzt an jede Zeile einen Zeitstempel und legt das Ergebnis als Textdatei ab. Die Aufnahme wird nirgends hochgeladen, und du brauchst kein Konto. Für Studierende und privat ist Noforgetti kostenlos.
 
 ## So wird aus der Aufnahme ein Transkript
 
@@ -16,7 +16,7 @@ Noforgetti macht aus der Aufnahme eines Interviews ein Transkript, auf deinem ei
 3. Warte kurz. Als Richtwert braucht eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten. Die App zeigt den Fortschritt.
 4. Öffne die Notiz und klick auf *Teilnehmer 1*. Tipp ein, wer das ist, etwa „Interviewerin“ oder ein Kürzel wie „B1“. Der Name ändert sich in der ganzen Notiz.
 5. Hör an den Stellen nach, die du zitieren willst, und korrigier sie direkt in der Notiz.
-6. Exportier das Transkript als Word-Dokument oder PDF, oder arbeite mit der Markdown-Datei weiter.
+6. Exportier das Transkript als Word-Dokument oder PDF, oder arbeite mit der Textdatei weiter.
 
 So sieht das Ergebnis aus, hier ein kurzes Testinterview mit zwei Stimmen, aufgenommen mit einem einzigen Gerät:
 

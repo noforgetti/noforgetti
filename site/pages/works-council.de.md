@@ -19,7 +19,7 @@ Unsere Empfehlung ist deshalb schlicht: Bezieht den Betriebsrat von Anfang an ei
 
 | Frage | Antwort |
 |---|---|
-| Wo liegen Aufnahmen und Notizen? | Auf dem Rechner der Person, die aufnimmt: der Ton im Datenordner, die Notizen als Markdown-Dateien in ihrem Notizen-Ordner. |
+| Wo liegen Aufnahmen und Notizen? | Auf dem Rechner der Person, die aufnimmt: der Ton im Datenordner, die Notizen als Textdateien in ihrem Notizen-Ordner. |
 | Bekommt der Hersteller etwas? | Nein. Wir erhalten keine Aufnahmen, Transkripte oder Notizen. Was die App mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). |
 | Gibt es eine zentrale Auswertung? | Nein. Es gibt keinen Server, kein Konto, keine Statistik über Redezeiten und keine Bewertung von Personen. |
 | Kann die Führungskraft mitlesen? | Nur, wenn die Person ihre Notiz weitergibt oder ihr Ordner für andere freigegeben ist. Das regelt ihr wie bei jeder anderen Datei. |

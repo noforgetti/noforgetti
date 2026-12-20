@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Notta ist vor allem ein Cloud-Dienst mit Rechenzentrum in Tokio. Seit Kurzem hat Notta Desktop auch einen „Privacy Mode“, der auf dem Rechner transkribiert, im Tarif Pro und als Beta. Dafür hat Notta Apps fürs Handy, Übersetzung in Echtzeit und viele Anbindungen.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Notta ist vor allem ein Cloud-Dienst mit Rechenzentrum in Tokio. Seit Kurzem hat Notta Desktop auch einen „Privacy Mode“, der auf dem Rechner transkribiert, im Tarif Pro und als Beta. Dafür hat Notta Apps fürs Handy, Übersetzung in Echtzeit und viele Anbindungen.
 
 ## Noforgetti und Notta im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Notta stammt von den eigenen Seiten von Notta. Sie stehen unter �
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 120 Minuten im Monat und höchstens 3 Minuten pro Gespräch. Pro 13,49 $ oder 8,17 $ bei jährlicher Zahlung, Business 27,99 $ oder 16,67 $, Enterprise ab 51 Plätzen auf Anfrage [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut japanischer Hilfe nutzt ein Partner zufällig ausgewählte Sprachdaten und Ergebnisse, um die Spracherkennung zu trainieren. Die Einstellung ohne KI-Training gibt es bei Enterprise und „Business Plus“ [9]. Die Seite gibt es nur auf Japanisch, die Wiedergabe hier ist unsere Übersetzung. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | In der Cloud 58 bis 65 Sprachen, darunter Deutsch [6][7]. Das lokale Modell im Privacy Mode nennt automatische Erkennung, Chinesisch, Englisch, Japanisch, Koreanisch und Kantonesisch. Deutsch lokal nur über Apples Spracherkennung ab macOS 26 [5]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | TXT, DOCX, SRT, PDF und XLSX, dazu MP3, WAV und MP4, ab Pro [8]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | TXT, DOCX, SRT, PDF und XLSX, dazu MP3, WAV und MP4, ab Pro [8]. |
 
 ## Wo Notta besser ist
 

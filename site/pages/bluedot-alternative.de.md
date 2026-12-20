@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Bluedot kommt ebenfalls ohne Bot aus und nimmt über eine Chrome-Erweiterung oder eine Desktop-App auf. Aufnahmen, Transkripte und Notizen liegen dann in der Cloud von Bluedot, standardmäßig bei AWS in Frankfurt. Dafür hat Bluedot Apps fürs Handy, Videoaufnahmen und Anbindungen an CRM-Systeme.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Bluedot kommt ebenfalls ohne Bot aus und nimmt über eine Chrome-Erweiterung oder eine Desktop-App auf. Aufnahmen, Transkripte und Notizen liegen dann in der Cloud von Bluedot, standardmäßig bei AWS in Frankfurt. Dafür hat Bluedot Apps fürs Handy, Videoaufnahmen und Anbindungen an CRM-Systeme.
 
 ## Noforgetti und Bluedot im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Bluedot stammt von den eigenen Seiten von Bluedot. Sie stehen unt
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 5 Gesprächen insgesamt. Basic ab 14 $ (nur Ton, höchstens eine Stunde pro Aufnahme), Pro ab 20 $, Business ab 32 $; bezahlt wird nur für Personen, die aufnehmen [6]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bluedot schreibt, es nutze Kundeninhalte nicht zum Training von KI-Modellen und verbiete das auch seinen Dienstleistern [2][7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen, darunter Deutsch [1][8]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF oder TXT [9]. Dazu Anbindungen an Notion, Slack, Google Drive, Salesforce, HubSpot und weitere [1]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF oder TXT [9]. Dazu Anbindungen an Notion, Slack, Google Drive, Salesforce, HubSpot und weitere [1]. |
 
 ## Wo Bluedot besser ist
 

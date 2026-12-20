@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. No bot joins the call, no audio is uploaded and you need no account. Read AI stores data in the United States by default and works with an assistant that joins meetings, or a desktop app. In return Read AI measures sentiment and engagement in meetings, also searches email and messages, and has mobile apps.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Read AI stores data in the United States by default and works with an assistant that joins meetings, or a desktop app. In return Read AI measures sentiment and engagement in meetings, also searches email and messages, and has mobile apps.
 
 ## Noforgetti vs Read AI
 
@@ -22,7 +22,7 @@ Every statement about Read AI comes from Read AI's own pages, listed under Sourc
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 5 transcripts a month and at most one hour per meeting. Pro $19.75, or $15 billed annually; Enterprise $29.75 or $22.50; Enterprise+ $39.75 or $29.75 [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy lists training its own models as a use, "consistent with your account settings" [2]. On its privacy page Read AI says training is opt-in and off by default [3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 35 languages according to the help center, German included [7]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Recap and transcript as TXT, recording as MP4 on Enterprise and Enterprise+ [8]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Recap and transcript as TXT, recording as MP4 on Enterprise and Enterprise+ [8]. |
 
 ## Where Read AI is better
 

@@ -22,7 +22,7 @@ Every statement about MacWhisper comes from MacWhisper's own pages, listed under
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free at no cost, Pro €64 once, with updates [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy says no data leaves the device [2]. It says nothing about the cloud options. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages [1]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | SRT, VTT, TXT, MD, PDF, HTML, DOCX and more [1]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | SRT, VTT, TXT, MD, PDF, HTML, DOCX and more [1]. |
 
 ## Where MacWhisper is better
 
@@ -38,7 +38,7 @@ Pick MacWhisper if you work on a Mac and mostly transcribe files. If you work on
 
 ## Switching from MacWhisper
 
-MacWhisper keeps its transcripts on the Mac and exports Markdown and Word among others [1]. Put Markdown files into your Noforgetti folder. You can also transcribe the original recordings again, see [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+MacWhisper keeps its transcripts on the Mac and exports Markdown and Word among others [1]. Put text files into your Noforgetti folder. You can also transcribe the original recordings again, see [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

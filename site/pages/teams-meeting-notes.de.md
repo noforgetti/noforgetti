@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti schreibt deine Besprechungen und Anrufe in Microsoft Teams auf deinem eigenen Rechner ({{os}}) mit. Es merkt, wenn Teams dein Mikrofon nutzt, nimmt deine Seite und die Gegenseite als zwei getrennte Spuren auf und schreibt nach dem Gespräch eine Markdown-Notiz mit Uhrzeiten und der Angabe, wer was gesagt hat. Kein Bot tritt der Besprechung bei. Noforgetti nutzt weder die Aufzeichnung noch die Transkription von Teams und auch nicht Copilot, braucht also keine dieser Lizenzen und keine Einstellung in Teams. Weil Teams davon nichts weiß, zeigt Teams den anderen auch nichts an: Sag deshalb Bescheid, dass du aufnimmst. Einen fertigen Satz für den Chat liefert Noforgetti mit.
+Noforgetti schreibt deine Besprechungen und Anrufe in Microsoft Teams auf deinem eigenen Rechner ({{os}}) mit. Es merkt, wenn Teams dein Mikrofon nutzt, nimmt deine Seite und die Gegenseite als zwei getrennte Spuren auf und schreibt nach dem Gespräch eine Notiz mit Uhrzeiten und der Angabe, wer was gesagt hat. Kein Bot tritt der Besprechung bei. Noforgetti nutzt weder die Aufzeichnung noch die Transkription von Teams und auch nicht Copilot, braucht also keine dieser Lizenzen und keine Einstellung in Teams. Weil Teams davon nichts weiß, zeigt Teams den anderen auch nichts an: Sag deshalb Bescheid, dass du aufnimmst. Einen fertigen Satz für den Chat liefert Noforgetti mit.
 
 ## Warum nicht die Transkription von Teams
 

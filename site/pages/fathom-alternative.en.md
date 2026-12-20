@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. No bot joins the call, no audio is uploaded and you need no account. Fathom stores all data in the United States and works with a bot or a desktop app without one. In return Fathom has video, clips, CRM sync and features for sales teams.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Fathom stores all data in the United States and works with a bot or a desktop app without one. In return Fathom has video, clips, CRM sync and features for sales teams.
 
 ## Noforgetti vs Fathom
 
@@ -22,7 +22,7 @@ Every statement about Fathom comes from Fathom's own pages, listed under Sources
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with unlimited recordings. Premium $20, or $16 billed annually; Team $19 or $15; Business $34 or $25; Enterprise $35, annual only. Team and Business need at least two people [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Fathom trains its own AI models on de-identified data from meeting content; you can opt out in your account settings. It does not let third parties such as OpenAI or Anthropic train on it [2][3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 38 languages according to the help center, seven according to the features page, German in both [6][7]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The transcript can only be copied, not downloaded. Video as MP4 [8][9]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The transcript can only be copied, not downloaded. Video as MP4 [8][9]. |
 
 ## Where Fathom is better
 

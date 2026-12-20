@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti writes notes of your Microsoft Teams meetings and calls on your own computer ({{os}}). It notices when Teams uses your microphone, records your side and the other side as two separate tracks, and after the call writes a Markdown note with timestamps and who said what. No bot joins the meeting, and Noforgetti does not use Teams' recording, transcription or Copilot, so it needs none of their licences and no setting from the organiser. Because Teams knows nothing about it, Teams also tells nobody: say that you are recording, and Noforgetti gives you a sentence for the chat.
+Noforgetti writes notes of your Microsoft Teams meetings and calls on your own computer ({{os}}). It notices when Teams uses your microphone, records your side and the other side as two separate tracks, and after the call writes a note with timestamps and who said what. No bot joins the meeting, and Noforgetti does not use Teams' recording, transcription or Copilot, so it needs none of their licences and no setting from the organiser. Because Teams knows nothing about it, Teams also tells nobody: say that you are recording, and Noforgetti gives you a sentence for the chat.
 
 ## Why not use Teams' own transcript
 

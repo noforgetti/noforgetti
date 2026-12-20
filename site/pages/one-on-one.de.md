@@ -28,7 +28,7 @@ So hält die Notiz nur deine Sicht und deine Worte fest, nicht die Stimme deines
 
 ## Damit es privat bleibt
 
-- Die Notiz liegt als Markdown-Datei in deinem eigenen Ordner, nicht in einer Cloud. Kein Dienst und kein Hersteller bekommt sie.
+- Die Notiz liegt als Textdatei in deinem eigenen Ordner, nicht in einer Cloud. Kein Dienst und kein Hersteller bekommt sie.
 - Den Ton deines Diktats löscht Noforgetti nach der eingestellten Frist, mit *Nie* sofort, sobald die Notiz geschrieben ist.
 - Schreibt das eingebaute Modell die Zusammenfassung, verlässt auch der Text den Rechner nicht.
 - Deine Mitarbeiterin hat ein Recht auf Auskunft über die Daten, die du über sie speicherst (Art. 15 DSGVO) [3]. Schreib also nichts auf, das du ihr nicht zeigen würdest, und lösch Notizen, wenn sie nicht mehr gebraucht werden.

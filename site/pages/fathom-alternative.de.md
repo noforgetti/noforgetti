@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Fathom speichert alle Daten in den USA und arbeitet mit einem Bot oder einer Desktop-App ohne Bot. Dafür hat Fathom Video, Clips, Anbindungen ans CRM und Funktionen für Vertriebsteams.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Fathom speichert alle Daten in den USA und arbeitet mit einem Bot oder einer Desktop-App ohne Bot. Dafür hat Fathom Video, Clips, Anbindungen ans CRM und Funktionen für Vertriebsteams.
 
 ## Noforgetti und Fathom im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Fathom stammt von den eigenen Seiten von Fathom. Sie stehen unter
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzten Aufnahmen. Premium 20 $ oder 16 $ bei jährlicher Zahlung, Team 19 $ oder 15 $, Business 34 $ oder 25 $, Enterprise 35 $ nur jährlich. Team und Business ab zwei Personen [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Fathom trainiert eigene KI-Modelle mit anonymisierten Daten aus Meeting-Inhalten. Das lässt sich in den Kontoeinstellungen abschalten. Drittanbietern wie OpenAI oder Anthropic erlaubt Fathom kein Training damit [2][3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 38 Sprachen laut Hilfe, sieben laut Funktionsseite, Deutsch bei beiden [6][7]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich nur kopieren, nicht herunterladen. Video als MP4 [8][9]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich nur kopieren, nicht herunterladen. Video als MP4 [8][9]. |
 
 ## Wo Fathom besser ist
 

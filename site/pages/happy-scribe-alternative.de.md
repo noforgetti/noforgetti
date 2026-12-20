@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Happy Scribe ist ein Transkriptionsdienst im Browser mit Speicherung in der EU, einem Notetaker, der als Bot an Besprechungen teilnimmt, und auf Wunsch Transkripten von Menschen. Dafür werden Ton und Text hochgeladen und von verschiedenen Anbietern für Spracherkennung verarbeitet.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Happy Scribe ist ein Transkriptionsdienst im Browser mit Speicherung in der EU, einem Notetaker, der als Bot an Besprechungen teilnimmt, und auf Wunsch Transkripten von Menschen. Dafür werden Ton und Text hochgeladen und von verschiedenen Anbietern für Spracherkennung verarbeitet.
 
 ## Noforgetti und Happy Scribe im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Happy Scribe stammt von den eigenen Seiten von Happy Scribe. Sie 
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 10 Minuten für hochgeladene Dateien. Basic 17 € oder 8,50 € bei jährlicher Zahlung, Pro 29 € oder 19 €, Business 89 € oder 59 €. Von Menschen geschrieben auf Deutsch 3,00 € pro Minute [1][5]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nur mit Einwilligung, standardmäßig aus, pro Arbeitsbereich; eingewilligte Inhalte werden vorher anonymisiert [3]. Laut Datenschutzerklärung dürfen sie dann auch Partnern zum Training dienen [7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | KI über 150 Sprachen und Dialekte, von Menschen über 60, darunter Deutsch [1][5]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Free TXT und SRT, Basic auch PDF und DOCX, ab Pro über 15 Formate [1]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Free TXT und SRT, Basic auch PDF und DOCX, ab Pro über 15 Formate [1]. |
 
 ## Wo Happy Scribe besser ist
 

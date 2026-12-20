@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. f4x is the automatic transcription inside the f4 program by audiotranskription.de: you upload files, encrypted, to the vendor's server in Germany, then correct and code the result in f4. f4 is an established tool for research interviews; it does not record calls.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. f4x is the automatic transcription inside the f4 program by audiotranskription.de: you upload files, encrypted, to the vendor's server in Germany, then correct and code the result in f4. f4 is an established tool for research interviews; it does not record calls.
 
 ## Noforgetti vs f4x
 
@@ -22,7 +22,7 @@ Every statement about f4x comes from f4x's own pages, listed under Sources with 
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Credit by the minute: 2 hours €23, 6 hours €45, 12 hours €79, 50 hours €329. To correct and analyse in f4 you also need a licence, such as €149 for 6 months, for students from €29 [3]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to the vendor, files are never used for training [1][2]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 46 languages, German included, one language per file [1][2]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Word and SRT, RTF in the web portal, whole projects through REFI-QDA to MAXQDA, ATLAS.ti and NVivo [1][2]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Word and SRT, RTF in the web portal, whole projects through REFI-QDA to MAXQDA, ATLAS.ti and NVivo [1][2]. |
 
 ## Where f4x is better
 

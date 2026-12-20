@@ -7,7 +7,7 @@ kind: privacy
 updated: 2026-12-18
 ---
 
-Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes Markdown notes. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 1.0.0 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
+Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes notes as plain text files. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 1.0.0 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
 
 ## System description
 
@@ -15,7 +15,7 @@ Noforgetti runs on {{os}}. It records calls on the user's computer, turns them i
 
 Noforgetti sits in the notification area and notices when a call app uses the microphone. It knows 21 apps: Teams, Zoom, Google Meet, Webex and GoTo, phone systems and messengers such as 3CX, Phone Link, WhatsApp or Slack, and Teams, Google Meet, Zoom, Webex, 3CX and WhatsApp in a browser. Each app can be switched off on its own. To name the note, Noforgetti reads the window title of the meeting app or of the browser tab. It does not read chats, participant lists, calendars or anything else inside the meeting app.
 
-It records two separate tracks: the user's own microphone ("Me") and the sound the computer plays ("Participants"). After the call a speech model on the computer turns both tracks into text and tells the voices on the participants track apart (Participant 1, Participant 2 and so on). The result is a Markdown file in a notes folder the user chooses. A summary can be added on request. It is written on the computer or by a provider the user picks and uses with their own account.
+It records two separate tracks: the user's own microphone ("Me") and the sound the computer plays ("Participants"). After the call a speech model on the computer turns both tracks into text and tells the voices on the participants track apart (Participant 1, Participant 2 and so on). The result is a text file in a notes folder the user chooses. A summary can be added on request. It is written on the computer or by a provider the user picks and uses with their own account.
 
 There is no vendor server that receives call data, no user account and no telemetry. An Offline mode switches off every connection to the outside.
 
@@ -236,7 +236,7 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | System | Noforgetti [version], program for {{os}}, runs per user |
 | Vendor | See the [legal notice](https://noforgetti.com/#imprint) |
 | Purpose | Notes of conversations the user takes part in |
-| Functions | Call detection, recording in two tracks, speech recognition and speaker separation on the computer, note as a Markdown file, an optional summary |
+| Functions | Call detection, recording in two tracks, speech recognition and speaker separation on the computer, note as a text file, an optional summary |
 | Where processing happens | The user's computer. Outside it only summaries, if a cloud provider is allowed |
 | Storage | The user's notes folder. Audio for a limited time |
 | Access | The user. The vendor has no access. Noforgetti itself gives the employer no access; as with any file on a computer, administrator rights, backups or syncing can, so the agreement should cover them |

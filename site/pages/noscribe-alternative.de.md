@@ -22,7 +22,7 @@ Jede Angabe zu noScribe stammt von den eigenen Seiten von noScribe. Sie stehen u
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Kostenlos, Open Source unter der GPL-3.0, Spenden sind möglich [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nichts verlässt den Rechner [1][4]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Rund 60 Sprachen über Whisper, ohne veröffentlichte Liste. Für Deutsch gibt es ein angepasstes Whisper-Modell [1][5]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | HTML (öffnet in Word), TXT und WebVTT, mit Zeitstempeln, die zu MAXQDA passen [3][4]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | HTML (öffnet in Word), TXT und WebVTT, mit Zeitstempeln, die zu MAXQDA passen [3][4]. |
 
 ## Wo noScribe besser ist
 

@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Sembly arbeitet mit einem Bot, der Zoom, Google Meet, Teams und Webex aus deinem Kalender betritt; ohne Bot nimmt nur die Handy-App Gespräche vor Ort auf. Die Daten liegen bei Microsoft Azure in den USA oder auf Wunsch in der EU. Dafür hat Sembly Team-Funktionen und erzeugt Dokumente aus den Gesprächen.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Sembly arbeitet mit einem Bot, der Zoom, Google Meet, Teams und Webex aus deinem Kalender betritt; ohne Bot nimmt nur die Handy-App Gespräche vor Ort auf. Die Daten liegen bei Microsoft Azure in den USA oder auf Wunsch in der EU. Dafür hat Sembly Team-Funktionen und erzeugt Dokumente aus den Gesprächen.
 
 ## Noforgetti und Sembly im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Sembly stammt von den eigenen Seiten von Sembly. Sie stehen unter
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 5 Stunden. Basic 10 $ bei jährlicher, 14 $ bei monatlicher Zahlung; Pro 20 $ oder 29 $; MAX 30 $ oder 39 $; Enterprise auf Anfrage [6]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Datenschutzerklärung nutzt Sembly Inhalte von Enterprise-Kunden nicht zum Training, in den anderen Tarifen kann man widersprechen [2]. Die Nutzungsbedingungen geben Sembly ein Recht an Aufnahmen und Transkripten, auch für Entwicklung und Training von KI [8]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 45 Sprachen, darunter Deutsch [3]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF, HTML, DOCX oder Markdown, Ton als MP3, Video als MP4; im kostenlosen Tarif keine Downloads [7]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF, HTML, DOCX oder Markdown, Ton als MP3, Video als MP4; im kostenlosen Tarif keine Downloads [7]. |
 
 ## Wo Sembly besser ist
 
@@ -39,7 +39,7 @@ Nimm Sembly, wenn ein Bot deine Termine ohne dich aufnehmen soll und dein Team a
 
 ## Wechseln von Sembly
 
-Lade Transkripte als Markdown oder DOCX und den Ton als MP3 herunter, das geht ab einem bezahlten Tarif [7]. Die Markdown-Dateien legst du in deinen Noforgetti-Ordner, die MP3-Dateien ziehst du ins Fenster, siehe [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
+Lade Transkripte als Markdown oder DOCX und den Ton als MP3 herunter, das geht ab einem bezahlten Tarif [7]. Die Textdateien legst du in deinen Noforgetti-Ordner, die MP3-Dateien ziehst du ins Fenster, siehe [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
 
 ## Quellen
 

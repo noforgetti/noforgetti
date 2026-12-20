@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. No bot joins the call, no audio is uploaded and you need no account. Notta is mainly a cloud service with its data centre in Tokyo. Recently Notta Desktop added a "Privacy Mode" that transcribes on the computer, on the Pro plan and in beta. In return Notta has mobile apps, real-time translation and many integrations.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Notta is mainly a cloud service with its data centre in Tokyo. Recently Notta Desktop added a "Privacy Mode" that transcribes on the computer, on the Pro plan and in beta. In return Notta has mobile apps, real-time translation and many integrations.
 
 ## Noforgetti vs Notta
 
@@ -22,7 +22,7 @@ Every statement about Notta comes from Notta's own pages, listed under Sources w
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 120 minutes a month and at most 3 minutes per conversation. Pro $13.49, or $8.17 billed annually; Business $27.99 or $16.67; Enterprise from 51 seats on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Notta's Japanese help center, a partner uses randomly picked voice data and results to train speech recognition; the no-AI-training setting is offered on Enterprise and "Business Plus" [9]. The page exists only in Japanese; the wording here is our translation. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | In the cloud 58 to 65 languages, German included [6][7]. The local model in Privacy Mode lists auto-detection, Chinese, English, Japanese, Korean and Cantonese; German locally only through Apple's speech recognition on macOS 26 or later [5]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | TXT, DOCX, SRT, PDF and XLSX, plus MP3, WAV and MP4, from Pro [8]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | TXT, DOCX, SRT, PDF and XLSX, plus MP3, WAV and MP4, from Pro [8]. |
 
 ## Where Notta is better
 

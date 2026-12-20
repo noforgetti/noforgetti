@@ -28,7 +28,7 @@ That way the note holds only your view and your words, not the voice of the pers
 
 ## Keeping it private
 
-- The note is a Markdown file in your own folder, not in a cloud. No service and no vendor receives it.
+- The note is a text file in your own folder, not in a cloud. No service and no vendor receives it.
 - Noforgetti deletes the audio of your dictation after the period you set, with *Never* as soon as the note is written.
 - If the built-in model writes the summary, the text does not leave the computer either.
 - Your employee has a right of access to the data you keep about them (Art. 15 GDPR) [3]. So write nothing you would not show them, and delete notes when they are no longer needed.

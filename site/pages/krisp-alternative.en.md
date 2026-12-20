@@ -22,7 +22,7 @@ Every statement about Krisp comes from Krisp's own pages, listed under Sources w
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Core $16, or $8 billed annually; Advanced $30 or $15; Enterprise on request. A seven-day free trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to its Trust Center, Krisp does not use personal data to train its AI models [4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 16 languages according to the help center, German included [5]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Download or share transcripts; Krisp names no formats [6]. Integrations with Salesforce, HubSpot, Pipedrive, Asana, Jira, Slack and Zapier [2][6]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Download or share transcripts; Krisp names no formats [6]. Integrations with Salesforce, HubSpot, Pipedrive, Asana, Jira, Slack and Zapier [2][6]. |
 
 ## Where Krisp is better
 

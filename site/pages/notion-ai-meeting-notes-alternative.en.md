@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. Notion Notetaker, formerly AI Meeting Notes, is bot-free too: the desktop app listens to the microphone and the computer sound. The audio goes in real time to sub-processors for transcription, and the notes end up as pages in your Notion workspace. If your team works in Notion anyway, that is convenient.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Notion Notetaker, formerly AI Meeting Notes, is bot-free too: the desktop app listens to the microphone and the computer sound. The audio goes in real time to sub-processors for transcription, and the notes end up as pages in your Notion workspace. If your team works in Notion anyway, that is convenient.
 
 ## Noforgetti vs Notion
 
@@ -22,11 +22,11 @@ Every statement about Notion comes from Notion's own pages, listed under Sources
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Business €19.50 per person and month, Enterprise on request [1][2]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Notion, neither Notion nor its AI providers use customer data to train models by default [5][7]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | The help center lists languages, German included [2]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Notes and transcripts are Notion pages; pages export as PDF, HTML, Markdown and CSV [2][8]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Notes and transcripts are Notion pages; pages export as PDF, HTML, Markdown and CSV [2][8]. |
 
 ## Where Notion is better
 
-- **Everything in the workspace.** Notes land as pages in your databases, with permissions, search and AI across all pages [1][2]. Noforgetti puts Markdown files into a folder.
+- **Everything in the workspace.** Notes land as pages in your databases, with permissions, search and AI across all pages [1][2]. Noforgetti puts text files into a folder.
 - **Phones.** Notetaker also runs on iOS and Android [2].
 - **Agents.** Notion agents keep working with the notes [1].
 - **Certificates.** Notion states SOC 2, ISO 27001, ISO 27018 and ISO 27701 [7].

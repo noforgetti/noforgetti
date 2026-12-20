@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. By default MeetGeek sends a bot into the meetings in your calendar, and it also has a desktop app without a bot. Recordings, transcripts and summaries live in MeetGeek's cloud, in the EU or the United States. In return MeetGeek has many integrations and team features.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. By default MeetGeek sends a bot into the meetings in your calendar, and it also has a desktop app without a bot. Recordings, transcripts and summaries live in MeetGeek's cloud, in the EU or the United States. In return MeetGeek has many integrations and team features.
 
 ## Noforgetti vs MeetGeek
 
@@ -22,7 +22,7 @@ Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sou
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Basic free with 3 hours a month. Pro $9.99 billed annually, $15.99 monthly; Business $17 or $27; Enterprise on request [7]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | MeetGeek says it does not use customer content to train AI models unless you opt in in writing, and forbids its AI providers to do so [8]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages with automatic detection [7], German included [6]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Captions, transcripts and video to download, formats not named; integrations with Google Drive, Notion, HubSpot, Salesforce and many more [1][9]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Captions, transcripts and video to download, formats not named; integrations with Google Drive, Notion, HubSpot, Salesforce and many more [1][9]. |
 
 ## Where MeetGeek is better
 

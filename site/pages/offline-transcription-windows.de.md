@@ -20,7 +20,7 @@ Lade alle Modelle, bevor du den Offline-Modus einschaltest, denn er stoppt auch 
 
 ## Wie du prüfst, dass nichts rausgeht
 
-Jede Verbindung, die Noforgetti überhaupt öffnen kann, steht mit Zweck und Schalter unter [Was ins Internet geht](@help-connections). Mit eingeschaltetem Offline-Modus kannst du es in der Windows-Firewall oder mit einem Werkzeug wie dem Ressourcenmonitor nachsehen. Die Notizen sind Markdown-Dateien in einem Ordner deiner Wahl, standardmäßig `Dokumente\Noforgetti`.
+Jede Verbindung, die Noforgetti überhaupt öffnen kann, steht mit Zweck und Schalter unter [Was ins Internet geht](@help-connections). Mit eingeschaltetem Offline-Modus kannst du es in der Windows-Firewall oder mit einem Werkzeug wie dem Ressourcenmonitor nachsehen. Die Notizen sind Textdateien in einem Ordner deiner Wahl, standardmäßig `Dokumente\Noforgetti`.
 
 ## Was der Rechner können sollte
 

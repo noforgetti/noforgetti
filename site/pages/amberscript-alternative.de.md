@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Amberscript ist ein Transkriptionsdienst im Browser: Du lädst Dateien hoch, eine Maschine oder auf Wunsch ein Mensch schreibt mit, die Daten bleiben laut Amberscript in Europa. Für Besprechungen gibt es das eigene Produkt Amber Notes mit Bot oder Desktop-App.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Amberscript ist ein Transkriptionsdienst im Browser: Du lädst Dateien hoch, eine Maschine oder auf Wunsch ein Mensch schreibt mit, die Daten bleiben laut Amberscript in Europa. Für Besprechungen gibt es das eigene Produkt Amber Notes mit Bot oder Desktop-App.
 
 ## Noforgetti und Amberscript im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu Amberscript stammt von den eigenen Seiten von Amberscript. Sie st
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Starter 19 € im Monat für 5 Stunden, Pro 29 € für 10, Power 49 € für 25; einmalig 10 € pro Stunde. Von Menschen geschrieben ab 1,85 € pro Minute [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Amberscript nie zum Training der Sprachmodelle [2]; bei Amber Notes werden Ton, Transkripte und Zusammenfassungen nicht zum Training genutzt [6]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Maschinell über 90 Sprachen laut Preisseite, von Menschen über 18, jeweils mit Deutsch [1]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word, TXT, JSON, VTT, SRT und EBU-STL [4][5]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word, TXT, JSON, VTT, SRT und EBU-STL [4][5]. |
 
 ## Wo Amberscript besser ist
 

@@ -19,7 +19,7 @@ So our advice is simple: involve the works council from the start. That nothing 
 
 | Question | Answer |
 |---|---|
-| Where are recordings and notes? | On the computer of the person who records: the audio in the data folder, the notes as Markdown files in their notes folder. |
+| Where are recordings and notes? | On the computer of the person who records: the audio in the data folder, the notes as text files in their notes folder. |
 | Does the vendor receive anything? | No. We receive no recordings, transcripts or notes. What the app exchanges with the internet is listed under [What goes online](@help-connections). |
 | Is there any central analysis? | No. There is no server, no account, no talk-time statistics and no rating of people. |
 | Can a manager read along? | Only if the person passes the note on or their folder is shared with others. You handle that as with any other file. |

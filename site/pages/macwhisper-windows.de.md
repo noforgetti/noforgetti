@@ -22,7 +22,7 @@ Jede Angabe zu MacWhisper stammt von den eigenen Seiten von MacWhisper. Sie steh
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free kostenlos, Pro 64 € einmalig mit Updates [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung schreibt, dass keine Daten das Gerät verlassen [2]. Zu den Cloud-Optionen sagt sie nichts. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen [1]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | SRT, VTT, TXT, MD, PDF, HTML, DOCX und weitere [1]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | SRT, VTT, TXT, MD, PDF, HTML, DOCX und weitere [1]. |
 
 ## Wo MacWhisper besser ist
 
@@ -38,7 +38,7 @@ Nimm MacWhisper, wenn du auf dem Mac arbeitest und vor allem Dateien transkribie
 
 ## Wechseln von MacWhisper
 
-MacWhisper speichert seine Transkripte auf dem Mac und exportiert unter anderem Markdown und Word [1]. Markdown-Dateien legst du einfach in deinen Noforgetti-Ordner. Die Originalaufnahmen kannst du auch neu transkribieren, siehe [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
+MacWhisper speichert seine Transkripte auf dem Mac und exportiert unter anderem Markdown und Word [1]. Textdateien legst du einfach in deinen Noforgetti-Ordner. Die Originalaufnahmen kannst du auch neu transkribieren, siehe [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
 
 ## Quellen
 

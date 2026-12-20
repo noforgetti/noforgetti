@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Jamie and Noforgetti have one thing in common: both record calls without a bot, right on your computer. The difference is what happens next. Jamie streams the audio in real time to a speech recognition service and keeps transcripts and summaries in its cloud in Europe. Noforgetti transcribes on your own computer, puts Markdown files in your folder and needs no account. In return Jamie has mobile apps, team features and integrations with CRM and task tools.
+Jamie and Noforgetti have one thing in common: both record calls without a bot, right on your computer. The difference is what happens next. Jamie streams the audio in real time to a speech recognition service and keeps transcripts and summaries in its cloud in Europe. Noforgetti transcribes on your own computer, puts text files in your folder and needs no account. In return Jamie has mobile apps, team features and integrations with CRM and task tools.
 
 ## Noforgetti vs Jamie
 
@@ -22,7 +22,7 @@ Every statement about Jamie comes from Jamie's own pages, listed under Sources w
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 10 AI notes a month and 30 minutes per meeting. Plus €25, or €21 billed annually; Pro €47 or €39; Team €39 or €33 per seat; Enterprise from 10 people on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Jamie says meeting content is never used to train models, neither by Jamie nor by the model providers [3][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 99 languages according to the pricing page [1]. German is not named separately on the pages we read. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Notes stay in your Jamie account. Copy, share by email or link, integrations with Notion, Google Docs, OneNote, Salesforce, HubSpot and Asana, an API and MCP [1][2]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Notes stay in your Jamie account. Copy, share by email or link, integrations with Notion, Google Docs, OneNote, Salesforce, HubSpot and Asana, an API and MCP [1][2]. |
 
 ## Where Jamie is better
 
@@ -40,7 +40,7 @@ Pick Jamie if you want to work without a bot but need your notes in the cloud on
 
 ## Switching from Jamie
 
-Jamie keeps no audio recordings [3], so there is nothing to transcribe again. Copy the notes you need out of Jamie and save them as Markdown files in your Noforgetti folder; the search will find them too. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+Jamie keeps no audio recordings [3], so there is nothing to transcribe again. Copy the notes you need out of Jamie and save them as text files in your Noforgetti folder; the search will find them too. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

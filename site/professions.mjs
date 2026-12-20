@@ -62,7 +62,7 @@ export const PROFESSIONS = [
       big: ["No provider gets the audio.", "Speech recognition runs on your computer. As long as the summary is made on your computer too, nobody outside the firm gets a client conversation, so there is no service to vet.", "In flight mode too."],
       tiles: [
         ["A card at every call.", "Recording starts when a call is detected and a card asks Keep or Discard. One click on “Discard” deletes everything. For no recording before the yes, use “Only by hand”. A ready-made notice for the chat is included."],
-        ["Notes you can file.", "Every note is a Markdown file in a folder you choose. Export to Word or PDF with one click."],
+        ["Notes you can file.", "Every note is a text file in a folder you choose. Export to Word or PDF with one click."],
         ["Find it again.", "Search across all notes, or ask a question and get the answer with the note and the time it came from."],
         ["One licence for the firm.", "One licence file for everyone, per person and year. IT can fix settings by policy."]],
       remains: ["What remains your call.", "Whether you may record, whom you have to inform and how long you keep a note: that stays with you. Noforgetti does not replace your professional duties."],
@@ -82,7 +82,7 @@ export const PROFESSIONS = [
       big: ["Kein Anbieter bekommt das Audio.", "Die Spracherkennung läuft auf deinem Rechner. Solange die Zusammenfassung auf deinem Rechner entsteht, erreicht kein Gespräch jemanden außerhalb der Kanzlei, und es gibt keinen Dienstleister zu prüfen.", "Auch im Flugmodus."],
       tiles: [
         ["Eine Karte bei jedem Gespräch.", "Die Aufnahme beginnt, sobald ein Gespräch erkannt ist, und eine Karte fragt Behalten oder Verwerfen. Ein Klick auf „Verwerfen“ löscht alles. Soll vor dem Ja nichts aufgenommen werden, nimm „Nur von Hand“. Ein fertiger Hinweis für den Chat liegt bei."],
-        ["Notizen zum Ablegen.", "Jede Notiz ist eine Markdown-Datei in einem Ordner deiner Wahl. Export nach Word oder PDF mit einem Klick."],
+        ["Notizen zum Ablegen.", "Jede Notiz ist eine Textdatei in einem Ordner deiner Wahl. Export nach Word oder PDF mit einem Klick."],
         ["Wiederfinden.", "Suche über alle Notizen, oder stell eine Frage und erhalte die Antwort mit Notiz und Zeitpunkt."],
         ["Eine Lizenz für die Kanzlei.", "Eine Lizenzdatei für alle, pro Person und Jahr. Die IT kann Einstellungen per Richtlinie festlegen."]],
       remains: ["Was deine Sache bleibt.", "Ob du aufnehmen darfst, wen du informieren musst und wie lange du eine Notiz aufbewahrst, entscheidest du. Noforgetti ersetzt keine Berufspflicht."],
@@ -106,7 +106,7 @@ export const PROFESSIONS = [
       tiles: [
         ["Agreements in writing.", "Decisions and action items stand at the top of the note, so “who sends what by when” is not left to memory."],
         ["Works in any app.", "Teams, Zoom, Meet, 3CX, the phone app: Noforgetti notices the conversation. For a client in your office you start it by hand."],
-        ["Plain files.", "Every note is a Markdown file in your folder. Copy it into the client file or export it to Word."],
+        ["Plain files.", "Every note is a text file in your folder. Copy it into the client file or export it to Word."],
         ["A card at every call.", "A card asks Keep or Discard once a call is detected. One click on “Discard” deletes everything recorded so far."]],
       remains: ["What remains your call.", "Consent, professional secrecy and your retention duties stay with you. Noforgetti does the typing, not the deciding."],
       faq: [
@@ -126,7 +126,7 @@ export const PROFESSIONS = [
       tiles: [
         ["Absprachen schwarz auf weiß.", "Entscheidungen und Aufgaben stehen oben in der Notiz, damit „wer schickt was bis wann“ nicht an der Erinnerung hängt."],
         ["Läuft in jeder App.", "Teams, Zoom, Meet, 3CX, die Telefon-App: Noforgetti erkennt das Gespräch. Für den Mandanten im Büro startest du von Hand."],
-        ["Einfache Dateien.", "Jede Notiz ist eine Markdown-Datei in deinem Ordner. In die Mandantenakte kopieren oder nach Word exportieren."],
+        ["Einfache Dateien.", "Jede Notiz ist eine Textdatei in deinem Ordner. In die Mandantenakte kopieren oder nach Word exportieren."],
         ["Eine Karte bei jedem Gespräch.", "Sobald ein Gespräch erkannt ist, fragt eine Karte Behalten oder Verwerfen. Ein Klick auf „Verwerfen“ löscht alles bisher Aufgenommene."]],
       remains: ["Was deine Sache bleibt.", "Einwilligung, Verschwiegenheit und Aufbewahrungspflichten bleiben bei dir. Noforgetti schreibt mit, entscheidet aber nichts."],
       faq: [
@@ -155,7 +155,7 @@ export const PROFESSIONS = [
       faq: [
         ["What does it cost for a consultant?", "Nothing: Noforgetti is free and open source, for consultants too. If you want an invoice and support, take the organisation package for €39 per person per year; if it helps you, you can also chip in monthly from €3 or once, at an amount you choose."],
         ["Can I use it at the client's site, on their video platform?", "Yes. Noforgetti records what you hear and what you say, whatever the programme. Some companies forbid recording on their computers: check with the client first."],
-        ["Where do the notes go?", "Into a folder on your computer. They are plain Markdown files that work with Obsidian or any editor."],
+        ["Where do the notes go?", "Into a folder on your computer. They are plain text files that work with Obsidian or any editor."],
         ["Does a client see that I record?", "No bot joins and nothing shows in the meeting, which is why you should always say it out loud. The app has a ready-made sentence for the chat."]],
     },
     de: {
@@ -174,7 +174,7 @@ export const PROFESSIONS = [
       faq: [
         ["Was kostet es für Beratung?", "Nichts: Noforgetti ist kostenlos und Open Source, auch für Beratung. Wer Rechnung und Support will, nimmt das Organisationspaket für 39 € pro Person und Jahr; wenn es dir hilft, kannst du mithelfen, monatlich ab 3 € oder einmalig, den Betrag wählst du."],
         ["Kann ich es beim Kunden auf dessen Videoplattform nutzen?", "Ja. Noforgetti nimmt auf, was du hörst und was du sagst, egal in welchem Programm. Manche Firmen verbieten Aufnahmen auf ihren Rechnern: Frag vorher nach."],
-        ["Wohin gehen die Notizen?", "In einen Ordner auf deinem Rechner. Es sind einfache Markdown-Dateien, die zu Obsidian oder jedem Editor passen."],
+        ["Wohin gehen die Notizen?", "In einen Ordner auf deinem Rechner. Es sind einfache Textdateien, die zu Obsidian oder jedem Editor passen."],
         ["Sieht der Kunde, dass ich aufnehme?", "Es tritt kein Bot bei, und im Gespräch zeigt sich nichts. Sag es deshalb immer laut. Die App hat einen fertigen Satz für den Chat."]],
     },
   },
@@ -196,7 +196,7 @@ export const PROFESSIONS = [
       faq: [
         ["What does it cost for a sales team?", "Nothing: Noforgetti is free and open source, for the whole team too. If the company wants an invoice, support and one licence file for the team, it takes the organisation package for €39 per person per year."],
         ["Does the customer see a bot?", "No. Nothing joins the call and nothing shows in it. That is also why you should tell the customer that you record."],
-        ["Can the notes go into our CRM?", "The notes are plain Markdown files. You can copy the summary, or export a note to Word or PDF. There is no direct CRM connection."],
+        ["Can the notes go into our CRM?", "The notes are plain text files. You can copy the summary, or export a note to Word or PDF. There is no direct CRM connection."],
         ["Can IT control it?", "Yes. IT can fix settings by policy, switch the summary through online services off and roll out the app like any other. The deployment page lists everything."]],
     },
     de: {
@@ -215,7 +215,7 @@ export const PROFESSIONS = [
       faq: [
         ["Was kostet es für ein Vertriebsteam?", "Nichts: Noforgetti ist kostenlos und Open Source, auch fürs ganze Team. Will die Firma Rechnung, Support und eine Lizenzdatei fürs Team, nimmt sie das Organisationspaket für 39 € pro Person und Jahr."],
         ["Sieht der Kunde einen Bot?", "Nein. Nichts tritt dem Gespräch bei, und nichts zeigt sich darin. Deshalb solltest du dem Kunden sagen, dass du aufnimmst."],
-        ["Können die Notizen ins CRM?", "Die Notizen sind einfache Markdown-Dateien. Du kannst die Zusammenfassung kopieren oder eine Notiz nach Word oder PDF exportieren. Eine direkte CRM-Anbindung gibt es nicht."],
+        ["Können die Notizen ins CRM?", "Die Notizen sind einfache Textdateien. Du kannst die Zusammenfassung kopieren oder eine Notiz nach Word oder PDF exportieren. Eine direkte CRM-Anbindung gibt es nicht."],
         ["Kann die IT es steuern?", "Ja. Die IT kann Einstellungen per Richtlinie festlegen, die Zusammenfassung über Online-Dienste ausschalten und die App wie jede andere verteilen. Die Seite zur Verteilung listet alles."]],
     },
   },
@@ -352,7 +352,7 @@ export const PROFESSIONS = [
       note: "Free and open source, also when you roll it out to your team or your clients. Organisation package with invoice and support: €39 per person per year.",
       big: ["Client details stay with you.", "Recording, transcript and summary are made on your computer. No cloud service hears about your clients' networks, incidents or access details.", "No account either."],
       tiles: [
-        ["Into the ticket in one click.", "Copy the summary with its tasks and paste it into the ticket, the CRM or the wiki. The note stays as a Markdown file in your folder."],
+        ["Into the ticket in one click.", "Copy the summary with its tasks and paste it into the ticket, the CRM or the wiki. The note stays as a text file in your folder."],
         ["Teams, Zoom and more.", "Calls in Teams, Zoom, Google Meet, Webex and 17 more apps are noticed by themselves. Anything else you start by hand or with a shortcut."],
         ["Rolled out like any tool.", "Silent install with Intune or your RMM tool, settings fixed by registry rule, no admin rights for users. Everything is on the deployment page."],
         ["Your AI assistant reads along.", "The built-in MCP server lets an assistant such as Claude Desktop search and read your call notes. It only reads, it changes nothing."]],
@@ -371,7 +371,7 @@ export const PROFESSIONS = [
       note: "Kostenlos und Open Source, auch wenn ihr es im Team oder bei Kunden ausrollt. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr.",
       big: ["Kundendaten bleiben bei dir.", "Aufnahme, Transkript und Zusammenfassung entstehen auf deinem Rechner. Kein Cloud-Dienst erfährt etwas über Netze, Störungen oder Zugänge deiner Kunden.", "Auch kein Konto."],
       tiles: [
-        ["Mit einem Klick ins Ticket.", "Kopier die Zusammenfassung mit ihren Aufgaben und füg sie ins Ticket, ins CRM oder ins Wiki ein. Die Notiz bleibt als Markdown-Datei in deinem Ordner."],
+        ["Mit einem Klick ins Ticket.", "Kopier die Zusammenfassung mit ihren Aufgaben und füg sie ins Ticket, ins CRM oder ins Wiki ein. Die Notiz bleibt als Textdatei in deinem Ordner."],
         ["Teams, Zoom und mehr.", "Gespräche in Teams, Zoom, Google Meet, Webex und 17 weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel."],
         ["Verteilt wie jedes Werkzeug.", "Stille Installation per Intune oder RMM, Einstellungen per Registry-Regel festgelegt, keine Adminrechte für Benutzer. Alles steht auf der Seite zum Verteilen."],
         ["Dein KI-Assistent liest mit.", "Der eingebaute MCP-Server lässt einen Assistenten wie Claude Desktop deine Gesprächsnotizen durchsuchen und lesen. Er liest nur, er ändert nichts."]],
@@ -396,7 +396,7 @@ export const PROFESSIONS = [
         ["What the client really said.", "Every word with who said it, so feedback rounds do not turn into guesswork a week later."],
         ["Your own template.", "Shape the summary the way your agency works: goals, target group, deliverables, deadlines, open questions."],
         ["Ask your calls.", "Ask across all briefings what the client wanted for the launch, with the source and the time in the call."],
-        ["Markdown in your folder.", "Every note is a file you can put next to the project, in a shared folder or in Notion and Obsidian."]],
+        ["Text files in your folder.", "Every note is a file you can put next to the project, in a shared folder or in Notion and Obsidian."]],
       remains: ["What remains your call.", "Telling the client that you take notes, and what you keep about whom. Under an NDA, check whether local notes are fine; they usually are, because nothing leaves your computer."],
       faq: [
         ["Do clients see anything?", "No. No bot joins and nothing shows in the call. That is why you say it yourself."],
@@ -415,7 +415,7 @@ export const PROFESSIONS = [
         ["Was der Kunde wirklich gesagt hat.", "Jedes Wort mit Sprecher, damit Feedbackrunden eine Woche später nicht zum Ratespiel werden."],
         ["Deine eigene Vorlage.", "Die Zusammenfassung folgt eurer Arbeitsweise: Ziele, Zielgruppe, Leistungen, Termine, offene Fragen."],
         ["Frag deine Gespräche.", "Frag über alle Briefings hinweg, was der Kunde für den Launch wollte, mit Quelle und Zeitpunkt im Gespräch."],
-        ["Markdown in deinem Ordner.", "Jede Notiz ist eine Datei, die du neben das Projekt legst, in einen geteilten Ordner oder in Notion und Obsidian."]],
+        ["Textdateien in deinem Ordner.", "Jede Notiz ist eine Datei, die du neben das Projekt legst, in einen geteilten Ordner oder in Notion und Obsidian."]],
       remains: ["Was deine Sache bleibt.", "Dem Kunden zu sagen, dass du mitschreibst, und was du über wen aufbewahrst. Gilt eine Geheimhaltungsvereinbarung, prüf, ob lokale Notizen in Ordnung sind; meist sind sie es, weil nichts deinen Rechner verlässt."],
       faq: [
         ["Sehen Kunden etwas?", "Nein. Kein Bot tritt bei, und im Gespräch zeigt sich nichts. Deshalb sagst du es selbst."],

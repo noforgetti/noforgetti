@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. MeetGeek schickt standardmäßig einen Bot in die Termine aus deinem Kalender und hat zusätzlich eine Desktop-App ohne Bot. Aufnahmen, Transkripte und Zusammenfassungen liegen in der Cloud von MeetGeek, wahlweise in der EU oder in den USA. Dafür hat MeetGeek viele Anbindungen und Funktionen für Teams.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. MeetGeek schickt standardmäßig einen Bot in die Termine aus deinem Kalender und hat zusätzlich eine Desktop-App ohne Bot. Aufnahmen, Transkripte und Zusammenfassungen liegen in der Cloud von MeetGeek, wahlweise in der EU oder in den USA. Dafür hat MeetGeek viele Anbindungen und Funktionen für Teams.
 
 ## Noforgetti und MeetGeek im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu MeetGeek stammt von den eigenen Seiten von MeetGeek. Sie stehen u
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Basic kostenlos mit 3 Stunden im Monat. Pro 9,99 $ bei jährlicher, 15,99 $ bei monatlicher Zahlung; Business 17 $ oder 27 $; Enterprise auf Anfrage [7]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | MeetGeek schreibt, es nutze Kundeninhalte nicht zum Training von KI-Modellen, außer du stimmst schriftlich zu, und verbiete das auch seinen KI-Anbietern [8]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen mit automatischer Erkennung [7], darunter Deutsch [6]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Untertitel, Transkripte und Video zum Herunterladen, ohne genannte Formate; Anbindungen an Google Drive, Notion, HubSpot, Salesforce und viele weitere [1][9]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Untertitel, Transkripte und Video zum Herunterladen, ohne genannte Formate; Anbindungen an Google Drive, Notion, HubSpot, Salesforce und viele weitere [1][9]. |
 
 ## Wo MeetGeek besser ist
 

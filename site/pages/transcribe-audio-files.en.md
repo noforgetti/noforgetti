@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the Conversations page, and you get a Markdown note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
+Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the Conversations page, and you get a note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
 
 ## How to transcribe a file
 
@@ -44,7 +44,7 @@ Two people sharing one microphone stay one voice. Two similar voices on a poor p
 
 ## What you get
 
-One Markdown note per file in your notes folder (by default `Documents\Noforgetti`), under `Meetings\<year-month>\`. The note takes the file name as its title and the file's last-changed date as its date, has a timestamp on every line and names the model that did the work. You can open it in the window or in any editor, for example Obsidian.
+One note per file in your notes folder (by default `Documents\Noforgetti`), under `Meetings\<year-month>\`. The note takes the file name as its title and the file's last-changed date as its date, has a timestamp on every line and names the model that did the work. You can open it in the window or in any editor, for example Obsidian.
 
 In the note you can copy the transcript, edit it, translate it, export it to Word, PDF or subtitles, and add a summary with **Summarise**. Summaries are optional and marked as AI-generated in the note. The built-in model and Ollama write them on your computer; if you pick ChatGPT or an API-key provider instead, the transcript goes to that provider. Later, the search box finds the note together with all your calls.
 

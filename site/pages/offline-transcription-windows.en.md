@@ -20,7 +20,7 @@ Download every model you need before turning on Offline mode, because it stops d
 
 ## How to check that nothing goes out
 
-Every connection Noforgetti can open at all is listed with its purpose and switch under [What goes online](@help-connections). With Offline mode on you can confirm it in Windows Firewall or a tool such as Resource Monitor. Notes are Markdown files in a folder of your choice, `Documents\Noforgetti` by default.
+Every connection Noforgetti can open at all is listed with its purpose and switch under [What goes online](@help-connections). With Offline mode on you can confirm it in Windows Firewall or a tool such as Resource Monitor. Notes are text files in a folder of your choice, `Documents\Noforgetti` by default.
 
 ## What the computer needs
 

@@ -68,7 +68,7 @@ AI minutes are a draft. Read them before you send them: names, numbers and dates
 
 ### Can I edit the minutes in Word?
 
-Yes. Every note exports as a Word document or PDF. The note itself is a Markdown file you can open in any editor.
+Yes. Every note exports as a Word document or PDF. The note itself is a text file you can open in any editor.
 
 ### Does this work in Teams without Copilot?
 

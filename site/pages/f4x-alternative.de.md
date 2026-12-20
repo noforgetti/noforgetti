@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. f4x ist die automatische Transkription im Programm f4 von audiotranskription.de: Du lädst Dateien verschlüsselt auf einen Server des Anbieters in Deutschland, korrigierst und codierst das Ergebnis dann in f4. Für Interviews in der Forschung ist f4 ein eingeführtes Werkzeug, Gespräche aufnehmen kann es nicht.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. f4x ist die automatische Transkription im Programm f4 von audiotranskription.de: Du lädst Dateien verschlüsselt auf einen Server des Anbieters in Deutschland, korrigierst und codierst das Ergebnis dann in f4. Für Interviews in der Forschung ist f4 ein eingeführtes Werkzeug, Gespräche aufnehmen kann es nicht.
 
 ## Noforgetti und f4x im Vergleich
 
@@ -22,7 +22,7 @@ Jede Angabe zu f4x stammt von den eigenen Seiten von f4x. Sie stehen unter „Qu
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Guthaben pro Minute: 2 Stunden 23 €, 6 Stunden 45 €, 12 Stunden 79 €, 50 Stunden 329 €. Zum Korrigieren und Auswerten in f4 dazu eine Lizenz, etwa 149 € für 6 Monate, für Studierende ab 29 € [3]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Anbieter werden die Dateien nie zum Training verwendet [1][2]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 46 Sprachen, darunter Deutsch, eine Sprache pro Datei [1][2]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word und SRT, RTF im Webportal, ganze Projekte über REFI-QDA an MAXQDA, ATLAS.ti und NVivo [1][2]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word und SRT, RTF im Webportal, ganze Projekte über REFI-QDA an MAXQDA, ATLAS.ti und NVivo [1][2]. |
 
 ## Wo f4x besser ist
 

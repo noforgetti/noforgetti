@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Markdown-Notizen. Notion Notetaker, früher AI Meeting Notes, nimmt ebenfalls ohne Bot auf: Die Desktop-App hört Mikrofon und Ton des Rechners. Der Ton geht dabei in Echtzeit an Dienstleister zur Transkription, die Notizen landen als Seiten in deinem Notion-Arbeitsbereich. Wenn dein Team ohnehin in Notion arbeitet, ist das bequem.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Notion Notetaker, früher AI Meeting Notes, nimmt ebenfalls ohne Bot auf: Die Desktop-App hört Mikrofon und Ton des Rechners. Der Ton geht dabei in Echtzeit an Dienstleister zur Transkription, die Notizen landen als Seiten in deinem Notion-Arbeitsbereich. Wenn dein Team ohnehin in Notion arbeitet, ist das bequem.
 
 ## Noforgetti und Notion im Vergleich
 
@@ -22,11 +22,11 @@ Jede Angabe zu Notion stammt von den eigenen Seiten von Notion. Sie stehen unter
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Business 19,50 € pro Person und Monat, Enterprise auf Anfrage [1][2]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Notion nutzen weder Notion noch die KI-Anbieter Kundendaten standardmäßig zum Training [5][7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Die Hilfe nennt eine Liste von Sprachen, darunter Deutsch [2]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Notizen und Transkripte sind Notion-Seiten; Seiten lassen sich als PDF, HTML, Markdown und CSV exportieren [2][8]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Notizen und Transkripte sind Notion-Seiten; Seiten lassen sich als PDF, HTML, Markdown und CSV exportieren [2][8]. |
 
 ## Wo Notion besser ist
 
-- **Alles im Arbeitsbereich.** Notizen landen als Seiten in deinen Datenbanken, mit Rechten, Suche und KI über alle Seiten [1][2]. Noforgetti legt Markdown-Dateien in einen Ordner.
+- **Alles im Arbeitsbereich.** Notizen landen als Seiten in deinen Datenbanken, mit Rechten, Suche und KI über alle Seiten [1][2]. Noforgetti legt Textdateien in einen Ordner.
 - **Handy.** Notetaker läuft auch auf iOS und Android [2].
 - **Agenten.** Notion-Agenten arbeiten mit den Notizen weiter [1].
 - **Zertifikate.** Notion gibt SOC 2, ISO 27001, ISO 27018 und ISO 27701 an [7].

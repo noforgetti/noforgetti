@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-19
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes Markdown notes. Tactiq is bot-free too: its browser extension reads the meeting platform's captions and its desktop app records your computer's sound. The transcripts then live in Tactiq's cloud on Google Cloud in the United States, and the AI features run on Azure OpenAI. In return Tactiq has many integrations and shared spaces for teams.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Tactiq is bot-free too: its browser extension reads the meeting platform's captions and its desktop app records your computer's sound. The transcripts then live in Tactiq's cloud on Google Cloud in the United States, and the AI features run on Azure OpenAI. In return Tactiq has many integrations and shared spaces for teams.
 
 ## Noforgetti vs Tactiq
 
@@ -22,7 +22,7 @@ Every statement about Tactiq comes from Tactiq's own pages, listed under Sources
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 10 transcripts a month. Pro €6.67, Team €13.33, Business €25.50, Enterprise on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Tactiq says transcripts and outcomes never train models [4], and that Azure OpenAI does not use the data it receives for training [5]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 60 languages according to the home page [6]; the help center says more than 50, German included. They depend on the platform's captions [10]. |
-| Export | A Markdown file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF and TXT, one transcript at a time [11]. Plus integrations with Slack, Notion, Jira, HubSpot and others [6]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF and TXT, one transcript at a time [11]. Plus integrations with Slack, Notion, Jira, HubSpot and others [6]. |
 
 ## Where Tactiq is better
 

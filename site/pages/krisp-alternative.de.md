@@ -22,7 +22,7 @@ Jede Angabe zu Krisp stammt von den eigenen Seiten von Krisp. Sie stehen unter �
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Core 16 $ oder 8 $ bei jährlicher Zahlung, Advanced 30 $ oder 15 $, Enterprise auf Anfrage. Sieben Tage kostenlos testen [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Trust Center nutzt Krisp persönliche Daten nicht zum Training seiner KI-Modelle [4]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 16 Sprachen laut Hilfe, darunter Deutsch [5]. |
-| Export | Markdown-Datei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkripte herunterladen oder teilen, die Formate nennt Krisp nicht [6]. Anbindungen an Salesforce, HubSpot, Pipedrive, Asana, Jira, Slack und Zapier [2][6]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkripte herunterladen oder teilen, die Formate nennt Krisp nicht [6]. Anbindungen an Salesforce, HubSpot, Pipedrive, Asana, Jira, Slack und Zapier [2][6]. |
 
 ## Wo Krisp besser ist
 
