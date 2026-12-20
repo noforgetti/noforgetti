@@ -149,10 +149,10 @@
       btns.forEach((b, k) => b.classList.toggle("on", k === i));
       fills.forEach((f, k) => f.classList.toggle("passed", k < i));
     };
-    // The step whose top has passed the middle of the window is the one being read (the line's own start).
+    // The step whose top has passed 30 % of the window is the one being read, where its line starts to fill.
     let at = -1, frame = 0;
     const follow = () => {
-      const i = Math.max(0, steps.filter((st) => st.getBoundingClientRect().top < innerHeight / 2).length - 1);
+      const i = Math.max(0, steps.filter((st) => st.getBoundingClientRect().top < innerHeight * 0.3).length - 1);
       if (i !== at) { at = i; mark(i); }
     };
     addEventListener("scroll", () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(follow); }, { passive: true });

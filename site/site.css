@@ -232,24 +232,27 @@ img { max-width: 100%; height: auto; display: block; }
    the left stays in view; under the step being read a line fills while it passes the middle of the window, and
    wipes away once it is done. The line runs on CSS scroll timelines; without them it is left out. */
 .hiw { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); grid-template-areas: ". head" "nav steps"; column-gap: 64px; }
-.hiw-h { grid-area: head; max-width: 620px; font-size: clamp(34px, 4.2vw, 56px); line-height: 1.05; letter-spacing: -.035em; }
+.hiw-h { grid-area: head; max-width: 560px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.08; letter-spacing: -.035em; }
 .hiw-nav { grid-area: nav; position: relative; }
-.hiw-nav-in { position: sticky; top: 112px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 56px 0; }
-.hiw-btn { display: flex; flex-direction: column; align-items: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 20px; font-weight: 600; letter-spacing: -.015em; color: var(--mute); text-align: left; cursor: pointer; transition: color .5s; }
+.hiw-nav-in { position: sticky; top: 112px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 120px 0 48px; }
+.hiw-btn { display: flex; flex-direction: column; align-items: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 500; letter-spacing: -.01em; color: var(--mute); text-align: left; cursor: pointer; transition: color .5s; }
 .hiw-btn.on { color: var(--ink); }
-.hiw-line { position: relative; width: 210px; height: 1px; margin-top: 8px; background: var(--line2); }
+.hiw-line { position: relative; width: 174px; height: 1px; margin-top: 6px; background: var(--line2); }
 .hiw-fill { position: absolute; left: 0; top: -1px; width: 100%; height: 3px; border-radius: 3px; background: var(--ink); transform: scaleX(0); transform-origin: 0 50%; }
-.hiw-steps { grid-area: steps; display: flex; flex-direction: column; gap: 96px; padding: 56px 0 24px; }
-.hiw-step h3 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.1; letter-spacing: -.03em; }
-.hiw-step > p:not(.hiw-label) { margin-top: 10px; max-width: 480px; font-size: 17px; color: var(--mute); }
-.hiw-step .stage { margin-top: 28px; }
+.hiw-steps { grid-area: steps; display: flex; flex-direction: column; gap: 96px; padding: 120px 0 24px; }
+.hiw-step h3 { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.15; letter-spacing: -.02em; }
+.hiw-step > p:not(.hiw-label) { margin-top: 8px; max-width: 460px; font-size: 16px; color: var(--mute); }
+/* Pictures stand upright; the app floats in the middle of its colour field and runs off the right edge. */
+.hiw-step .stage { margin-top: 24px; aspect-ratio: 7 / 8; display: flex; flex-direction: column; justify-content: safe center; padding-top: 0; }
+.hiw-step .stage > .mock { border-radius: 14px 0 0 14px; }
+.hiw-step .stage.s-aub { display: grid; place-content: center; place-items: center; }
 .hiw-label { display: none; }
 @supports (animation-timeline: view()) {
   .hiw { timeline-scope: --hiw-0, --hiw-1, --hiw-2; }
   .hiw-src-0 { view-timeline-name: --hiw-0; }
   .hiw-src-1 { view-timeline-name: --hiw-1; }
   .hiw-src-2 { view-timeline-name: --hiw-2; }
-  .hiw-fill { animation: hiw-fill auto linear both; animation-range: cover 50vh cover calc(100% - 50vh); }
+  .hiw-fill { animation: hiw-fill auto linear both; animation-range: cover 70vh cover calc(100% - 50vh); }
   .hiw-fill-0 { animation-timeline: --hiw-0; }
   .hiw-fill-1 { animation-timeline: --hiw-1; }
   .hiw-fill-2 { animation-timeline: --hiw-2; }
@@ -586,6 +589,19 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .langhint a { font-weight: 600; color: var(--ink); }
 .langhint button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--band); cursor: pointer; color: var(--mute); }
 
+/* Support: a card with the coffee, prominent without shouting; the same coffee sits in the header. */
+.sup { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 36px; align-items: center; padding: 40px 44px; border-radius: 28px; background: var(--lime-soft); }
+.sup-ico { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; background: var(--lime); color: #1F1F1C; }
+.sup-ico svg { width: 40px; height: 40px; }
+.sup-text .sec-head, .sup-text h2 { margin: 0; }
+.sup-text h2 { font-size: clamp(26px, 2.6vw, 34px); letter-spacing: -.03em; }
+.sup-text p:not(.eyebrow) { margin-top: 8px; max-width: 560px; color: var(--mute); }
+.sup-act { display: grid; justify-items: start; gap: 10px; max-width: 260px; }
+.sup-act .plan-foot { margin: 0; font-size: 14px; }
+.top nav a.nav-sup { display: inline-flex; align-items: center; gap: 6px; }
+.nav-sup svg { width: 18px; height: 18px; color: var(--lime); }
+.mnav-list .nav-sup svg { color: currentColor; }
+
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
   .foot { grid-template-columns: repeat(3, 1fr); }
@@ -598,7 +614,8 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
   .hiw-nav { display: none; }
   .hiw-steps { gap: 0; padding: 16px 0 0; }
   .hiw-step { padding: 32px 0; }
-  .hiw-label { display: block; margin-bottom: 8px; font-size: 18px; font-weight: 600; color: var(--mute); }
+  .hiw-label { display: block; margin-bottom: 6px; font-size: 16px; font-weight: 500; color: var(--mute); }
+  .sup { grid-template-columns: 1fr; gap: 20px; padding: 28px 24px; }
   .hero { padding-top: 72px; }
   .art { max-width: 620px; width: 100%; margin-inline: auto; }
   .facts { grid-template-columns: 1fr; }
