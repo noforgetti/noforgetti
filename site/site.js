@@ -160,6 +160,35 @@
     btns.forEach((b, i) => b.addEventListener("click", () => steps[i].scrollIntoView({ behavior: "smooth", block: "center" })));
   }
 
+  // ---- the hero picture lets go of the screen when "Notes without the effort" reaches it ----
+  // The note stays in view while the page scrolls; it should start moving up with the list exactly when the list's
+  // heading arrives, with the top of the note a few pixels above the heading. A sticky element lets go where its
+  // box ends, so the box ends at that point: heading top, less the gap, plus the screen height, less where the note
+  // sits on the screen. Measured from the layout (the landing animation has finished by then) and again on resize.
+  const pile = document.querySelector(".pile"), cols = pile?.querySelector(".pile-cols");
+  const stick = cols?.querySelector(".pile-stick"), note = stick?.querySelector(".win"), list = pile?.querySelector(".rows-sec h2");
+  if (cols && stick && note && list) {
+    const wide = matchMedia("(min-width: 1024px)");
+    const GAP = 10;
+    // When that point lies past the end of the hero block, the block grows by the difference, so the picture never
+    // reaches into the next section.
+    const anchor = () => {
+      cols.style.height = "";
+      pile.style.paddingBottom = "";
+      if (!wide.matches) return;
+      const art = note.offsetParent;
+      const noteTop = art.offsetTop + note.offsetTop;
+      const top = (el) => el.getBoundingClientRect().top + scrollY;
+      const end = top(list) - GAP + stick.offsetHeight - noteTop - top(cols);
+      const room = cols.offsetHeight;
+      if (end > room) pile.style.paddingBottom = `${end - room}px`;
+      cols.style.height = `${end}px`;
+    };
+    anchor();
+    document.fonts?.ready.then(anchor);
+    new ResizeObserver(anchor).observe(pile);
+  }
+
   // ---- the hero note and the live page tell the story of one call ----
   // Mia and Ben talk; what each says appears word by word while that person's mouth moves (the call card offers
   // say()). In the hero the call then ends: a fine bar reads down the conversation and marks each line for a
