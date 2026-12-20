@@ -12,6 +12,8 @@ export const LOGO = `<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256
 
 // On the dark header: the app icon's colours (lime square, aubergine bars), as in the taskbar.
 export const LOGO_LIME = `<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="118" fill="#D7F477"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#362344"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#362344"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#362344"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#362344"/></svg>`;
+// One colour, bars cut out, so the large footer mark works on light and dark pages.
+const LOGO_MONO = `<svg viewBox="0 0 512 512" aria-hidden="true"><mask id="fm-bars"><rect width="512" height="512" fill="#fff"/><g fill="#000"><rect x="149" y="194" width="38" height="124" rx="19"/><rect x="207" y="148" width="38" height="216" rx="19"/><rect x="267" y="118" width="38" height="276" rx="19"/><rect x="325" y="194" width="38" height="124" rx="19"/></g></mask><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="currentColor" mask="url(#fm-bars)"/></svg>`;
 
 const home = (lang) => (lang === "de" ? "/de/" : "/");
 
@@ -109,7 +111,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     <span class="theme js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}${theme("system", "Like the system", "Wie das System")}</span>
   </div>
   <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p>
-  <div class="foot-mark" aria-hidden="true">${LOGO}Noforgetti</div></div></footer>`;
+  <div class="foot-mark" aria-hidden="true">${LOGO_MONO}<span>Noforgetti</span></div></div></footer>`;
   }
 
   // The imprint and privacy sheets are on every page (opened by their address, :target), so nobody leaves the page.

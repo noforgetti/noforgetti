@@ -126,10 +126,8 @@ img { max-width: 100%; height: auto; display: block; }
 .art { position: relative; margin: 0; aspect-ratio: .9; container-type: inline-size; }
 .art .p { position: absolute; display: block; }
 .art .p svg { display: block; width: 100%; height: 100%; }
-.p-lime { left: 0; top: 18%; width: 22%; height: 50%; background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .06) 0 1px, transparent 1px 26px); }
-.p-burst { left: 30%; top: 0; width: 70%; height: 66%; background:
-  radial-gradient(circle at 74% 62%, rgba(54, 35, 68, 0) 0 6%, rgba(54, 35, 68, .55) 34%, #2A1B36 72%),
-  repeating-conic-gradient(from 8deg at 74% 62%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
+.p-lime { left: 0; top: 18%; width: 22%; height: 50%; background: #1E4A4F url("/images/bg/hero-swirl.webp") 40% 50% / cover; }
+.p-burst { left: 30%; top: 0; width: 70%; height: 66%; background: #1E4A4F url("/images/bg/hero-burst.webp") 50% 60% / cover; }
 .p-ink { left: 0; top: 66%; width: 46%; height: 18%; overflow: hidden; }
 .p-paper { left: 24%; top: 70%; width: 60%; height: 30%; overflow: hidden; }
 .win { position: absolute; left: 12%; top: 6%; width: 58%; height: 74%; padding: 4.2cqw 4.4cqw; border-radius: 14px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 40px 80px -30px rgba(31, 31, 28, .45); }
@@ -658,9 +656,8 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 /* Pictures in the steps: an app window cut off by the edge of a coloured field, something floating over it. The
    fields reuse the hero's pieces: the burst, the lime stripes, the dark dotted paper. */
 .hiw-step .st { padding: 0; container-type: inline-size; }
-.st-burst { background: radial-gradient(circle at 72% 38%, rgba(54, 35, 68, 0) 0 6%, rgba(54, 35, 68, .55) 34%, #2A1B36 72%), repeating-conic-gradient(from 8deg at 72% 38%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
-.st-stripes { background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .07) 0 1px, transparent 1px 26px); }
-.st-ink { background: #22221F radial-gradient(rgba(246, 245, 239, .09) 1px, transparent 1.6px) 0 0 / 22px 22px; }
+.st, .fp, .fin-l, .fin-r { background: #CFC8B8; }
+.bgi { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sw { position: absolute; left: 7%; top: 6.5%; width: 96.4%; height: 87.3%; padding: 4.6cqw 5cqw; border-radius: 24px 0 0 24px; background: #F7F7F2; overflow: hidden; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 40px 80px -30px rgba(0, 0, 0, .5); }
 .sw h4 { margin: 0 0 3cqw; font-size: clamp(17px, 4.6cqw, 26px); letter-spacing: -.015em; }
 .sw .typed { margin-top: 4cqw; }
@@ -681,8 +678,8 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 /* The end of the start page: a window over the hero's pieces, lime stripes on the left, the burst on the right. */
 .finale { position: relative; display: grid; place-items: center; margin-top: 96px; padding: 104px 20px; overflow: hidden; }
 .fin-l, .fin-r { position: absolute; top: 0; bottom: 0; }
-.fin-l { left: 0; width: 30%; background: var(--lime) repeating-linear-gradient(112deg, rgba(31, 31, 28, .07) 0 1px, transparent 1px 26px); }
-.fin-r { right: 0; width: 70%; background: radial-gradient(circle at 62% 50%, rgba(54, 35, 68, 0) 0 5%, rgba(54, 35, 68, .5) 30%, #2A1B36 70%), repeating-conic-gradient(from 8deg at 62% 50%, #D7F477 0 1.2deg, #4A3160 1.2deg 4deg, #E5F7A8 4deg 4.6deg, #3B2650 4.6deg 9deg, #2A1B36 9deg 13deg); }
+.fin-l { left: 0; width: 30%; overflow: hidden; }
+.fin-r { right: 0; width: 70%; overflow: hidden; }
 .fin-card { --ink: #1F1F1C; --mute: #5A5A54; --btn: #1F1F1C; --btn-hover: #000000; --on-btn: #F6F6F2; --line: #E2E1D9; position: relative; width: min(660px, 100%); padding: 30px 48px 46px; border-radius: 22px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 50px 100px -40px rgba(0, 0, 0, .6); }
 .fin-card .win-cap { margin-bottom: 0; }
 .fin-card .win-cap i { width: 11px; height: 11px; }
@@ -690,9 +687,10 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .fin-card > p:not(.cta-sys) { margin-top: 20px; max-width: 470px; font-size: 18px; color: #5A5A54; }
 .fin-card .cta { margin-top: 30px; }
 /* The name, very large, at the foot of every page on wide screens. */
-.foot-mark { font-family: var(--text); display: flex; align-items: center; gap: .14em; margin-top: 72px; font-size: clamp(90px, 15.6vw, 236px); font-weight: 800; line-height: .9; letter-spacing: -.055em; color: var(--ink); white-space: nowrap; }
+footer .wrap { container-type: inline-size; }
+.foot-mark { font-family: var(--text); display: flex; align-items: center; gap: .12em; width: max-content; margin-top: 72px; font-size: 19.8cqw; font-weight: 800; line-height: .9; letter-spacing: -.055em; color: var(--ink); white-space: nowrap; }
 .foot-mark svg { flex: none; width: .82em; height: .82em; }
-@media (max-width: 900px) { .foot-mark { display: none; } .fin-l { width: 16%; } .fin-r { width: 84%; } .fin-card { padding: 24px 24px 32px; } .finale { padding: 64px 16px; } }
+@media (max-width: 900px) { .foot-mark { margin-top: 48px; } .fin-l { width: 16%; } .fin-r { width: 84%; } .fin-card { padding: 24px 24px 32px; } .finale { padding: 64px 16px; } }
 
 /* Features: a big heading, then one row per feature: title left, words right, a wide picture below. */
 .feats-h { max-width: 900px; font-size: clamp(40px, 5.6vw, 80px); line-height: 1; letter-spacing: -.015em; }
@@ -714,7 +712,7 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .fe-capsule .wave { height: 40px; gap: 5px; }
 .fe-capsule .wave i { width: 5px; background: var(--lime); }
 .fe-apps { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px; padding: 40px 8%; }
-.fe-apps span { padding: 11px 18px; border-radius: 999px; background: #F8F8F3; color: #1F1F1C; font-size: 16px; font-weight: 500; box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); }
+.fe-apps span { position: relative; padding: 11px 18px; border-radius: 999px; background: #F8F8F3; color: #1F1F1C; font-size: 16px; font-weight: 500; box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); }
 .fe-apps span:nth-child(-n+4) { background: var(--lime); }
 .fe-share { position: absolute; right: 6%; top: 18%; width: min(42%, 320px); display: grid; gap: 2px; padding: 16px 10px 10px; border-radius: 16px; background: #FFFFFF; color: #1F1F1C; box-shadow: 0 0 0 1px #E2E1D9, 0 30px 60px -24px rgba(0, 0, 0, .5); }
 .fe-share b { padding: 0 10px 8px; font-size: 16px; }
