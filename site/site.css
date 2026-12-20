@@ -782,6 +782,16 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .fe-note .fe-share span:first-of-type { background: #DEDDD5; }
 @media (max-width: 900px) { .ask2 .band-in { grid-template-columns: 1fr; padding: 72px 0; } .fe-note { width: 88%; } .fe-note ul { font-size: 13px; } .sw .win-pill { bottom: 66px; } }
 
+/* Window head in the pictures, as in the app: the three dots, back and home, more. Titles in the heading font. */
+.sw-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 3.4cqw; }
+.sw-bar .win-cap { margin: 0; }
+.sw-nav { display: flex; gap: 2px; padding: 4px 8px; border-radius: 999px; box-shadow: inset 0 0 0 1px #E2E1D9; color: #6A6A63; }
+.sw-nav svg, .sw-more svg { width: 14px; height: 14px; }
+.sw-more { margin-left: auto; margin-right: 9%; color: #8A8A84; }
+.sw h4, .sw .m-h { font-family: var(--font); font-weight: 450; letter-spacing: -.01em; }
+.sw-topic { margin: 3cqw 0 1cqw; font-size: clamp(11px, 2.1cqw, 14px); font-weight: 600; color: #1F1F1C; }
+.sw .typed .pt p { font-size: clamp(11px, 2.1cqw, 14px); }
+
 /* ---- responsive ---- */
 @media (max-width: 1000px) {
   .foot { grid-template-columns: repeat(3, 1fr); }
