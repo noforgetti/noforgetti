@@ -918,3 +918,27 @@ footer .wrap { container-type: inline-size; }
  * Compiled from hamburgers 1.2.1 with only the "squeeze" type, 18 px wide, 2 px lines, in the text colour.
  */.hamburger{padding:0 0;display:inline-block;cursor:pointer;transition-property:opacity,filter;transition-duration:.15s;transition-timing-function:linear;font:inherit;color:inherit;text-transform:none;background-color:rgba(0,0,0,0);border:0;margin:0;overflow:visible}.hamburger:hover{opacity:1}.hamburger.is-active:hover{opacity:1}.hamburger.is-active .hamburger-inner,.hamburger.is-active .hamburger-inner::before,.hamburger.is-active .hamburger-inner::after{background-color:currentColor}.hamburger-box{width:18px;height:14px;display:inline-block;position:relative}.hamburger-inner{display:block;top:50%;margin-top:-1px}.hamburger-inner,.hamburger-inner::before,.hamburger-inner::after{width:18px;height:2px;background-color:currentColor;border-radius:2px;position:absolute;transition-property:transform;transition-duration:.15s;transition-timing-function:ease}.hamburger-inner::before,.hamburger-inner::after{content:"";display:block}.hamburger-inner::before{top:-6px}.hamburger-inner::after{bottom:-6px}.hamburger--squeeze .hamburger-inner{transition-duration:.075s;transition-timing-function:cubic-bezier(0.55, 0.055, 0.675, 0.19)}.hamburger--squeeze .hamburger-inner::before{transition:top .075s .12s ease,opacity .075s ease}.hamburger--squeeze .hamburger-inner::after{transition:bottom .075s .12s ease,transform .075s cubic-bezier(0.55, 0.055, 0.675, 0.19)}.hamburger--squeeze.is-active .hamburger-inner{transform:rotate(45deg);transition-delay:.12s;transition-timing-function:cubic-bezier(0.215, 0.61, 0.355, 1)}.hamburger--squeeze.is-active .hamburger-inner::before{top:0;opacity:0;transition:top .075s ease,opacity .075s .12s ease}.hamburger--squeeze.is-active .hamburger-inner::after{bottom:0;transform:rotate(-90deg);transition:bottom .075s ease,transform .075s .12s cubic-bezier(0.215, 0.61, 0.355, 1)}
 .chip-btn .hamburger { display: grid; place-items: center; }
+
+/* Phones: the pictures get fewer layers, so what each one is about stays readable. */
+@media (max-width: 600px) {
+  /* Before the call: the detected-call card in front of a dimmed list. */
+  .hiw-src-0 .sw-list { opacity: .4; }
+  .hiw-src-0 .st-card { box-shadow: 0 0 0 1px rgba(31, 31, 28, .1), 0 26px 50px -18px rgba(0, 0, 0, .55); }
+  /* During the call: no ask bar; Mia and Ben sit small at the top right, beside the conversation. */
+  .hiw-src-1 .sw-ask { display: none; }
+  .hiw-src-1 .st-call { top: 34%; bottom: auto; right: 4%; width: 22%; }
+  /* After the call: the note on its own, without the ask bar and the buttons over it. */
+  .hiw-src-2 .sw-ask, .hiw-src-2 .st-chips { display: none; }
+  /* People in the call: the note window alone, tall enough for the notes to write themselves. */
+  .fe-call { display: none; }
+  .feat-pic.fp-split { aspect-ratio: .82; }
+  .fp-split .fe-win { left: 7%; top: 9%; width: 86%; height: 82%; }
+  /* Footer: language and light/dark as two equal switches on their own line. */
+  .foot-b .sp { flex-basis: 100%; height: 0; }
+  .foot-b .seg { padding: 3px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
+  .foot-b .seg a { padding: 8px 16px; border-radius: 999px; }
+  .foot-b .seg a + a::before { content: none; }
+  .foot-b .seg a[aria-current="true"] { background: var(--band); }
+  .foot-b .theme { margin-left: auto; padding: 3px; }
+  .theme button { width: 38px; height: 38px; }
+}
