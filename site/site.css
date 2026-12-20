@@ -613,7 +613,7 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .sup-act { display: grid; justify-items: start; gap: 10px; max-width: 260px; }
 .sup-act .plan-foot { margin: 0; font-size: 14px; }
 .top nav a.nav-sup { display: inline-flex; align-items: center; gap: 6px; }
-.nav-sup svg { width: 18px; height: 18px; color: var(--lime); }
+.nav-sup svg { width: 18px; height: 18px; color: var(--lime); transform: translateY(-1px); } /* the cup's weight sits low in the icon */
 .mnav-list .nav-sup svg { color: currentColor; }
 
 /* Hero and "Notes without the effort" share one picture. On wide screens the note stays in view while the page
@@ -689,10 +689,11 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 
 /* The end of the start page: a window over the hero's pieces, lime stripes on the left, the burst on the right. */
 .finale { position: relative; display: grid; place-items: center; margin-top: 96px; padding: 104px 20px; overflow: hidden; }
-.fin-card { container-type: inline-size; --ink: #1F1F1C; --mute: #5A5A54; --btn: #1F1F1C; --btn-hover: #000000; --on-btn: #F6F6F2; --line: #E2E1D9; position: relative; width: min(720px, 100%); padding: 30px 48px 46px; border-radius: 22px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 50px 100px -40px rgba(0, 0, 0, .6); }
+.finale .bgi { object-position: 55% 100%; } /* keep the point the rays come from in view */
+.fin-card { container-type: inline-size; --ink: #1F1F1C; --mute: #5A5A54; --btn: #1F1F1C; --btn-hover: #000000; --on-btn: #F6F6F2; --line: #E2E1D9; position: relative; width: min(800px, 100%); padding: 30px 48px 46px; border-radius: 22px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 50px 100px -40px rgba(0, 0, 0, .6); }
 .fin-card .win-cap { margin-bottom: 0; }
 .fin-card .win-cap i { width: 11px; height: 11px; }
-.fin-card h2 { margin-top: 30px; font-size: min(74px, 10.8cqw); line-height: 1; letter-spacing: -.015em; }
+.fin-card h2 { margin-top: 30px; font-size: min(74px, 9.5cqw); line-height: 1; letter-spacing: -.015em; }
 .fin-card > p:not(.cta-sys) { margin-top: 20px; max-width: 470px; font-size: 18px; color: #5A5A54; }
 .fin-card .cta { margin-top: 30px; }
 /* The name, very large, at the foot of every page on wide screens. */
