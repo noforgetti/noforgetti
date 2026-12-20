@@ -29,6 +29,9 @@ export const CALL_APPS = {
 };
 const appName = (a, lang) => (Array.isArray(a) ? T(lang, a[0], a[1]) : a);
 const ALL = [...CALL_APPS.meetings, ...CALL_APPS.phone, ...CALL_APPS.messengers];
+// Brand colours for the names on the start page, only where they are well known; the others use the ink colour.
+const APP_COLOR = { Teams: "#5B5FC7", "Google Meet": "#00897B", Zoom: "#0B5CFF", WhatsApp: "#128C7E", Slack: "#4A154B", "Cisco Jabber": "#1BA0D7",
+  Aircall: "#00B388", Linphone: "#FF5E00", Signal: "#3B45FD", Telegram: "#229ED9", Discord: "#5865F2" };
 export const MORE_COUNT = ALL.length - CALL_APPS.featured.length;
 
 // The "+17 more" button with its list. Opens on a click or tap and from the keyboard (site.js); Esc, a click
@@ -49,7 +52,14 @@ function appsPopover(lang, n, label) {
 const TOKENS = {
   more: () => MORE_COUNT,
   // Every app Noforgetti notices, as chips for the features picture (no logos: the names are trademarks).
-  appchips: (l) => ALL.map((a) => `<span>${appName(a, l)}</span>`).join(""),
+  // Two lanes of app names that drift past each other; the row is written twice so the loop has no seam.
+  applanes: (l) => [0, 1].map((k) => {
+    const row = ALL.filter((_, i) => i % 2 === k).map((a) => {
+      const en = appName(a, "en"), c = APP_COLOR[en];
+      return `<span${CALL_APPS.featured.includes(en) ? ' class="big"' : ""}${c ? ` style="color:${c}"` : ""}>${appName(a, l)}</span>`;
+    }).join("");
+    return `<div class="lane"><div class="track">${row}${row}</div></div>`;
+  }).join(""),
   appsrow: (l, n) => appsPopover(l, n, T(l, `${MORE_COUNT} more apps`, `${MORE_COUNT} weiteren Apps`)),
   os: (l) => (MAC_READY ? T(l, "Windows and Mac", "Windows und Mac") : "Windows"),
   sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.4 or later", "Windows 10 und 11 · macOS 14.4 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),

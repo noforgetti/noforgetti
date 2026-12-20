@@ -756,22 +756,33 @@ footer .wrap { container-type: inline-size; }
 .fe-h i { font-style: normal; font-weight: 500; color: #B5B4AC; }
 .fe-note ul { margin: .4cqw 0 0; padding-left: 4.6cqw; font-size: clamp(12px, 1.75cqw, 22px); line-height: 1.6; color: #55554F; }
 @media (max-width: 900px) { .fe-note { left: 5%; width: 90%; } .fe-note .fe-share { right: 0; width: 72%; } .fe-nav, .fe-more { display: none; } }
+/* "Works with every call app": the apps it notices by itself drift past in two lanes (names in their brand colour,
+   our type, a grey pill outline); below, that any other call works with one click. Still for less motion. */
+.fe-apps { display: grid; place-items: center; }
+.fe-uni { position: relative; display: grid; justify-items: center; gap: 1.8cqw; width: 100%; }
+.fe-auto { font-size: clamp(11px, 1.3cqw, 16px); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A8A84; }
+.lanes { display: grid; gap: 1.4cqw; width: 100%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.lane { overflow: hidden; }
+.track { display: flex; align-items: center; gap: 1.2cqw; width: max-content; animation: lane 46s linear infinite; }
+.lane + .lane .track { animation-direction: reverse; animation-duration: 52s; }
+.lanes span { padding: .9cqw 2cqw; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #B4B3A5; color: #3A3A36; font-size: clamp(13px, 2.5cqw, 32px); font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.lanes .big { padding: 1cqw 2.5cqw; font-size: clamp(16px, 3.5cqw, 45px); }
+@keyframes lane { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .track { animation: none; } }
+@media (max-width: 600px) { .fe-any { margin: 0 5%; border-radius: 16px; } }
+.fe-any { display: inline-flex; align-items: center; gap: .8cqw; padding: .9cqw 1.8cqw; border-radius: 999px; background: #1F1F1C; color: #F6F6F2; font-size: clamp(12px, 1.55cqw, 20px); font-weight: 600; }
+.fe-any svg { width: 1.3em; height: 1.3em; color: var(--lime); flex: none; }
 .fe-capsule { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 37%; aspect-ratio: 1 / 2; display: grid; grid-template-rows: 1fr 1fr; place-items: center; padding: 14% 0; border-radius: 999px; background: #1E1E1D; color: #D9D9D3; box-shadow: 0 0 0 2px #3A3A38, 0 30px 60px -24px rgba(0, 0, 0, .6); }
 .fe-capsule svg { width: 42%; height: auto; }
 .fe-capsule .rec { width: 24%; aspect-ratio: 1; border-radius: 50%; background: var(--lime); animation: rec-pulse 1.8s ease-out infinite; }
 @keyframes rec-pulse { 0% { box-shadow: 0 0 0 0 rgba(215, 244, 119, .55); } 70%, 100% { box-shadow: 0 0 0 14px rgba(215, 244, 119, 0); } }
 @media (prefers-reduced-motion: reduce) { .fe-capsule .rec { animation: none; } }
-.fe-apps { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 12px; padding: 40px 8%; }
-.fe-apps span { position: relative; padding: 11px 18px; border-radius: 999px; background: #F8F8F3; color: #1F1F1C; font-size: 16px; font-weight: 500; box-shadow: 0 14px 30px -16px rgba(0, 0, 0, .7); }
-.fe-apps span:nth-child(-n+4) { background: var(--lime); }
 @media (max-width: 900px) {
   .feat-head { grid-template-columns: 1fr; gap: 10px; }
   .feat-pic { aspect-ratio: 1.1; }
   .feat-pic.fp-split { grid-template-columns: 1fr; grid-template-rows: 70% 30%; }
   .fe-win, .fp-split .fe-win { width: 86%; }
   .fe-call { width: 34%; top: auto; bottom: 8%; transform: none; }
-  .fe-apps { gap: 8px; padding: 24px 5%; }
-  .fe-apps span { padding: 8px 12px; font-size: 13px; }
   .fe-capsule { width: auto; aspect-ratio: auto; grid-template-rows: none; grid-auto-flow: column; gap: 18px; padding: 12px 22px; }
   .fe-capsule svg { width: 26px; }
   .fe-capsule .rec { width: 14px; }
