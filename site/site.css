@@ -161,6 +161,7 @@ img { max-width: 100%; height: auto; display: block; }
 .sum ul { padding-left: 18px; font-size: clamp(12.5px, 2.6cqw, 17.5px); line-height: 1.5; }
 .sum .todo { padding-left: 0; list-style: none; }
 .sum .todo li::before { content: ""; display: inline-block; width: .78em; height: .78em; margin-right: 9px; border: 1.5px solid #B5B4AC; border-radius: 3px; vertical-align: -1px; }
+.fe-notes .caret::after, .lv .caret::after { content: ""; display: inline-block; width: 1.5px; height: 1.1em; margin-left: 2px; vertical-align: -.2em; background: currentColor; animation: caret 1.1s steps(1) infinite; }
 @keyframes line-in { from { opacity: 0; transform: translateY(3px); } }
 /* The live page: what is said streams in on the left, your own points beside it on the right. */
 .lv { width: 60%; margin-top: 1cqw; }
@@ -715,6 +716,10 @@ footer .wrap { container-type: inline-size; }
 .fe-win { left: 6%; top: 10%; width: 74%; }
 .fp-split .fe-win { top: 12%; width: 62%; height: 76%; border-radius: 22px; }
 .fe-win .win-chips { margin-bottom: 0; }
+.fe-notes { margin-top: 2.6cqw; }
+.fe-notes p { font-size: clamp(12px, 1.5cqw, 14px); font-weight: 600; color: #8A8A84; }
+.fe-notes ul { margin: 6px 0 0; padding-left: 18px; font-size: clamp(13px, 1.75cqw, 16px); line-height: 1.6; color: #1F1F1C; }
+.fe-notes :is(p, li):empty { visibility: hidden; }
 .fe-win .win-pill { left: 50%; bottom: 4cqw; }
 .fe-call { left: auto; right: 8%; top: 50%; width: 19%; transform: translateY(-50%); }
 /* The recorder as Granola shows it: the mark in grey on top, only the recording itself in colour, a pulsing dot. */
