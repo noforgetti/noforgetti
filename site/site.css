@@ -933,12 +933,16 @@ footer .wrap { container-type: inline-size; }
   .fe-call { display: none; }
   .feat-pic.fp-split { aspect-ratio: .82; }
   .fp-split .fe-win { left: 7%; top: 9%; width: 86%; height: 82%; }
-  /* Footer: language and light/dark as two equal switches on their own line. */
-  .foot-b .sp { flex-basis: 100%; height: 0; }
-  .foot-b .seg { padding: 3px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
-  .foot-b .seg a { padding: 8px 16px; border-radius: 999px; }
+  /* Footer: language and appearance as a small settings list (each row named after its own label), then the
+     legal line on its own. */
+  .foot-b { gap: 10px 18px; margin-top: 40px; padding-top: 0; border-top: 0; font-size: 13px; }
+  .foot-b .sp { display: none; }
+  .foot-b .seg, .foot-b .theme { order: -1; flex-basis: 100%; display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 0; box-shadow: none; font-size: 14px; }
+  .foot-b .seg { border-radius: 16px 16px 0 0; }
+  .foot-b .theme { margin-bottom: 18px; border-top: 0; border-radius: 0 0 16px 16px; }
+  .foot-b .seg::before, .foot-b .theme::before { content: attr(aria-label); margin-right: auto; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .foot-b .seg a { padding: 7px 14px; border-radius: 999px; }
   .foot-b .seg a + a::before { content: none; }
   .foot-b .seg a[aria-current="true"] { background: var(--band); }
-  .foot-b .theme { margin-left: auto; padding: 3px; }
-  .theme button { width: 38px; height: 38px; }
+  .foot-b .theme button { width: 34px; height: 34px; }
 }
