@@ -133,19 +133,20 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
 const WIN_LOGO = `<svg class="os" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M104,144v51.64a8,8,0,0,1-8,8,8.54,8.54,0,0,1-1.43-.13l-64-11.64A8,8,0,0,1,24,184V144a8,8,0,0,1,8-8H96A8,8,0,0,1,104,144Zm-2.87-89.78a8,8,0,0,0-6.56-1.73l-64,11.64A8,8,0,0,0,24,72v40a8,8,0,0,0,8,8H96a8,8,0,0,0,8-8V60.36A8,8,0,0,0,101.13,54.22ZM208,136H128a8,8,0,0,0-8,8v57.45a8,8,0,0,0,6.57,7.88l80,14.54A7.61,7.61,0,0,0,208,224a8,8,0,0,0,8-8V144A8,8,0,0,0,208,136Zm5.13-102.14a8,8,0,0,0-6.56-1.73l-80,14.55A8,8,0,0,0,120,54.55V112a8,8,0,0,0,8,8h80a8,8,0,0,0,8-8V40A8,8,0,0,0,213.13,33.86Z"/></svg>`;
 const APPLE_LOGO = `<svg class="os" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M128.23,30A40,40,0,0,1,167,0h1a8,8,0,0,1,0,16h-1a24,24,0,0,0-23.24,18,8,8,0,1,1-15.5-4ZM223.3,169.59a8.07,8.07,0,0,0-2.8-3.4C203.53,154.53,200,134.64,200,120c0-17.67,13.47-33.06,21.5-40.67a8,8,0,0,0,0-11.62C208.82,55.74,187.82,48,168,48a72.23,72.23,0,0,0-40,12.13,71.56,71.56,0,0,0-90.71,9.09A74.63,74.63,0,0,0,16,123.4a127,127,0,0,0,40.14,89.73A39.8,39.8,0,0,0,83.59,224h87.68a39.84,39.84,0,0,0,29.12-12.57,125,125,0,0,0,17.82-24.6C225.23,174,224.33,172,223.3,169.59Z"/></svg>`;
 
-// <div class="cta" data-dl></div> becomes the download buttons. Windows first and the Mac button beside it;
-// site.js puts the visitor's own system first. While there is no
-// Mac build the Mac button says "soon" and opens a mail to us, so people can ask to be told.
+// <div class="cta" data-dl></div> becomes the download buttons: Windows and Mac side by side, "Other versions" to
+// their right; site.js puts the visitor's own system first. Each button carries its full label and a short one for
+// phones. While there is no Mac build the Mac button says "soon" and opens a mail to us, so people can ask to be told.
 function downloads(html, lang) {
   const file = (arch) => `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-${arch}.exe`;
-  const win = `<a class="btn" data-os="win" href="${file("x64")}" data-arm="${file("arm64")}" data-full="${T(lang, "Download for Windows", "Für Windows laden")}" data-short="${T(lang, "For Windows", "Für Windows")}">${WIN_LOGO}<span>${T(lang, "Download for Windows", "Für Windows laden")}</span></a>`;
+  const label = (full, short) => `<span class="l-full">${full}</span><span class="l-short">${short}</span>`;
+  const win = `<a class="btn" data-os="win" href="${file("x64")}" data-arm="${file("arm64")}">${WIN_LOGO}${label(T(lang, "Download for Windows", "Für Windows laden"), "Windows")}</a>`;
   const mac = MAC_READY
-    ? `<a class="btn ghost" data-os="mac" href="${REPO}/releases/latest" data-full="${T(lang, "Download for Mac", "Für Mac laden")}" data-short="${T(lang, "For Mac", "Für Mac")}">${APPLE_LOGO}<span>${T(lang, "For Mac", "Für Mac")}</span></a>`
-    : `<a class="btn ghost" data-os="mac" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(T(lang, "Noforgetti for Mac: tell me when it is ready", "Noforgetti für Mac: Bescheid sagen, wenn es so weit ist"))}" data-full="${T(lang, "For Mac: soon", "Für Mac: bald")}" data-short="${T(lang, "For Mac: soon", "Für Mac: bald")}">${APPLE_LOGO}<span>${T(lang, "For Mac: soon", "Für Mac: bald")}</span></a>`;
+    ? `<a class="btn ghost" data-os="mac" href="${REPO}/releases/latest">${APPLE_LOGO}${label(T(lang, "Download for Mac", "Für Mac laden"), "Mac")}</a>`
+    : `<a class="btn ghost" data-os="mac" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(T(lang, "Noforgetti for Mac: tell me when it is ready", "Noforgetti für Mac: Bescheid sagen, wenn es so weit ist"))}">${APPLE_LOGO}${label(T(lang, "For Mac: soon", "Für Mac: bald"), T(lang, "Mac: soon", "Mac: bald"))}</a>`;
   const macItem = MAC_READY
     ? `<a href="${REPO}/releases/latest">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Apple silicon", "Apple Silicon")}</small></span></a>`
     : `<span class="off">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Coming soon", "Kommt bald")}</small></span></span>`;
-  const other = `<span class="dl-other"><button type="button" class="dl-other-btn" aria-haspopup="true">${T(lang, "Other versions", "Andere Versionen")}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` +
+  const other = `<span class="dl-other"><button type="button" class="dl-other-btn" aria-haspopup="true" aria-label="${T(lang, "Other versions", "Andere Versionen")}"><span>${T(lang, "Other versions", "Andere Versionen")}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` +
     `<span class="dl-pop" role="menu">` +
     `<a href="${file("x64")}">${WIN_LOGO}<span><b>Windows</b><small>${T(lang, "x64, for most computers", "x64, für die meisten Rechner")}</small></span></a>` +
     `<a href="${file("arm64")}">${WIN_LOGO}<span><b>Windows ARM64</b><small>${T(lang, "Snapdragon and other ARM computers", "Snapdragon und andere ARM-Rechner")}</small></span></a>` +

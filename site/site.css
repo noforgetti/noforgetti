@@ -90,7 +90,9 @@ img { max-width: 100%; height: auto; display: block; }
 .news:hover { color: var(--ink); }
 .hero h1 { margin-top: 28px; font-size: clamp(48px, 6.4vw, 92px); line-height: 1.1; letter-spacing: -.015em; font-weight: 450; }
 .hero .sub { margin-top: 30px; font-size: clamp(19px, 1.7vw, 22px); line-height: 1.45; color: var(--ink); }
-.cta { margin-top: 36px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cta { margin-top: 36px; display: flex; gap: 12px; align-items: center; container-type: inline-size; }
+.cta .l-short { display: none; }
+.dl-other-btn { white-space: nowrap; }
 .hero .cta .btn { height: 56px; padding: 0 30px; font-size: 17px; }
 .btn svg.os { width: 1.05em; height: 1.05em; flex: none; margin-left: -2px; }
 /* "Other versions": a quiet link beside the download buttons, its list opens on hover, tap or keyboard focus. */
@@ -117,6 +119,25 @@ img { max-width: 100%; height: auto; display: block; }
 .closing .dl-other .dl-pop > a, .cta-band .dl-other .dl-pop > a { color: var(--ink); }
 .closing .dl-other .dl-pop > a.all, .cta-band .dl-other .dl-pop > a.all { color: var(--mute); }
 .closing .dl-other:hover .dl-pop, .closing .dl-other:focus-within .dl-pop { transform: translate(-50%, 0); }
+/* Narrower rows (smaller windows, the price cards, phones) keep the buttons side by side: first "Other versions"
+   shrinks to its arrow, then the buttons share the row with short names, at last they drop their logos. */
+@container (max-width: 599px) {
+  .dl-other-btn > span { display: none; }
+  .dl-other-btn { justify-content: center; width: 50px; height: 50px; padding: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line2); }
+  .closing .dl-other-btn, .plan:not(.biz) .dl-other-btn, .cta-band .dl-other-btn { box-shadow: inset 0 0 0 1px #4A4A48; }
+  .dl-pop, .closing .dl-pop { left: auto; right: 0; transform: translateY(-4px); }
+  .closing .dl-other:hover .dl-pop, .closing .dl-other:focus-within .dl-pop { transform: none; }
+}
+@container (max-width: 519px) {
+  .btn { flex: 1 1 0; min-width: 0; padding: 0 12px; font-size: 15px; }
+  .hero .cta .btn { height: 50px; padding: 0 12px; font-size: 15px; }
+  .cta .l-full { display: none; }
+  .cta .l-short { display: inline; }
+}
+@container (max-width: 299px) {
+  .btn svg.os { display: none; }
+  .btn, .hero .cta .btn { padding: 0 8px; font-size: 14px; }
+}
 .avail { display: flex; align-items: center; gap: 10px; margin-top: 22px; font-size: 14px; color: var(--mute); }
 .avail svg { width: 18px; height: 18px; flex: none; }
 .cta-note { margin-top: 16px; font-size: 15px; color: var(--mute); }
@@ -677,6 +698,9 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
   /* Granola's raster: a dashed line at each side of the content, a hairline every 80 px under the list that runs
      behind the note, one row of the list per line. */
   .pile .rows-sec { position: relative; isolation: isolate; --side: min(40px, (100vw - 100%) / 2 - 8px); }
+  /* The hairlines run to the window's edge; where a scrollbar takes room (Windows) they would reach under it and
+     make the page scroll sideways. */
+  .pile { overflow-x: clip; }
   .pile .rows-sec::before, .pile .rows-sec::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: repeating-linear-gradient(var(--line2) 0 8px, transparent 8px 22px); }
   .pile .rows-sec::before { left: calc(-1 * var(--side)); }
   .pile .rows-sec::after { right: calc(-1 * var(--side)); }
@@ -950,7 +974,6 @@ footer .wrap { container-type: inline-size; }
   .prose th, .prose td { min-width: 13em; }
   .prose td:first-child, .prose th:first-child { min-width: 9em; }
   .btn { height: 50px; }
-  .cta .btn { width: 100%; max-width: 360px; }
   .flow { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {

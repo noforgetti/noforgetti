@@ -50,14 +50,13 @@
   const os = qs.get("os") || (/Macintosh|Mac OS/.test(ua) && !/iPhone|iPad/.test(ua) ? "mac" : "win");
   $$("[data-dl]").forEach((box) => {
     const win = box.querySelector('[data-os="win"]'), mac = box.querySelector('[data-os="mac"]');
-    const set = (a, primary, full) => { a.classList.toggle("ghost", !primary); a.querySelector("span").textContent = full ? a.dataset.full : a.dataset.short; };
     navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
       if (os === "win" && h.architecture === "arm") win.href = win.dataset.arm;
     }).catch(() => {});
     if (os === "mac") {
-      box.append(win); box.prepend(mac); set(mac, true, true); set(win, false, false);
-      // Without a Mac build the Mac button is a mail to us, not a download: keep it quiet.
-      if (mac.hasAttribute("data-u")) { mac.classList.add("ghost"); set(win, false, false); win.querySelector("span").textContent = win.dataset.full; }
+      box.prepend(mac);
+      // Without a Mac build the Mac button is a mail to us, not a download: it stays the quiet one.
+      if (!mac.hasAttribute("data-u")) { mac.classList.remove("ghost"); win.classList.add("ghost"); }
     }
   });
   // No lookup of the newest release here: asking api.github.com when the page loads would send every
