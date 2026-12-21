@@ -83,14 +83,19 @@ pub fn terms(question: &str) -> Vec<String> {
     found
 }
 
-/// Reads the notes under `dir`: every Markdown file with a transcript in it.
+/// Reads the notes under `dir`: every Markdown file with a transcript in it. Hidden folders (`.trash`, `.obsidian`)
+/// and links to elsewhere are not followed: only the calls' own notes may reach a model.
 pub fn load_notes(dir: &Path) -> Vec<Doc> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_dir() {
-                walk(&path, out);
+            let hidden = entry.file_name().to_string_lossy().starts_with('.');
+            // file_type does not follow a link or junction, unlike Path::is_dir.
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                if !hidden {
+                    walk(&path, out);
+                }
             } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("md")) {
                 out.push(path);
             }
@@ -244,9 +249,10 @@ pub(crate) fn system_prompt(context: &str, today: &str) -> String {
     )
 }
 
-/// Asks the notes in the notes folder. Fails with a plain reason when no model is set up or there are no notes.
+/// Asks the call notes (the notes folder's own `Meetings` folder, never the rest of an Obsidian vault it may sit in).
+/// Fails with a plain reason when no model is set up or nothing fits.
 pub fn ask(config: &Config, question: &str, ctl: &mut Ctl) -> Result<Reply> {
-    ask_in(config, &config.notes_dir(), question, ctl)
+    ask_in(config, &config.notes_dir().join(crate::note::MEETINGS_FOLDER), question, ctl)
 }
 
 pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl) -> Result<Reply> {
@@ -255,9 +261,15 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
     }
     ctl.status(t("Searching your calls…", "Durchsuche deine Gespräche …"));
     let docs = load_notes(dir);
+    if docs.is_empty() {
+        bail!(t("There are no call notes yet.", "Es gibt noch keine Notizen von Gesprächen."));
+    }
     let hits = find(&docs, question, 6, 12);
     if hits.is_empty() {
-        bail!(t("There are no call notes yet.", "Es gibt noch keine Notizen von Gesprächen."));
+        bail!(t(
+            "No call fits this question. Try other words, such as a name or a topic.",
+            "Kein Gespräch passt zu dieser Frage. Versuch andere Wörter, etwa einen Namen oder ein Thema."
+        ));
     }
     ctl.check()?;
     let room = super::chunk_length(config).unwrap_or(CLOUD_CONTEXT).saturating_sub(question.chars().count() + 2000);

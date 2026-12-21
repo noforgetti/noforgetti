@@ -337,8 +337,9 @@ impl Account {
         let root: Value = response.json().unwrap_or(Value::Null);
         if !(200..300).contains(&status) {
             let error = root["error"].as_str().map_or_else(|| format!("HTTP {status}"), String::from);
-            // 4xx: the code, grant or client is unusable. 429 and 5xx are temporary.
-            if (400..500).contains(&status) && status != 429 {
+            // 4xx with an OAuth error from OpenAI: the code, grant or client is unusable. 429 and 5xx are temporary, and
+            // so is a 4xx without one: a company proxy (403, 407) answering instead of OpenAI must not sign anyone out.
+            if (400..500).contains(&status) && status != 429 && root["error"].is_string() {
                 return Err(GrantRejected(error).into());
             }
             bail!(t("OpenAI sign-in is unavailable right now ({}). Try again later.", "Die Anmeldung bei OpenAI ist gerade nicht verfügbar ({}). Bitte später noch einmal versuchen.").replace("{}", &error));

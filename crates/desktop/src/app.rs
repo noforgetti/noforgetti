@@ -201,7 +201,10 @@ impl Model {
             }
             Event::SummaryFailed { id, error } => {
                 self.jobs.retain(|j| j.id != id);
-                self.say(Tone::Error, format!("{}: {error}", noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")));
+                let title = noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt");
+                self.say(Tone::Error, format!("{title}: {error}"));
+                // It ran in the background, often with the window closed: the system says it too.
+                cx.defer(move |cx| crate::notify::system(cx, "nf:history", title, &error));
             }
         }
         cx.notify();

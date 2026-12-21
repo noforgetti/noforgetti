@@ -181,7 +181,9 @@ impl History {
                 }
             }
         }
-        if scored.is_empty() {
+        // Only a question without searchable words gets the newest calls; words that are in no note find nothing,
+        // so an assistant is not handed unrelated calls as matches.
+        if terms.is_empty() {
             scored = (0..entries.len().min(limit)).map(|i| (i, 0.0)).collect();
         } else {
             scored.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| entries[b.0].start.cmp(&entries[a.0].start)));

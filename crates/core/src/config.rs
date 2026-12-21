@@ -254,7 +254,19 @@ impl Config {
     }
 
     fn read(file: &Path) -> Self {
-        let parsed = match paths::read_text(file) {
+        // A virus scanner or a sync client can hold the file for a moment: a failed read is tried again before the
+        // file counts as broken, because the defaults would be saved over the user's settings.
+        let mut read = paths::read_text(file);
+        for _ in 0..10 {
+            match &read {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound && e.kind() != std::io::ErrorKind::InvalidData => {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    read = paths::read_text(file);
+                }
+                _ => break,
+            }
+        }
+        let parsed = match read {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Config::default(),
             Err(e) => Err(e.to_string()),
             Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),

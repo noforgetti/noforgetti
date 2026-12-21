@@ -28,6 +28,8 @@ fn main() {
     noforgetti_core::feedback::install_panic_hook();
     let config = Config::load();
     noforgetti_core::i18n::set_language(&config.general.language);
+    // Before anything that could go online, command-line runs (`--update`, `--mcp`) included.
+    noforgetti_core::http::set_offline(config.privacy.offline);
     log::info!("Noforgetti {} starting", env!("CARGO_PKG_VERSION"));
 
     let args: Vec<String> = std::env::args().collect();
@@ -280,9 +282,10 @@ pub fn open_main(cx: &mut App) {
 fn bounds(place: Option<WindowPlace>, cx: &App) -> WindowBounds {
     let area = cx.primary_display().map(|d| d.visible_bounds());
     log::info!("window place {place:?}, work area {area:?}");
-    if let (Some(p), Some(a)) = (place.filter(|p| p.rule >= WindowPlace::RULE), area) {
+    if let Some(p) = place.filter(|p| p.rule >= WindowPlace::RULE) {
         let r = Bounds::new(point(px(p.x), px(p.y)), size(px(p.width), px(p.height)));
-        if a.intersects(&r) {
+        // Any screen still connected counts, not only the main one: a window kept on the second screen stays there.
+        if cx.displays().iter().any(|d| d.visible_bounds().intersects(&r)) {
             return if p.maximized { WindowBounds::Maximized(r) } else { WindowBounds::Windowed(r) };
         }
     }

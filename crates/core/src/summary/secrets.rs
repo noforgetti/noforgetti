@@ -91,9 +91,18 @@ impl Secrets {
         }
     }
 
-    /// An empty value removes the entry.
+    /// An empty value removes the entry. A file that is there but cannot be read (held for a moment, damaged) is
+    /// never written over: that would drop every other key with it.
     pub fn set(&self, name: &str, value: &str) -> Result<()> {
-        let mut all = self.read();
+        let mut all: BTreeMap<String, String> = match std::fs::read_to_string(&self.file) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+            read => read.ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or_else(|| {
+                anyhow::anyhow!(crate::i18n::t(
+                    "The saved keys could not be read just now; nothing was changed. Please try again.",
+                    "Die gespeicherten Schlüssel ließen sich gerade nicht lesen; nichts wurde geändert. Bitte noch einmal versuchen."
+                ))
+            })?,
+        };
         if value.is_empty() {
             all.remove(name);
         } else {
