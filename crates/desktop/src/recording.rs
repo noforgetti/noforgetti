@@ -251,8 +251,11 @@ pub fn start(cx: &mut App) {
     }
 }
 
+/// A recording by hand has no call window to name it: "Gespräch 14:30" tells a day's recordings apart in the list,
+/// in Obsidian and in the file names until the user or the summary gives a better title.
 fn start_by_hand(cx: &mut App) -> bool {
-    begin(cx, t("Conversation", "Gespräch").to_string(), None, false, true, false)
+    let now = note::local_now();
+    begin(cx, format!("{} {:02}:{:02}", t("Conversation", "Gespräch"), now.hour(), now.minute()), None, false, true, false)
 }
 
 fn on_detect(event: detect::Event, cx: &mut App) {
@@ -689,6 +692,13 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
             let was_ours = read(cx, |c| matches!(&c.after, After::Writing { job, .. } if *job == id));
             if was_ours {
                 set_after(cx, After::Done { note: path.clone(), title: title.clone(), seconds });
+                // Whoever waits on the Live page for the note gets it at once, not a card that says it is ready.
+                let note = path.clone();
+                app::model(cx).update(cx, |m, cx| {
+                    if matches!(m.route, app::Route::Live) {
+                        m.open_note(note, app::Route::History, cx);
+                    }
+                });
                 let gen_ = read(cx, |c| c.after_gen);
                 cx.spawn(async move |cx| {
                     cx.background_executor().timer(Duration::from_secs(8)).await;

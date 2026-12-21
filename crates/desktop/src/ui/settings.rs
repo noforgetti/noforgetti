@@ -195,11 +195,11 @@ fn middle_cut(path: &str, max: usize) -> String {
 fn recording(m: &Model, cx: &App) -> Div {
     let c = &m.config.recording;
     page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, vec![
-            row_i(Lucide::Eye, t("Show the pill", "Pille zeigen"),
-                Some(t("A small display at the edge of the screen with time, pause and stop.", "Kleine Anzeige am Bildschirmrand mit Zeit, Pause und Stopp.").into()),
+            row_i(Lucide::Eye, t("Show the small display", "Kleine Anzeige zeigen"),
+                Some(t("At the edge of the screen, with time, pause and stop.", "Am Bildschirmrand, mit Zeit, Pause und Stopp.").into()),
                 switch(m, "recording.show_pill", c.show_pill, |c, v| c.recording.show_pill = v), cx),
             row_i(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
-                Some(t("The others then can't see the card and the pill.", "Karte und Pille sind für die anderen dann nicht zu sehen.").into()),
+                Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
             row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
@@ -260,17 +260,15 @@ pub fn auto_page(m: &Model, cx: &App) -> AnyElement {
         }))
         .child(
             group(Some(t("When a call starts", "Wenn ein Gespräch beginnt")), mode_locked, vec![
-                mode("mode-ask", t("Ask", "Fragen"),
-                    t("Recording starts right away so nothing is missing. A card asks whether you want to keep it. If you say no, everything is deleted.",
-                      "Die Aufnahme läuft sofort mit, damit nichts fehlt. Eine Karte fragt, ob du sie behalten willst. Bei Nein wird alles gelöscht."),
+                mode("mode-ask", t("Ask first", "Erst fragen"),
+                    t("Records at once and asks whether you want to keep it. If not, it is gone.", "Nimmt sofort auf und fragt dich, ob du es behalten willst. Bei Nein ist alles weg."),
                     Some(t("Recommended", "Empfohlen")), "Ask"),
                 mode("mode-always", t("Always record", "Immer aufnehmen"),
-                    t("Every detected call is recorded. The pill shows it.", "Jedes erkannte Gespräch wird aufgenommen. Die Pille zeigt es an."),
+                    t("Every detected call is recorded.", "Jedes erkannte Gespräch wird aufgenommen."),
                     None, "Always"),
                 mode("mode-manual", t("Only by hand", "Nur von Hand"),
-                    t("Nothing starts by itself. You record with “Record” or from the icon.", "Nichts startet von selbst. Du nimmst über „Aufnehmen“ oder das Symbol auf."),
+                    t("Nothing starts by itself. You press “Record”.", "Nichts startet von selbst. Du drückst auf „Aufnehmen“."),
                     None, "Manual"),
-                wide_row(muted(t("Only record when everyone agrees.", "Nimm nur auf, wenn alle einverstanden sind."), cx)),
             ], cx),
         )
         .child(apps_group(m, cx))
@@ -370,7 +368,7 @@ fn devices_group(m: &Model, cx: &App) -> Div {
             Button::new("sound-check").label(if checking { t("Stop", "Stopp") } else { t("Check", "Prüfen") }).small().outline()
                 .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.toggle_sound_check(cx))), cx));
         if let Some(s) = &m.settings.sound {
-            rows.push(wide_row(v_flex().gap_2().child(meter("meter-mic", t("You", "Du"), s.mic, cx)).child(meter("meter-system", t("The others", "Die anderen"), s.system, cx))));
+            rows.push(wide_row(v_flex().gap_2().child(meter("meter-mic", t("Me", "Ich"), s.mic, cx)).child(meter("meter-system", t("Participants", "Teilnehmer"), s.system, cx))));
         }
     }
     group(Some(t("Devices", "Geräte")), false, rows, cx)
@@ -547,8 +545,6 @@ fn privacy(m: &Model, cx: &App) -> Div {
                         app::model(cx).update(cx, |m, _| m.say(Tone::Success, t("Default text restored", "Standardtext wiederhergestellt")));
                     })), cx),
             wide_row(Textarea::new(&ui(cx).notice).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
-            wide_row(muted(t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).",
-                "Nimm nur auf, wenn alle einverstanden sind. Ohne Einwilligung ist das in Deutschland strafbar (§ 201 StGB)."), cx)),
         ], cx))
 }
 

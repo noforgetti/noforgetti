@@ -166,6 +166,11 @@ impl Render for AskView {
             t("What was agreed about the budget?", "Was wurde zum Budget vereinbart?"),
         ];
         let result: AnyElement = match &m.ask.phase {
+            // Nothing to ask yet: say so first; setting up a model can wait until there are calls.
+            Phase::Idle if m.entries.is_empty() => card(cx)
+                .child(Label::new(t("No conversations yet", "Noch keine Gespräche")).font_semibold())
+                .child(muted(t("As soon as you have some, you can ask them here.", "Sobald du welche hast, kannst du sie hier fragen."), cx))
+                .into_any_element(),
             Phase::Idle if not_set => setup_card(cx).into_any_element(),
             Phase::Idle => div().into_any_element(),
             Phase::Asking { question, status, text, .. } => answer_card(question, text, None, Some(status.clone()), m.ask.serial, cx).into_any_element(),
@@ -247,7 +252,8 @@ impl Render for AskView {
                     })),
                 )
             })
-            .child(
+            // Where the answer comes from; without a model the card below says it, so the line is not said twice.
+            .when(!not_set, |el| el.child(
                 h_flex()
                     .w_full()
                     .justify_center()
@@ -255,7 +261,7 @@ impl Render for AskView {
                     .items_center()
                     .child(Icon::new(if matches!(destination, Destination::Computer) { IconName::EyeOff } else { IconName::Info }).xsmall().text_color(cx.theme().muted_foreground))
                     .child(muted(line, cx).text_xs()),
-            )
+            ))
             .child(div().w_full().pt(px(8.)).child(result))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("ask-live", announce)))
     }

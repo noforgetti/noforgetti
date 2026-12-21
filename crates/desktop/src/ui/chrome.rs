@@ -64,11 +64,9 @@ impl MainView {
             .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
             // The title bar is the window's drag area; a button has to cover it, or Windows takes the click to move
             // the window and the button never hears it.
-            .when(settings, |d| d.child(div().occlude().child(back_button(narrow))))
-            .when(!settings && !narrow, |d| {
-                let label = format!("{} ({})", t("Search and commands", "Suchen und Befehle"), shortcut("K"));
-                d.child(div().occlude().child(bar_button("title-search", IconName::Search, &label, super::palette::open)))
-            });
+            // The conversations have their own search field; the command search stays on Ctrl+K without a second
+            // magnifier up here.
+            .when(settings, |d| d.child(div().occlude().child(back_button(narrow))));
         // The settings' name over their page. Centred over the page column: the caption buttons on the right take room
         // the page does not, so the same room is left free on the left.
         let middle = h_flex()
@@ -119,6 +117,24 @@ impl MainView {
                     .gap(px(10.))
                     .children(download.map(|d| download_card(&d, cx)))
                     .children(super::license::pill(m, cx))
+                    // Where most people look for them: a gear at the bottom, not only inside the app menu.
+                    .child(
+                        h_flex()
+                            .id("sidebar-settings")
+                            .role(Role::Button)
+                            .aria_label(t("Settings", "Einstellungen"))
+                            .w_full()
+                            .h(px(32.))
+                            .px(px(10.))
+                            .gap(px(10.))
+                            .items_center()
+                            .rounded(px(6.))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(cx.theme().sidebar_accent))
+                            .child(Icon::new(IconName::Settings).size_4().text_color(cx.theme().sidebar_foreground))
+                            .child(Label::new(t("Settings", "Einstellungen")).text_sm())
+                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings_last(cx))),
+                    )
                     .child(div().w_full().h_px().bg(cx.theme().sidebar_border))
                     .child(app_menu_button(m, false, cx)),
             )
@@ -230,11 +246,6 @@ impl MainView {
         let second = SidebarMenu::new().gap(px(2.)).children([Section::License, Section::About].map(page));
         bar.child(SidebarGroup::new(t("Sections", "Bereiche")).child(first)).child(SidebarGroup::new("Noforgetti").child(second)).into_any_element()
     }
-}
-
-/// A small icon button in the title bar.
-fn bar_button(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut Window, &mut App) + 'static) -> Button {
-    Button::new(id).ghost().size(px(28.)).icon(Icon::new(icon).small()).accessibility_label(label.to_string()).tooltip(label.to_string()).on_click(move |_, window, cx| go(window, cx))
 }
 
 /// "‹ Zurück zur App" at the top left of the settings, where a browser and most apps keep the way back; only the

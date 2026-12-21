@@ -9,6 +9,7 @@ use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -163,14 +164,16 @@ impl Render for LiveView {
             .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
             .child(Label::new(state_text).text_size(px(22.)).line_height(px(30.)).font_semibold())
             .child(div().flex_1())
+            // "Verwerfen" is one step away in a menu, not a neighbour of Pause and Stop that a hurried click can hit.
             .child(
-                Button::new("live-discard")
+                Button::new("live-more")
                     .ghost()
-                    .icon(IconName::Close)
-                    .label(t("Discard", "Verwerfen"))
-                    .accessibility_label(t("Discard recording", "Aufnahme verwerfen"))
-                    .tooltip(t("Discard recording", "Aufnahme verwerfen"))
-                    .on_click(|_, _, cx| rec::request_discard(cx)),
+                    .icon(IconName::Ellipsis)
+                    .accessibility_label(t("More", "Mehr"))
+                    .tooltip(t("More", "Mehr"))
+                    .dropdown_menu(|menu, _, _| {
+                        menu.item(PopupMenuItem::new(t("Discard recording…", "Aufnahme verwerfen…")).on_click(|_, _, cx| rec::request_discard(cx)))
+                    }),
             )
             .child(
                 Button::new("live-pause")
@@ -205,7 +208,7 @@ impl Render for LiveView {
         });
 
         // ---- the two columns ----
-        let (me, others) = (t("Me", "Ich"), t("The others", "Die anderen"));
+        let (me, others) = (t("Me", "Ich"), t("Participants", "Teilnehmer"));
         let lines = call.live.lines.clone();
         // Follow the newest line, like a chat.
         if lines.len() != self.shown_lines {
@@ -269,8 +272,9 @@ impl Render for LiveView {
             .child(muted(t("Saved as you type.", "Wird beim Tippen gespeichert."), cx));
 
         page.child(header)
-            .child(Input::new(&self.title))
-            .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("You", "Du"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("The others", "Die anderen"), &self.wave[1], false, sys_warn, cx)))
+            // A pencil says the title can be changed; otherwise the field reads like fixed text.
+            .child(Input::new(&self.title).prefix(Icon::new(gpui_kit::assets::IconName::Pencil).small().text_color(cx.theme().muted_foreground)))
+            .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, cx)))
             .child(warnings)
             .children(device_notice)
             .child(h_flex().w_full().items_start().gap_6().child(said).child(notes))

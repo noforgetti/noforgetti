@@ -433,19 +433,19 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
         .w_full()
         .max_w(px(600.))
         .gap(px(28.))
-        .child(head(t("What should happen when a call starts?", "Was soll passieren, wenn ein Gespräch beginnt?"), t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).", "Nimm nur auf, wenn alle einverstanden sind. In Deutschland ist Aufnehmen ohne Einwilligung strafbar (§ 201 StGB)."), cx))
+        .child(head(t("What should happen when a call starts?", "Was soll passieren, wenn ein Gespräch beginnt?"), t("Just let everyone know you are taking notes.", "Sag allen kurz Bescheid, dass du mitschreiben lässt."), cx))
         .child(
             v_flex()
                 .gap(px(12.))
                 .child(mode(
                     "mode-ask",
-                    t("Ask", "Fragen"),
-                    t("Recording starts as soon as a call is detected, before anyone has answered. A card asks whether to keep it; if the answer is no, everything is deleted. The part until the yes was still recorded without consent.", "Die Aufnahme beginnt, sobald ein Gespräch erkannt ist, noch bevor jemand geantwortet hat. Eine Karte fragt, ob du sie behalten willst; bei Nein wird alles gelöscht. Der Teil bis zum Ja war trotzdem ohne Einwilligung aufgenommen."),
+                    t("Ask first", "Erst fragen"),
+                    t("Records at once and asks whether you want to keep it. If not, it is gone.", "Nimmt sofort auf und fragt dich, ob du es behalten willst. Bei Nein ist alles weg."),
                     None,
                     "Ask",
                 ))
-                .child(mode("mode-always", t("Always record", "Immer aufnehmen"), t("Every detected call is recorded at once. Tell everyone at the start and wait for a yes.", "Jedes erkannte Gespräch wird sofort aufgenommen. Sag es allen zu Beginn und warte auf ein Ja."), None, "Always"))
-                .child(mode("mode-manual", t("Only by hand", "Nur von Hand"), t("Nothing starts by itself. Start it after everyone has said yes.", "Nichts startet von selbst. Starte erst, wenn alle Ja gesagt haben."), None, "Manual")),
+                .child(mode("mode-always", t("Always record", "Immer aufnehmen"), t("Every detected call is recorded.", "Jedes erkannte Gespräch wird aufgenommen."), None, "Always"))
+                .child(mode("mode-manual", t("Only by hand", "Nur von Hand"), t("Nothing starts by itself. You press “Record”.", "Nichts startet von selbst. Du drückst auf „Aufnehmen“."), None, "Manual")),
         )
         .child(div().w_full().text_center().child(muted(t("You can change this any time under Auto-record.", "Ändern kannst du das jederzeit unter Automatik."), cx)))
         .into_any_element()
@@ -468,13 +468,13 @@ fn done(m: &Model, cx: &App) -> AnyElement {
         .child(head(t("All set.", "Alles bereit."), t("Noforgetti now waits in the background and speaks up when a call starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx))
         .child(group(None, false, vec![
             row(
-                if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Bring the icon into the taskbar", "Hol das Symbol in die Taskleiste") },
+                if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Keep the icon in sight", "Symbol sichtbar machen") },
                 Some(if mac {
                     t("A click on the icon opens the menu.", "Ein Klick auf das Symbol öffnet das Menü.")
                 } else {
-                    t("Click the ^ arrow next to the clock and drag the icon down. Then you always see whether a recording is running.", "Klick auf den Pfeil ^ neben der Uhr und zieh das Symbol nach unten. Dann siehst du immer, ob aufgenommen wird.")
+                    t("Drag it from the ^ arrow next to the clock into the taskbar.", "Vom Pfeil ^ neben der Uhr in die Taskleiste ziehen.")
                 }.into()),
-                Icon::new(IconName::Mic),
+                div(),
                 cx,
             ),
             row(
@@ -494,8 +494,8 @@ fn done(m: &Model, cx: &App) -> AnyElement {
             wide_row(
                 v_flex()
                     .gap_2()
-                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("You", "Du"), cx))).child(level(mic, cx)))
-                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("The others", "Die anderen"), cx))).child(level(others, cx))),
+                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Me", "Ich"), cx))).child(level(mic, cx)))
+                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Participants", "Teilnehmer"), cx))).child(level(others, cx))),
             ),
         ], cx))
         .child(div().w_full().text_center().child(muted(t("Tip: you can simply drag audio files and voice messages into the window.", "Tipp: Audiodateien und Sprachnachrichten kannst du einfach ins Fenster ziehen."), cx)))

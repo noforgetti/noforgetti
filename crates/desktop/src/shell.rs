@@ -277,7 +277,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Auto, "Detected apps", "Erkannte Apps", "teams zoom meet webex goto 3cx whatsapp slack telefonie meeting-apps automatik"),
     (Auto, "Remembered conversations", "Gemerkte Gespräche", "never always forget nie immer vergessen termine meetings"),
     (Page(Section::Recording), "While recording", "Während der Aufnahme", ""),
-    (Page(Section::Recording), "Show the pill", "Pille zeigen", "overlay anzeige"),
+    (Page(Section::Recording), "Show the small display", "Kleine Anzeige zeigen", "overlay pill pille anzeige leiste"),
     (Page(Section::Recording), "Hide in screen shares", "In Bildschirmfreigaben verbergen", "screen sharing capture bildschirm teilen"),
     (Page(Section::Recording), "Start and stop recording", "Aufnahme starten und beenden", "shortcut hotkey keys kürzel tastenkombination ändern"),
     (Page(Section::Recording), "Discard recording", "Aufnahme verwerfen", "shortcut hotkey keys kürzel tastenkombination ändern delete löschen"),

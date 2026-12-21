@@ -20,6 +20,8 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let query = m.query.trim();
     let hits = if query.is_empty() { None } else { Some(&m.hits) };
     let count = hits.map_or(m.entries.len(), |h| h.len());
+    // Nothing yet: no count, no search and no second "Transcribe a file" beside the one the empty page offers.
+    let nothing_yet = query.is_empty() && m.entries.is_empty() && m.jobs.is_empty();
     // One line on top: the page's name with its icon, how many there are, and the way to bring in a file.
     let header = h_flex()
         .w_full()
@@ -28,9 +30,9 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .child(Icon::empty().path(crate::MARK_ICON).size(px(20.)).text_color(cx.theme().muted_foreground))
         .child(Label::new(t("Conversations", "Gespräche")).text_size(px(24.)).line_height(px(32.)).font_semibold())
         // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
-        .child(muted(if query.is_empty() { count.to_string() } else { history::count_label(count, query) }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0())
+        .when(!nothing_yet, |el| el.child(muted(if query.is_empty() { count.to_string() } else { history::count_label(count, query) }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0()))
         .child(div().flex_1())
-        .child(
+        .when(!nothing_yet, |el| el.child(
             Button::new("transcribe-file")
                 .outline()
                 .small()
@@ -40,7 +42,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                 .label(t("Transcribe a file…", "Datei transkribieren…"))
                 .tooltip(t("Audio or video from your computer", "Audio oder Video von deinem Rechner"))
                 .on_click(|_, _, cx| pick_files(cx)),
-        );
+        ));
     // The search: a large field, only for searching.
     let dark = cx.theme().mode.is_dark();
     let field = h_flex()
@@ -112,7 +114,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .pt(px(28.))
         .pb(px(48.))
         .child(header)
-        .child(field)
+        .when(!nothing_yet, |el| el.child(field))
         .child(body)
         .into_any_element()
 }

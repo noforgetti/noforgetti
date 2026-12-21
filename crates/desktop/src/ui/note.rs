@@ -1386,16 +1386,24 @@ impl NoteView {
     }
 
     fn shares(&self, cx: &App) -> Div {
-        let accent = Brand::accent(cx);
+        // The first voice in the brand colour, the others in clearly different greys, and the same colour as a dot
+        // before each name: two shades of one green could not be told apart.
+        let color = |i: usize| if i == 0 { Brand::accent(cx) } else { cx.theme().foreground.opacity((0.75 - (i - 1) as f32 * 0.2).max(0.25)) };
         v_flex()
             .gap_2()
             .py_2()
             .child(
                 h_flex().w_full().h(px(8.)).rounded_full().overflow_hidden().gap(px(2.)).children(self.doc.shares.iter().enumerate().map(|(i, (_, share))| {
-                    div().h_full().w(relative(*share)).bg(accent).opacity((1.0 - i as f32 * 0.25).max(0.25))
+                    div().h_full().w(relative(*share)).bg(color(i))
                 })),
             )
-            .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().map(|(who, share)| muted(format!("{who} {} %", (share * 100.0).round() as u32), cx))))
+            .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().enumerate().map(|(i, (who, share))| {
+                h_flex()
+                    .gap_1p5()
+                    .items_center()
+                    .child(div().size(px(8.)).rounded_full().bg(color(i)))
+                    .child(muted(format!("{who} {} %", (share * 100.0).round() as u32), cx))
+            })))
     }
 
     /// One line of the transcript.
@@ -1500,7 +1508,8 @@ impl NoteView {
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
                             )
                             .child(div().flex_1().child(Slider::new(&self.slider).accessibility_label(t("Position", "Position"))))
-                            .child(muted(format!("{} / {}", clock(pos), clock(len)), cx)),
+                            // An unknown length is left out rather than shown as "0:00".
+                            .child(muted(if len > 0.0 { format!("{} / {}", clock(pos), clock(len)) } else { clock(pos) }, cx)),
                     )
                     .when_some(error, |el, e| el.child(Label::new(e).text_sm().text_color(cx.theme().danger)));
                 frame(content.into_any_element())

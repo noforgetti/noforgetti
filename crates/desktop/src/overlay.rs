@@ -185,7 +185,7 @@ fn open(key: Key, cx: &mut App) {
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(match key {
             Key::Card { .. } => "Noforgetti Karte",
-            Key::Pill(_) => "Noforgetti Pille",
+            Key::Pill(_) => "Noforgetti Aufnahme",
         });
         if hide {
             crate::capture::exclude(window);

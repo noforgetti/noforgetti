@@ -198,7 +198,7 @@ fn arg_value(name: &str) -> Option<String> {
 gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
     FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
-    FolderInput
+    FolderInput, Pencil
 ]);
 
 struct AppAssets;
