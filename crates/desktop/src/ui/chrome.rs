@@ -78,13 +78,11 @@ impl MainView {
     }
 
     fn nav_items(&self, m: &Model, cx: &App) -> SidebarMenu {
-        // "Live" stays while one is on the page, also after the call ended (its note is being written).
-        let mut menu = SidebarMenu::new().gap(px(2.));
-        if matches!(m.route, Route::Live) && rec::read(cx, |c| c.active.is_none()) {
-            menu = menu.child(menu_item("live", "Live", IconName::Mic, true, |_| {}));
-        }
         let note_from = |ask: bool| matches!(&m.route, Route::Note { back, .. } if matches!(**back, Route::Ask) == ask);
-        menu.child(menu_item("history", t("Conversations", "Gespräche"), IconName::Inbox, matches!(&m.route, Route::History) || note_from(false), |cx| {
+        // "Live" stays while one is on the page after the call ended (its note is being written). It comes last, so
+        // the places above it never move when it comes and goes.
+        let live = (matches!(m.route, Route::Live) && rec::read(cx, |c| c.active.is_none())).then(|| menu_item("live", "Live", IconName::Mic, true, |_| {}));
+        SidebarMenu::new().gap(px(2.)).child(menu_item("history", t("Conversations", "Gespräche"), IconName::Inbox, matches!(&m.route, Route::History) || note_from(false), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::History, cx))
         }))
         .child(menu_item("ask", t("Ask", "Fragen"), IconName::Bot, matches!(&m.route, Route::Ask) || note_from(true), |cx| {
@@ -93,6 +91,7 @@ impl MainView {
         .child(menu_item("auto", t("Auto-record", "Automatik"), Lucide::Zap, matches!(&m.route, Route::Auto), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::Auto, cx))
         }))
+        .children(live)
     }
 
     fn main_sidebar(&self, m: &Model, cx: &App) -> AnyElement {
