@@ -7,7 +7,7 @@ use super::{MainView, logo, menu_item};
 use crate::app::{self, Model, Route, Section, Tone};
 use crate::hotkeys::Which;
 use crate::recording as rec;
-use crate::shell::{self, DeleteSelected, FocusSearch, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
+use crate::shell::{self, DeleteSelected, FocusSearch, OpenPalette, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
 use crate::theme::Brand;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -48,10 +48,12 @@ impl MainView {
         }
     }
 
-    /// The window's own title bar: on the left, in the sidebar's colour, the button to search; on the right the caption buttons. It moves the
+    /// The window's own title bar: on the left, in the sidebar's colour, the button for the command palette, or in the
+    /// settings the way back; in the settings their name in the middle; on the right the caption buttons. It moves the
     /// window, a double click maximises it, closing goes to the tray as before (the close button sends WM_CLOSE).
     pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
         let settings = matches!(m.route, Route::Settings { .. });
+        let narrow = side == Some(ICONS_WIDTH);
         let left = h_flex()
             .id("title-left")
             .h_full()
@@ -62,13 +64,23 @@ impl MainView {
             .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
             // The title bar is the window's drag area; a button has to cover it, or Windows takes the click to move
             // the window and the button never hears it.
-            .when(side != Some(ICONS_WIDTH), |d| {
-                d.child(div().occlude().child(bar_button("title-search", IconName::Search, if settings { t("Search settings", "Einstellungen durchsuchen") } else { t("Search", "Suchen") }, |window, cx| {
-                    window.dispatch_action(Box::new(FocusSearch), cx)
-                })))
+            .when(settings, |d| d.child(div().occlude().child(back_button(narrow))))
+            .when(!settings && !narrow, |d| {
+                let label = format!("{} ({})", t("Search and commands", "Suchen und Befehle"), shortcut("K"));
+                d.child(div().occlude().child(bar_button("title-search", IconName::Search, &label, super::palette::open)))
             });
-        // The settings say where one is and the way back in their own sidebar; the bar stays empty there.
-        let middle = div().flex_1().h_full();
+        // The settings' name over their page. Centred over the page column: the caption buttons on the right take room
+        // the page does not, so the same room is left free on the left.
+        let middle = h_flex()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .items_center()
+            .justify_center()
+            .when(settings, |d| {
+                d.when(cfg!(target_os = "windows"), |d| d.pl(gpui_kit::component::TITLE_BAR_HEIGHT * 3.))
+                    .child(Label::new(t("Settings", "Einstellungen")).text_sm().font_medium().text_color(cx.theme().muted_foreground))
+            });
         TitleBar::new()
             .h(px(TITLE_HEIGHT))
             .pl(px(0.))
@@ -136,10 +148,7 @@ impl MainView {
             .collapsible(SidebarCollapsible::Icon)
             .collapsed(true)
             .header(
-                v_flex().w_full().gap_2().items_center().pt(px(4.)).child(record).child(icon_button("search", IconName::Search, t("Search", "Suchen"), {
-                    let search = self.search.clone();
-                    move |window, cx| open_search(search.clone(), window, cx)
-                })),
+                v_flex().w_full().gap_2().items_center().pt(px(4.)).child(record).child(icon_button("search", IconName::Search, &format!("{} ({})", t("Search and commands", "Suchen und Befehle"), shortcut("K")), super::palette::open)),
             )
             .child(self.nav_items(m, cx))
             .footer(
@@ -167,11 +176,6 @@ impl MainView {
         let running = rec::clock_text(cx);
         if collapsed {
             bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarGroup::new(t("Search", "Suchen")).child(SidebarMenu::new().child(
-                SidebarMenuItem::new(t("Back to the app", "Zurück zur App"))
-                    .id("settings-back-narrow")
-                    .icon(IconName::ChevronLeft)
-                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx))),
-            ).child(
                 SidebarMenuItem::new(t("Search settings", "Einstellungen durchsuchen"))
                     .id("settings-search-open")
                     .icon(IconName::Search)
@@ -181,26 +185,12 @@ impl MainView {
                     }),
             )));
         } else {
-            // Where one is, said plainly: the way back, then "Einstellungen" as the heading of this sidebar.
+            // The way back and the name sit in the title bar; the sidebar starts with its search.
             bar = bar.header(
                 v_flex()
                     .w_full()
+                    .pt(px(4.))
                     .gap(px(14.))
-                    .child(
-                        v_flex()
-                            .w_full()
-                            .pt(px(4.))
-                            .gap(px(10.))
-                            .child(
-                                Button::new("settings-side-back")
-                                    .ghost()
-                                    .small()
-                                    .icon(Icon::new(IconName::ChevronLeft).small())
-                                    .label(t("Back to the app", "Zurück zur App"))
-                                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx))),
-                            )
-                            .child(Label::new(t("Settings", "Einstellungen")).text_2xl().font_semibold().px(px(8.))),
-                    )
                     .children(running.is_some().then(|| self.record_button(cx)))
                     .child(
                         div().rounded_full().child(
@@ -245,6 +235,31 @@ impl MainView {
 /// A small icon button in the title bar.
 fn bar_button(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut Window, &mut App) + 'static) -> Button {
     Button::new(id).ghost().size(px(28.)).icon(Icon::new(icon).small()).accessibility_label(label.to_string()).tooltip(label.to_string()).on_click(move |_, window, cx| go(window, cx))
+}
+
+/// "‹ Zurück zur App" at the top left of the settings, where a browser and most apps keep the way back; only the
+/// arrow when the sidebar shows icons only.
+fn back_button(narrow: bool) -> Button {
+    let label = format!("{} (Esc)", t("Back to the app", "Zurück zur App"));
+    Button::new("settings-back")
+        .ghost()
+        .small()
+        .rounded_full()
+        .icon(Icon::new(IconName::ChevronLeft).small())
+        .accessibility_label(t("Back to the app", "Zurück zur App"))
+        .tooltip(label)
+        .when(narrow, |b| b.size(px(28.)))
+        .when(!narrow, |b| b.label(t("Back to the app", "Zurück zur App")))
+        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx)))
+}
+
+/// A window shortcut as it reads here: "Strg + K", "Ctrl + K", "⌘K".
+pub fn shortcut(key: &str) -> String {
+    if cfg!(target_os = "macos") {
+        format!("⌘{key}")
+    } else {
+        format!("{} + {key}", if german() { "Strg" } else { "Ctrl" })
+    }
 }
 
 /// The row at the foot of the sidebar: logo, name and a dot when an update waits. It opens the app menu above it:
@@ -394,6 +409,7 @@ impl MainView {
     /// inside the window, and a dialog (which holds the focus) keeps them out.
     pub(super) fn with_actions(&self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &FocusSearch, window, cx| this.focus_search(window, cx)))
+            .on_action(cx.listener(|_, _: &OpenPalette, window, cx| super::palette::open(window, cx)))
             .on_action(cx.listener(|this, _: &GoHistory, window, cx| {
                 this.model.update(cx, |m, cx| m.go(Route::History, cx));
                 this.focus_list(window, cx);
@@ -434,10 +450,15 @@ impl MainView {
             .on_action(cx.listener(|this, _: &DeleteSelected, window, cx| this.confirm_delete_selected(window, cx)))
     }
 
+    /// Strg + F: the field of the page (the conversations' search, the settings search); on a page without one, the
+    /// command palette, which searches the conversations too.
     pub(super) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = matches!(self.model.read(cx).route, Route::Settings { .. });
         if !self.model.read(cx).config.onboarding.done {
             return;
+        }
+        if !settings && !matches!(self.model.read(cx).route, Route::History) {
+            return super::palette::open(window, cx);
         }
         self.model.update(cx, |m, cx| {
             m.shell.search_open = true;

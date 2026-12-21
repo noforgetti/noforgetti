@@ -17,6 +17,7 @@ actions!(
     noforgetti_window,
     [
         FocusSearch,
+        OpenPalette,
         GoHistory,
         GoAsk,
         GoAuto,
@@ -46,10 +47,11 @@ pub fn init(cx: &mut App) {
     // `KeyBinding::new` wants literals; once at start, a few leaked strings are the price of "Ctrl or Cmd".
     let m = if cfg!(target_os = "macos") { "cmd" } else { "ctrl" };
     let with_mod = |k: &str| -> &'static str { Box::leak(format!("{m}-{k}").into_boxed_str()) };
-    let (f, k1, k2, k3, comma, r, o) =
-        (with_mod("f"), with_mod("1"), with_mod("2"), with_mod("3"), with_mod(","), with_mod("r"), with_mod("o"));
+    let (f, k, k1, k2, k3, comma, r, o) =
+        (with_mod("f"), with_mod("k"), with_mod("1"), with_mod("2"), with_mod("3"), with_mod(","), with_mod("r"), with_mod("o"));
     cx.bind_keys([
         KeyBinding::new(f, FocusSearch, w),
+        KeyBinding::new(k, OpenPalette, w),
         KeyBinding::new(k1, GoHistory, w),
         KeyBinding::new(k2, GoAsk, w),
         KeyBinding::new(k3, GoAuto, w),
