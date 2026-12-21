@@ -141,8 +141,9 @@ fn try_separate(
     let mut clusters: Vec<i32> = turns.iter().map(|t| t.speaker).collect();
     clusters.sort_unstable();
     clusters.dedup();
-    let prints: BTreeMap<i32, Vec<f32>> =
+    let mut prints: BTreeMap<i32, Vec<f32>> =
         clusters.iter().filter_map(|&c| voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c)).map(|p| (c, p))).collect();
+    drop_phantoms(&mut prints, &turns);
 
     // With no voice sure enough, a track in fragments, the others keep one label rather than a number per
     // snippet (a call with one person whose sound kept dropping out came out as nine voices, Dec 2026).
@@ -218,6 +219,24 @@ fn try_separate(
     };
     log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised", order.len());
     Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints }))
+}
+
+/// Drops the prints of voices that are most likely one person split in two: less than a tenth of all speech and
+/// never three seconds at a stretch. The two voices heard most always stay. In a 36-minute call whose sound kept
+/// dropping out, every snippet-sized cluster gathered a print and the call came out as twelve voices (Dec 2026).
+/// The rule follows OpenWhispr's guard against phantom speakers.
+fn drop_phantoms(prints: &mut BTreeMap<i32, Vec<f32>>, turns: &[Turn]) {
+    let mut heard: BTreeMap<i32, (f32, f32)> = BTreeMap::new(); // seconds in all, longest turn
+    for t in turns {
+        let (all, longest) = heard.entry(t.speaker).or_default();
+        *all += t.end - t.start;
+        *longest = longest.max(t.end - t.start);
+    }
+    let total: f32 = heard.values().map(|h| h.0).sum();
+    let mut most: Vec<i32> = heard.keys().copied().collect();
+    most.sort_by(|a, b| heard[b].0.total_cmp(&heard[a].0));
+    most.truncate(2);
+    prints.retain(|c, _| most.contains(c) || heard.get(c).is_some_and(|&(all, longest)| all >= 0.1 * total || longest >= 3.0));
 }
 
 /// A voice heard only in snippets (not 2 s of steady speech, so no print) is too unsure to be a person of its
@@ -704,6 +723,18 @@ mod tests {
 
     fn turn(start: f32, end: f32, speaker: i32) -> Turn {
         Turn { start, end, speaker }
+    }
+
+    #[test]
+    fn small_voices_without_a_long_turn_are_phantoms() {
+        let print = || vec![1.0, 0.0];
+        let mut prints = BTreeMap::from([(0, print()), (1, print()), (2, print()), (3, print()), (4, print())]);
+        let mut turns = vec![turn(0.0, 30.0, 0), turn(30.0, 32.0, 1), turn(40.0, 60.0, 2), turn(60.0, 64.0, 3)];
+        // Voices 0 and 2 are heard most. Voice 3 is small but once spoke 4 s; voice 1 (2 s) and voice 4 (five
+        // snippets of a second) are under a tenth of the 61 s.
+        turns.extend((0..5).map(|i| turn(70.0 + i as f32 * 2.0, 71.0 + i as f32 * 2.0, 4)));
+        drop_phantoms(&mut prints, &turns);
+        assert_eq!(prints.keys().copied().collect::<Vec<_>>(), [0, 2, 3], "1 and 4 are small and never spoke 3 s at once");
     }
 
     #[test]
