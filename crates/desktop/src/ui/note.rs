@@ -810,15 +810,33 @@ impl NoteView {
         }
         let new = self.editor.read(cx).value().to_string();
         let base = self.base.clone();
-        // Only while the file still is what the editor started from: a summary or the recorder may have written meanwhile.
-        let result = note::update(&self.path, |cur| if cur == base { new.clone() } else { cur.to_string() });
+        // A summary may have arrived while the user typed: both changes go in when they touch different places.
+        // `base` stays what the editor shows plus its saved typing, so the next save merges against that again.
+        let mut merged = false;
+        let result = note::update(&self.path, |cur| match note::merge(&base, &new, cur) {
+            Some(both) => {
+                merged = true;
+                both
+            }
+            None => cur.to_string(),
+        });
         match result {
-            Ok(_) if note::read(&self.path).is_ok_and(|now| now == new) => {
+            Ok(_) if merged => {
                 self.base = new;
                 self.saved = true;
                 self.say(&t("Saved", "Gespeichert"));
             }
-            Ok(_) => toast(cx, Tone::Warning, t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()),
+            Ok(_) => {
+                // Typed at the very place that changed: the text is kept beside the note, never dropped.
+                let beside = self.path.with_extension(t("unsaved.txt", "nicht gespeichert.txt"));
+                let kept = std::fs::write(&beside, &new).is_ok();
+                let text = if kept {
+                    format!("{} {}", t("The note changed at the same place meanwhile. Your text is in", "Die Notiz hat sich an derselben Stelle geändert. Dein Text liegt in"), beside.display())
+                } else {
+                    t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()
+                };
+                toast(cx, Tone::Warning, text);
+            }
             Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));

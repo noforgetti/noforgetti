@@ -235,9 +235,10 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             })?;
             // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
             let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
-            if !typed.trim().is_empty() && let Err(e) = note::update(&path, |text| note::apply_my_notes(text, &typed)) {
-                log::warn!("the user's notes were not added to the note: {e:#}");
+            if !typed.trim().is_empty() {
+                add_typed_notes(&path, &typed);
             }
+            keep_voices(&path, &transcript, &config);
             // One voice on the other side, in a window named after a person (a Teams or WhatsApp call with Mia):
             // suggest that name for "Teilnehmer"; the note offers it to take with one click.
             if let Some(name) = one_caller(&transcript, &meta.title, config.transcription.separate_speakers)
@@ -322,6 +323,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
 
     // The note may have changed meanwhile (a summary, the user's own notes): the transcript goes into it as it is now.
     note::update(path, |now| note::retranscribed(now, &lines(&transcript), model).unwrap_or_else(|| now.to_string()))?;
+    keep_voices(path, &transcript, config);
     if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, config.transcription.separate_speakers) {
         let _ = note::update(path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name));
     }
@@ -370,6 +372,38 @@ fn summarise(id: JobId, note: &Path, config: &Config, cancel: &AtomicBool, event
 /// Writes the note, and while the notes folder cannot be reached (a network drive that is away, a USB stick that
 /// is out) waits and looks again instead of giving up: the transcript is done, and the audio stays until it fits.
 /// `folder` is asked every time, so a folder the user changes meanwhile counts. Only "Abbrechen" ends the wait.
+/// With "Recognise voices" on, the note's unnamed voices are kept (90 days), so naming "Participant 2" in it later
+/// remembers that voice. A note transcribed again replaces the prints of its old voices, whose numbers no longer
+/// fit.
+fn keep_voices(path: &Path, transcript: &Transcript, config: &Config) {
+    if !config.transcription.remember_voices {
+        return;
+    }
+    let prints = transcript.voiceprints.clone();
+    if let Err(e) = crate::speakers::VoiceLibrary::update(|lib| lib.keep_recent(path, prints)) {
+        log::warn!("the voices of the note were not kept: {e:#}");
+    }
+}
+
+/// The notes typed during the call, into the note. A note that was just created can be held for a moment by a
+/// virus scanner or a sync client, so it is tried a few times; if the note still cannot be replaced, the notes
+/// go into a text file next to it. They are never lost with the recording folder.
+fn add_typed_notes(path: &Path, typed: &str) {
+    for attempt in 0..5 {
+        match note::update(path, |text| note::apply_my_notes(text, typed)) {
+            Ok(_) => return,
+            Err(e) => {
+                log::warn!("the user's notes were not added to the note (try {}): {e:#}", attempt + 1);
+                std::thread::sleep(Duration::from_millis(500));
+            }
+        }
+    }
+    let beside = path.with_extension(crate::i18n::t("my notes.txt", "Meine Notizen.txt"));
+    if let Err(e) = std::fs::write(&beside, typed) {
+        log::warn!("the user's notes could not be kept beside the note either: {e:#}");
+    }
+}
+
 fn write_when_reachable(folder: impl Fn() -> PathBuf, meeting: &note::Meeting, lines: &[Line], cancel: &AtomicBool, every: Duration, mut waiting: impl FnMut()) -> Result<PathBuf> {
     loop {
         let dir = folder();

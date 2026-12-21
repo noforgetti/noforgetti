@@ -4,7 +4,7 @@
 //!
 //! The note is only touched at the very end, in one atomic write: a failure, a refusal or "Abbrechen" leaves it as it was.
 
-use super::note_text::{self as nt, NOTE_LOCK};
+use super::note_text as nt;
 use super::templates::{self, Custom, Template};
 use super::{Answer, Ctl, titles};
 use crate::config::Config;
@@ -184,21 +184,21 @@ fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Opt
 
     ctl.check()?;
     ctl.status(t("Writing the summary into the note…", "Zusammenfassung wird in die Notiz geschrieben …"));
-    {
-        // Read again: a long run can overlap with the recorder appending the next call to this note, or with the
-        // user's live notes being saved into it.
-        let _lock = NOTE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let (current, bom) = nt::read_note(path)?;
-        let template_name = (plan.template.id != templates::STANDARD).then_some(plan.template.name.as_str());
-        let mut updated = nt::apply_summary(&current, &summary, &source, now, template_name);
+    // Into the note as it is now, under the same lock as every other change to a note: a long run can overlap with
+    // the recorder appending the next call, the user's live notes or a rename. A note renamed meanwhile is found
+    // again by its date and start.
+    let path = &crate::note::find_moved(path, text).unwrap_or_else(|| path.to_path_buf());
+    let template_name = (plan.template.id != templates::STANDARD).then_some(plan.template.name.as_str());
+    crate::note::update(path, |current| {
+        let mut updated = nt::apply_summary(current, &summary, &source, now, template_name);
         if let Some(title) = &new_title {
             updated = titles::rename(&updated, &old_title, title);
         }
         for (label, name) in &found_names {
             updated = names::add_suggested_name(&updated, label, name);
         }
-        nt::write_note(path, &updated, bom)?;
-    }
+        updated
+    })?;
     log::info!("Summary by {source} written after {} s", watch.elapsed().as_secs());
     Ok(Summarised { summary, source, title: new_title })
 }

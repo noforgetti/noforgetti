@@ -5,7 +5,7 @@
 use crate::{paths, policy};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -243,20 +243,29 @@ impl Config {
         if self.privacy.consent_notice.trim().is_empty() { default_consent_notice().into() } else { self.privacy.consent_notice.clone() }
     }
 
-    /// Loads the file, then lays the organisation's rules over it. A broken file is kept as `settings.json.broken`
-    /// and the defaults are used, so a typo in a hand-edited file never stops the app from starting.
+    /// Loads the file, then lays the organisation's rules over it. A file that is there but cannot be read is
+    /// kept as `settings.json.broken` and the defaults are used, so a typo in a hand-edited file never stops the
+    /// app from starting. Those defaults keep every recording: the user's choice of how long to keep audio is
+    /// unknown, and a default of 30 days must not delete what they meant to keep for ever.
     pub fn load() -> Self {
-        let file = paths::settings_file();
-        let mut config = match std::fs::read_to_string(&file) {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-                log::warn!("settings.json unreadable ({e}), using defaults");
-                let _ = std::fs::copy(&file, file.with_extension("json.broken"));
-                Config::default()
-            }),
-            Err(_) => Config::default(),
-        };
+        let mut config = Self::read(&paths::settings_file());
         policy::Policy::load().apply(&mut config);
         config
+    }
+
+    fn read(file: &Path) -> Self {
+        let parsed = match paths::read_text(file) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Config::default(),
+            Err(e) => Err(e.to_string()),
+            Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),
+        };
+        parsed.unwrap_or_else(|e| {
+            log::warn!("settings.json unreadable ({e}), using defaults and keeping all audio");
+            let _ = std::fs::copy(file, file.with_extension("json.broken"));
+            let mut config = Config::default();
+            config.recording.keep_audio_days = -1;
+            config
+        })
     }
 
     /// Writes atomically (temp file, then rename), so a crash mid-write never leaves half a file. Locked
@@ -291,6 +300,19 @@ mod tests {
         assert_eq!(c.transcription.model, "parakeet");
     }
 
+    #[test]
+    fn a_broken_file_is_kept_and_its_defaults_keep_all_audio() {
+        let dir = std::env::temp_dir().join(format!("nf-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        assert_eq!(Config::read(&file).recording.keep_audio_days, 30, "no file yet: the usual defaults");
+        std::fs::write(&file, "\u{feff}{\"recording\":{\"keep_audio_days\":-1,\"start_mode\":\"Manual\"}}").unwrap();
+        assert_eq!(Config::read(&file).recording.start_mode, "Manual", "a byte order mark is fine");
+        std::fs::write(&file, "{\"recording\":{\"keep_audio_days\":").unwrap();
+        assert_eq!(Config::read(&file).recording.keep_audio_days, -1, "a broken file deletes nothing");
+        assert!(file.with_extension("json.broken").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn round_trips() {
         let mut c = Config::default();

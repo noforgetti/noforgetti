@@ -42,7 +42,8 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
     let mut removed = 0;
     for dir in std::fs::read_dir(recordings).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
         let age = std::fs::metadata(&dir).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| now_unix.saturating_sub(t.as_secs()));
-        let import = age > 86_400 && dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with("import-"));
+        // Work folders of an import or a "transcribe again" (left behind when the app ended in the middle).
+        let import = age > 86_400 && dir.file_name().is_some_and(|n| ["import-", "redo-"].iter().any(|p| n.to_string_lossy().starts_with(p)));
         let finished = crate::recorder::Session::load(&dir).ok().filter(|s| s.done);
         let has_audio = std::fs::read_dir(&dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
         let expired = |s: &crate::recorder::Session| days > 0 && now_unix > s.updated.saturating_add(days as u64 * 86_400);
@@ -131,9 +132,10 @@ mod tests {
         make("old", true, State::Stopped, true, now - 31 * 86_400);
         make("empty", true, State::Stopped, false, now);
         std::fs::create_dir_all(root.path().join("import-7")).unwrap();
-        // Two days later: the import's scratch folder is stale by now, and "fresh" is still inside its 30 days.
+        std::fs::create_dir_all(root.path().join("redo-8")).unwrap();
+        // Two days later: the scratch folders are stale by now, and "fresh" is still inside its 30 days.
         let later = now + 2 * 86_400;
-        assert_eq!(sweep(root.path(), 30, later), 3);
+        assert_eq!(sweep(root.path(), 30, later), 4);
         for kept in ["waiting", "crashed", "fresh"] {
             assert!(root.path().join(kept).exists(), "{kept}");
         }

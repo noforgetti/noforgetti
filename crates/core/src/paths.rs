@@ -62,8 +62,38 @@ pub fn machine_dir() -> PathBuf {
     return PathBuf::from("/etc/noforgetti");
 }
 
+/// A small text file as Windows tools write it: UTF-8 with or without a byte order mark, or UTF-16 with one
+/// (what Windows PowerShell 5 makes of `Out-File` and `>`). Settings, IT rules and licence files are read so,
+/// because an admin who deploys them with a script should not find them silently ignored.
+pub fn read_text(path: &std::path::Path) -> std::io::Result<String> {
+    let bytes = std::fs::read(path)?;
+    let utf16 = |rest: &[u8], le: bool| {
+        let units: Vec<u16> = rest.chunks_exact(2).map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) }).collect();
+        String::from_utf16(&units).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    };
+    match bytes.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, true),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, false),
+        [0xEF, 0xBB, 0xBF, rest @ ..] => String::from_utf8(rest.to_vec()).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+        _ => String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn text_files_from_windows_tools_are_read() {
+        let dir = std::env::temp_dir().join(format!("nf-read-text-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("policy.json");
+        let utf16: Vec<u8> = [0xFF, 0xFE].into_iter().chain("{\"a\":\"ü\"}".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        for bytes in [b"{\"a\":\"\xC3\xBC\"}".to_vec(), b"\xEF\xBB\xBF{\"a\":\"\xC3\xBC\"}".to_vec(), utf16] {
+            std::fs::write(&file, bytes).unwrap();
+            assert_eq!(super::read_text(&file).unwrap(), "{\"a\":\"ü\"}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn data_dir_follows_the_override() {
         // Only this test sets it; the others in this crate do not read it.

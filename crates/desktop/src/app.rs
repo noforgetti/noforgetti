@@ -138,6 +138,8 @@ pub struct Model {
     pub jobs: Vec<JobView>,
     /// The watched folder, once it is set (Settings → General).
     pub watched: Option<noforgetti_core::audio_file::Watched>,
+    /// Jobs for files from the watched folder: the file counts as done once its job ends.
+    watched_jobs: Vec<(JobId, std::path::PathBuf)>,
     pub history: History,
     pub entries: Vec<Entry>,
     pub query: String,
@@ -166,7 +168,7 @@ impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
         let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Reads the notes folder again (cheap: unchanged notes come from the cache).
@@ -189,10 +191,14 @@ impl Model {
             Event::Progress { id, fraction } => self.set_job(id, JobState::Transcribing(fraction)),
             Event::Status { id, text } => self.set_job(id, JobState::Status(text)),
             Event::Done { id, .. } | Event::Discarded { id } | Event::Summarised { id, .. } => {
+                self.watched_job_ended(id);
                 self.jobs.retain(|j| j.id != id);
                 self.entries = self.history.entries();
             }
-            Event::Failed { id, error } => self.set_job(id, JobState::Failed(error)),
+            Event::Failed { id, error } => {
+                self.watched_job_ended(id);
+                self.set_job(id, JobState::Failed(error))
+            }
             Event::SummaryFailed { id, error } => {
                 self.jobs.retain(|j| j.id != id);
                 self.say(Tone::Error, format!("{}: {error}", noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")));
@@ -281,9 +287,19 @@ impl Model {
         for file in new {
             log::info!("new file in the watched folder");
             let id = self.pipeline.enqueue(Source::File(file.clone()));
+            self.watched_jobs.push((id, file.clone()));
             let title = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
             cx.notify();
+        }
+    }
+
+    fn watched_job_ended(&mut self, id: JobId) {
+        if let Some(i) = self.watched_jobs.iter().position(|(j, _)| *j == id) {
+            let (_, file) = self.watched_jobs.remove(i);
+            if let Some(w) = &mut self.watched {
+                w.finished(&file);
+            }
         }
     }
 

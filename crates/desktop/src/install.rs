@@ -166,7 +166,7 @@ mod imp {
 
     static UNINSTALL_DECLINED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-    /// Two questions for a double-click on "Uninstall": really, and what about settings and models.
+    /// Two questions for a double-click on "Uninstall": really, and what about settings, models and audio.
     /// Some(true) deletes them too; None (and `UNINSTALL_DECLINED`) means the user said no to the first.
     fn confirm_uninstall() -> Option<bool> {
         let first = message_box(
@@ -179,8 +179,8 @@ mod imp {
         }
         let data = size(dir_size(&paths::data_dir()));
         let question = t(
-            "Also delete the settings and downloaded models ({size})? Choose No to keep them for a later reinstall.",
-            "Auch Einstellungen und geladene Modelle löschen ({size})? Mit „Nein“ bleiben sie für eine spätere Neuinstallation.",
+            "Also delete the settings, downloaded models and kept call audio ({size})? Calls not yet transcribed go too. Your notes stay. Choose No to keep everything for a later reinstall.",
+            "Auch Einstellungen, geladene Modelle und aufbewahrtes Gesprächs-Audio löschen ({size})? Noch nicht transkribierte Gespräche gehen mit. Deine Notizen bleiben. Mit „Nein“ bleibt alles für eine spätere Neuinstallation.",
         );
         Some(message_box(&question.replace("{size}", &data), MB_YESNO | MB_ICONINFORMATION) == IDYES)
     }

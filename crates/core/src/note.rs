@@ -237,8 +237,12 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
     let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses };
     let head = MODEL.replace(&text[..heading.end()], |c: &regex::Captures| format!("{}{model}{}", &c[1], &c[2]));
-    let lines = keep_names(&text[heading.end()..], lines);
-    Some(with_speakers(&format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(&lines, &m), nl)), &lines))
+    // Only the transcript is replaced: a section the user added after it ("## Follow-up") stays.
+    static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## ").unwrap());
+    let end = NEXT.find(&text[heading.end()..]).map_or(text.len(), |m| heading.end() + m.start());
+    let lines = keep_names(&text[heading.end()..end], lines);
+    let tail = if end < text.len() { format!("{nl}{}", &text[end..]) } else { String::new() };
+    Some(with_speakers(&format!("{head}{nl}{nl}{}{tail}", with_newlines(&transcript_markdown(&lines, &m), nl)), &lines))
 }
 
 /// Names the user gave in the old transcript, carried over to the voices of the new one: each newly numbered voice
@@ -347,6 +351,45 @@ fn decode(bytes: &[u8]) -> Result<&str> {
         .map_err(|_| anyhow!(t("The note is not UTF-8 text and was left unchanged.", "Die Notiz ist kein UTF-8-Text und wurde nicht verändert.")))
 }
 
+/// The note at `path`, or, when it was renamed while something long ran on it (a summary), the one note in the same
+/// folder with the date and start `text` had. None when there is no single such note.
+pub fn find_moved(path: &Path, text: &str) -> Option<PathBuf> {
+    if path.exists() {
+        return Some(path.to_path_buf());
+    }
+    let (date, start) = (front_value(text, "date")?, front_value(text, "start")?);
+    let same = |p: &Path| read(p).is_ok_and(|t| front_value(&t, "date").as_ref() == Some(&date) && front_value(&t, "start").as_ref() == Some(&start));
+    let found: Vec<PathBuf> =
+        fs::read_dir(path.parent()?).ok()?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "md") && same(p)).collect();
+    if found.len() == 1 { found.into_iter().next() } else { None }
+}
+
+/// Two changes to the same note put together: the user's in the editor (`mine`) and what the app wrote meanwhile
+/// (`theirs`, a summary arriving), both made to `base`. Works when they touch different places, the usual case;
+/// None when they overlap.
+pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<String> {
+    if theirs == base || theirs == mine {
+        return Some(mine.to_string());
+    }
+    if mine == base {
+        return Some(theirs.to_string());
+    }
+    // The changed stretch of each side: (where it starts, where it ends in `base`, where it ends in the side).
+    let span = |other: &str| {
+        let pre: usize = base.chars().zip(other.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
+        let suf: usize = base[pre..].chars().rev().zip(other[pre..].chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
+        (pre, base.len() - suf, other.len() - suf)
+    };
+    let ((m0, m1, me), (t0, t1, te)) = (span(mine), span(theirs));
+    if m1 <= t0 {
+        Some(format!("{}{}{}", &mine[..me], &base[m1..t0], &theirs[t0..]))
+    } else if t1 <= m0 {
+        Some(format!("{}{}{}", &theirs[..te], &base[t1..m0], &mine[m0..]))
+    } else {
+        None
+    }
+}
+
 /// Reads the note, applies `change` and writes the result back if it differs; returns whether it did.
 /// The new text goes to a file beside the note first and is then swapped in, so a crash or a full disk
 /// never leaves half a note. A byte order mark stays as it was.
@@ -360,7 +403,19 @@ pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> 
     }
     let temp = path.with_extension("md.tmp");
     let bom = if bytes.starts_with(BOM) { BOM } else { b"" };
-    let written = fs::write(&temp, [bom, changed.as_bytes()].concat()).and_then(|_| fs::rename(&temp, path));
+    // A virus scanner or a sync client can hold a note for a moment, a fresh one above all: a few tries.
+    let replace = || {
+        let mut tried = fs::rename(&temp, path);
+        for _ in 0..5 {
+            if tried.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            tried = fs::rename(&temp, path);
+        }
+        tried
+    };
+    let written = fs::write(&temp, [bom, changed.as_bytes()].concat()).and_then(|_| replace());
     if written.is_err() {
         let _ = fs::remove_file(&temp);
     }
@@ -806,6 +861,24 @@ mod tests {
     }
 
     #[test]
+    fn an_edit_and_a_summary_arriving_meanwhile_are_put_together() {
+        let base = "# Call\n\n## Transcript\n\n**[00:00:01] Mia:** Hello wrold.\n";
+        let mine = base.replace("wrold", "world");
+        let theirs = base.replace("## Transcript", "## Summary\n\nThey met.\n\n## Transcript");
+        let both = merge(base, &mine, &theirs).unwrap();
+        assert_eq!(both, "# Call\n\n## Summary\n\nThey met.\n\n## Transcript\n\n**[00:00:01] Mia:** Hello world.\n");
+        assert_eq!(merge(base, &mine, base).unwrap(), mine);
+        assert_eq!(merge(base, base, &theirs).unwrap(), theirs);
+        // Both changed the same sentence (the summary written again while the user corrected it): not guessed.
+        let old = theirs.as_str();
+        let clash = old.replace("They met.", "They talked.");
+        let redone = old.replace("They met.", "They agreed.");
+        assert!(merge(old, &clash, &redone).is_none());
+        // Umlauts at the edges of a change keep their bytes whole.
+        assert_eq!(merge("aäb", "aäXb", "Yaäb").unwrap(), "YaäXb");
+    }
+
+    #[test]
     fn a_transcript_made_again_replaces_only_the_transcript() {
         let _english = crate::i18n::test_language(false);
         let dir = tempfile::tempdir().unwrap();
@@ -827,6 +900,12 @@ mod tests {
         let named = rename_speaker(&new, "Participant 1", "Mia");
         let again = retranscribed(&named, &[line(Speaker::Participant(2), 2.5, "Hi again."), line(Speaker::Participant(1), 1000.0, "Someone else.")], "Parakeet").unwrap();
         assert!(again.contains("] Mia:** Hi again.") && again.contains("] Participant 1:** Someone else."), "{again}");
+
+        // A section the user added after the transcript stays.
+        let added = format!("{new}\r\n## Follow-up\r\n\r\n- call Mia back\r\n");
+        let kept = retranscribed(&added, &[line(Speaker::Me, 1.0, "Fresh.")], "Parakeet").unwrap();
+        assert!(kept.contains("**[00:00:01] Me:** Fresh.") && !kept.contains("New words."), "{kept}");
+        assert!(kept.ends_with("\r\n## Follow-up\r\n\r\n- call Mia back\r\n"), "{kept}");
 
         let two_parts = format!("{text}\n---\n\n## 16:30 — Weekly\n\n> [!info] Recorded 2026-03-04 16:30–16:40 (10m)\n\n**[00:00:00] Me:** Part two.\n");
         assert!(retranscribed(&two_parts, &[], "Parakeet").is_none(), "a call in several parts is not made again");

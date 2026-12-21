@@ -63,11 +63,14 @@ pub fn expand(paths: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<PathBuf>
 /// A folder whose new audio files are transcribed by themselves, such as the one a phone's recorder app syncs to.
 /// What was there when the folder was chosen counts as done, so choosing a folder of old recordings does not queue
 /// them all. A file counts once it has not changed for `settled` (a sync may still be writing it); a file changed
-/// later (same name, new recording) counts again. The list of done files lives in `state`.
+/// later (same name, new recording) counts again. The list of done files lives in `state`. A file counts as done
+/// only once its job ended: one still waiting when the app ends is taken up again at the next start.
 pub struct Watched {
     folder: PathBuf,
     state: PathBuf,
     done: std::collections::HashSet<String>,
+    /// Handed out by `take_new`, waiting for `finished`.
+    queued: std::collections::HashMap<PathBuf, String>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
@@ -80,7 +83,7 @@ impl Watched {
     /// The watch over `folder`, its done list kept in the file `state`.
     pub fn open(folder: &Path, state: &Path) -> Self {
         let saved: WatchedState = std::fs::read_to_string(state).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let mut w = Self { folder: folder.to_owned(), state: state.to_owned(), done: Default::default() };
+        let mut w = Self { folder: folder.to_owned(), state: state.to_owned(), done: Default::default(), queued: Default::default() };
         if saved.folder == folder.to_string_lossy() {
             w.done = saved.done.into_iter().collect();
         } else {
@@ -95,15 +98,21 @@ impl Watched {
         &self.folder
     }
 
-    /// Audio files that arrived or changed since the last look and have not changed for `settled`; they count as done
-    /// from now on.
+    /// Audio files that arrived or changed since the last look and have not changed for `settled`; each is handed
+    /// out once, and counts as done when `finished` says its job ended.
     pub fn take_new(&mut self, settled: std::time::Duration) -> Vec<PathBuf> {
-        let new: Vec<(PathBuf, String)> = self.present(settled).into_iter().filter(|(_, key)| !self.done.contains(key)).collect();
-        if !new.is_empty() {
-            self.done.extend(new.iter().map(|(_, key)| key.clone()));
+        let new: Vec<(PathBuf, String)> =
+            self.present(settled).into_iter().filter(|(_, key)| !self.done.contains(key) && !self.queued.values().any(|k| k == key)).collect();
+        self.queued.extend(new.iter().cloned());
+        new.into_iter().map(|(path, _)| path).collect()
+    }
+
+    /// The job for `path` ended (note written, failed or cancelled): it is not taken up again.
+    pub fn finished(&mut self, path: &Path) {
+        if let Some(key) = self.queued.remove(path) {
+            self.done.insert(key);
             self.save();
         }
-        new.into_iter().map(|(path, _)| path).collect()
     }
 
     /// The folder's audio files that have not changed for `settled`, each with a key of name, size and time.
@@ -482,6 +491,11 @@ mod tests {
         assert!(w.take_new(std::time::Duration::from_secs(60)).is_empty(), "a file still being written waits");
         assert_eq!(w.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
         assert!(w.take_new(std::time::Duration::ZERO).is_empty(), "once only");
+
+        // The app ended before the job did: the next start takes the file up again.
+        let mut restarted = Watched::open(&folder, &state);
+        assert_eq!(restarted.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
+        restarted.finished(&folder.join("new.mp3"));
 
         // The done list survives a restart; a recording saved again under the same name counts again.
         let mut again = Watched::open(&folder, &state);

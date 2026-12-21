@@ -29,7 +29,7 @@ impl Policy {
 
     fn read() -> Self {
         let mut values = BTreeMap::new();
-        if let Ok(text) = std::fs::read_to_string(paths::machine_dir().join("policy.json")) {
+        if let Ok(text) = paths::read_text(&paths::machine_dir().join("policy.json")) {
             match serde_json::from_str::<Map<String, Value>>(&text) {
                 Ok(map) => values.extend(map),
                 Err(e) => log::warn!("policy.json unreadable: {e}"),

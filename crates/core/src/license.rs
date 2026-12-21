@@ -595,7 +595,7 @@ fn read_small(path: &Path) -> std::io::Result<String> {
     if std::fs::metadata(path)?.len() > MAX_FILE {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "too big for a licence file"));
     }
-    std::fs::read_to_string(path)
+    crate::paths::read_text(path)
 }
 
 /// Temp file, then rename: a crash mid-write never leaves half a licence where a whole one was.
