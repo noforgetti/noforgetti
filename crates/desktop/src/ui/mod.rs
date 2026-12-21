@@ -205,9 +205,10 @@ impl Render for MainView {
             _ => self.content(model.read(cx), cx),
         };
         // The window's name for the taskbar and screen readers: the open note's title or just the app.
+        let app = if dev_copy() { "Noforgetti Dev" } else { "Noforgetti" };
         let title: SharedString = match note_title {
-            Some(t) if !t.is_empty() => format!("{t} – Noforgetti").into(),
-            _ => "Noforgetti".into(),
+            Some(t) if !t.is_empty() => format!("{t} – {app}").into(),
+            _ => app.into(),
         };
         if title != self.title {
             window.set_window_title(&title);
@@ -331,6 +332,13 @@ fn menu_item(id: &'static str, label: &str, icon: impl Into<Icon>, active: bool,
         .px(px(10.))
         .gap_x(px(10.))
         .on_click(move |_, _, cx| go(cx))
+}
+
+/// The copy a developer is changing right now (the live view starts it with `NOFORGETTI_DEV=1`): title and menu say
+/// "Dev", so it is never mistaken for the installed app. Screenshot runs leave it out.
+pub fn dev_copy() -> bool {
+    static DEV: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("NOFORGETTI_DEV").is_some_and(|v| v == "1"));
+    *DEV
 }
 
 /// The four bars on aubergine, the app's mark.

@@ -94,7 +94,7 @@ impl MainView {
         // "Live" stays while one is on the page after the call ended (its note is being written). It comes last, so
         // the places above it never move when it comes and goes.
         let live = (matches!(m.route, Route::Live) && rec::read(cx, |c| c.active.is_none())).then(|| menu_item("live", "Live", IconName::Mic, true, |_| {}));
-        SidebarMenu::new().gap(px(2.)).child(menu_item("history", t("Conversations", "Gespräche"), IconName::Inbox, matches!(&m.route, Route::History) || note_from(false), |cx| {
+        SidebarMenu::new().gap(px(2.)).child(menu_item("history", t("Conversations", "Gespräche"), Icon::empty().path(crate::MARK_ICON), matches!(&m.route, Route::History) || note_from(false), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::History, cx))
         }))
         .child(menu_item("ask", t("Ask", "Fragen"), IconName::Bot, matches!(&m.route, Route::Ask) || note_from(true), |cx| {
@@ -285,6 +285,7 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
                     .items_center()
                     .child(logo(20.))
                     .child(Label::new("Noforgetti").text_sm().font_semibold())
+                    .when(super::dev_copy(), |d| d.child(super::badge("Dev", cx)))
                     .when(waiting, |d| d.child(dot(cx)))
                     .child(div().flex_1())
                     .child(Icon::new(IconName::ChevronsUpDown).small().text_color(cx.theme().muted_foreground)),

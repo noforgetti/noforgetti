@@ -25,7 +25,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .w_full()
         .gap(px(10.))
         .items_center()
-        .child(Icon::new(IconName::Inbox).size(px(20.)).text_color(cx.theme().muted_foreground))
+        .child(Icon::empty().path(crate::MARK_ICON).size(px(20.)).text_color(cx.theme().muted_foreground))
         .child(Label::new(t("Conversations", "Gespräche")).text_size(px(24.)).line_height(px(32.)).font_semibold())
         // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
         .child(muted(if query.is_empty() { count.to_string() } else { history::count_label(count, query) }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0())

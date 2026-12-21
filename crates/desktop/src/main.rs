@@ -59,6 +59,9 @@ fn main() {
 
     gpui_kit::application().with_assets(AppAssets).run(move |cx: &mut App| {
         gpui_kit::init(cx);
+        // Tooltips name icon buttons ("Kopieren", "Mehr"): they show the moment the pointer is on one, not half a
+        // second later.
+        gpui_kit::base::TooltipDefaults::default().with_show_delay(std::time::Duration::ZERO).install(cx);
         // A tray app lives on when its window closes; it quits from the menu at the icon.
         cx.set_quit_mode(QuitMode::Explicit);
         theme::apply(&config.general.appearance, None, cx);
@@ -191,8 +194,15 @@ gpui_kit::assets::icon_assets!(ExtraIcons, [
 
 struct AppAssets;
 
+/// The app's mark as a menu icon: the four bars of the logo, drawn in the text colour like the other icons.
+pub const MARK_ICON: &str = "icons/noforgetti-mark.svg";
+const MARK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4.4" y="7.5" width="2.4" height="9" rx="1.2"/><rect x="8.6" y="4.2" width="2.4" height="15.6" rx="1.2"/><rect x="13" y="2" width="2.4" height="20" rx="1.2"/><rect x="17.2" y="7.5" width="2.4" height="9" rx="1.2"/></svg>"#;
+
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        if path == MARK_ICON {
+            return Ok(Some(std::borrow::Cow::Borrowed(MARK_SVG.as_bytes())));
+        }
         gpui_kit::assets::Assets.load(path).or_else(|_| ExtraIcons.load(path))
     }
 
