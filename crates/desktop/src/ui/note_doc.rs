@@ -10,6 +10,8 @@ pub struct Turn {
     /// Seconds from the start of the call (later parts of a call continue after the earlier ones).
     pub secs: f64,
     pub clock: String,
+    /// The time as the note writes it ("00:01:02"), to find the line again.
+    pub stamp: String,
     pub who: String,
     pub text: String,
 }
@@ -71,7 +73,8 @@ pub fn parse(text: &str, part_starts: &[f64]) -> Doc {
                     let n = |i: usize| c[i].parse::<f64>().unwrap_or(0.0);
                     let secs = n(1) * 3600.0 + n(2) * 60.0 + n(3) + part_starts.get(part).copied().unwrap_or(0.0);
                     let clock = if n(1) > 0.0 { format!("{}:{}:{}", &c[1], &c[2], &c[3]) } else { format!("{}:{}", &c[2], &c[3]) };
-                    doc.items.push(Item::Turn(Turn { secs, clock, who: c[4].to_string(), text: c[5].to_string() }));
+                    let stamp = format!("{:0>2}:{}:{}", &c[1], &c[2], &c[3]);
+                    doc.items.push(Item::Turn(Turn { secs, clock, stamp, who: c[4].to_string(), text: c[5].to_string() }));
                 } else if let Some(c) = MARKER.captures(line) {
                     doc.items.push(Item::Marker(c[1].to_string()));
                 }

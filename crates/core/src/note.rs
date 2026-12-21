@@ -537,6 +537,36 @@ pub fn rename_speaker(text: &str, from: &str, to: &str) -> String {
     names::drop_suggested_name(&format!("{front}{renamed}"), from)
 }
 
+/// One line of the transcript given to another speaker: the turn at `clock` ("00:01:02") that `from` speaks goes
+/// to `to`, for the line speaker separation gave to the wrong voice. The frontmatter's speakers list follows.
+pub fn set_line_speaker(text: &str, clock: &str, from: &str, to: &str) -> String {
+    let line = Regex::new(&format!(r"(?m)^\*\*\[{}\] {}:\*\*", regex::escape(clock), regex::escape(from))).unwrap();
+    let changed = line.replace(text, regex::NoExpand(&format!("**[{clock}] {to}:**")));
+    refresh_speakers(&changed)
+}
+
+/// The frontmatter's speakers list read again from the transcript, if the note has one: every label but the user's
+/// and an other side whose voices were not told apart, in the order they first speak.
+fn refresh_speakers(text: &str) -> String {
+    static LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[[^\]]*\] ([^:*]+):\*\*").unwrap());
+    let front = frontmatter(text);
+    let Some(list) = SPEAKERS_LIST.find(front) else { return text.to_string() };
+    let mut names: Vec<&str> = Vec::new();
+    for c in LABEL.captures_iter(body(text)) {
+        let name = c.get(1).map_or("", |m| m.as_str().trim());
+        if !["Me", "Ich", "Participants", "Teilnehmer"].contains(&name) && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    let nl = newline(text);
+    let new_list = if names.is_empty() {
+        String::new()
+    } else {
+        names.iter().fold(format!("speakers:{nl}"), |s, n| format!("{s}  - {}{nl}", yaml(n)))
+    };
+    format!("{}{new_list}{}{}", &front[..list.start()], &front[list.end()..], &text[front.len()..])
+}
+
 /// Replaces `from` where no letter or digit touches it: "Participant 2" but not "Participant 20".
 fn replace_whole(text: &str, from: &str, to: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -719,6 +749,12 @@ mod tests {
         // Both voices were Mia: she is listed once.
         let merged = rename_speaker(&named, "Participant 2", "Mia Schulz");
         assert_eq!(frontmatter(&merged).matches("Mia Schulz").count(), 1, "{merged}");
+
+        // One line was Participant 2's, not Mia's; then Mia's last line goes to Participant 2 too, and she is gone.
+        let one_line = set_line_speaker(&named, "00:00:01", "Mia Schulz", "Participant 2");
+        assert!(one_line.contains("**[00:00:01] Participant 2:** Morning.") && one_line.contains("**[00:00:03] Participant 2:** Hello."), "{one_line}");
+        assert!(frontmatter(&one_line).contains("speakers:\n  - \"Participant 2\"\ntags:"), "{one_line}");
+        assert_eq!(set_line_speaker(&named, "00:09:59", "Mia Schulz", "X"), named, "no such line: nothing changes");
 
         let one_voice = write(dir.path(), &meeting("Other"), &[line(Speaker::Others, 0.0, "Hello.")]).unwrap();
         assert!(!fs::read_to_string(one_voice).unwrap().contains("speakers:"), "an other side not told apart has no people of its own");

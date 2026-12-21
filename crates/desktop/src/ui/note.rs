@@ -505,6 +505,16 @@ impl NoteView {
         self.reload_keeping_place(cx);
     }
 
+    /// Gives the line at `clock` from `from` to `to`, only that line.
+    fn give_line(&mut self, clock: &str, from: &str, to: &str, cx: &mut Context<Self>) {
+        if let Err(e) = note::update(&self.path.clone(), |text| note::set_line_speaker(text, clock, from, to)) {
+            return toast(cx, Tone::Error, format!("{e:#}"));
+        }
+        self.say(&t("Line moved to {}", "Zeile zu {} verschoben").replace("{}", to));
+        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+        self.reload_keeping_place(cx);
+    }
+
     fn take_suggestion(&mut self, i: usize, cx: &mut Context<Self>) {
         if let Some((label, name)) = self.suggestions.get(i).cloned() {
             self.rename_speaker(&label, &name, false, cx);
@@ -1401,17 +1411,34 @@ impl NoteView {
                     .items_start()
                     .when(current, |el| el.bg(Brand::accent_soft(cx)))
                     .child(div().w(px(72.)).flex_none().child(time))
-                    .child(
+                    .child({
+                        // Rename the speaker everywhere, or give only this line to another voice of the call (the
+                        // separation put it with the wrong person).
+                        let others: Vec<String> = self.doc.shares.iter().map(|(w, _)| w.clone()).filter(|w| *w != who).collect();
+                        let (view, clock) = (cx.entity(), turn.stamp.clone());
                         div().w(px(120.)).flex_none().child(
                             Button::new(("who", i))
                                 .ghost()
                                 .xsmall()
                                 .w_full()
                                 .child(h_flex().w_full().justify_start().child(Label::new(turn.who.clone()).font_semibold().truncate()))
-                                .accessibility_label(format!("{}: {}", t("Rename speaker", "Sprecher umbenennen"), turn.who))
-                                .on_click(cx.listener(move |this, _, window, cx| this.rename_dialog(who.clone(), window, cx))),
-                        ),
-                    )
+                                .accessibility_label(format!("{}: {}", t("Speaker", "Sprecher"), turn.who))
+                                .dropdown_menu(move |menu, _, _| {
+                                    let (v, w) = (view.clone(), who.clone());
+                                    let mut menu = menu.item(
+                                        PopupMenuItem::new(t("Rename everywhere…", "Überall umbenennen…")).on_click(move |_, window, cx| v.update(cx, |this, cx| this.rename_dialog(w.clone(), window, cx))),
+                                    );
+                                    if !others.is_empty() {
+                                        menu = menu.separator().label(t("Only this line:", "Nur diese Zeile:"));
+                                        for other in &others {
+                                            let (v, from, to, clock) = (view.clone(), who.clone(), other.clone(), clock.clone());
+                                            menu = menu.item(PopupMenuItem::new(other.clone()).on_click(move |_, _, cx| v.update(cx, |this, cx| this.give_line(&clock, &from, &to, cx))));
+                                        }
+                                    }
+                                    menu
+                                }),
+                        )
+                    })
                     .child(div().flex_1().min_w_0().child(Label::new(turn.text.clone())))
                     .into_any_element()
             }
