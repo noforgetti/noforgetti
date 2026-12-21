@@ -28,6 +28,10 @@ const MAX_SECONDS: f32 = 3.0 * 3600.0;
 /// 0.6 merged two similar female voices once, 0.5 split four into five (Dec 2026).
 const CLUSTER_THRESHOLD: f32 = 0.55;
 
+/// How alike the prints of two voices must be to count as one person. On real calls one person split into
+/// several clusters measured 0.58 to 0.92 between the big ones, different voices 0.20 to 0.47 (Dec 2026).
+const SAME_VOICE: f32 = 0.5;
+
 /// How far the 10 s analysis window moves per step, as a share of its length. 0.5 found the same speakers as
 /// the default 0.1 on the test call, four times faster.
 const WINDOW_SHIFT: f32 = 0.5;
@@ -143,6 +147,7 @@ fn try_separate(
     clusters.dedup();
     let mut prints: BTreeMap<i32, Vec<f32>> =
         clusters.iter().filter_map(|&c| voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c)).map(|p| (c, p))).collect();
+    join_alike(&mut turns, &mut prints);
     drop_phantoms(&mut prints, &turns);
 
     // With no voice sure enough, a track in fragments, the others keep one label rather than a number per
@@ -219,6 +224,31 @@ fn try_separate(
     };
     log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised", order.len());
     Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints }))
+}
+
+/// Joins voices whose prints sound alike, the closest pair first: on a compressed call line pyannote splits one
+/// person into many clusters (an 11-minute call with one colleague came out as ten voices). The joined voice's
+/// print is the mean of both, weighted by how long each spoke.
+fn join_alike(turns: &mut [Turn], prints: &mut BTreeMap<i32, Vec<f32>>) {
+    let seconds = |turns: &[Turn], c: i32| turns.iter().filter(|t| t.speaker == c).map(|t| t.end - t.start).sum::<f32>();
+    loop {
+        let closest = prints
+            .iter()
+            .flat_map(|(&a, pa)| prints.range(a + 1..).map(move |(&b, pb)| (a, b, cosine(pa, pb))))
+            .max_by(|x, y| x.2.total_cmp(&y.2));
+        let Some((a, b, score)) = closest else { break };
+        if score < SAME_VOICE {
+            break;
+        }
+        let (wa, wb) = (seconds(turns, a), seconds(turns, b));
+        let pb = prints.remove(&b).unwrap_or_default();
+        if let Some(pa) = prints.get_mut(&a) {
+            *pa = normalize(&pa.iter().zip(&pb).map(|(x, y)| x * wa + y * wb).collect::<Vec<_>>());
+        }
+        for t in turns.iter_mut().filter(|t| t.speaker == b) {
+            t.speaker = a;
+        }
+    }
 }
 
 /// Drops the prints of voices that are most likely one person split in two: less than a tenth of all speech and
@@ -723,6 +753,16 @@ mod tests {
 
     fn turn(start: f32, end: f32, speaker: i32) -> Turn {
         Turn { start, end, speaker }
+    }
+
+    #[test]
+    fn voices_that_sound_alike_become_one() {
+        let mut prints = BTreeMap::from([(0, normalize(&[1.0, 0.0])), (1, normalize(&[0.9, 0.3])), (2, normalize(&[0.0, 1.0]))]);
+        let mut turns = [turn(0.0, 10.0, 0), turn(10.0, 12.0, 1), turn(12.0, 20.0, 2), turn(20.0, 25.0, 1)];
+        join_alike(&mut turns, &mut prints);
+        assert_eq!(turns.map(|t| t.speaker), [0, 0, 2, 0], "0 and 1 sound alike, 2 does not");
+        assert_eq!(prints.keys().copied().collect::<Vec<_>>(), [0, 2]);
+        assert!(cosine(&prints[&0], &[1.0, 0.0]) > 0.9, "the joined print leans to the voice heard longer");
     }
 
     #[test]
