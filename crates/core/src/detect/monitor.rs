@@ -222,7 +222,7 @@ impl Detector {
 
 /// The call's real title from its windows, `None` when no window names it. Only the process that holds the
 /// microphone counts, so a Teams window in the background never names a Zoom call. A phone or chat app's
-/// window shows the app, not the call, so it never names one.
+/// window shows the app, not the call, so it never names one; neither does the app's main window.
 fn resolve(seen: &Seen, titles: &impl Fn(&str) -> Vec<String>) -> Option<String> {
     if seen.browser {
         return titles(&seen.process)
@@ -233,7 +233,7 @@ fn resolve(seen: &Seen, titles: &impl Fn(&str) -> Vec<String>) -> Option<String>
     if seen.app.group == apps::Group::Phone {
         return None;
     }
-    titles(&seen.process).iter().find_map(|caption| title::clean(caption))
+    titles(&seen.process).iter().filter(|caption| !title::is_main_window(caption)).find_map(|caption| title::clean(caption))
 }
 
 /// Whether a detected call is recorded: `None` leaves it alone, `Some(ask)` records it, asking or not.
@@ -436,5 +436,22 @@ mod tests {
         let world = World { mic: vec!["Zoom"], windows: vec![("ms-teams", "Weekly sync | Microsoft Teams")] };
         let (_, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
         assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
+    }
+
+    /// A call with one colleague while the main window, in front, shows a group chat (Dec 2026): the chat
+    /// named the call and so slipped it past the never list.
+    #[test]
+    fn the_main_window_never_names_the_call() {
+        let main = ("ms-teams", "Chat | Lunch crew | Contoso | mia@contoso.com | Microsoft Teams");
+        let rules = Recording { never_titles: vec!["Jonas Weber".into()], ..Recording::default() };
+        let call = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Jonas Weber | Contoso | mia@contoso.com | Microsoft Teams")] };
+        assert!(call.polls(&mut Detector::default(), &rules, 3).is_empty(), "the call's own window decides");
+
+        let only_main = World { mic: vec!["ms-teams"], windows: vec![main] };
+        let mut d = Detector::default();
+        let (_, _, title, _) = started(&only_main.polls(&mut d, &rules, 2)).unwrap();
+        assert!(title::is_stand_in(apps::by_id("Teams").unwrap(), &title), "{title}");
+        let window = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Weekly sync | Microsoft Teams")] };
+        assert_eq!(window.polls(&mut d, &rules, 3), vec![Event::TitleChanged { title: "Weekly sync".into() }]);
     }
 }

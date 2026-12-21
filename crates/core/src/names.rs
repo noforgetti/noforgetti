@@ -182,7 +182,9 @@ pub fn caller_name(title: &str) -> Option<String> {
     if is_generic_title(title) {
         return None;
     }
-    let name = person_name(title)?;
+    // Teams names a call with a colleague after the person and their organisation: "Mia Schulz - Contoso".
+    let person = title.split(" - ").next().and_then(|t| t.split(" – ").next()).unwrap_or(title);
+    let name = person_name(person)?;
     let words: Vec<&str> = name.split(' ').collect();
     let looks_like_a_person = words.iter().all(|w| w.chars().next().is_some_and(char::is_uppercase))
         && !words.iter().any(|w| MEETING_WORDS.contains(&w.to_lowercase().as_str()));
@@ -229,6 +231,8 @@ mod tests {
         for person in ["Mia Schulz", "Jonas", "Dr. Eva Brandt", "Ana-Lena Kühn"] {
             assert_eq!(caller_name(person).as_deref(), Some(person), "{person}");
         }
+        assert_eq!(caller_name("Mia Schulz - Contoso GmbH").as_deref(), Some("Mia Schulz"));
+        assert_eq!(caller_name("Projekt - Phase 2"), None);
         for not_a_person in ["Weekly sync", "Weekly Sync", "Teams-Gespräch", "Projekt Nord", "Jour Fixe", "Zoom Meeting", "Angebot Praxis Lindner", "Vertrieb", "1:1 mit Mia", "IT", ""] {
             assert_eq!(caller_name(not_a_person), None, "{not_a_person}");
         }

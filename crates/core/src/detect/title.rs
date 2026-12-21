@@ -20,18 +20,38 @@ static UNREAD: LazyLock<Regex> = LazyLock::new(|| regex(r"^\(\d+\)\s*"));
 // Shell tabs and join stages of the meeting apps, in English and German: never the meeting's name.
 static BOILERPLATE: LazyLock<Regex> = LazyLock::new(|| {
     regex(
-        r"(?i)^(?:Meeting join|Meeting|Meeting now|Join meeting|Pre-join|Calling|Microsoft Teams|Teams|Teams classic|Chat|Calendar|Activity|Calls|Files|Apps|Home|Communities|Notifications|Search|More|Zoom|Zoom Meeting|Zoom Workplace|Webex|Webex Meetings|Google Meet|Meet|Besprechung beitreten|Besprechung|Jetzt besprechen|An Besprechung teilnehmen|Anruf|Anrufe|Kalender|Aktivität|Dateien|Start|Benachrichtigungen|Suchen|Mehr|Teams \(klassisch\))$",
+        r"(?i)^(?:Meeting join|Meeting|Meeting now|Join meeting|Pre-join|Calling|Microsoft Teams|Teams|Teams classic|Chat|Calendar|Activity|Calls|Files|Apps|Home|Communities|Notifications|Search|More|Zoom|Zoom Meeting|Zoom Workplace|Webex|Webex Meetings|Google Meet|Meet|Besprechung beitreten|Besprechung|Jetzt besprechen|An Besprechung teilnehmen|Anruf|Anrufe|Kalender|Aktivität|Dateien|Start|Benachrichtigungen|Suchen|Mehr|Teams \(klassisch\)|Meeting compact view|Sharing control bar|Pinned window|Microsoft Teams meeting)$",
     )
 });
+
+// The sections of Teams' main window, the first part of its caption.
+static SECTION: LazyLock<Regex> = LazyLock::new(|| {
+    regex(r"(?i)^(?:Chat|Activity|Calendar|Calls|Files|Apps|Home|Communities|Notifications|Search|More|Teams|Copilot|OneDrive|People|Aktivität|Kalender|Anrufe|Dateien|Start|Benachrichtigungen|Suchen|Mehr|Communitys|Personen)$")
+});
+static EMAIL: LazyLock<Regex> = LazyLock::new(|| regex(r"^[^\s@]+@[^\s@]+\.[^\s@]+$"));
+
+/// A caption's parts without unread counts ("(3) Weekly sync") and without the signed-in account that Teams
+/// puts before its name ("… | Contoso | mia@contoso.com | Microsoft Teams"): the organisation never names a call.
+fn parts(caption: &str) -> Vec<String> {
+    let mut parts: Vec<String> = caption.split('|').map(|part| UNREAD.replace(part.trim(), "").trim().to_string()).collect();
+    if let Some(at) = parts.iter().position(|part| EMAIL.is_match(part)) {
+        parts.drain(at.saturating_sub(1)..=at);
+    }
+    parts
+}
+
+/// Whether a caption is Teams' main window rather than the call's own: it starts with the section open there
+/// ("Chat | Lunch crew | Contoso | mia@contoso.com | Microsoft Teams"). The chat it shows is not the call, and an
+/// open group chat once named a call with one colleague.
+pub fn is_main_window(caption: &str) -> bool {
+    parts(caption).first().is_some_and(|first| SECTION.is_match(first))
+}
 
 /// The meeting name in a meeting app's caption, `None` when it shows none. Teams captions are pipe-separated,
 /// most specific first, and gain a stage prefix while joining ("Meeting join | Weekly sync | Microsoft Teams"),
 /// so the title is the first part that is not boilerplate, not simply the first part.
 pub fn clean(caption: &str) -> Option<String> {
-    caption
-        .split('|')
-        .map(|part| UNREAD.replace(part.trim(), "").trim().to_string()) // "(3) Weekly sync": unread count
-        .find(|name| !name.is_empty() && !BOILERPLATE.is_match(name))
+    parts(caption).into_iter().find(|name| !name.is_empty() && !BOILERPLATE.is_match(name))
 }
 
 /// A browser caption without the browser's name, Edge's profile and "and 2 more pages".
@@ -89,6 +109,34 @@ mod tests {
             ("Zoom Workplace", None),
             (" | ", None),
             ("", None),
+        ] {
+            assert_eq!(clean(caption).as_deref(), title, "{caption}");
+        }
+    }
+
+    #[test]
+    fn tells_the_main_window_from_the_call() {
+        for caption in [
+            "Chat | Lunch crew | Contoso | mia@contoso.com | Microsoft Teams",
+            "Kalender | Contoso | mia@contoso.com | Microsoft Teams",
+            "(3) Chat | Budget review | Microsoft Teams",
+            "Aktivität | Microsoft Teams",
+        ] {
+            assert!(is_main_window(caption), "{caption}");
+        }
+        for caption in ["Jonas Weber | Contoso | mia@contoso.com | Microsoft Teams", "Meeting join | Weekly sync | Microsoft Teams", "Weekly sync | Microsoft Teams", "Zoom Meeting"] {
+            assert!(!is_main_window(caption), "{caption}");
+        }
+    }
+
+    #[test]
+    fn the_signed_in_account_never_names_the_call() {
+        for (caption, title) in [
+            ("Jonas Weber | Contoso | mia@contoso.com | Microsoft Teams", Some("Jonas Weber")),
+            ("Meeting compact view | Weekly sync | Contoso | mia@contoso.com | Microsoft Teams", Some("Weekly sync")),
+            ("Weekly sync | Contoso | mia@contoso.com | Microsoft Teams | Pinned window", Some("Weekly sync")),
+            ("Contoso | mia@contoso.com | Microsoft Teams", None),
+            ("Sharing control bar | Contoso | mia@contoso.com", None),
         ] {
             assert_eq!(clean(caption).as_deref(), title, "{caption}");
         }
