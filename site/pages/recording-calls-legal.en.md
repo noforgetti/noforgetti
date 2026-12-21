@@ -41,7 +41,7 @@ The sentence about deletion is true if you set *Keep audio* to *Never*. With the
 ## How Noforgetti helps you ask
 
 - When a call is detected, a small card says *Meeting detected* and asks **Keep** or **Discard**. Its link **Copy the notice for the chat** puts the sentence above on the clipboard. *Copy the notice for the chat* in the icon's menu does the same.
-- You can reword the sentence under *Settings → Privacy*, for example to add a deletion period. The switch *Remind me when a recording starts* is there too (on by default); it puts the line "Does everyone know?" on the card.
+- You can reword the sentence under *Settings → Privacy*, for example to add a deletion period. The switch *Remind me when a recording starts* is there too (off by default); it puts the line "Does everyone know?" on the card.
 - With the mode **Always record** no card appears, only the pill. Tell everyone at the start and wait for a yes.
 - If someone says no, **Discard** on the card deletes everything recorded so far. That also works late in the call: *Discard recording…* in the icon's menu, or `Ctrl + Alt + X`, deletes the whole recording after a confirmation.
 

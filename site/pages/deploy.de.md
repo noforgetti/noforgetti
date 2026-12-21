@@ -130,7 +130,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `summary.auto` | `0`, `1` | `0` | Jedes Gespräch ohne Klick zusammenfassen |
 | `privacy.offline` | `0`, `1` | `0` | Offline-Modus: keine Verbindung verlässt den Rechner (siehe [Netzwerkverbindungen](#netzwerkverbindungen)) |
 | `privacy.crash_reports` | `0`, `1` | `0` | Ob Absturzberichte gesendet werden dürfen |
-| `privacy.consent_reminder` | `0`, `1` | `1` | Die Zeile „Wissen alle Bescheid?“ auf der Karte |
+| `privacy.consent_reminder` | `0`, `1` | `0` | Die Zeile „Wissen alle Bescheid?“ auf der Karte |
 | `privacy.consent_notice` | Text | leer | Euer Wortlaut für den Hinweis im Chat. Leer heißt: der Standardtext |
 | `updates.auto` | `0`, `1` | `1` | Automatisch nach Updates suchen |
 | `updates.beta` | `0`, `1` | `0` | Beta-Versionen erhalten |

@@ -41,7 +41,7 @@ Der Satz mit der Löschung stimmt, wenn du *Audio aufbewahren* auf *Nie* stellst
 ## So hilft dir Noforgetti
 
 - Erkennt Noforgetti ein Gespräch, meldet eine kleine Karte *Gespräch erkannt* und fragt **Behalten** oder **Verwerfen**. Ihr Link **Hinweis für den Chat kopieren** legt den Satz von oben in die Zwischenablage. Der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol tut dasselbe.
-- Den Wortlaut passt du unter *Einstellungen → Datenschutz* an, etwa um eine Löschfrist zu ergänzen. Dort steht auch der Schalter *Beim Start einer Aufnahme erinnern* (standardmäßig an), der die Zeile „Wissen alle Bescheid?“ auf die Karte setzt.
+- Den Wortlaut passt du unter *Einstellungen → Datenschutz* an, etwa um eine Löschfrist zu ergänzen. Dort steht auch der Schalter *Beim Start einer Aufnahme erinnern* (ab Werk aus), der die Zeile „Wissen alle Bescheid?“ auf die Karte setzt.
 - Mit dem Modus **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Sag es allen zu Beginn und warte auf ein Ja.
 - Sagt jemand Nein, löscht **Verwerfen** auf der Karte alles, was bis dahin aufgenommen wurde. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + X` löscht nach einer Rückfrage die ganze Aufnahme.
 

@@ -134,6 +134,8 @@ pub struct Summary {
 pub struct Privacy {
     /// No connection at all: no updates, no model downloads, no licence renewal, no feedback, no online summary.
     pub offline: bool,
+    /// The line "Does everyone know?" on the card. Off by default: whether and how to ask is the user's call and
+    /// differs by country; who wants the reminder switches it on.
     pub consent_reminder: bool,
     /// Empty means the default text in the current language.
     pub consent_notice: String,
@@ -219,7 +221,7 @@ impl Default for Summary {
 
 impl Default for Privacy {
     fn default() -> Self {
-        Self { offline: false, consent_reminder: true, consent_notice: String::new(), crash_reports: false }
+        Self { offline: false, consent_reminder: false, consent_notice: String::new(), crash_reports: false }
     }
 }
 

@@ -130,7 +130,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `summary.auto` | `0`, `1` | `0` | Summarise every conversation without a click |
 | `privacy.offline` | `0`, `1` | `0` | Offline mode: no connection leaves the computer (see [Network connections](#network-connections)) |
 | `privacy.crash_reports` | `0`, `1` | `0` | Whether crash reports may be sent |
-| `privacy.consent_reminder` | `0`, `1` | `1` | The line "Does everyone know?" on the card |
+| `privacy.consent_reminder` | `0`, `1` | `0` | The line "Does everyone know?" on the card |
 | `privacy.consent_notice` | text | empty | Your wording of the notice for the chat. Empty means the default text |
 | `updates.auto` | `0`, `1` | `1` | Check for updates automatically |
 | `updates.beta` | `0`, `1` | `0` | Receive beta versions |
