@@ -474,8 +474,12 @@ impl Engine {
 
     /// Closes the devices, pads both tracks to the end of the clock, finalises the files.
     fn finish(&mut self) -> Result<Tracks> {
-        for slot in self.slots.iter().filter(|s| s.glitches() > 0) {
-            log::info!("audio glitches ({:?}): {}", slot.side, slot.glitches());
+        // Per device: the glitches it reported and the silence put in where it delivered nothing, so the log of
+        // every call shows whether sound went missing (a microphone fills nothing; a loopback only while the
+        // PC plays nothing).
+        let length = self.clock.active();
+        for slot in &self.slots {
+            log::info!("audio ({:?}): {} glitches, {:.1} s of {length:.0} s filled with silence", slot.side, slot.glitches(), slot.filled_seconds());
         }
         self.slots.clear(); // dropping the streams stops the devices
         let duration = self.clock.active();

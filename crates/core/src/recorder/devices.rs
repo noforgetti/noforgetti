@@ -46,6 +46,11 @@ impl Slot {
         self.glitches.load(Ordering::Relaxed)
     }
 
+    /// Seconds of silence the recording added for this device after it first delivered sound.
+    pub fn filled_seconds(&self) -> f64 {
+        self.source.filled_seconds()
+    }
+
     pub fn is_open(&self) -> bool {
         self.open.is_some()
     }

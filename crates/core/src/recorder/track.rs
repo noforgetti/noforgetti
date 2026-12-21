@@ -108,6 +108,9 @@ struct SourceInner {
     resampler: Resampler,
     /// Samples ever produced, silence included: the position on the clock this source has reached.
     produced: u64,
+    /// Silence added after the first real audio: what the device did not deliver while it was running. A
+    /// loopback is also quiet while the PC plays nothing, so only a large share in a call means lost sound.
+    filled: u64,
     pending: Vec<f32>,
     received: bool,
     peak: f32,
@@ -123,6 +126,7 @@ impl Source {
             inner: Mutex::new(SourceInner {
                 resampler: Resampler::new(in_rate),
                 produced: 0,
+                filled: 0,
                 pending: Vec::new(),
                 received: false,
                 peak: 0.0,
@@ -136,7 +140,7 @@ impl Source {
     /// Forgets everything delivered so far; used when the clock restarts after the devices opened.
     pub fn reset(&self) {
         let mut s = self.inner.lock().unwrap();
-        (s.produced, s.received, s.peak, s.sum_sq, s.count) = (0, false, 0.0, 0.0, 0);
+        (s.produced, s.filled, s.received, s.peak, s.sum_sq, s.count) = (0, 0, false, 0.0, 0.0, 0);
         s.pending.clear();
     }
 
@@ -152,13 +156,13 @@ impl Source {
         }
         let expected = samples_at(self.clock.active());
         let mut s = self.inner.lock().unwrap();
-        s.received = true;
         // A gap of more than 200 ms before this chunk means the device sent nothing: fill it with silence.
         let incoming = (mono.len() as f64 / s.resampler.ratio) as u64;
         if expected > s.produced + incoming + RATE as u64 / 5 {
             let gap = expected - incoming - s.produced;
             s.silence(gap);
         }
+        s.received = true;
         let mut out = std::mem::take(&mut s.scratch);
         out.clear();
         s.resampler.push(mono, &mut out);
@@ -179,6 +183,11 @@ impl Source {
             let gap = position - s.produced;
             s.silence(gap);
         }
+    }
+
+    /// Seconds of silence added since the device first delivered audio (see SourceInner::filled).
+    pub fn filled_seconds(&self) -> f64 {
+        self.inner.lock().unwrap().filled as f64 / RATE as f64
     }
 
     /// True once any audio arrived: the recording is really receiving.
@@ -211,6 +220,9 @@ impl SourceInner {
     fn silence(&mut self, n: u64) {
         self.pending.resize(self.pending.len() + n as usize, 0.0);
         self.produced += n;
+        if self.received {
+            self.filled += n;
+        }
     }
 }
 
@@ -360,6 +372,30 @@ mod tests {
         let pcm: Vec<i16> = hound::WavReader::open(path).unwrap().samples::<i16>().map(Result::unwrap).collect();
         assert!(pcm[..9 * RATE as usize].iter().all(|&x| x == 0), "the gap must be silent");
         assert!(pcm[pcm.len() - RATE as usize / 2 - 2..pcm.len() - 2] /* the resampler holds back a sample, which the clock pads */.iter().all(|&x| x > 10_000), "the tone must be at the end");
+    }
+
+    #[test]
+    fn silence_put_in_counts_only_once_the_device_was_heard() {
+        let clock = Arc::new(Clock::manual());
+        let mut sys = track("filled", &clock, &[48_000]);
+        // 3 s before the device sends anything (a loopback while the PC is quiet): not counted.
+        for i in 0..300 {
+            tick(&clock, None, 48_000, 0.0);
+            if i % 10 == 0 {
+                sys.advance(&clock, false).unwrap();
+            }
+        }
+        // 2 s of sound, 2 s in which the device delivers nothing, 2 s of sound.
+        for (with_sound, n) in [(true, 200), (false, 200), (true, 200)] {
+            for i in 0..n {
+                tick(&clock, with_sound.then(|| &*sys.sources[0]), 48_000, 0.3);
+                if i % 10 == 0 {
+                    sys.advance(&clock, false).unwrap();
+                }
+            }
+        }
+        let filled = sys.sources[0].filled_seconds();
+        assert!((filled - 2.0).abs() < 0.1, "{filled}");
     }
 
     #[test]
