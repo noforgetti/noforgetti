@@ -37,7 +37,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                 .rounded_full()
                 .flex_none()
                 .icon(Icon::new(Lucide::FileUp).small())
-                .label(t("Transcribe a file", "Datei transkribieren"))
+                .label(t("Transcribe a file…", "Datei transkribieren…"))
                 .tooltip(t("Audio or video from your computer", "Audio oder Video von deinem Rechner"))
                 .on_click(|_, _, cx| pick_files(cx)),
         );
