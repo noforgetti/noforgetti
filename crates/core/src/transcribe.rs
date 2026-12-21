@@ -565,6 +565,41 @@ pub(crate) mod live {
 
     const SENTENCE: &str = "Guten Morgen zusammen. Wir besprechen heute das Angebot für die Kanzlei Müller und die Termine im Frühjahr.";
 
+    /// Tuning aid: transcribes a real recording (`NOFORGETTI_TUNE_WAV`, 16 kHz mono) with several voice
+    /// detector settings and writes one transcript per setting into `NOFORGETTI_TUNE_OUT`, in the note's line
+    /// form, to be compared with a reference transcript.
+    #[test]
+    #[ignore]
+    fn voice_detector_settings_on_a_real_call() {
+        let (Ok(wav), Ok(out)) = (std::env::var("NOFORGETTI_TUNE_WAV"), std::env::var("NOFORGETTI_TUNE_OUT")) else { return };
+        let samples = read_wav(Path::new(&wav)).unwrap();
+        let settings = config::Transcription::default();
+        let only = std::env::var("NOFORGETTI_TUNE_ONLY").unwrap_or_default();
+        // name, threshold, min silence, min speech, max speech
+        for (name, threshold, silence, speech, max) in [
+            ("now", 0.4, 0.5, 0.25, 15.0),
+            ("t30", 0.3, 0.5, 0.25, 15.0),
+            ("t30-s30", 0.3, 0.3, 0.1, 15.0),
+            ("t40-max8", 0.4, 0.5, 0.25, 8.0),
+            ("t20-s30", 0.2, 0.3, 0.1, 15.0),
+        ] {
+            if !only.is_empty() && !only.split(',').any(|o| o == name) {
+                continue;
+            }
+            let mut t = Transcriber::new(models::selected(&settings.model), &settings).unwrap();
+            let v = &mut t.vad.silero_vad;
+            (v.threshold, v.min_silence_duration, v.min_speech_duration, v.max_speech_duration) = (threshold, silence, speech, max);
+            let started = std::time::Instant::now();
+            let lines = t.transcribe_samples(&samples, &mut |_| {}, &AtomicBool::new(false)).unwrap();
+            let text: String = lines
+                .iter()
+                .map(|s| { let s0 = s.start as u64; format!("**[{:02}:{:02}:{:02}] Teilnehmer:** {}\n\n", s0 / 3600, s0 / 60 % 60, s0 % 60, s.text) })
+                .collect();
+            std::fs::write(Path::new(&out).join(format!("{name}.md")), text).unwrap();
+            println!("{name}: {} passages, {:.0} s", lines.len(), started.elapsed().as_secs_f32());
+        }
+    }
+
     #[test]
     #[ignore]
     fn every_installed_model_transcribes_german() {
