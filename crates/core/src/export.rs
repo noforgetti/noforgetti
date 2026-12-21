@@ -80,6 +80,23 @@ enum Style {
     Bold,
     Italic,
     Code,
+    /// The time of a transcript line: small print next to the speaker's name.
+    Muted,
+}
+
+/// A transcript line's time stays quiet and the speaker's name carries the line: the bold
+/// "[00:01:02] Mia:" becomes a muted "00:01:02" and a bold "Mia:".
+fn quiet_stamp(mut runs: Vec<(Style, String)>) -> Vec<(Style, String)> {
+    static STAMP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[(\d{1,2}:\d{2}:\d{2})\] (.+)$").unwrap());
+    let split = match runs.first() {
+        Some((Style::Bold, first)) => STAMP.captures(first).map(|c| (format!("{} ", &c[1]), c[2].to_string())),
+        _ => None,
+    };
+    if let Some((stamp, name)) = split {
+        runs[0].1 = name;
+        runs.insert(0, (Style::Muted, stamp));
+    }
+    runs
 }
 
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").unwrap());
@@ -134,7 +151,9 @@ fn bullet(checked: Option<bool>) -> &'static str {
 
 // ---- Word -------------------------------------------------------------------------------------------
 
-/// A .docx with the note's headings, lists, checkboxes and bold speaker labels.
+/// A .docx with the note's headings, lists, checkboxes and speaker labels, in the brand's typefaces
+/// (embedded, so the document looks the same where they are not installed) and with the mark, the name
+/// and "Page 2 of 5" in the footer.
 pub fn docx(body: &str) -> Result<Vec<u8>> {
     let mut paragraphs = String::new();
     for block in blocks(body) {
@@ -142,7 +161,7 @@ pub fn docx(body: &str) -> Result<Vec<u8>> {
             Kind::Title => (Some("Title"), block.text, 0),
             Kind::Heading(n) => (Some(["Heading1", "Heading2", "Heading3"][usize::from(n.clamp(1, 3)) - 1]), block.text, 0),
             Kind::Quote => (Some("Quote"), block.text, 0),
-            Kind::Item { indent, checked } => (Some("ListParagraph"), format!("{}{}", bullet(checked), block.text), indent),
+            Kind::Item { indent, .. } => (Some("ListParagraph"), block.text, indent),
             Kind::Paragraph => (None, block.text, 0),
         };
         paragraphs.push_str("<w:p>");
@@ -152,16 +171,24 @@ pub fn docx(body: &str) -> Result<Vec<u8>> {
                 let _ = write!(paragraphs, "<w:pStyle w:val=\"{style}\"/>");
             }
             if indent > 0 {
-                let _ = write!(paragraphs, "<w:ind w:left=\"{}\"/>", 360 * (indent + 1));
+                let _ = write!(paragraphs, "<w:ind w:left=\"{}\" w:hanging=\"300\"/>", 360 * (indent + 1));
             }
             paragraphs.push_str("</w:pPr>");
         }
-        for (style, run) in runs(&text) {
+        // The bullet or checkbox hangs in front; wrapped lines start under the text.
+        // A round bullet as in the PDF (the brand font's is square); checkboxes come from a symbol font.
+        if let Kind::Item { checked, .. } = block.kind {
+            let font = if checked.is_none() { "Arial" } else { "Segoe UI Symbol" };
+            let _ = write!(paragraphs, "<w:r><w:rPr><w:rFonts w:ascii=\"{font}\" w:hAnsi=\"{font}\"/></w:rPr><w:t>{}</w:t><w:tab/></w:r>", bullet(checked).trim_end());
+        }
+        for (style, run) in quiet_stamp(runs(&text)) {
             let format = match style {
                 Style::Plain => "",
                 Style::Bold => "<w:b/>",
                 Style::Italic => "<w:i/>",
-                Style::Code => "<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>",
+                // As in the PDF: a model name in backticks reads as plain text.
+                Style::Code => "",
+                Style::Muted => "<w:color w:val=\"8A8A84\"/>",
             };
             paragraphs.push_str("<w:r>");
             if !format.is_empty() {
@@ -173,33 +200,96 @@ pub fn docx(body: &str) -> Result<Vec<u8>> {
     }
 
     const HEAD: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const PKG: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const CT: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+    let german = note::is_german(body);
     // Word's spelling check follows the note's language.
-    let styles = STYLES.replace("{lang}", if note::is_german(body) { "de-DE" } else { "en-US" });
+    let styles = STYLES.replace("{lang}", if german { "de-DE" } else { "en-US" });
     let document = format!(
-        r#"{HEAD}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{paragraphs}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>"#
+        r#"{HEAD}<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{paragraphs}<w:sectPr><w:footerReference w:type="default" r:id="rId4"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417" w:header="708" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>"#
     );
-    let parts = [
-        ("[Content_Types].xml", format!(r#"{HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>"#)),
-        ("_rels/.rels", format!(r#"{HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#)),
-        ("word/_rels/document.xml.rels", format!(r#"{HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>"#)),
-        ("word/styles.xml", format!("{HEAD}{styles}")),
-        ("word/document.xml", document),
+    // The footer: the mark and the name on the left, "Page 2 of 5" at the right margin, small and gray.
+    let quiet = r#"<w:rPr><w:color w:val="8A8A84"/><w:sz w:val="15"/></w:rPr>"#;
+    let (page, of) = if german { ("Seite ", " von ") } else { ("Page ", " of ") };
+    // A field in runs of its own, each in the footer's small gray, so Word keeps that size when it
+    // fills in the number.
+    let field = |code: &str| {
+        let run = |inner: &str| format!("<w:r>{quiet}{inner}</w:r>");
+        [
+            run(r#"<w:fldChar w:fldCharType="begin"/>"#),
+            run(&format!(r#"<w:instrText xml:space="preserve"> {code} </w:instrText>"#)),
+            run(r#"<w:fldChar w:fldCharType="separate"/>"#),
+            run("<w:t>1</w:t>"),
+            run(r#"<w:fldChar w:fldCharType="end"/>"#),
+        ]
+        .concat()
+    };
+    let (cx, cy) = (86_868, 114_300); // 6.8 × 9 pt
+    let footer = format!(
+        r#"{HEAD}<w:ftr xmlns:w="{W}" xmlns:r="{R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9072"/></w:tabs><w:spacing w:after="0"/></w:pPr><w:r><w:rPr><w:position w:val="-3"/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="{cx}" cy="{cy}"/><wp:docPr id="1" name="Noforgetti"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="mark.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="{cx}" cy="{cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r>{quiet}<w:t xml:space="preserve">  Noforgetti</w:t></w:r><w:r>{quiet}<w:tab/><w:t xml:space="preserve">{page}</w:t></w:r>{}<w:r>{quiet}<w:t xml:space="preserve">{of}</w:t></w:r>{}</w:p></w:ftr>"#,
+        field("PAGE"),
+        field("NUMPAGES")
+    );
+    // The brand fonts travel inside the file, obfuscated as Word does it, so they show where they are not
+    // installed; the Open Font License allows it.
+    let embedded = [(TEXT, "{4E0F2A61-5B3C-4D7E-8F90-1A2B3C4D5E61}"), (TEXT_BOLD, "{4E0F2A62-5B3C-4D7E-8F90-1A2B3C4D5E62}"), (HEADING, "{4E0F2A63-5B3C-4D7E-8F90-1A2B3C4D5E63}")];
+    let key = |i: usize| embedded[i].1;
+    let fonts = format!(
+        r#"{HEAD}<w:fonts xmlns:w="{W}" xmlns:r="{R}"><w:font w:name="Hanken Grotesk"><w:family w:val="swiss"/><w:pitch w:val="variable"/><w:embedRegular r:id="rId1" w:fontKey="{}"/><w:embedBold r:id="rId2" w:fontKey="{}"/></w:font><w:font w:name="Besley"><w:family w:val="roman"/><w:pitch w:val="variable"/><w:embedRegular r:id="rId3" w:fontKey="{}"/></w:font></w:fonts>"#,
+        key(0),
+        key(1),
+        key(2)
+    );
+    let font_rels: String = (1..=3).map(|i| format!(r#"<Relationship Id="rId{i}" Type="{R}/font" Target="fonts/font{i}.odttf"/>"#)).collect();
+
+    let mut parts: Vec<(String, Vec<u8>)> = vec![
+        ("[Content_Types].xml".into(), format!(r#"{HEAD}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="{CT}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="{CT}.styles+xml"/><Override PartName="/word/fontTable.xml" ContentType="{CT}.fontTable+xml"/><Override PartName="/word/settings.xml" ContentType="{CT}.settings+xml"/><Override PartName="/word/footer1.xml" ContentType="{CT}.footer+xml"/></Types>"#).into_bytes()),
+        ("_rels/.rels".into(), format!(r#"{HEAD}<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{R}/officeDocument" Target="word/document.xml"/></Relationships>"#).into_bytes()),
+        ("word/_rels/document.xml.rels".into(), format!(r#"{HEAD}<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{R}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="{R}/fontTable" Target="fontTable.xml"/><Relationship Id="rId3" Type="{R}/settings" Target="settings.xml"/><Relationship Id="rId4" Type="{R}/footer" Target="footer1.xml"/></Relationships>"#).into_bytes()),
+        ("word/_rels/fontTable.xml.rels".into(), format!(r#"{HEAD}<Relationships xmlns="{PKG}">{font_rels}</Relationships>"#).into_bytes()),
+        ("word/_rels/footer1.xml.rels".into(), format!(r#"{HEAD}<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{R}/image" Target="media/mark.png"/></Relationships>"#).into_bytes()),
+        ("word/styles.xml".into(), format!("{HEAD}{styles}").into_bytes()),
+        ("word/settings.xml".into(), format!(r#"{HEAD}<w:settings xmlns:w="{W}"><w:embedTrueTypeFonts/></w:settings>"#).into_bytes()),
+        ("word/fontTable.xml".into(), fonts.into_bytes()),
+        ("word/footer1.xml".into(), footer.into_bytes()),
+        ("word/media/mark.png".into(), MARK_PNG.to_vec()),
+        ("word/document.xml".into(), document.into_bytes()),
     ];
+    for (i, (font, key)) in embedded.iter().enumerate() {
+        parts.push((format!("word/fonts/font{}.odttf", i + 1), obfuscated(font, key)));
+    }
 
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (name, content) in parts {
         zip.start_file(name, options)?;
-        zip.write_all(content.as_bytes())?;
+        zip.write_all(&content)?;
     }
     Ok(zip.finish()?.into_inner())
+}
+
+/// The mark for the Word footer, 76 × 100 pixels in the brand's aubergine.
+const MARK_PNG: &[u8] = include_bytes!("../brand/mark.png");
+
+/// A font as Word embeds it (ECMA-376 part 1, 17.8.1): its first 32 bytes XORed with the font key, a GUID
+/// whose 16 bytes are taken in reverse order.
+fn obfuscated(font: &[u8], key: &str) -> Vec<u8> {
+    let hex: String = key.chars().filter(char::is_ascii_hexdigit).collect();
+    let bytes: Vec<u8> = (0..16).rev().map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap_or(0)).collect();
+    let mut out = font.to_vec();
+    for (i, b) in out.iter_mut().take(32).enumerate() {
+        *b ^= bytes[i % 16];
+    }
+    out
 }
 
 fn xml(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
 
-const STYLES: &str = r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="{lang}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:sz w:val="48"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/><w:sz w:val="22"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:rPr><w:i/><w:color w:val="666666"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="60"/><w:ind w:left="360"/></w:pPr></w:style></w:styles>"#;
+const STYLES: &str = r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Hanken Grotesk" w:hAnsi="Hanken Grotesk" w:cs="Hanken Grotesk"/><w:color w:val="1F1F1C"/><w:sz w:val="21"/><w:lang w:val="{lang}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:after="200"/></w:pPr><w:rPr><w:rFonts w:ascii="Besley" w:hAnsi="Besley" w:cs="Besley"/><w:sz w:val="44"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Besley" w:hAnsi="Besley" w:cs="Besley"/><w:sz w:val="31"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:rFonts w:ascii="Besley" w:hAnsi="Besley" w:cs="Besley"/><w:sz w:val="25"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:rFonts w:ascii="Besley" w:hAnsi="Besley" w:cs="Besley"/><w:sz w:val="22"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:left="200"/></w:pPr><w:rPr><w:color w:val="6B6B66"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="60"/><w:ind w:left="360" w:hanging="300"/></w:pPr></w:style></w:styles>"#;
 
 // ---- Subtitles --------------------------------------------------------------------------------------
 
@@ -268,20 +358,33 @@ fn plain(text: &str) -> String {
 
 // ---- PDF --------------------------------------------------------------------------------------------
 
-/// A PDF of the note on A4. The text is set in the system's sans-serif font (Arial on Windows and macOS),
-/// of which only the letters used are embedded: umlauts, Polish or Turkish names and other scripts come
-/// out right and the file stays small.
+/// The brand's typefaces, built into the program (SIL Open Font License; the licences lie next to the
+/// files): Hanken Grotesk for the text, its semibold for speaker labels and bold words, Besley for the
+/// title and headings, as on the website.
+const TEXT: &[u8] = include_bytes!("../brand/hanken-grotesk-regular.ttf");
+const TEXT_BOLD: &[u8] = include_bytes!("../brand/hanken-grotesk-bold.ttf");
+const HEADING: &[u8] = include_bytes!("../brand/besley-regular.ttf");
+const F_BOLD: usize = 1;
+const F_HEADING: usize = 2;
+/// The system's fonts for other scripts, when there are any.
+const F_OTHER: usize = 3;
+
+/// A PDF of the note on A4 in the brand's typefaces, with the mark, the name and the page number at the
+/// foot of each page. Only the letters used are embedded, so the file stays small. A word in a script the
+/// brand fonts lack (Cyrillic, Greek, …) is set in the system's sans-serif font instead.
 pub fn pdf(body: &str) -> Result<Vec<u8>> {
-    let files = font_files().ok_or_else(|| anyhow!(t("No font was found to write the PDF.", "Für das PDF wurde keine Schrift gefunden.")))?;
-    let data = [std::fs::read(&files[0])?, std::fs::read(&files[1])?];
-    let parse = |d| ttf_parser::Face::parse(d, 0).context("unreadable font");
-    let mut layout = Layout::new([parse(&data[0])?, parse(&data[1])?]);
+    let mut data: Vec<std::borrow::Cow<[u8]>> = vec![TEXT.into(), TEXT_BOLD.into(), HEADING.into()];
+    if let Some([regular, bold]) = font_files().and_then(|[a, b]| Some([std::fs::read(a).ok()?, std::fs::read(b).ok()?])) {
+        data.extend([regular.into(), bold.into()]);
+    }
+    let faces = data.iter().map(|d| ttf_parser::Face::parse(d, 0).context("unreadable font")).collect::<Result<Vec<_>>>()?;
+    let mut layout = Layout::new(faces);
     let blocks = blocks(body);
     for block in &blocks {
         layout.block(block);
     }
     let title = blocks.iter().find(|b| b.kind == Kind::Title).map_or("", |b| b.text.as_str());
-    layout.finish(&data, &plain(title))
+    layout.finish(&data, &plain(title), note::is_german(body))
 }
 
 fn font_files() -> Option<[PathBuf; 2]> {
@@ -310,26 +413,27 @@ struct Piece {
 }
 
 struct Layout<'a> {
-    faces: [ttf_parser::Face<'a>; 2],
-    glyphs: [GlyphRemapper; 2],
-    /// Per new glyph id: its width (1/1000 em) and the character it shows, for copying text out of the PDF.
-    metrics: [Vec<(f32, Option<char>)>; 2],
-    pages: Vec<Vec<u8>>,
+    faces: Vec<ttf_parser::Face<'a>>,
+    glyphs: Vec<GlyphRemapper>,
+    /// Per font and new glyph id: its width (1/1000 em) and the character it shows, for copying text out
+    /// of the PDF.
+    metrics: Vec<Vec<(f32, Option<char>)>>,
+    pages: Vec<Content>,
     content: Content,
     y: f32,
 }
 
 impl<'a> Layout<'a> {
-    fn new(faces: [ttf_parser::Face<'a>; 2]) -> Self {
-        let notdef = |face: &ttf_parser::Face| vec![(advance(face, 0), None)];
-        let metrics = [notdef(&faces[0]), notdef(&faces[1])];
-        Self { faces, glyphs: [GlyphRemapper::new(), GlyphRemapper::new()], metrics, pages: Vec::new(), content: Content::new(), y: PAGE.1 - MARGIN }
+    fn new(faces: Vec<ttf_parser::Face<'a>>) -> Self {
+        let metrics = faces.iter().map(|face| vec![(advance(face, 0), None)]).collect();
+        let glyphs = faces.iter().map(|_| GlyphRemapper::new()).collect();
+        Self { faces, glyphs, metrics, pages: Vec::new(), content: Content::new(), y: PAGE.1 - MARGIN }
     }
 
     fn block(&mut self, block: &Block) {
-        let (size, bold, before, after, indent) = match block.kind {
-            Kind::Title => (20.0, true, 0.0, 10.0, 0.0),
-            Kind::Heading(1) => (15.0, true, 14.0, 5.0, 0.0),
+        let (size, heading, before, after, indent) = match block.kind {
+            Kind::Title => (22.0, true, 0.0, 10.0, 0.0),
+            Kind::Heading(1) => (15.5, true, 16.0, 5.0, 0.0),
             Kind::Heading(2) => (12.5, true, 10.0, 4.0, 0.0),
             Kind::Heading(_) => (11.0, true, 8.0, 3.0, 0.0),
             Kind::Item { indent, .. } => (10.5, false, 0.0, 3.0, 14.0 * (indent + 1) as f32),
@@ -345,17 +449,15 @@ impl<'a> Layout<'a> {
             self.new_page();
         }
 
-        let (mut text, mut mark) = (block.text.clone(), None);
-        if let Kind::Item { checked, .. } = block.kind {
-            match checked {
-                Some(done) => mark = Some(done),
-                None => text = format!("• {text}"),
-            }
-        }
+        // A list item's bullet or checkbox hangs in front, and its wrapped lines start under the text.
+        let (text, mark) = match block.kind {
+            Kind::Item { checked, .. } => (block.text.clone(), Some(checked)),
+            _ => (block.text.clone(), None),
+        };
         let mut pieces = Vec::new();
-        for (style, run) in runs(&text) {
-            let font = usize::from(bold || style == Style::Bold);
-            let gray = block.kind == Kind::Quote || style == Style::Italic;
+        for (style, run) in quiet_stamp(runs(&text)) {
+            let font = if heading { F_HEADING } else { usize::from(style == Style::Bold) };
+            let gray = block.kind == Kind::Quote || matches!(style, Style::Italic | Style::Muted);
             for (i, word) in run.split(' ').enumerate() {
                 if i > 0 {
                     pieces.push(self.piece(font, " ", size, true, gray));
@@ -373,8 +475,10 @@ impl<'a> Layout<'a> {
             }
             self.y -= leading;
             if i == 0 {
-                if let Some(done) = mark {
-                    self.checkbox(MARGIN + indent, self.y, size, done);
+                match mark {
+                    Some(Some(done)) => self.checkbox(MARGIN + indent, self.y, size, done),
+                    Some(None) => self.bullet(MARGIN + indent, self.y, size),
+                    None => {}
                 }
             }
             self.line(&line, x, self.y, size);
@@ -383,6 +487,8 @@ impl<'a> Layout<'a> {
     }
 
     fn piece(&mut self, font: usize, text: &str, size: f32, space: bool, gray: bool) -> Piece {
+        let missing = text.chars().any(|c| !c.is_whitespace() && self.faces[font].glyph_index(c).is_none());
+        let font = if missing && self.faces.len() > F_OTHER { F_OTHER + usize::from(font != 0) } else { font };
         let mut glyphs = Vec::with_capacity(text.len() * 2);
         let mut width = 0.0;
         for c in text.chars() {
@@ -398,18 +504,20 @@ impl<'a> Layout<'a> {
     }
 
     fn line(&mut self, pieces: &[Piece], x: f32, y: f32, size: f32) {
-        self.content.begin_text();
-        self.content.set_text_matrix([1.0, 0.0, 0.0, 1.0, x, y]);
-        let mut state = None;
-        for piece in pieces {
-            if state != Some((piece.font, piece.gray)) {
-                self.content.set_font(Name(if piece.font == 1 { b"F1" } else { b"F0" }), size);
-                self.content.set_fill_gray(if piece.gray { 0.4 } else { 0.0 });
-                state = Some((piece.font, piece.gray));
-            }
-            self.content.show(Str(&piece.glyphs));
-        }
-        self.content.end_text();
+        text(&mut self.content, pieces, x, y, size);
+    }
+
+    fn bullet(&mut self, x: f32, y: f32, size: f32) {
+        let (r, cx, cy) = (size * 0.12, x + size * 0.3, y + size * 0.33);
+        // A circle from four Bézier arcs.
+        let k = r * 0.5523;
+        self.content.set_fill_gray(0.11);
+        self.content.move_to(cx + r, cy);
+        self.content.cubic_to(cx + r, cy + k, cx + k, cy + r, cx, cy + r);
+        self.content.cubic_to(cx - k, cy + r, cx - r, cy + k, cx - r, cy);
+        self.content.cubic_to(cx - r, cy - k, cx - k, cy - r, cx, cy - r);
+        self.content.cubic_to(cx + k, cy - r, cx + r, cy - k, cx + r, cy);
+        self.content.fill_nonzero();
     }
 
     fn checkbox(&mut self, x: f32, y: f32, size: f32, done: bool) {
@@ -427,40 +535,74 @@ impl<'a> Layout<'a> {
     }
 
     fn new_page(&mut self) {
-        let content = std::mem::replace(&mut self.content, Content::new());
-        self.pages.push(content.finish().into_vec());
+        self.pages.push(std::mem::replace(&mut self.content, Content::new()));
         self.y = PAGE.1 - MARGIN;
     }
 
-    fn finish(mut self, data: &[Vec<u8>; 2], title: &str) -> Result<Vec<u8>> {
+    /// The foot of every page: the mark and the name on the left, "Page 2 of 5" on the right, small and
+    /// quiet, below the bottom margin.
+    fn footers(&mut self, german: bool) -> Vec<Vec<u8>> {
+        const SIZE: f32 = 7.5;
+        let y = MARGIN * 0.5;
+        let total = self.pages.len();
+        let name = self.piece(0, "Noforgetti", SIZE, false, true);
+        let numbers: Vec<Piece> = (1..=total)
+            .map(|n| {
+                let label = if german { format!("Seite {n} von {total}") } else { format!("Page {n} of {total}") };
+                self.piece(0, &label, SIZE, false, true)
+            })
+            .collect();
+        let pages = std::mem::take(&mut self.pages);
+        pages
+            .into_iter()
+            .zip(numbers)
+            .map(|(mut content, number)| {
+                mark(&mut content, MARGIN, y - 1.5, 9.0);
+                text(&mut content, std::slice::from_ref(&name), MARGIN + 12.0, y, SIZE);
+                text(&mut content, std::slice::from_ref(&number), PAGE.0 - MARGIN - number.width, y, SIZE);
+                content.finish().into_vec()
+            })
+            .collect()
+    }
+
+    fn finish(mut self, data: &[std::borrow::Cow<[u8]>], title: &str, german: bool) -> Result<Vec<u8>> {
         self.new_page();
+        let streams = self.footers(german);
+        // Only fonts that set a letter are written; the fallback fonts mostly stay out.
+        let used: Vec<usize> = (0..self.faces.len()).filter(|&i| self.metrics[i].len() > 1).collect();
         let mut next = 0;
         let mut id = || {
             next += 1;
             Ref::new(next)
         };
         let (catalog, tree, info) = (id(), id(), id());
-        let fonts: Vec<[Ref; 5]> = (0..2).map(|_| [id(), id(), id(), id(), id()]).collect();
-        let pages: Vec<(Ref, Ref)> = self.pages.iter().map(|_| (id(), id())).collect();
+        let fonts: Vec<(usize, [Ref; 5])> = used.iter().map(|&i| (i, [id(), id(), id(), id(), id()])).collect();
+        let pages: Vec<(Ref, Ref)> = streams.iter().map(|_| (id(), id())).collect();
 
         let mut pdf = Pdf::new();
         pdf.catalog(catalog).pages(tree);
         pdf.pages(tree).kids(pages.iter().map(|p| p.0)).count(pages.len() as i32);
         pdf.document_info(info).title(TextStr(title)).producer(TextStr("Noforgetti"));
-        for ((page, content), stream) in pages.iter().zip(&self.pages) {
+        for ((page, content), stream) in pages.iter().zip(&streams) {
             let mut writer = pdf.page(*page);
             writer.parent(tree).media_box(Rect::new(0.0, 0.0, PAGE.0, PAGE.1)).contents(*content);
-            writer.resources().fonts().pair(Name(b"F0"), fonts[0][0]).pair(Name(b"F1"), fonts[1][0]);
+            let mut resources = writer.resources();
+            let mut names = resources.fonts();
+            for (i, refs) in &fonts {
+                names.pair(Name(format!("F{i}").as_bytes()), refs[0]);
+            }
+            names.finish();
+            resources.finish();
             writer.finish();
             pdf.stream(*content, &deflate(stream)).filter(Filter::FlateDecode);
         }
 
         let system = SystemInfo { registry: Str(b"Adobe"), ordering: Str(b"Identity"), supplement: 0 };
-        for (i, [type0, cid, descriptor, file, cmap]) in fonts.into_iter().enumerate() {
+        for (i, [type0, cid, descriptor, file, cmap]) in fonts {
             let face = &self.faces[i];
             let scale = 1000.0 / f32::from(face.units_per_em());
             // A subset's name starts with a six-letter tag, so viewers do not take it for the whole font.
-            let name = format!("NFRGT{}+{}", ["A", "B"][i], postscript_name(face));
+            let name = format!("NFRGT{}+{}", char::from(b'A' + i as u8), postscript_name(face));
             let name = Name(name.as_bytes());
 
             pdf.type0_font(type0).base_font(name).encoding_predefined(Name(b"Identity-H")).descendant_font(cid).to_unicode(cmap);
@@ -479,7 +621,7 @@ impl<'a> Layout<'a> {
                 .ascent(f32::from(face.ascender()) * scale)
                 .descent(f32::from(face.descender()) * scale)
                 .cap_height(f32::from(face.capital_height().unwrap_or(face.ascender())) * scale)
-                .stem_v(if i == 1 { 120.0 } else { 80.0 })
+                .stem_v(if i == F_BOLD || i == F_OTHER + 1 { 120.0 } else { 80.0 })
                 .font_file2(file);
 
             let subset = subsetter::subset(&data[i], 0, &self.glyphs[i]).map_err(|e| anyhow!("font subset: {e}"))?;
@@ -495,6 +637,40 @@ impl<'a> Layout<'a> {
         }
         Ok(pdf.finish())
     }
+}
+
+/// One line of text: each piece in its font, gray for quotes and italics, near-black otherwise.
+fn text(content: &mut Content, pieces: &[Piece], x: f32, y: f32, size: f32) {
+    content.begin_text();
+    content.set_text_matrix([1.0, 0.0, 0.0, 1.0, x, y]);
+    let mut state = None;
+    for piece in pieces {
+        if state != Some((piece.font, piece.gray)) {
+            content.set_font(Name(format!("F{}", piece.font).as_bytes()), size);
+            content.set_fill_gray(if piece.gray { 0.42 } else { 0.11 });
+            state = Some((piece.font, piece.gray));
+        }
+        content.show(Str(&piece.glyphs));
+    }
+    content.end_text();
+}
+
+/// The Noforgetti mark, four rounded bars in the brand's aubergine, `height` points tall with its foot at
+/// `y`. The same bars as the app icon, drawn as round-capped strokes on a 24-unit grid.
+fn mark(content: &mut Content, x: f32, y: f32, height: f32) {
+    const BARS: [(f32, f32, f32); 4] = [(5.6, 7.5, 16.5), (9.8, 4.2, 19.8), (14.2, 2.0, 22.0), (18.4, 7.5, 16.5)];
+    let s = height / 20.0;
+    content.save_state();
+    content.set_stroke_rgb(0x36 as f32 / 255.0, 0x23 as f32 / 255.0, 0x44 as f32 / 255.0);
+    content.set_line_width(2.4 * s);
+    content.set_line_cap(pdf_writer::types::LineCapStyle::RoundCap);
+    for (cx, top, bottom) in BARS {
+        let px = x + (cx - 4.4) * s;
+        content.move_to(px, y + (22.0 - bottom + 1.2) * s);
+        content.line_to(px, y + (22.0 - top - 1.2) * s);
+    }
+    content.stroke();
+    content.restore_state();
 }
 
 /// Breaks the pieces into lines no wider than `width`; a word longer than a line is split.
@@ -573,6 +749,15 @@ mod tests {
         let mut document = String::new();
         for i in 0..zip.len() {
             let mut part = zip.by_index(i).unwrap();
+            let name = part.name().map(|n| n.to_string()).unwrap_or_default();
+            if name.ends_with(".odttf") || name.ends_with(".png") {
+                let mut bytes = Vec::new();
+                part.read_to_end(&mut bytes).unwrap();
+                if name == "word/fonts/font1.odttf" {
+                    assert_eq!(obfuscated(&bytes, "{4E0F2A61-5B3C-4D7E-8F90-1A2B3C4D5E61}"), TEXT, "the font comes back with its key");
+                }
+                continue;
+            }
             let mut text = String::new();
             part.read_to_string(&mut text).unwrap();
             assert_well_formed(&text);
@@ -582,8 +767,11 @@ mod tests {
         }
         assert!(document.contains("Weekly &amp; Co &lt;test&gt;"));
         assert!(document.contains("<w:pStyle w:val=\"Heading2\"/>"));
-        assert!(document.contains("☐ ") && document.contains("☑ "));
-        assert!(document.contains("<w:b/></w:rPr><w:t xml:space=\"preserve\">[00:00:01] Mia:</w:t>"));
+        assert!(document.contains("<w:t>☐</w:t><w:tab/>") && document.contains("<w:t>☑</w:t><w:tab/>"));
+        assert!(document.contains("<w:color w:val=\"8A8A84\"/></w:rPr><w:t xml:space=\"preserve\">00:00:01 </w:t>"), "the time stays quiet");
+        assert!(document.contains("<w:b/></w:rPr><w:t xml:space=\"preserve\">Mia:</w:t>"));
+        assert!(document.contains("r:id=\"rId4\""), "the footer");
+        assert_eq!(zip.len(), 14, "content types, rels, styles, settings, fonts, footer, mark, document");
         assert!(document.contains("<w:i/></w:rPr><w:t xml:space=\"preserve\">Written automatically.</w:t>"));
         assert!(document.contains("the plan") && !document.contains("https://example.com"));
     }
@@ -621,17 +809,17 @@ mod tests {
     }
 
     #[test]
-    fn writes_a_pdf_with_umlauts_in_a_small_embedded_font() {
-        if font_files().is_none() {
-            assert!(!cfg!(any(windows, target_os = "macos")), "Arial should be there");
-            return;
-        }
+    fn writes_a_pdf_in_the_brand_fonts_with_umlauts_and_other_scripts() {
         let long = "Grüße aus Köln, Łukasz und Şahin. ".repeat(400);
-        let pdf = pdf(&format!("{NOTE}\n**[00:00:09] Ich:** {long}\n- [ ] Prüfen\n")).unwrap();
+        let pdf = pdf(&format!("{NOTE}\n**[00:00:09] Ich:** {long} Привет.\n- [ ] Prüfen\n")).unwrap();
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.starts_with("%PDF-") && text.trim_end().ends_with("%%EOF"));
         assert!(text.contains("/FontFile2") && text.contains("/Identity-H"));
+        assert!(text.contains("+HankenGrotesk-Regular") && text.contains("+HankenGrotesk-Bold") && text.contains("+Besley-Regular"), "the brand fonts");
         assert!(text.to_uppercase().contains("<00FC>"), "ü must be copyable from the PDF"); // ToUnicode
+        if font_files().is_some() {
+            assert!(text.to_uppercase().contains("<041F>"), "Cyrillic comes from the system font");
+        }
         assert!(text.matches("/Type /Page").count() - text.matches("/Type /Pages").count() >= 2, "the long line runs onto more pages");
         assert!(pdf.len() < 150_000, "only the used letters are embedded: {} bytes", pdf.len());
     }
