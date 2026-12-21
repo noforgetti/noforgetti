@@ -410,6 +410,7 @@ pub fn announcement(cx: &App) -> String {
         (None, After::Writing { .. }) => t("Recording ended, writing the note", "Aufnahme beendet, Notiz wird geschrieben").to_string(),
         (None, After::Done { .. }) => t("Note ready", "Notiz fertig").to_string(),
         (None, After::Discarded) => t("Recording discarded", "Aufnahme verworfen").to_string(),
+        (None, After::TooShort) => t("Too short for a note, nothing was kept", "Zu kurz für eine Notiz, nichts gespeichert").to_string(),
         _ => String::new(),
     })
 }

@@ -64,6 +64,8 @@ pub enum After {
     /// The card's two seconds of "Verworfen. Nichts wurde gespeichert."
     Discarded,
     Writing { job: JobId, title: String },
+    /// Too short to become a note: said on the Live page instead of a silent "no recording".
+    TooShort,
     Done { note: PathBuf, title: String, seconds: f64 },
     Failed { title: String, error: String },
 }
@@ -715,9 +717,11 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
         }
         JobEvent::Summarised { note, title, .. } => crate::notify::summary_ready(cx, &note, &title),
         JobEvent::Discarded { id } => {
-            // Shorter than the minimum: nothing is kept (settings → Recording → "Kurze Aufnahmen verwerfen").
+            // Shorter than the minimum: nothing is kept, and the Live page says why instead of going quiet.
             state(cx).update(cx, |c, _| c.jobs.remove(&id));
-            clear_after(cx, |a| matches!(a, After::Writing { job, .. } if *job == id));
+            if read(cx, |c| matches!(&c.after, After::Writing { job, .. } if *job == id)) {
+                set_after(cx, After::TooShort);
+            }
         }
         _ => {}
     }

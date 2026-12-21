@@ -38,7 +38,9 @@ impl LiveView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let call = rec::state(cx);
         let title = cx.new(|cx| InputState::new(window, cx).placeholder(t("Title of the conversation", "Titel des Gesprächs")));
-        let notes = cx.new(|cx| TextareaState::new(window, cx).rows(14));
+        let notes = cx.new(|cx| {
+            TextareaState::new(window, cx).rows(14).placeholder(t("One point per line. The summary builds on them.", "Ein Punkt pro Zeile. Die Zusammenfassung baut darauf auf."))
+        });
         let _subs = vec![
             cx.observe(&call, |_, _, cx| cx.notify()),
             // The title is saved when the user presses Enter or leaves the field.
@@ -255,11 +257,16 @@ impl Render for LiveView {
             .min_w_0()
             .gap_2()
             .child(Label::new(t("Your notes", "Deine Notizen")).font_semibold())
-            .child(Textarea::new(&self.notes).aria_label(t("Your notes", "Deine Notizen")))
-            // Labels are told apart by where they were made: two `muted` in one parent need an id each, or the
-            // screen reader tree sees one element twice.
-            .child(div().id("notes-hint").child(muted(t("One point per line. The summary builds on them.", "Ein Punkt pro Zeile. Die Zusammenfassung baut darauf auf."), cx)))
-            .child(div().id("notes-saved").child(muted(t("Saved as you type.", "Wird beim Tippen gespeichert."), cx)));
+            // As tall as the transcript beside it but quieter: no filled box, only a fine edge, so the transcript reads
+            // as the main thing and this as a sheet to write on. The hint is the placeholder, so both columns end level.
+            .child(
+                Textarea::new(&self.notes)
+                    .aria_label(t("Your notes", "Deine Notizen"))
+                    .h(px(330.))
+                    .bg(transparent_black())
+                    .border_color(cx.theme().border.opacity(0.6)),
+            )
+            .child(muted(t("Saved as you type.", "Wird beim Tippen gespeichert."), cx));
 
         page.child(header)
             .child(Input::new(&self.title))
@@ -308,6 +315,15 @@ impl LiveView {
                 )
                 .into_any_element()
             }
+            After::TooShort => card(
+                v_flex()
+                    .gap_3()
+                    .child(Label::new(t("Too short for a note", "Zu kurz für eine Notiz")).text_lg().font_semibold())
+                    .child(muted(t("The recording lasted only a few seconds, so nothing was kept.", "Die Aufnahme dauerte nur ein paar Sekunden, deshalb wurde nichts gespeichert."), cx))
+                    .child(h_flex().child(Button::new("live-again").primary().label(t("Record again", "Noch einmal aufnehmen")).on_click(|_, _, cx| rec::toggle(cx))))
+                    .into_any_element(),
+            )
+            .into_any_element(),
             After::Failed { error, .. } => card(
                 v_flex()
                     .gap_3()

@@ -357,11 +357,8 @@ fn agreement(m: &Model, cx: &App) -> AnyElement {
         None
     } else {
         Some(group(None, false, vec![row(
-            t("Look for updates once a day", "Einmal am Tag nach Updates suchen"),
-            Some(t(
-                "Noforgetti asks GitHub whether there is a new version and sends only its own version number. Switch it off here or later under Settings.",
-                "Noforgetti fragt bei GitHub, ob es eine neue Version gibt, und sendet nur die eigene Versionsnummer. Hier oder später unter Einstellungen ausschalten.",
-            ).into()),
+            t("Look for updates", "Nach Updates suchen"),
+            Some(t("Once a day at GitHub, with nothing but the version number.", "Einmal am Tag bei GitHub, nur mit der Versionsnummer.").into()),
             super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v),
             cx,
         )], cx))

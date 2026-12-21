@@ -21,7 +21,7 @@ pub mod widgets;
 use crate::app::{self, Model, Route, Section};
 use crate::recording as rec;
 use crate::theme::Brand;
-use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::notification::Notification;
@@ -145,13 +145,22 @@ impl MainView {
         Self { model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), _subs }
     }
 
-    /// "Aufnehmen" with the red dot, a lime pill at the top of the sidebar; during a recording it is "Live · 3:07" and
-    /// leads to the Live page.
+    /// "Aufnehmen" with the red dot, a quietly red-tinted pill at the top of the sidebar: the one action that stands
+    /// out, without shouting. During a recording it is "Live · 3:07" and leads to the Live page.
     fn record_button(&self, cx: &App) -> impl IntoElement {
         let running = rec::clock_text(cx);
         let label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
+        let red = Brand::recording(cx);
+        let dark = cx.theme().mode.is_dark();
+        let style = ButtonCustomVariant::new(cx)
+            .color(red.opacity(if dark { 0.14 } else { 0.08 }))
+            .foreground(if dark { rgb(0xFFD9D9).into() } else { red })
+            .hover(red.opacity(if dark { 0.22 } else { 0.13 }))
+            .active(red.opacity(if dark { 0.30 } else { 0.18 }));
         Button::new("record")
-            .outline()
+            .custom(style)
+            .border_1()
+            .border_color(red.opacity(if dark { 0.30 } else { 0.35 }))
             .w_full()
             .h(px(34.))
             .rounded_full()

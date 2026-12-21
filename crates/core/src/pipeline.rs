@@ -217,8 +217,11 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
     match &job.source {
         Source::Call { dir, meta } => {
             let seconds = (meta.end - meta.start).as_seconds_f64();
-            if seconds < f64::from(config.recording.minimum_seconds) {
-                log::info!("recording shorter than {} s, discarded", config.recording.minimum_seconds);
+            // A detected call is held to the minimum, which catches a ringing that never became a call. A recording
+            // started by hand is the user's (a first test, a short voice memo): only a slip of the finger goes.
+            let minimum = if meta.app.is_some() { f64::from(config.recording.minimum_seconds) } else { 3.0 };
+            if seconds < minimum {
+                log::info!("recording shorter than {minimum} s, discarded");
                 let _ = std::fs::remove_dir_all(dir);
                 return Ok(Outcome::Discarded);
             }
