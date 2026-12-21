@@ -186,7 +186,7 @@ fn arg_value(name: &str) -> Option<String> {
 // The kit's default icons plus the few of the full catalogue the sidebar and menus use.
 gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
-    FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate
+    FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square
 ]);
 
 struct AppAssets;

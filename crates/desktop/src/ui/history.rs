@@ -7,6 +7,7 @@ use crate::app::{self, JobState, JobView, Model, Route};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -19,30 +20,34 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let query = m.query.trim();
     let hits = if query.is_empty() { None } else { Some(&m.hits) };
     let count = hits.map_or(m.entries.len(), |h| h.len());
-    let header = v_flex()
+    // One line on top: the page's name with its icon, how many there are, and the way to bring in a file.
+    let header = h_flex()
         .w_full()
+        .gap(px(10.))
         .items_center()
-        .gap(px(4.))
+        .child(Icon::new(IconName::Inbox).size(px(20.)).text_color(cx.theme().muted_foreground))
+        .child(Label::new(t("Conversations", "Gespräche")).text_size(px(24.)).line_height(px(32.)).font_semibold())
+        // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
+        .child(muted(if query.is_empty() { count.to_string() } else { history::count_label(count, query) }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0())
+        .child(div().flex_1())
         .child(
-            div()
-                .size(px(40.))
-                .rounded(px(12.))
-                .bg(cx.theme().muted)
-                .flex()
-                .items_center()
-                .justify_center()
-                .mb(px(8.))
-                .child(Icon::new(IconName::Inbox).text_color(cx.theme().muted_foreground)),
-        )
-        .child(Label::new(t("Conversations", "Gespräche")).text_size(px(28.)).line_height(px(36.)).font_semibold())
-        .child(muted(history::count_label(count, query), cx).text_size(px(13.)));
-    // The search: a large field with the button for files at its end, like the one place to start from.
+            Button::new("transcribe-file")
+                .outline()
+                .small()
+                .rounded_full()
+                .flex_none()
+                .icon(Icon::new(Lucide::FileUp).small())
+                .label(t("Transcribe a file", "Datei transkribieren"))
+                .tooltip(t("Audio or video from your computer", "Audio oder Video von deinem Rechner"))
+                .on_click(|_, _, cx| pick_files(cx)),
+        );
+    // The search: a large field, only for searching.
     let dark = cx.theme().mode.is_dark();
     let field = h_flex()
         .w_full()
         .h(px(48.))
         .pl(px(18.))
-        .pr(px(6.))
+        .pr(px(10.))
         .gap_2()
         .items_center()
         .rounded_full()
@@ -58,16 +63,6 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                     .accessibility_id("search")
                     .aria_label(t("Search conversations", "Gespräche durchsuchen")),
             ),
-        )
-        .child(
-            Button::new("transcribe-file")
-                .ghost()
-                .rounded_full()
-                .size(px(36.))
-                .icon(IconName::FileText)
-                .accessibility_label(t("Transcribe file…", "Datei transkribieren…"))
-                .tooltip(t("Transcribe a file", "Datei transkribieren"))
-                .on_click(|_, _, cx| pick_files(cx)),
         );
 
     let today = noforgetti_core::note::local_now().date();
@@ -108,7 +103,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .w_full()
         .max_w(px(LIST_WIDTH))
         .mx_auto()
-        .gap(px(28.))
+        .gap(px(20.))
         .px(px(32.))
         .pt(px(28.))
         .pb(px(48.))
@@ -268,7 +263,7 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
 }
 
 /// "13:50" today and yesterday, the weekday this week, the date before.
-fn when(start: time::PrimitiveDateTime, today: time::Date) -> String {
+pub(super) fn when(start: time::PrimitiveDateTime, today: time::Date) -> String {
     let days = (today - start.date()).whole_days();
     if days <= 1 {
         format!("{:02}:{:02}", start.hour(), start.minute())
