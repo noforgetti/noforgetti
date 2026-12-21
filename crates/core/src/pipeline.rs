@@ -207,20 +207,17 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 return Ok(Outcome::Discarded);
             }
             let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
-            // A call whose window is named after one person has one person on the other side: their voice is not
-            // split up (one-to-one calls came out as two to ten voices on a compressed line), and the note
-            // suggests their name below.
-            let settings = crate::config::Transcription {
-                separate_speakers: config.transcription.separate_speakers && names::caller_name(&meta.title).is_none(),
-                ..config.transcription.clone()
-            };
-            let transcript = transcribe::transcribe_call(
+            let settings = config.transcription.clone();
+            let mut transcript = transcribe::transcribe_call(
                 Some(&mic).filter(|p| p.exists()).map(|p| p.as_path()),
                 Some(&system).filter(|p| p.exists()).map(|p| p.as_path()),
                 &settings,
                 &mut progress,
                 &job.cancel,
             )?;
+            if names::caller_name(&meta.title).is_some() {
+                one_voice_unless_clear(&mut transcript);
+            }
             let keep = config.recording.keep_audio_days != 0;
             let meeting = note::Meeting {
                 title: meta.title.clone(),
@@ -314,11 +311,10 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         };
         let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
         let (system, seconds) = wav(system, "system.wav")?;
-        let settings = crate::config::Transcription {
-            separate_speakers: config.transcription.separate_speakers && (mic.is_none() || names::caller_name(&call_title).is_none()),
-            ..config.transcription.clone()
-        };
-        let transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &settings, progress, cancel)?;
+        let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &config.transcription, progress, cancel)?;
+        if mic.is_some() && names::caller_name(&call_title).is_some() {
+            one_voice_unless_clear(&mut transcript);
+        }
         Ok::<_, anyhow::Error>((transcript, seconds))
     })();
     let _ = std::fs::remove_dir_all(work);
@@ -403,6 +399,28 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
     Ok(())
 }
 
+/// A call whose window is named after one person: the other side is one voice, unless speaker separation found a
+/// second voice that really talks (a fifth of the other side's speech and at least half a minute). One-to-one calls
+/// on a compressed line came out as two to ten voices; a group call that happens to carry a person's name in its
+/// window keeps its voices.
+fn one_voice_unless_clear(t: &mut Transcript) {
+    let me = transcribe::me_label();
+    let mut talk: HashMap<String, f32> = HashMap::new();
+    for l in t.lines.iter().filter(|l| l.speaker != me) {
+        *talk.entry(l.speaker.clone()).or_default() += l.end - l.start;
+    }
+    let total: f32 = talk.values().sum();
+    let mut shares: Vec<f32> = talk.into_values().collect();
+    shares.sort_by(|a, b| b.total_cmp(a));
+    if shares.get(1).is_some_and(|&second| second >= 0.2 * total && second >= 30.0) {
+        return;
+    }
+    for l in t.lines.iter_mut().filter(|l| l.speaker != me) {
+        l.speaker = transcribe::others_label().to_string();
+    }
+    t.voiceprints.clear();
+}
+
 /// The caller's name from the window when the other side spoke with one voice. Speaker separation numbers
 /// two or more voices; with it switched off "Teilnehmer" may be several people, so then nothing is suggested.
 fn one_caller(t: &Transcript, title: &str, separated: bool) -> Option<String> {
@@ -474,6 +492,25 @@ mod tests {
     fn meeting() -> note::Meeting {
         let t = time::macros::datetime!(2026-12-19 10:00);
         note::Meeting { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), model: "m".into(), audio: Vec::new(), recovered: false, pauses: Vec::new() }
+    }
+
+    #[test]
+    fn a_call_named_after_a_person_keeps_a_second_voice_only_when_it_really_talks() {
+        let _german = crate::i18n::test_language(true);
+        let line = |start: f32, end: f32, who: &str| transcribe::Line { start, end, speaker: who.into(), text: "x".into() };
+        let call = |second: f32| Transcript {
+            lines: vec![line(0.0, 5.0, "Ich"), line(5.0, 200.0, "Teilnehmer 1"), line(200.0, 200.0 + second, "Teilnehmer 2")],
+            ..Default::default()
+        };
+        // A phantom: 8 s of 203 s.
+        let mut one = call(8.0);
+        one_voice_unless_clear(&mut one);
+        assert!(one.lines.iter().skip(1).all(|l| l.speaker == "Teilnehmer"), "{:?}", one.lines);
+        assert_eq!(one.lines[0].speaker, "Ich");
+        // A second person who talks two minutes: a group call that carries a person's name.
+        let mut two = call(120.0);
+        one_voice_unless_clear(&mut two);
+        assert_eq!(two.lines[2].speaker, "Teilnehmer 2");
     }
 
     /// "Neu transkribieren" from start to end with the installed models: a note whose transcript is wrong gets
