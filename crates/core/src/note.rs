@@ -122,6 +122,7 @@ fn new_note(m: &Meeting, lines: &[Line]) -> String {
             let _ = writeln!(s, "  - {}", yaml(&file.to_string_lossy()));
         }
     }
+    s.push_str(&speakers_yaml(lines));
     s.push_str("tags:\n  - meeting\n");
     // Obsidian tags take letters, digits and dashes only: "Phone Link" becomes "phonelink".
     let tag: String = m.app.as_deref().unwrap_or_default().chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
@@ -132,6 +133,45 @@ fn new_note(m: &Meeting, lines: &[Line]) -> String {
     let _ = write!(s, "# {title}\n\n{}\n\n{}\n\n", info_line(m, true), t("## Transcript", "## Transkript"));
     s.push_str(&transcript_markdown(lines, m));
     s
+}
+
+/// The voices of the other side in the order they first speak ("Participant 1", or a name), as a `speakers:` list
+/// for the frontmatter: Obsidian can then list and filter calls by person, and renaming a speaker renames it there.
+/// The user and an other side whose voices were not told apart are not people of their own. Empty without any.
+fn speakers_yaml(lines: &[Line]) -> String {
+    let mut names: Vec<String> = Vec::new();
+    for turn in transcript::turns(lines) {
+        if matches!(turn.speaker, Speaker::Participant(_) | Speaker::Named(_)) && !names.contains(&turn.speaker.label()) {
+            names.push(turn.speaker.label());
+        }
+    }
+    if names.is_empty() {
+        return String::new();
+    }
+    names.iter().fold(String::from("speakers:\n"), |mut s, n| {
+        let _ = writeln!(s, "  - {}", yaml(n));
+        s
+    })
+}
+
+static SPEAKERS_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^speakers:[ \t]*\r?\n(?:[ \t]+- .*\r?\n)*").unwrap());
+
+/// The frontmatter's `speakers:` list made anew from `lines`, in place of the old one or before `tags:`.
+fn with_speakers(text: &str, lines: &[Line]) -> String {
+    let front = frontmatter(text);
+    if front.is_empty() {
+        return text.to_string();
+    }
+    let nl = newline(text);
+    let list = with_newlines(&speakers_yaml(lines), nl);
+    let new_front = match SPEAKERS_LIST.find(front) {
+        Some(m) => format!("{}{list}{}", &front[..m.start()], &front[m.end()..]),
+        None => match front.find(&format!("{nl}tags:")) {
+            Some(at) => format!("{}{nl}{list}{}", &front[..at], &front[at + nl.len()..]),
+            None => front.to_string(),
+        },
+    };
+    format!("{new_front}{}", &text[front.len()..])
 }
 
 fn continued(m: &Meeting, lines: &[Line]) -> String {
@@ -197,7 +237,7 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
     let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses };
     let head = MODEL.replace(&text[..heading.end()], |c: &regex::Captures| format!("{}{model}{}", &c[1], &c[2]));
-    Some(format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(lines, &m), nl)))
+    Some(with_speakers(&format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(lines, &m), nl)), lines))
 }
 
 /// The note text for the spike in the desktop app, which shows the transcript without saving a full note.
@@ -491,6 +531,9 @@ pub fn rename_speaker(text: &str, from: &str, to: &str) -> String {
     if from.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
         renamed = replace_whole(&renamed, from, to);
     }
+    // The frontmatter's speakers list follows; a name that is already there is not listed twice.
+    let item = |name: &str| Regex::new(&format!(r"(?m)^([ \t]+- ){}(\r?\n)", regex::escape(&yaml(name)))).unwrap();
+    let front = if item(to).is_match(front) { item(from).replace(front, "").into_owned() } else { item(from).replace(front, |c: &regex::Captures| format!("{}{}{}", &c[1], yaml(to), &c[2])).into_owned() };
     names::drop_suggested_name(&format!("{front}{renamed}"), from)
 }
 
@@ -663,6 +706,28 @@ mod tests {
     }
 
     #[test]
+    fn the_other_sides_voices_are_listed_in_the_frontmatter_and_follow_renames() {
+        let _english = crate::i18n::test_language(false);
+        let dir = tempfile::tempdir().unwrap();
+        let lines = [line(Speaker::Me, 0.0, "Hi."), line(Speaker::Participant(2), 3.0, "Hello."), line(Speaker::Participant(1), 1.0, "Morning."), line(Speaker::Participant(2), 9.0, "Again.")];
+        let path = write(dir.path(), &meeting("Weekly"), &lines).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("speakers:\n  - \"Participant 1\"\n  - \"Participant 2\"\ntags:\n"), "first to speak first, the user left out: {text}");
+
+        let named = rename_speaker(&text, "Participant 1", "Mia Schulz");
+        assert!(frontmatter(&named).contains("  - \"Mia Schulz\"\n  - \"Participant 2\"\n"), "{named}");
+        // Both voices were Mia: she is listed once.
+        let merged = rename_speaker(&named, "Participant 2", "Mia Schulz");
+        assert_eq!(frontmatter(&merged).matches("Mia Schulz").count(), 1, "{merged}");
+
+        let one_voice = write(dir.path(), &meeting("Other"), &[line(Speaker::Others, 0.0, "Hello.")]).unwrap();
+        assert!(!fs::read_to_string(one_voice).unwrap().contains("speakers:"), "an other side not told apart has no people of its own");
+
+        let again = retranscribed(&named, &[line(Speaker::Participant(1), 0.0, "New."), line(Speaker::Participant(2), 2.0, "Too."), line(Speaker::Participant(3), 4.0, "Three.")], "Parakeet").unwrap();
+        assert!(frontmatter(&again).contains("speakers:\n  - \"Participant 1\"\n  - \"Participant 2\"\n  - \"Participant 3\"\ntags:"), "{again}");
+    }
+
+    #[test]
     fn a_transcript_made_again_replaces_only_the_transcript() {
         let _english = crate::i18n::test_language(false);
         let dir = tempfile::tempdir().unwrap();
@@ -671,7 +736,9 @@ mod tests {
         let text = apply_my_notes(&fs::read_to_string(&path).unwrap(), "- my point").replace('\n', "\r\n");
 
         let new = retranscribed(&text, &[line(Speaker::Participant(1), 2.0, "New words."), line(Speaker::Me, 960.0, "Later.")], "Cohere").unwrap();
-        assert!(new.starts_with(&text[..text.find("> [!info]").unwrap()]), "frontmatter and title stay");
+        // Frontmatter and title stay; only the list of speakers is new.
+        assert!(SPEAKERS_LIST.replace(&new, "").starts_with(&text[..text.find("> [!info]").unwrap()]), "{new}");
+        assert!(frontmatter(&new).contains("speakers:\r\n  - \"Participant 1\"\r\ntags:"), "{new}");
         assert!(new.contains("transcribed locally with `Cohere`\r\n"), "{new}");
         assert!(new.contains("## My notes\r\n\r\n- my point\r\n"), "{new}");
         assert!(!new.contains("Old words."));
