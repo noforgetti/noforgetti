@@ -92,6 +92,10 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
             let entries: Vec<(Entry, String)> = hits.iter().map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
             body = body.child(section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx));
         }
+        // A folder the user chose that is gone (a network drive away, a USB stick out) says so instead of looking empty.
+        None if m.entries.is_empty() && m.jobs.is_empty() && !m.config.general.notes_folder.trim().is_empty() && !m.config.notes_dir().is_dir() => {
+            body = body.child(unreachable(&m.config.notes_dir(), cx))
+        }
         None if m.entries.is_empty() && m.jobs.is_empty() => body = body.child(empty(cx)),
         None => {
             for (label, items) in history::groups(&m.entries, today, |e| e.start.date()) {
@@ -142,6 +146,30 @@ fn empty(cx: &App) -> impl IntoElement {
                 .gap_2()
                 .child(Button::new("empty-record").primary().rounded_full().h(px(36.)).px(px(16.)).label(t("Start a test recording", "Probeaufnahme starten")).on_click(|_, _, cx| crate::recording::toggle(cx)))
                 .child(Button::new("empty-file").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
+        )
+}
+
+fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
+    v_flex()
+        .gap(px(12.))
+        .py(px(32.))
+        .items_center()
+        .child(Label::new(t("The notes folder cannot be reached", "Der Notizordner ist nicht erreichbar")).text_size(px(18.)).line_height(px(26.)).font_semibold())
+        .child(div().max_w(px(460.)).text_center().child(muted(
+            format!(
+                "{}\n{}",
+                folder.display(),
+                t(
+                    "Is the network drive connected or the USB stick plugged in? New conversations wait until it is back.",
+                    "Ist das Netzlaufwerk verbunden oder der USB-Stick eingesteckt? Neue Gespräche warten, bis er wieder da ist."
+                )
+            ),
+            cx,
+        ).line_height(px(22.))))
+        .child(
+            h_flex().pt(px(8.)).child(
+                Button::new("unreachable-pick").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Choose another folder…", "Anderen Ordner wählen…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
+            ),
         )
 }
 
