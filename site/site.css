@@ -944,7 +944,7 @@ footer .wrap { container-type: inline-size; }
   .foot-b .sp { display: none; }
   .foot-b .seg, .foot-b .theme { order: -1; flex-basis: 100%; display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 0; box-shadow: none; font-size: 14px; }
   .foot-b .seg { border-radius: 16px 16px 0 0; }
-  .foot-b .theme { margin-bottom: 18px; border-top: 0; border-radius: 0 0 16px 16px; }
+  .foot-b .theme { margin: -10px 0 18px; border-top: 0; border-radius: 0 0 16px 16px; } /* joined to the row above: cancels the row gap */
   .foot-b .seg::before, .foot-b .theme::before { content: attr(aria-label); margin-right: auto; font-size: 15px; font-weight: 500; color: var(--ink); }
   .foot-b .seg a { padding: 7px 14px; border-radius: 999px; }
   .foot-b .seg a + a::before { content: none; }
