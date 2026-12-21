@@ -835,7 +835,7 @@ fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, s
         let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
         return;
     }
-    let transcriber = match transcribe::Transcriber::new(model, &settings) {
+    let transcriber = match transcribe::Transcriber::for_preview(model, &settings) {
         Ok(t) => t,
         Err(e) => {
             log::warn!("live transcription unavailable: {e:#}");

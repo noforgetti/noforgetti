@@ -61,15 +61,21 @@ impl Transcriber {
     /// the app waiting in the tray should stay small. The word list is read here, so an edit applies to
     /// the next job.
     pub fn new(model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
-        Self::open(&paths::models_dir(), model, settings)
+        Self::open(&paths::models_dir(), model, settings, threads())
+    }
+
+    /// For the live preview while a call runs: one core, so the call app keeps the others. With half the
+    /// cores (all performance cores of a hybrid laptop) Teams' sound stuttered while the Live page was open.
+    pub fn for_preview(model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
+        Self::open(&paths::models_dir(), model, settings, 1)
     }
 
     /// The desktop spike's call (Parakeet from `models`); goes once the app uses `transcribe_call`.
     pub fn load(models: &Path) -> Result<Self> {
-        Self::open(models, &models::SPEECH[0], &config::Transcription::default())
+        Self::open(models, &models::SPEECH[0], &config::Transcription::default(), threads())
     }
 
-    fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
+    fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription, num_threads: i32) -> Result<Self> {
         if !model.installed_in(models) || !models::VAD.file.present_in(models) {
             bail!(t("The speech model is not downloaded yet.", "Das Sprachmodell ist noch nicht geladen."));
         }
@@ -118,7 +124,7 @@ impl Transcriber {
             }
         }
         m.tokens = file("tokens", ".txt");
-        m.num_threads = threads();
+        m.num_threads = num_threads;
         m.provider = Some("cpu".into());
         cfg.decoding_method = Some("greedy_search".into());
 
