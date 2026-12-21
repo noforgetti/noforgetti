@@ -379,6 +379,8 @@ enum Follow {
     MaxLength,
     WriteFailed(String),
     DeviceSwitched(String),
+    /// The recorder thread is gone without being asked to stop.
+    Ended,
 }
 
 /// One pass over the events; false when nothing records any more.
@@ -418,6 +420,11 @@ fn tick(cx: &mut App) -> bool {
                 }
             }
         }
+        // A recorder that died must not leave the pill saying it records: stop hands over or rescues what is on disk.
+        if rec.has_ended() && !follow.iter().any(|f| matches!(f, Follow::MaxLength)) {
+            log::warn!("the recorder ended by itself");
+            follow.push(Follow::Ended);
+        }
         cx.notify();
     });
     for f in follow {
@@ -440,6 +447,10 @@ fn tick(cx: &mut App) -> bool {
                     });
                 })
                 .detach();
+            }
+            Follow::Ended => {
+                stop(cx);
+                alive = false;
             }
             Follow::MaxLength => {
                 let hours = config(cx).recording.max_hours;
@@ -733,12 +744,14 @@ pub fn request_quit(cx: &mut App) {
     }
 }
 
-/// Quits with a recording running without losing it: the files are left as a crash would leave them, so the
-/// next start rescues and transcribes them (the app is gone before a note could be written).
+/// Quits with a recording running without losing it: the recording is finished properly but not transcribed, so the
+/// next start makes its note like any other that waits (not as one rescued from a crash).
 pub fn quit_now(cx: &mut App) {
     let rec = state(cx).update(cx, |c, _| c.active.take().and_then(|mut a| a.rec.take()));
-    if let Some(rec) = rec {
-        rec.crash_for_test();
+    if let Some(rec) = rec
+        && let Err(e) = rec.stop()
+    {
+        log::warn!("the recording was not finished before quitting; the next start rescues it: {e:#}");
     }
     cx.quit();
 }

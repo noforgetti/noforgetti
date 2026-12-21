@@ -223,6 +223,12 @@ impl Recording {
         self.clock.is_paused()
     }
 
+    /// The recorder stopped by itself: it reached the time limit, or it crashed (a driver panicking when a headset
+    /// is pulled). Either way `stop` takes what is on disk from here.
+    pub fn has_ended(&self) -> bool {
+        self.thread.as_ref().is_some_and(|t| t.is_finished())
+    }
+
     /// Pauses: nothing is recorded and the clock stands still; the note will say when.
     pub fn pause(&self) {
         if !self.clock.is_paused() {
