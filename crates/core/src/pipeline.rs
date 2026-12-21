@@ -197,10 +197,17 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 return Ok(Outcome::Discarded);
             }
             let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
+            // A call whose window is named after one person has one person on the other side: their voice is not
+            // split up (one-to-one calls came out as two to ten voices on a compressed line), and the note
+            // suggests their name below.
+            let settings = crate::config::Transcription {
+                separate_speakers: config.transcription.separate_speakers && names::caller_name(&meta.title).is_none(),
+                ..config.transcription.clone()
+            };
             let transcript = transcribe::transcribe_call(
                 Some(&mic).filter(|p| p.exists()).map(|p| p.as_path()),
                 Some(&system).filter(|p| p.exists()).map(|p| p.as_path()),
-                &config.transcription,
+                &settings,
                 &mut progress,
                 &job.cancel,
             )?;
