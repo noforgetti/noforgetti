@@ -176,6 +176,30 @@ fn transcript_markdown(lines: &[Line], m: &Meeting) -> String {
     s
 }
 
+/// The note with its transcript made anew from the kept audio ("Neu transkribieren"): everything below the
+/// transcript heading is replaced and the model in the info line updated. Title, frontmatter, summary and the
+/// user's own notes stay as they are. Pause markers are kept, placed by their clock time as when the note was
+/// written. `None` for a note this cannot be done for: no transcript heading, or a call recorded in several
+/// parts, whose later parts have no audio of their own in the note.
+pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> {
+    static PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## \d\d:\d\d — ").unwrap());
+    static PAUSE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"_\((?:Recording paused|Aufnahme pausiert) (\d\d):(\d\d)–(\d\d):(\d\d)\)_").unwrap());
+    static MODEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^(> \[!info\] .*`)[^`]*(`)").unwrap());
+    if PART.is_match(text) {
+        return None;
+    }
+    let heading = TRANSCRIPT_HEADING.find(text)?;
+    let nl = newline(text);
+    let day = front_value(text, "date").and_then(|d| Date::parse(&d, time::macros::format_description!("[year]-[month]-[day]")).ok())?;
+    let clock = |h: &str, m: &str| Some(day.with_hms(h.parse().ok()?, m.parse().ok()?, 0).ok()?);
+    let start = front_value(text, "start").and_then(|s| s.split_once(':').and_then(|(h, m)| clock(h, m)))?;
+    let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
+    let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses };
+    let head = MODEL.replace(&text[..heading.end()], |c: &regex::Captures| format!("{}{model}{}", &c[1], &c[2]));
+    Some(format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(lines, &m), nl)))
+}
+
 /// The note text for the spike in the desktop app, which shows the transcript without saving a full note.
 pub fn markdown(title: &str, me: &[crate::transcribe::Segment], others: &[crate::transcribe::Segment]) -> String {
     fn track(segments: &[crate::transcribe::Segment], speaker: Speaker) -> impl Iterator<Item = Line> + '_ {
@@ -636,6 +660,26 @@ mod tests {
         assert!(text.contains("> [!info] Recorded 2026-03-04 14:30–15:15 (45m) · transcribed locally with `Parakeet`\n\n## Transcript\n\n"));
         assert!(text.contains("**[00:00:00] Participants:** Hello everyone.\n"));
         assert_eq!(front_value(&text, "title").as_deref(), Some("Weekly sync"));
+    }
+
+    #[test]
+    fn a_transcript_made_again_replaces_only_the_transcript() {
+        let _english = crate::i18n::test_language(false);
+        let dir = tempfile::tempdir().unwrap();
+        let m = Meeting { pauses: vec![(datetime!(2026-03-04 14:40), datetime!(2026-03-04 14:45))], ..meeting("Weekly") };
+        let path = write(dir.path(), &m, &[line(Speaker::Others, 0.0, "Old words."), line(Speaker::Me, 900.0, "After the pause.")]).unwrap();
+        let text = apply_my_notes(&fs::read_to_string(&path).unwrap(), "- my point").replace('\n', "\r\n");
+
+        let new = retranscribed(&text, &[line(Speaker::Participant(1), 2.0, "New words."), line(Speaker::Me, 960.0, "Later.")], "Cohere").unwrap();
+        assert!(new.starts_with(&text[..text.find("> [!info]").unwrap()]), "frontmatter and title stay");
+        assert!(new.contains("transcribed locally with `Cohere`\r\n"), "{new}");
+        assert!(new.contains("## My notes\r\n\r\n- my point\r\n"), "{new}");
+        assert!(!new.contains("Old words."));
+        assert!(new.contains("**[00:00:02] Participant 1:** New words.\r\n\r\n_(Recording paused 14:40–14:45)_\r\n\r\n**[00:16:00] Me:** Later.\r\n"), "{new}");
+        assert!(!new.replace("\r\n", "").contains('\n'), "line endings stay Windows ones");
+
+        let two_parts = format!("{text}\n---\n\n## 16:30 — Weekly\n\n> [!info] Recorded 2026-03-04 16:30–16:40 (10m)\n\n**[00:00:00] Me:** Part two.\n");
+        assert!(retranscribed(&two_parts, &[], "Parakeet").is_none(), "a call in several parts is not made again");
     }
 
     #[test]

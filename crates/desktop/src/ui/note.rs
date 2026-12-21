@@ -677,6 +677,33 @@ impl NoteView {
         .detach();
     }
 
+    /// The transcript made again from the kept audio, with the model and speaker separation of today. The rest
+    /// of the note stays; names given to speakers belong to the old numbering, so the dialog says they go.
+    fn confirm_transcribe_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let path = self.path.clone();
+        let title = self.entry.as_ref().map(|e| e.title.clone()).unwrap_or_default();
+        window.open_alert_dialog(cx, move |dialog, _, _| {
+            let (path, title) = (path.clone(), title.clone());
+            dialog
+                .title(t("Transcribe this conversation again?", "Dieses Gespräch neu transkribieren?"))
+                .description(t(
+                    "Noforgetti writes the transcript again from the recording, with the current speech model. Title, summary and your notes stay. Names you gave the speakers have to be given again.",
+                    "Noforgetti schreibt das Transkript aus der Aufnahme neu, mit dem aktuellen Sprachmodell. Titel, Zusammenfassung und deine Notizen bleiben. Namen, die du Sprechern gegeben hast, vergibst du danach neu.",
+                ))
+                .show_cancel(true)
+                .button_props(
+                    DialogButtonProps::default()
+                        .ok_text(t("Transcribe again", "Neu transkribieren"))
+                        .cancel_text(t("Cancel", "Abbrechen"))
+                        .on_ok(move |_, _, cx| {
+                            let (path, title) = (path.clone(), title.clone());
+                            app::model(cx).update(cx, |m, cx| m.transcribe_again(path, title, cx));
+                            true
+                        }),
+                )
+        });
+    }
+
     fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
         let (entry, with_audio) = app::model(cx).update(cx, |m, _| {
@@ -1116,15 +1143,22 @@ impl NoteView {
             .child({
                 let view = view.clone();
                 let path = self.path.clone();
+                // Only while the audio is still kept.
+                let again = matches!(self.audio, Audio::Ready(_));
                 Button::new("more")
                     .ghost()
                     .icon(IconName::Ellipsis)
                     .accessibility_label(t("More", "Mehr"))
                     .tooltip(t("More", "Mehr"))
                     .dropdown_menu(move |menu, _, _| {
-                        let (v1, v2, p1, p2) = (view.clone(), view.clone(), path.clone(), path.clone());
-                        menu.item(PopupMenuItem::new(t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))))
-                            .item(PopupMenuItem::new(t("Open as a file", "Als Datei öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
+                        let (v1, v2, v3, p1, p2) = (view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
+                        let menu = menu.item(PopupMenuItem::new(t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))));
+                        let menu = if again {
+                            menu.item(PopupMenuItem::new(t("Transcribe again", "Neu transkribieren")).on_click(move |_, window, cx| v3.update(cx, |this, cx| this.confirm_transcribe_again(window, cx))))
+                        } else {
+                            menu
+                        };
+                        menu.item(PopupMenuItem::new(t("Open as a file", "Als Datei öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
                             .item(PopupMenuItem::new(t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
                             .item(PopupMenuItem::separator())
                             .item(PopupMenuItem::new(t("Delete", "Löschen")).danger().on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))

@@ -28,6 +28,9 @@ pub enum Source {
     /// "Jedes Gespräch zusammenfassen": summarises a note that was just written. It runs in the same queue,
     /// so the speech model and the language model are never loaded at the same time.
     Summary { note: PathBuf, title: String },
+    /// "Neu transkribieren": the transcript of an existing note made again from its kept audio, with the current
+    /// model and speaker separation. Everything else in the note stays.
+    Redo { note: PathBuf, title: String },
 }
 
 #[derive(Clone, Debug)]
@@ -133,7 +136,7 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
         let title = match &job.source {
             Source::Call { meta, .. } => meta.title.clone(),
             Source::File(path) => file_title(path),
-            Source::Summary { title, .. } => title.clone(),
+            Source::Summary { title, .. } | Source::Redo { title, .. } => title.clone(),
         };
         events(Event::Queued { id: job.id, title: title.clone() });
         let result = run(&job, &config, &events);
@@ -144,6 +147,11 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
                 events(Event::Done { id: job.id, note: done.note.clone(), title, seconds: done.seconds });
                 let config = config.lock().unwrap().clone();
                 // The hook sees the note as it is now; it may summarise it itself, which is why it does not wait.
+                // A transcript made again keeps the note's summary: replacing it is the user's call (the note page
+                // offers "Neu zusammenfassen"), and the after-note command already ran for this note.
+                if done.redone {
+                    continue;
+                }
                 note::run_after_note_command(&config.general.after_note_command, &done.note, &done.title, done.day);
                 if config.summary.auto && summary::background_allowed(&config) {
                     inner.submit(Source::Summary { note: done.note, title: done.title });
@@ -178,6 +186,8 @@ struct Finished {
     seconds: f64,
     /// The day of the call, for the after-note command.
     day: time::Date,
+    /// The transcript of an existing note was made again.
+    redone: bool,
 }
 
 fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Outcome> {
@@ -246,17 +256,73 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             } else {
                 let _ = std::fs::remove_dir_all(dir);
             }
-            Ok(Outcome::Note(Finished { note: path, title: meta.title.clone(), seconds, day: meta.call_start.date() }))
+            Ok(Outcome::Note(Finished { note: path, title: meta.title.clone(), seconds, day: meta.call_start.date(), redone: false }))
         }
         Source::File(file) => {
             let (meeting, lines, seconds) = import(file, &format!("import-{id}"), &config, &mut progress, &job.cancel)?;
             let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines, &job.cancel, FOLDER_RETRY, || {
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
-            Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date() }))
+            Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date(), redone: false }))
+        }
+        Source::Redo { note: path, title } => {
+            let (seconds, day) = redo(path, &paths::recordings_dir().join(format!("redo-{id}")), &config, &mut progress, &job.cancel)?;
+            Ok(Outcome::Note(Finished { note: path.clone(), title: title.clone(), seconds, day, redone: true }))
         }
         Source::Summary { .. } => unreachable!("handled above"),
     }
+}
+
+/// Makes the transcript of the note at `path` again from the audio its frontmatter lists: a call's two tracks
+/// (`mic.*` and `system.*`, as the recording folder keeps them) or the one file that was transcribed. The same
+/// rules as for a new call apply, with the model and speaker separation chosen now. Returns the audio's length
+/// and the call's day. `work` is a scratch folder for the converted tracks, gone again afterwards.
+fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(f64, time::Date)> {
+    use crate::i18n::t;
+    let text = note::read(path)?;
+    let model = models::selected(&config.transcription.model).name;
+    anyhow::ensure!(
+        note::retranscribed(&text, &[], model).is_some(),
+        t("This note cannot be transcribed again: it was recorded in several parts or has no transcript.", "Diese Notiz lässt sich nicht neu transkribieren: Sie wurde in mehreren Teilen aufgenommen oder hat kein Transkript.")
+    );
+    let files: Vec<PathBuf> = note::front_list(&text, "audio").into_iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
+    anyhow::ensure!(!files.is_empty(), t("The audio of this conversation is no longer there.", "Das Audio dieses Gesprächs ist nicht mehr da."));
+    let track = |name: &str| files.iter().find(|p| p.file_stem().is_some_and(|s| s == name));
+    let (mic, system) = match (track("mic"), track("system")) {
+        (Some(m), Some(s)) => (Some(m), s),
+        _ => (None, &files[0]),
+    };
+    // The rule for one-to-one calls goes by the call window's title, which the user may have renamed since.
+    let call_title = system.parent().and_then(|d| recorder::Session::load(d).ok()).map(|s| s.title).or_else(|| note::title(&text)).unwrap_or_default();
+
+    std::fs::create_dir_all(work)?;
+    let transcript = (|| {
+        let wav = |file: &Path, name: &str| -> Result<(PathBuf, f64)> {
+            let out = work.join(name);
+            let seconds = audio_file::convert(file, &out)?;
+            Ok((out, seconds))
+        };
+        let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
+        let (system, seconds) = wav(system, "system.wav")?;
+        let settings = crate::config::Transcription {
+            separate_speakers: config.transcription.separate_speakers && (mic.is_none() || names::caller_name(&call_title).is_none()),
+            ..config.transcription.clone()
+        };
+        let transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &settings, progress, cancel)?;
+        Ok::<_, anyhow::Error>((transcript, seconds))
+    })();
+    let _ = std::fs::remove_dir_all(work);
+    let (transcript, seconds) = transcript?;
+
+    // The note may have changed meanwhile (a summary, the user's own notes): the transcript goes into it as it is now.
+    note::update(path, |now| note::retranscribed(now, &lines(&transcript), model).unwrap_or_else(|| now.to_string()))?;
+    if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, config.transcription.separate_speakers) {
+        let _ = note::update(path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name));
+    }
+    let day = note::front_value(&text, "date")
+        .and_then(|d| time::Date::parse(&d, time::macros::format_description!("[year]-[month]-[day]")).ok())
+        .unwrap_or_else(|| note::local_now().date());
+    Ok((seconds, day))
 }
 
 /// Transcribes an audio or video file into what a note is made of (the command line's `--transcribe` calls this too).
@@ -398,6 +464,31 @@ mod tests {
     fn meeting() -> note::Meeting {
         let t = time::macros::datetime!(2026-12-19 10:00);
         note::Meeting { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), model: "m".into(), audio: Vec::new(), recovered: false, pauses: Vec::new() }
+    }
+
+    /// "Neu transkribieren" from start to end with the installed models: a note whose transcript is wrong gets
+    /// the words of its kept recording, and the user's own notes stay.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn a_note_is_transcribed_again_from_its_recording() {
+        use crate::transcribe::live::say;
+        let dir = tempfile::tempdir().unwrap();
+        let (mic, system) = (dir.path().join("mic.wav"), dir.path().join("system.wav"));
+        say(&system, &[("Katja", "Guten Morgen. Das Angebot für die Kanzlei Müller ist fertig und geht heute raus.")]);
+        say(&mic, &[("Stefan", "Sehr gut, dann schicke ich am Nachmittag die Rechnung.")]);
+        let m = note::Meeting { title: "Weekly".into(), audio: vec![mic, system], ..meeting() };
+        let path = note::write(&dir.path().join("notes"), &m, &[Line { start: 0.0, end: 1.0, speaker: Speaker::Others, text: "Falsch gehört.".into() }]).unwrap();
+        note::update(&path, |t| note::apply_my_notes(t, "- mein Punkt")).unwrap();
+
+        let (seconds, day) = redo(&path, &dir.path().join("work"), &Config::default(), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        let text = note::read(&path).unwrap();
+        println!("{text}");
+        assert!(seconds > 2.0 && day == m.call_start.date());
+        assert!(!text.contains("Falsch gehört"));
+        assert!(text.contains("Angebot") && text.contains("Rechnung"), "both tracks are in the new transcript");
+        assert!(text.contains("- mein Punkt"), "the user's notes stay");
+        assert!(!dir.path().join("work").exists(), "the scratch folder is gone");
     }
 
     #[test]

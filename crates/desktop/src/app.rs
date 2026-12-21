@@ -263,6 +263,15 @@ impl Model {
         cx.notify();
     }
 
+    /// "Neu transkribieren": the note's transcript is made again from its kept audio. Its line shows in the
+    /// conversations like a new recording's, so that is where the user goes.
+    pub fn transcribe_again(&mut self, note: std::path::PathBuf, title: String, cx: &mut Context<Self>) {
+        let id = self.pipeline.enqueue(Source::Redo { note, title: title.clone() });
+        self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+        self.go(Route::History, cx);
+        cx.notify();
+    }
+
     /// Changes settings, applies the organisation's rules again (a locked setting cannot change) and saves at once:
     /// there is no "Save" button anywhere.
     pub fn set(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Config)) {
