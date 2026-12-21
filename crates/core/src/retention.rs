@@ -37,7 +37,8 @@ pub fn delete_old_audio(entries: &[Entry], recordings: &Path, days: i32, now: Sy
 
 /// Clears what notes cannot point at: leftovers of imports (older than a day: a running import works in one), and call folders that are finished (their note is
 /// written or the call was thrown away) but hold no audio any more, or hold audio nobody asked to keep longer than
-/// `days` (0 and -1: never touched here). A folder that still waits for its note is never removed.
+/// `days` (-1: kept for ever; 0, never keeping audio, also clears what an earlier setting kept). A folder that still
+/// waits for its note is never removed.
 pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
     let mut removed = 0;
     for dir in std::fs::read_dir(recordings).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
@@ -46,7 +47,8 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
         let import = age > 86_400 && dir.file_name().is_some_and(|n| ["import-", "redo-"].iter().any(|p| n.to_string_lossy().starts_with(p)));
         let finished = crate::recorder::Session::load(&dir).ok().filter(|s| s.done);
         let has_audio = std::fs::read_dir(&dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
-        let expired = |s: &crate::recorder::Session| days > 0 && now_unix > s.updated.saturating_add(days as u64 * 86_400);
+        // "Never" (0) also clears audio kept under an earlier setting: who switches to never keeping audio means it.
+        let expired = |s: &crate::recorder::Session| days == 0 || (days > 0 && now_unix > s.updated.saturating_add(days as u64 * 86_400));
         if (import || finished.as_ref().is_some_and(|s| !has_audio || expired(s))) && std::fs::remove_dir_all(&dir).is_ok() {
             removed += 1;
         }
@@ -140,6 +142,10 @@ mod tests {
             assert!(root.path().join(kept).exists(), "{kept}");
         }
         assert_eq!(sweep(root.path(), -1, later), 0, "forever keeps what has audio");
+        assert_eq!(sweep(root.path(), 0, later), 1, "switched to never: the kept audio goes, the waiting stays");
+        for kept in ["waiting", "crashed"] {
+            assert!(root.path().join(kept).exists(), "{kept}");
+        }
     }
 
     #[test]

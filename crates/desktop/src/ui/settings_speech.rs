@@ -108,8 +108,16 @@ pub fn render(m: &Model, cx: &App) -> Div {
         let mut codes = vec!["auto"];
         codes.extend(languages_of(active));
         let current = if codes.contains(&c.language.as_str()) { c.language.clone() } else { "auto".into() };
+        // A model with fixed languages cannot listen for the language: "Automatic" then means the app's language.
+        let hint = if active.languages_mode == Languages::Fixed {
+            t("{} cannot tell the language itself: Automatic takes the app's language. Choose the language here for calls in another one.",
+              "{} erkennt die Sprache nicht selbst: Automatisch nimmt die Sprache der App. Für Gespräche in einer anderen Sprache hier die Sprache wählen.")
+                .replace("{}", active.name)
+        } else {
+            t("Automatic detects the language anew for every meeting.", "Automatisch erkennt die Sprache bei jedem Gespräch neu.").to_string()
+        };
         row_i(Lucide::Languages, t("Language of your calls", "Sprache der Gespräche"),
-            Some(t("Automatic detects the language anew for every meeting.", "Automatisch erkennt die Sprache bei jedem Gespräch neu.").into()),
+            Some(hint.into()),
             select("language-of-meetings", language_name(&current), current, m.policy.locked("transcription.language"),
                 move || codes.iter().map(|c| (c.to_string(), language_name(c))).collect(),
                 |c, v| c.transcription.language = v), cx)

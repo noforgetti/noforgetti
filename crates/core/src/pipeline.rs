@@ -7,7 +7,7 @@ use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
 use crate::{audio_file, download, keep, models, names, note, paths, summary};
-use anyhow::{Context, Result};
+use anyhow::Result;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -139,7 +139,11 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             Source::Summary { title, .. } | Source::Redo { title, .. } => title.clone(),
         };
         events(Event::Queued { id: job.id, title: title.clone() });
-        let result = run(&job, &config, &events);
+        // A panic in a decoder or a model must cost this job, not the queue: every later call would wait for ever.
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&job, &config, &events))).unwrap_or_else(|panic| {
+            let what = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_default();
+            Err(anyhow::anyhow!("{} ({what})", crate::i18n::t("Noforgetti ran into an internal error with this file.", "Noforgetti ist bei dieser Datei auf einen internen Fehler gestoßen.")))
+        });
         inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
         let summary_job = matches!(job.source, Source::Summary { .. });
         match result {
@@ -167,8 +171,20 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             }
             Err(e) => {
                 log::warn!("job {} failed: {e:#}", job.id);
+                let mut error = plain(&e);
+                // A model that does not load may have a damaged file of the right size: it goes, and "Erneut
+                // versuchen" downloads it again instead of failing the same way for ever.
+                if format!("{e:#}").contains("could not load") {
+                    let model = models::selected(&config.lock().unwrap().transcription.model);
+                    if models::remove_damaged(model) > 0 {
+                        error = format!(
+                            "{error} {}",
+                            crate::i18n::t("A damaged model file was removed; \"Try again\" downloads it anew.", "Eine beschädigte Modelldatei wurde entfernt; „Erneut versuchen“ lädt sie neu.")
+                        );
+                    }
+                }
                 inner.failed.lock().unwrap().insert(job.id, job.source.clone());
-                events(Event::Failed { id: job.id, error: plain(&e) });
+                events(Event::Failed { id: job.id, error });
             }
         }
     }
@@ -427,8 +443,15 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
     let model = models::selected(&config.transcription.model);
     for file in models::missing(model, config.transcription.separate_speakers) {
         log::info!("downloading model file {}", file.name());
-        download::download(file.url, &file.local(), Some(file.sha256), Some(file.size), |p| progress(p.percent(), p.text()), cancel)
-            .with_context(|| format!("{} {}", crate::i18n::t("Could not download", "Konnte nicht laden:"), file.name()))?;
+        // The cause goes into the one line the window shows ("offline mode", "no connection", a proxy refusing):
+        // the file name alone tells the user nothing to do.
+        download::download(file.url, &file.local(), Some(file.sha256), Some(file.size), |p| progress(p.percent(), p.text()), cancel).map_err(|e| {
+            if cancel.load(Ordering::Relaxed) || e.is::<crate::http::Offline>() {
+                e
+            } else {
+                anyhow::anyhow!("{} {}: {e:#}", crate::i18n::t("Could not download", "Konnte nicht laden:"), file.name())
+            }
+        })?;
     }
     Ok(())
 }

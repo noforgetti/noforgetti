@@ -561,7 +561,9 @@ impl VoiceLibrary {
     fn load_from(file: &Path) -> Self {
         let library = match std::fs::read_to_string(file) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
-                log::warn!("voices.json unreadable ({e}), starting empty");
+                // The next save writes a fresh file: the named voices stay in the copy and are not lost for good.
+                log::warn!("voices.json unreadable ({e}), starting empty; the old file is kept as voices.json.broken");
+                let _ = std::fs::copy(file, file.with_extension("json.broken"));
                 Self::default()
             }),
             Err(_) => Self::default(),

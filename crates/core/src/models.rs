@@ -394,6 +394,21 @@ pub fn selected(id: &str) -> &'static SpeechModel {
     })
 }
 
+/// After a model failed to load: its files (and the helpers) whose content does not match their hash are removed,
+/// so the next try downloads them again instead of failing the same way for ever. A file of the right size can
+/// still be damaged (a disk error, an antivirus quarantine that left a stub). Returns how many went.
+pub fn remove_damaged(model: &'static SpeechModel) -> usize {
+    let models = paths::models_dir();
+    model.files.iter().chain([&VAD.file, &SEGMENTATION.file, &EMBEDDING.file])
+        .filter(|f| f.present_in(&models))
+        .filter(|f| crate::download::sha256(&models.join(f.path)).is_ok_and(|hash| !hash.eq_ignore_ascii_case(f.sha256)))
+        .filter(|f| {
+            log::warn!("model file {} is damaged; it is downloaded again", f.name());
+            std::fs::remove_file(models.join(f.path)).is_ok()
+        })
+        .count()
+}
+
 /// What is still missing for transcribing with `model`, for the downloader: the model, the VAD and, when
 /// speakers are told apart, the two speaker models.
 pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {

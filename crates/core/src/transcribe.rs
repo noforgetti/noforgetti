@@ -442,13 +442,15 @@ pub fn transcribe_file(wav: &Path, settings: &config::Transcription, progress: &
     transcribe_call(None, Some(wav), settings, progress, cancel)
 }
 
-/// Lines of both tracks in time order, consecutive lines of one speaker joined: reads like a conversation.
+/// Lines of both tracks in time order, consecutive lines of one speaker joined: reads like a conversation. A turn
+/// stops growing after a minute, so a long talk (a lecture, a monologue) keeps a time stamp now and then to jump to.
 fn turns(mut lines: Vec<Line>) -> Vec<Line> {
+    const LONGEST: f32 = 60.0;
     lines.sort_by(|a, b| a.start.total_cmp(&b.start).then(a.end.total_cmp(&b.end)));
     let mut out: Vec<Line> = Vec::with_capacity(lines.len());
     for line in lines {
         match out.last_mut() {
-            Some(last) if last.speaker == line.speaker && line.start - last.end <= TURN_GAP => {
+            Some(last) if last.speaker == line.speaker && line.start - last.end <= TURN_GAP && last.end - last.start < LONGEST => {
                 last.end = last.end.max(line.end);
                 last.text = format!("{} {}", last.text, line.text);
             }
@@ -490,6 +492,10 @@ mod tests {
             [("Ich", "Hallo. Wie geht's?"), ("Teilnehmer 1", "Gut, danke."), ("Teilnehmer 2", "Mir auch."), ("Teilnehmer 2", "Noch etwas.")]
         );
         assert_eq!((t[0].start, t[0].end), (0.0, 4.0));
+
+        // Five minutes of one voice without a pause: a new time stamp about every minute.
+        let talk: Vec<Line> = (0..60).map(|i| line(i as f32 * 5.0, i as f32 * 5.0 + 4.5, "Teilnehmer 1", "Satz.")).collect();
+        assert_eq!(turns(talk).len(), 5);
     }
 
     #[test]

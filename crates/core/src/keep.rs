@@ -91,9 +91,16 @@ pub fn compress_call(dir: &Path, note_path: &Path) {
             }
         };
         let (old, new) = (note::yaml(&wav.to_string_lossy()), note::yaml(&flac.to_string_lossy()));
-        match note::update(note_path, |text| text.replace(&old, &new)) {
-            Ok(_) => {
+        // The WAV goes only once the note points at the FLAC: a note that does not list this track (a later part of
+        // the call) keeps the file it can reach.
+        let pointed = note::update(note_path, |text| text.replace(&old, &new)).map(|_| note::read(note_path).is_ok_and(|t| t.contains(&new)));
+        match pointed {
+            Ok(true) => {
                 let _ = std::fs::remove_file(&wav);
+            }
+            Ok(false) => {
+                log::warn!("the note does not list this track ({name}); it stays WAV");
+                let _ = std::fs::remove_file(&flac);
             }
             Err(e) => {
                 log::warn!("the note could not be pointed at the packed audio: {e:#}");

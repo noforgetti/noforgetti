@@ -13,12 +13,20 @@ const TOLERANCE: f32 = 2.5;
 /// Share of a line's words that must also be in the others' lines around it.
 const SIMILARITY: f32 = 0.6;
 
-/// My lines without the echoes of `others`.
+/// Lines this short ("Ja.", "Okay.", "Tschüss.") are said by both sides all the time, so alone they prove nothing.
+const SHORT: usize = 4;
+
+/// My lines without the echoes of `others`. Only in a call where a longer line of mine came back from the speakers
+/// (no headset); with a headset my own short answers stay even when the others just said the same word.
 pub fn remove_echo(me: Vec<Segment>, others: &[Segment]) -> Vec<Segment> {
     let mut reference: Vec<&Segment> = others.iter().collect();
     reference.sort_by(|a, b| a.start.total_cmp(&b.start));
     let before = me.len();
-    let kept: Vec<Segment> = me.into_iter().filter(|line| !is_echo(line, &reference)).collect();
+    let echo: Vec<bool> = me.iter().map(|line| is_echo(line, &reference)).collect();
+    if !me.iter().zip(&echo).any(|(line, &e)| e && words(&line.text).len() >= SHORT) {
+        return me;
+    }
+    let kept: Vec<Segment> = me.into_iter().zip(echo).filter(|(_, e)| !e).map(|(line, _)| line).collect();
     if kept.len() < before {
         log::info!("echo filter removed {} of my line(s)", before - kept.len());
     }
@@ -74,6 +82,15 @@ mod tests {
         ];
         let kept: Vec<_> = remove_echo(me, &others).into_iter().map(|s| s.text).collect();
         assert_eq!(kept, ["Guten Morgen zusammen.", "Der Preis ist zu hoch.", "Ja, ja, ja, genau so."]);
+    }
+
+    #[test]
+    fn with_a_headset_my_short_answers_stay() {
+        // They say "Okay, bis morgen.", I answer "Okay." a second later: no longer line of mine came back, so the
+        // microphone does not hear the speakers and my answer is mine.
+        let others = [seg(10.0, "Okay, bis morgen."), seg(20.0, "Tschüss.")];
+        let me = vec![seg(5.0, "Dann machen wir das so."), seg(11.0, "Okay."), seg(21.0, "Tschüss.")];
+        assert_eq!(remove_echo(me, &others).len(), 3);
     }
 
     #[test]
