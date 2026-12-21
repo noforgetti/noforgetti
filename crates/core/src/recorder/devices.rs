@@ -6,7 +6,7 @@ use super::{Side, system};
 use anyhow::{Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Which device a slot wants. Names match by "contains", ignoring case, like the first version did.
 #[derive(Clone, Debug)]
@@ -25,6 +25,8 @@ pub struct Slot {
     source: Arc<Source>,
     open: Option<(cpal::Stream, String)>,
     errored: Arc<AtomicBool>,
+    /// Discontinuities the device reported: logged once at the end instead of each time.
+    glitches: Arc<AtomicU32>,
     ever_opened: bool,
     retry_at: f64,
 }
@@ -37,7 +39,11 @@ pub struct Switched {
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, errored: Arc::new(AtomicBool::new(false)), ever_opened: false, retry_at: 0.0 }
+        Self { side, want, source, open: None, errored: Default::default(), glitches: Default::default(), ever_opened: false, retry_at: 0.0 }
+    }
+
+    pub fn glitches(&self) -> u32 {
+        self.glitches.load(Ordering::Relaxed)
     }
 
     pub fn is_open(&self) -> bool {
@@ -90,11 +96,13 @@ impl Slot {
         let cfg = if output { device.default_output_config()? } else { device.default_input_config()? };
         self.source.set_rate(cfg.sample_rate());
         let channels = cfg.channels() as usize;
-        let (source, errored) = (self.source.clone(), self.errored.clone());
+        let (source, errored, glitches) = (self.source.clone(), self.errored.clone(), self.glitches.clone());
         let on_error = move |e: cpal::Error| {
-            if e.kind() != cpal::ErrorKind::DeviceChanged {
+            if breaks_stream(e.kind()) {
                 log::warn!("audio stream error: {e}");
                 errored.store(true, Ordering::Relaxed);
+            } else if e.kind() == cpal::ErrorKind::Xrun {
+                glitches.fetch_add(1, Ordering::Relaxed);
             }
         };
         let mut mono = Vec::new();
@@ -122,6 +130,14 @@ impl Slot {
         stream.play()?;
         Ok(stream)
     }
+}
+
+/// Whether a stream error means the stream is gone and the device must be opened again. A rerouted stream,
+/// a glitch (WASAPI flags a discontinuity on many headsets, during a Teams call several times a second) or
+/// refused real-time priority all leave the stream running: reopening for those lost two of every three
+/// seconds of a call (Dec 2026).
+fn breaks_stream(kind: cpal::ErrorKind) -> bool {
+    !matches!(kind, cpal::ErrorKind::DeviceChanged | cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied)
 }
 
 fn feed<T: Copy>(source: &Source, data: &[T], channels: usize, mono: &mut Vec<f32>, f: impl Fn(T) -> f32) {
@@ -187,4 +203,20 @@ pub fn list(side: Side) -> Vec<String> {
     let mut names: Vec<String> = devices.into_iter().flatten().filter_map(|d| name_of(&d)).collect();
     names.dedup();
     names
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cpal::ErrorKind::*;
+
+    #[test]
+    fn glitches_keep_the_stream_and_a_lost_device_reopens_it() {
+        for kind in [Xrun, DeviceChanged, RealtimeDenied] {
+            assert!(!breaks_stream(kind), "{kind:?}");
+        }
+        for kind in [DeviceNotAvailable, StreamInvalidated, BackendError, Other] {
+            assert!(breaks_stream(kind), "{kind:?}");
+        }
+    }
 }

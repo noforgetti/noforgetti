@@ -474,6 +474,9 @@ impl Engine {
 
     /// Closes the devices, pads both tracks to the end of the clock, finalises the files.
     fn finish(&mut self) -> Result<Tracks> {
+        for slot in self.slots.iter().filter(|s| s.glitches() > 0) {
+            log::info!("audio glitches ({:?}): {}", slot.side, slot.glitches());
+        }
         self.slots.clear(); // dropping the streams stops the devices
         let duration = self.clock.active();
         self.write(true);
