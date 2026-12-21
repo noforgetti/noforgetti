@@ -17,14 +17,14 @@ Independently of Authenticode, each release carries one exe per architecture, a 
 The hash, in any PowerShell, must match the value in `SHA256SUMS.txt` and the release notes:
 
 ```powershell
-Get-FileHash .\Noforgetti-1.0.0-x64.exe -Algorithm SHA256
+Get-FileHash .\Noforgetti-0.9.0-x64.exe -Algorithm SHA256
 ```
 
 The signature, in **PowerShell 7** (`ImportFromPem` does not exist in Windows PowerShell 5.1), with the exe, its `.sig` file and the public key in the current folder:
 
 ```powershell
 $pub = [Security.Cryptography.ECDsa]::Create(); $pub.ImportFromPem((Get-Content .\noforgetti-update.pub.pem -Raw))
-$exe = ".\Noforgetti-1.0.0-x64.exe"   # the file you downloaded
+$exe = ".\Noforgetti-0.9.0-x64.exe"   # the file you downloaded
 $sig = [Convert]::FromBase64String((Get-Content "$exe.sig" -Raw).Trim())
 $pub.VerifyData([IO.File]::ReadAllBytes((Resolve-Path $exe)), $sig, [Security.Cryptography.HashAlgorithmName]::SHA256)   # True = genuine
 ```

@@ -7,7 +7,7 @@ kind: business
 updated: 2026-12-18
 ---
 
-Noforgetti runs on {{os}}. It runs per user and needs no service and no driver. This guide is for IT: how to start and remove it, the rules that fix settings for everyone, the licence file for every user of a computer, starting values, updates, offline mode, every network connection the app makes, and what the missing code signature means. It describes Noforgetti 1.0.0 (December 2026).
+Noforgetti runs on {{os}}. It runs per user and needs no service and no driver. This guide is for IT: how to start and remove it, the rules that fix settings for everyone, the licence file for every user of a computer, starting values, updates, offline mode, every network connection the app makes, and what the missing code signature means. It describes Noforgetti 0.9 (December 2026).
 
 ## At a glance
 

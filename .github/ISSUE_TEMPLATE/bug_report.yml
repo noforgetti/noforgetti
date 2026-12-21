@@ -15,7 +15,7 @@ body:
     attributes:
       label: Noforgetti version
       description: The *About* page in the Noforgetti window, or `Noforgetti.exe --version` (it also tells x64 from ARM64).
-      placeholder: "1.0.0"
+      placeholder: "0.9.0"
     validations:
       required: true
 

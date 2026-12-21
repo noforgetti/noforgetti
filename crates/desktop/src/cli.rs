@@ -70,7 +70,7 @@ fn usage_error(usage: &str) -> i32 {
     2
 }
 
-/// "Noforgetti 1.0.0 (x64)": enough for an RMM tool to tell which build is installed.
+/// "Noforgetti 0.9.0 (x64)": enough for an RMM tool to tell which build is installed.
 pub fn version_line() -> String {
     let arch = if noforgetti_core::arch::arm64() { if noforgetti_core::arch::emulated() { "x64 on ARM64" } else { "ARM64" } } else { "x64" };
     format!("Noforgetti {} ({arch})", env!("CARGO_PKG_VERSION"))

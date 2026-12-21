@@ -7,7 +7,7 @@ kind: business
 updated: 2026-12-18
 ---
 
-Noforgetti läuft unter {{os}}. Es läuft pro Benutzer und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT: wie du es startest und entfernst, die Regeln, mit denen du Einstellungen für alle festlegst, die Lizenzdatei für alle Benutzer eines Rechners, Startwerte, Updates, der Offline-Modus, jede Netzwerkverbindung der App und was die fehlende Code-Signatur bedeutet. Sie beschreibt Noforgetti 1.0.0 (Stand Dezember 2026).
+Noforgetti läuft unter {{os}}. Es läuft pro Benutzer und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT: wie du es startest und entfernst, die Regeln, mit denen du Einstellungen für alle festlegst, die Lizenzdatei für alle Benutzer eines Rechners, Startwerte, Updates, der Offline-Modus, jede Netzwerkverbindung der App und was die fehlende Code-Signatur bedeutet. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
 
 ## Auf einen Blick
 
