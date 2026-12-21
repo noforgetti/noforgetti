@@ -33,13 +33,15 @@ pub struct WavWriter {
     file: File,
     /// Bytes of audio so far.
     data: u64,
+    /// Samples a full disk refused: written as silence before the next ones, so what follows keeps its time.
+    owed: u64,
 }
 
 impl WavWriter {
     pub fn create(path: &Path) -> io::Result<Self> {
         let mut file = File::create(path)?;
         file.write_all(&header(0))?;
-        Ok(Self { file, data: 0 })
+        Ok(Self { file, data: 0, owed: 0 })
     }
 
     /// Continues a file after `repair`, to append silence to the shorter of two recovered tracks.
@@ -47,17 +49,38 @@ impl WavWriter {
         let mut file = OpenOptions::new().read(true).write(true).open(path)?;
         let data = file.metadata()?.len().saturating_sub(HEADER);
         file.seek(SeekFrom::End(0))?;
-        Ok(Self { file, data })
+        Ok(Self { file, data, owed: 0 })
     }
 
     pub fn samples(&self) -> u64 {
         self.data / 2
     }
 
+    /// Always at the end of the audio: a write or a header update that failed half-way leaves the file
+    /// position anywhere, and the next block must neither overwrite the header nor leave a gap.
     pub fn append(&mut self, samples: &[i16]) -> io::Result<()> {
-        let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        self.file.write_all(&bytes)?;
-        self.data += bytes.len() as u64;
+        let written = self.write_owed().and_then(|()| {
+            let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+            self.file.seek(SeekFrom::Start(HEADER + self.data))?;
+            self.file.write_all(&bytes)?;
+            self.data += bytes.len() as u64;
+            Ok(())
+        });
+        if written.is_err() {
+            self.owed += samples.len() as u64;
+        }
+        written
+    }
+
+    fn write_owed(&mut self) -> io::Result<()> {
+        const CHUNK: u64 = 1 << 16;
+        while self.owed > 0 {
+            let n = self.owed.min(CHUNK);
+            self.file.seek(SeekFrom::Start(HEADER + self.data))?;
+            self.file.write_all(&vec![0u8; n as usize * 2])?;
+            self.data += n * 2;
+            self.owed -= n;
+        }
         Ok(())
     }
 
@@ -155,6 +178,19 @@ mod tests {
         w.append(&[1, -2, 3]).unwrap();
         w.finalize().unwrap();
         assert_eq!(samples(&p), vec![1, -2, 3]);
+    }
+
+    #[test]
+    fn audio_a_full_disk_refused_comes_back_as_silence_in_place() {
+        let p = temp("owed");
+        let mut w = WavWriter::create(&p).unwrap();
+        w.append(&[1, 2]).unwrap();
+        // The disk refused two samples, and a header update left the position at the start of the file.
+        w.owed = 2;
+        w.file.seek(SeekFrom::Start(0)).unwrap();
+        w.append(&[3]).unwrap();
+        w.finalize().unwrap();
+        assert_eq!(samples(&p), vec![1, 2, 0, 0, 3]);
     }
 
     #[test]

@@ -28,7 +28,14 @@ enum Time {
 struct PauseState {
     total: f64,
     since: Option<f64>,
+    /// The clock at the last look, to notice that the computer slept.
+    last: Option<f64>,
 }
+
+/// The recorder looks at the clock several times a second; a jump this big between two looks means the
+/// computer slept. That time is left out like a pause: the call did not go on, and filling it with silence
+/// would write hours of nothing in one go.
+const ASLEEP: f64 = 30.0;
 
 impl Clock {
     pub fn real() -> Self {
@@ -64,7 +71,12 @@ impl Clock {
     /// Seconds of recording so far; stands still while paused.
     pub fn active(&self) -> f64 {
         let now = self.now();
-        let s = self.state.lock().unwrap();
+        let mut s = self.state.lock().unwrap();
+        if let Some(last) = s.last.filter(|&last| now - last > ASLEEP && s.since.is_none()) {
+            log::info!("the computer slept for {:.0} s during the recording; that time is left out", now - last);
+            s.total += now - last;
+        }
+        s.last = Some(now);
         now - s.total - s.since.map_or(0.0, |p| now - p)
     }
 
@@ -308,6 +320,17 @@ impl Resampler {
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    #[test]
+    fn the_time_the_computer_slept_is_left_out() {
+        let clock = Clock::manual();
+        clock.advance(10.0);
+        assert_eq!(clock.active(), 10.0);
+        clock.advance(3600.0); // asleep for an hour
+        assert_eq!(clock.active(), 10.0);
+        clock.advance(2.0);
+        assert_eq!(clock.active(), 12.0);
+    }
 
     fn track(name: &str, clock: &Arc<Clock>, rates: &[u32]) -> Track {
         track_at(name, clock, rates).0

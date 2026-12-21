@@ -188,7 +188,18 @@ impl Recording {
                 engine.run(ctl_rx)
             })?
         };
-        if let Err(e) = ready_rx.recv().map_err(|_| anyhow!("the recorder thread died"))? {
+        // A driver that hangs while a device opens (Bluetooth headsets do) must not freeze the app: after a while
+        // the start counts as failed. Should the devices open later after all, that recording ends at once,
+        // because nobody holds its controls, and stays on disk like any other.
+        let ready = match ready_rx.recv_timeout(std::time::Duration::from_secs(20)) {
+            Ok(ready) => ready,
+            Err(RecvTimeoutError::Timeout) => bail!(crate::i18n::t(
+                "The microphone or the speakers did not respond. Unplug the headset and plug it in again, or choose another device.",
+                "Mikrofon oder Lautsprecher antworten nicht. Headset ab- und wieder anstecken oder ein anderes Gerät wählen."
+            )),
+            Err(RecvTimeoutError::Disconnected) => bail!("the recorder thread died"),
+        };
+        if let Err(e) = ready {
             let _ = thread.join();
             for f in ["mic.wav", "system.wav", session::FILE] {
                 let _ = std::fs::remove_file(dir.join(f));

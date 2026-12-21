@@ -616,7 +616,10 @@ pub fn stop(cx: &mut App) {
     let title = if a.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { a.title.clone() };
     match rec.stop() {
         Ok(tracks) => {
-            let end = note::local_now();
+            // The end from the start and what was recorded, not from the clock: a call across the autumn clock
+            // change would otherwise last minus an hour and be thrown away as too short.
+            let paused: u64 = tracks.pauses.iter().map(|p| p.to.unwrap_or_else(unix_now).saturating_sub(p.from)).sum();
+            let end = a.call_start + time::Duration::seconds_f64(tracks.duration.max(1.0) + paused as f64);
             let meta = CallMeta {
                 title: title.clone(),
                 app: a.app.clone(),
@@ -748,6 +751,18 @@ fn recover_unfinished(cx: &mut App) {
     noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
     let mut titles = Vec::new();
     for u in recorder::find_waiting(&recordings) {
+        // Three starts that took it up and never finished it: it stays on disk, and the user hears where.
+        let mut counted = u.session.clone();
+        counted.tries += 1;
+        let _ = counted.save(&u.dir);
+        if counted.tries > 3 {
+            log::warn!("a recording was taken up {} times without a note; it stays in {}", counted.tries - 1, u.dir.display());
+            if counted.tries == 4 {
+                let body = format!("{}\n{}", t("It stays in the recordings folder:", "Sie bleibt im Aufnahmeordner:"), u.dir.display());
+                crate::notify::system(cx, "nf:history", t("A recording could not be transcribed", "Eine Aufnahme ließ sich nicht transkribieren"), &body);
+            }
+            continue;
+        }
         let crashed = u.session.state == recorder::State::Recording;
         let tracks = match recorder::recover(&u.dir) {
             Ok(tracks) => tracks,

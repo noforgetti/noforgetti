@@ -58,6 +58,9 @@ pub struct Session {
     /// The note is written (or the recording was thrown away): nothing is left to do for this folder. A
     /// stopped recording without it still waits for its note, e.g. after a failure or the app ending.
     pub done: bool,
+    /// How often a start of the app took this recording up again. One that brings the app down while it is
+    /// transcribed would otherwise do so at every start.
+    pub tries: u32,
 }
 
 impl Session {
