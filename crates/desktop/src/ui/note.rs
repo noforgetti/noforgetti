@@ -1387,7 +1387,10 @@ impl NoteView {
     /// Below the list: the player, or the line that says why there is none.
     fn player_bar(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let border = cx.theme().border;
-        let frame = |content: AnyElement| h_flex().w_full().py_2().border_t_1().border_color(border).bg(cx.theme().background).justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element();
+        // As high as the sidebar's footer (its padding, the menu button, the gap and the line above them), so the
+        // two lines run at one height across the window.
+        let height = px(12. + 36. + 10. + 1.);
+        let frame = |content: AnyElement| h_flex().w_full().min_h(height).flex_none().border_t_1().border_color(border).bg(cx.theme().background).justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element();
         match &self.audio {
             Audio::None => div().into_any_element(),
             Audio::Gone => {
@@ -1412,7 +1415,7 @@ impl NoteView {
                             .items_center()
                             .child(
                                 Button::new("play")
-                                    .primary()
+                                    .ghost()
                                     .icon(if playing { IconName::Pause } else { IconName::Play })
                                     .accessibility_label(if playing { t("Pause", "Pause") } else { t("Play", "Abspielen") })
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
