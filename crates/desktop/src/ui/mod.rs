@@ -23,6 +23,7 @@ use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::sidebar::SidebarMenuItem;
 use gpui_kit::component::WindowExt as _;
@@ -33,6 +34,9 @@ use noforgetti_core::config::Config;
 use noforgetti_core::i18n::t;
 use crate::shell;
 use widgets::muted;
+
+/// Marks the in-window messages, so one with the same text replaces the other.
+struct Toast;
 
 pub struct MainView {
     model: Entity<Model>,
@@ -122,10 +126,11 @@ impl MainView {
                     this.model.update(cx, |m, cx| m.set_settings_query(value, cx));
                 }
             }),
-            // In-window messages ("Lizenz geladen. Danke!") appear top right for five seconds.
+            // In-window messages ("Lizenz geladen. Danke!") appear top right for five seconds. The same message
+            // again replaces the one shown instead of stacking up.
             cx.observe_in(&model, window, |_, model, window, cx| {
                 if let Some(text) = model.update(cx, |m, _| m.toast.take()) {
-                    window.push_notification(text, cx);
+                    window.push_notification(Notification::new().message(text.clone()).id1::<Toast>(text), cx);
                 }
             }),
             // "System" appearance follows the OS when it switches.

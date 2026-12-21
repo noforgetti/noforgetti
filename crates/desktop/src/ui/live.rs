@@ -115,8 +115,9 @@ fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App)
         .border_color(cx.theme().warning)
         .bg(cx.theme().group_box)
         .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning))
-        .child(div().flex_1().child(Label::new(text)))
-        .when_some(button, |el, (id, label, act)| el.child(Button::new(id).label(label).on_click(move |_, _, cx| act(cx))))
+        // A long text wraps instead of pushing the button out of the box.
+        .child(div().flex_1().min_w_0().child(Label::new(text)))
+        .when_some(button, |el, (id, label, act)| el.child(Button::new(id).flex_shrink_0().label(label).on_click(move |_, _, cx| act(cx))))
 }
 
 impl Render for LiveView {
