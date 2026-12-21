@@ -71,6 +71,8 @@ pub struct History {
     folder: PathBuf,
     recordings: PathBuf,
     cache: HashMap<PathBuf, ((Option<SystemTime>, u64), Option<Entry>)>,
+    /// Whole notes read for the search, by the same stamp: typing a query does not read every note again per key.
+    texts: HashMap<PathBuf, ((Option<SystemTime>, u64), std::sync::Arc<str>)>,
 }
 
 impl History {
@@ -78,7 +80,7 @@ impl History {
     /// records: only audio from there is ever deleted with a note.
     pub fn new(notes_dir: &Path, recordings_dir: &Path) -> Self {
         // Only the notes' own folder: a notes folder can be a whole Obsidian vault.
-        Self { folder: notes_dir.join(MEETINGS_FOLDER), recordings: recordings_dir.to_path_buf(), cache: HashMap::new() }
+        Self { folder: notes_dir.join(MEETINGS_FOLDER), recordings: recordings_dir.to_path_buf(), cache: HashMap::new(), texts: HashMap::new() }
     }
 
     /// Every call, newest first. Only notes whose file changed since the last call are read again.
@@ -94,8 +96,10 @@ impl History {
                 _ => match read_head(&path) {
                     Ok(text) => parse(&path, &text, &self.recordings),
                     Err(e) => {
+                        // Not remembered: a sync client or a virus scanner may hold the file for a moment, and the
+                        // note must show again at the next look, not only once the file changes.
                         log::warn!("History: a note could not be read: {e}");
-                        None
+                        continue;
                     }
                 },
             };
@@ -121,19 +125,35 @@ impl History {
     /// all of them for an empty query.
     pub fn search(&mut self, query: &str) -> Vec<Hit> {
         let query = query.trim();
-        self.entries()
-            .into_iter()
-            .filter_map(|entry| {
-                let title_marks = find_all(&entry.title, query);
-                let mut excerpt = entry.excerpt.clone();
-                let mut excerpt_marks = find_all(&excerpt, query);
-                if !query.is_empty() && title_marks.is_empty() && excerpt_marks.is_empty() {
-                    excerpt = passage(&note::read(&entry.path).ok()?, query)?;
-                    excerpt_marks = find_all(&excerpt, query);
-                }
-                Some(Hit { entry, title_marks, excerpt, excerpt_marks })
-            })
-            .collect()
+        let entries = self.entries();
+        let known: std::collections::HashSet<&PathBuf> = entries.iter().map(|e| &e.path).collect();
+        self.texts.retain(|path, _| known.contains(path));
+        let mut hits = Vec::new();
+        for entry in entries {
+            let title_marks = find_all(&entry.title, query);
+            let mut excerpt = entry.excerpt.clone();
+            let mut excerpt_marks = find_all(&excerpt, query);
+            if !query.is_empty() && title_marks.is_empty() && excerpt_marks.is_empty() {
+                let Some(text) = self.text(&entry.path) else { continue };
+                let Some(found) = passage(&text, query) else { continue };
+                excerpt = found;
+                excerpt_marks = find_all(&excerpt, query);
+            }
+            hits.push(Hit { entry, title_marks, excerpt, excerpt_marks });
+        }
+        hits
+    }
+
+    /// The whole note, read again only when its file changed.
+    fn text(&mut self, path: &Path) -> Option<std::sync::Arc<str>> {
+        let meta = fs::metadata(path).ok()?;
+        let stamp = (meta.modified().ok(), meta.len());
+        if let Some((_, text)) = self.texts.get(path).filter(|(known, _)| *known == stamp) {
+            return Some(text.clone());
+        }
+        let text: std::sync::Arc<str> = note::read(path).ok()?.into();
+        self.texts.insert(path.to_path_buf(), (stamp, text.clone()));
+        Some(text)
     }
 
     /// The `limit` calls a question is most likely about. Words of the question weigh by how rare they are
