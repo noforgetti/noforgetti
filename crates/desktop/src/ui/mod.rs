@@ -463,6 +463,25 @@ pub fn pick_notes_folder(_window: &mut Window, cx: &mut App) {
     .detach();
 }
 
+/// The folder whose new audio files are transcribed by themselves; what is in it now counts as done.
+pub fn pick_watch_folder(_window: &mut Window, cx: &mut App) {
+    let rx = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some(t("Choose", "Auswählen").into()) });
+    cx.spawn(async move |cx| {
+        if let Ok(Ok(Some(paths))) = rx.await
+            && let Some(dir) = paths.into_iter().next()
+        {
+            cx.update(|cx| {
+                app::model(cx).update(cx, |m, cx| {
+                    m.set(cx, |c| c.general.watch_folder = dir.display().to_string());
+                    // Takes in what is there now, so only later files are new.
+                    m.check_watched_folder(cx);
+                })
+            });
+        }
+    })
+    .detach();
+}
+
 #[allow(unused)]
 fn unused(cx: &App) -> Section {
     let _ = cx;

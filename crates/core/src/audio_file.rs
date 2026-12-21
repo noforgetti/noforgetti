@@ -60,6 +60,77 @@ pub fn expand(paths: impl IntoIterator<Item = impl AsRef<Path>>) -> Vec<PathBuf>
     out
 }
 
+/// A folder whose new audio files are transcribed by themselves, such as the one a phone's recorder app syncs to.
+/// What was there when the folder was chosen counts as done, so choosing a folder of old recordings does not queue
+/// them all. A file counts once it has not changed for `settled` (a sync may still be writing it); a file changed
+/// later (same name, new recording) counts again. The list of done files lives in `state`.
+pub struct Watched {
+    folder: PathBuf,
+    state: PathBuf,
+    done: std::collections::HashSet<String>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct WatchedState {
+    folder: String,
+    done: Vec<String>,
+}
+
+impl Watched {
+    /// The watch over `folder`, its done list kept in the file `state`.
+    pub fn open(folder: &Path, state: &Path) -> Self {
+        let saved: WatchedState = std::fs::read_to_string(state).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        let mut w = Self { folder: folder.to_owned(), state: state.to_owned(), done: Default::default() };
+        if saved.folder == folder.to_string_lossy() {
+            w.done = saved.done.into_iter().collect();
+        } else {
+            // A new folder: what is in it already is not new.
+            w.done = w.present(std::time::Duration::ZERO).into_iter().map(|(_, key)| key).collect();
+            w.save();
+        }
+        w
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    /// Audio files that arrived or changed since the last look and have not changed for `settled`; they count as done
+    /// from now on.
+    pub fn take_new(&mut self, settled: std::time::Duration) -> Vec<PathBuf> {
+        let new: Vec<(PathBuf, String)> = self.present(settled).into_iter().filter(|(_, key)| !self.done.contains(key)).collect();
+        if !new.is_empty() {
+            self.done.extend(new.iter().map(|(_, key)| key.clone()));
+            self.save();
+        }
+        new.into_iter().map(|(path, _)| path).collect()
+    }
+
+    /// The folder's audio files that have not changed for `settled`, each with a key of name, size and time.
+    fn present(&self, settled: std::time::Duration) -> Vec<(PathBuf, String)> {
+        let now = std::time::SystemTime::now();
+        expand([&self.folder])
+            .into_iter()
+            .filter_map(|path| {
+                let meta = std::fs::metadata(&path).ok()?;
+                let modified = meta.modified().ok()?;
+                (now.duration_since(modified).unwrap_or_default() >= settled).then(|| {
+                    let secs = modified.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                    let key = format!("{}|{}|{secs}", path.file_name().unwrap_or_default().to_string_lossy(), meta.len());
+                    (path, key)
+                })
+            })
+            .collect()
+    }
+
+    fn save(&self) {
+        let state = WatchedState { folder: self.folder.to_string_lossy().into_owned(), done: self.done.iter().cloned().collect() };
+        if let Ok(json) = serde_json::to_string(&state) {
+            let _ = std::fs::write(&self.state, json);
+        }
+    }
+}
+
 /// The whole file as 16 kHz mono samples (-1..1). Hours of audio take 230 MB per hour; [`convert`] streams instead.
 pub fn decode(path: &Path) -> Result<Vec<f32>> {
     let mut all = Vec::new();
@@ -396,6 +467,28 @@ mod media_foundation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_watched_folder_gives_only_new_settled_audio_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let (folder, state) = (dir.path().join("in"), dir.path().join("watched.json"));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("old.m4a"), b"old").unwrap();
+        let mut w = Watched::open(&folder, &state);
+        assert!(w.take_new(std::time::Duration::ZERO).is_empty(), "what was there when the folder was chosen is not new");
+
+        std::fs::write(folder.join("new.mp3"), b"new").unwrap();
+        std::fs::write(folder.join("notes.txt"), b"not audio").unwrap();
+        assert!(w.take_new(std::time::Duration::from_secs(60)).is_empty(), "a file still being written waits");
+        assert_eq!(w.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
+        assert!(w.take_new(std::time::Duration::ZERO).is_empty(), "once only");
+
+        // The done list survives a restart; a recording saved again under the same name counts again.
+        let mut again = Watched::open(&folder, &state);
+        assert!(again.take_new(std::time::Duration::ZERO).is_empty());
+        std::fs::write(folder.join("new.mp3"), b"a longer recording").unwrap();
+        assert_eq!(again.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
+    }
 
     fn temp(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("nf-audio-{}-{name}", std::process::id()))

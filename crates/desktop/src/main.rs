@@ -140,6 +140,12 @@ fn main() {
         if arg_value("--route").as_deref() == Some("feedback") {
             ui::feedback::open(cx);
         }
+        // A watched folder (Settings → General) is looked at every 30 seconds.
+        cx.spawn(async move |cx| loop {
+            cx.background_executor().timer(Duration::from_secs(30)).await;
+            cx.update(|cx| app::model(cx).update(cx, |m, cx| m.check_watched_folder(cx)));
+        })
+        .detach();
         if let Some(secs) = auto_record {
             // For unattended tests: record, stop after `secs`, transcribe.
             recording::toggle(cx);
@@ -189,7 +195,8 @@ fn arg_value(name: &str) -> Option<String> {
 // The kit's default icons plus the few of the full catalogue the sidebar and menus use.
 gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
-    FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square
+    FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
+    FolderInput
 ]);
 
 struct AppAssets;

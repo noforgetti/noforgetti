@@ -136,6 +136,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `updates.beta` | `0`, `1` | `0` | Receive beta versions |
 | `general.language` | `auto`, `de`, `en` | `auto` | Language of the app and of new notes |
 | `general.notes_folder` | full path | empty | Notes folder. Empty means `Documents\Noforgetti`, which lies in OneDrive if *Documents* is redirected there |
+| `general.watch_folder` | full path | empty | Watched folder: new audio files in it are transcribed by themselves (not what is there when it is set). Empty means off |
 | `general.autostart` | `0`, `1` | `1` | Start when signing in |
 
 To keep transcripts on the computer, fix `summary.provider` to `local`, or to `ollama` together with a `summary.ollama_url` that points to this computer. A user then cannot pick a cloud provider.

@@ -136,6 +136,8 @@ pub struct Model {
     pub route: Route,
     pub pipeline: Pipeline,
     pub jobs: Vec<JobView>,
+    /// The watched folder, once it is set (Settings → General).
+    pub watched: Option<noforgetti_core::audio_file::Watched>,
     pub history: History,
     pub entries: Vec<Entry>,
     pub query: String,
@@ -164,7 +166,7 @@ impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
         let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Reads the notes folder again (cheap: unchanged notes come from the cache).
@@ -261,6 +263,28 @@ impl Model {
             self.route = Route::History;
         }
         cx.notify();
+    }
+
+    /// New audio in the watched folder goes into the queue like a dropped file, without leaving the page the user is
+    /// on. A file counts once it has not changed for half a minute, so a sync still writing it is not read half.
+    pub fn check_watched_folder(&mut self, cx: &mut Context<Self>) {
+        let folder = self.config.general.watch_folder.trim().to_string();
+        if folder.is_empty() || !std::path::Path::new(&folder).is_dir() {
+            self.watched = None;
+            return;
+        }
+        if self.watched.as_ref().is_none_or(|w| w.folder() != std::path::Path::new(&folder)) {
+            let state = noforgetti_core::paths::data_dir().join("watched.json");
+            self.watched = Some(noforgetti_core::audio_file::Watched::open(std::path::Path::new(&folder), &state));
+        }
+        let new = self.watched.as_mut().map(|w| w.take_new(std::time::Duration::from_secs(30))).unwrap_or_default();
+        for file in new {
+            log::info!("new file in the watched folder");
+            let id = self.pipeline.enqueue(Source::File(file.clone()));
+            let title = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+            cx.notify();
+        }
     }
 
     /// "Neu transkribieren": the note's transcript is made again from its kept audio. Its line shows in the

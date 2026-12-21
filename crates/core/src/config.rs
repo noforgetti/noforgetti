@@ -38,6 +38,8 @@ pub struct General {
     /// A program and its arguments that runs after every note is written (`{note}`, `{title}`, `{date}` are filled
     /// in); for scripts that file or forward the note. Only in the settings file, as in the first version. Empty: none.
     pub after_note_command: String,
+    /// A folder whose new audio files are transcribed by themselves (recordings a phone syncs there); empty: none.
+    pub watch_folder: String,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -170,6 +172,7 @@ impl Default for General {
             window: None,
             told_about_tray: false,
             after_note_command: String::new(),
+            watch_folder: String::new(),
         }
     }
 }

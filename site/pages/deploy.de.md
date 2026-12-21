@@ -136,6 +136,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `updates.beta` | `0`, `1` | `0` | Beta-Versionen erhalten |
 | `general.language` | `auto`, `de`, `en` | `auto` | Sprache der App und neuer Notizen |
 | `general.notes_folder` | vollständiger Pfad | leer | Notizen-Ordner. Leer heißt `Dokumente\Noforgetti`, und das liegt in OneDrive, wenn *Dokumente* dorthin umgeleitet ist |
+| `general.watch_folder` | vollständiger Pfad | leer | Beobachteter Ordner: neue Audiodateien darin werden von selbst transkribiert (was beim Einstellen schon da ist, nicht). Leer heißt aus |
 | `general.autostart` | `0`, `1` | `1` | Beim Anmelden starten |
 
 Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` fest, oder auf `ollama` zusammen mit einer `summary.ollama_url`, die auf diesen Rechner zeigt. Ein Benutzer kann dann keinen Cloud-Anbieter wählen.

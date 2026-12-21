@@ -393,6 +393,23 @@ fn general(m: &Model, cx: &App) -> Div {
                     .child(Button::new("open-notes").label(t("Open", "Öffnen")).small().outline().on_click(|_, _, cx| super::open_notes_folder(cx)))
                     .child(Button::new("change-notes").label(t("Change…", "Ändern…")).small().outline().disabled(m.policy.locked("general.notes_folder")).on_click(|_, window, cx| super::pick_notes_folder(window, cx))),
                 cx),
+            {
+                let watched = c.watch_folder.trim().to_string();
+                let locked = m.policy.locked("general.watch_folder");
+                let detail = if watched.is_empty() {
+                    t("New audio files put there are transcribed by themselves, for example recordings a phone syncs.", "Neue Audiodateien darin werden von selbst transkribiert, etwa Aufnahmen, die ein Handy dorthin synchronisiert.").to_string()
+                } else {
+                    middle_cut(&watched, 52)
+                };
+                row_i(Lucide::FolderInput, t("Watched folder", "Beobachteter Ordner"), Some(detail.into()),
+                    h_flex().gap_2()
+                        .when(!watched.is_empty(), |el| el.child(Button::new("watch-off").label(t("Stop", "Beenden")).small().outline().disabled(locked)
+                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.watch_folder = String::new()))))
+                        )
+                        .child(Button::new("watch-pick").label(if watched.is_empty() { t("Choose…", "Wählen…") } else { t("Change…", "Ändern…") }).small().outline().disabled(locked)
+                            .on_click(|_, window, cx| super::pick_watch_folder(window, cx))),
+                    cx)
+            },
         ], cx))
         .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
             row_i(Lucide::Globe, t("Language of the app", "Sprache der App"), Some(t("For menus, windows and new notes.", "Für Menüs, Fenster und neue Notizen.").into()),

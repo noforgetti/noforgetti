@@ -299,6 +299,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Summary), "Who writes the summary", "Wer zusammenfasst", "chatgpt openai claude gemini mistral ollama api key schlüssel built-in eingebaut"),
     (Page(Section::Summary), "Templates", "Vorlagen", "prompt standard"),
     (Page(Section::General), "Notes folder", "Notizen-Ordner", "path pfad speicherort"),
+    (Page(Section::General), "Watched folder", "Beobachteter Ordner", "watch import phone handy diktiergerät recorder automatisch"),
     (Page(Section::General), "Language of the app", "Sprache der App", "english deutsch"),
     (Page(Section::General), "Appearance", "Darstellung", "dark light theme dunkel hell"),
     (Page(Section::General), "Start at login", "Beim Anmelden starten", "autostart startup"),
