@@ -4,7 +4,7 @@
 //!
 //! All the slow work runs on its own thread and reports through `run_job`; nothing here blocks the window.
 
-use crate::app::{self, Model};
+use crate::app::{self, Model, Tone};
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -288,7 +288,7 @@ impl Model {
                         Ok(()) => m.set(cx, |c| c.transcription.model = id.into()),
                         Err(_) if cancel.load(Ordering::Relaxed) => {
                             let kept = models::selected(&m.config.transcription.model).name;
-                            m.toast = Some(t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept).into());
+                            m.say(Tone::Info, t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept));
                         }
                         Err(e) => m.settings.speech_failed = Some((id, e)),
                     }
@@ -311,7 +311,7 @@ impl Model {
             return;
         }
         if let Err(e) = models::delete(model) {
-            self.toast = Some(format!("{}: {e}", t("Could not delete", "Löschen nicht möglich")).into());
+            self.say(Tone::Error, format!("{}: {e}", t("Could not delete", "Löschen nicht möglich")));
         }
         cx.notify();
     }
@@ -367,7 +367,7 @@ impl Model {
     pub fn remove_llm(&mut self, id: &'static str, cx: &mut Context<Self>) {
         let Some(model) = local::MODELS.iter().find(|m| m.id == id) else { return };
         if let Err(e) = local::uninstall(model) {
-            self.toast = Some(fail(&e).into());
+            self.say(Tone::Error, fail(&e));
         }
         cx.notify();
     }
@@ -449,7 +449,7 @@ impl Model {
                 })
                 .detach();
             }
-            Err(e) => self.toast = Some(fail(&e).into()),
+            Err(e) => self.say(Tone::Error, fail(&e)),
         }
         cx.notify();
     }
@@ -485,10 +485,10 @@ impl Model {
                             m.settings.chatgpt_user = Some(user);
                             m.refresh_models(cx);
                             if welcome {
-                                m.toast = Some(t(
+                                m.say(Tone::Success, t(
                                     "Summaries now use your ChatGPT plan. Manage usage in your ChatGPT settings.",
                                     "Zusammenfassungen nutzen jetzt dein ChatGPT-Abo. Die Nutzung verwaltest du in deinen ChatGPT-Einstellungen.",
-                                ).into());
+                                ));
                             }
                         }
                         Err(_) if cancel.load(Ordering::Relaxed) => {}
@@ -567,7 +567,7 @@ impl Model {
                     Ev::Done(result) => {
                         m.settings.sound = None;
                         if let Err(e) = result {
-                            m.toast = Some(e.into());
+                            m.say(Tone::Error, e);
                         }
                     }
                 }

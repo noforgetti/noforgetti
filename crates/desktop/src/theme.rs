@@ -73,6 +73,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.danger = hex(0xFF615A);
         c.success = hex(0x7EDB94);
         c.warning = hex(0xFFC94D);
+        c.info = hex(0x8DB4E8);
         c.sidebar = hex(0x212121);
         c.sidebar_foreground = hex(0xD2D2CC);
         c.sidebar_accent = hex(0x2E2E2E);
@@ -128,6 +129,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.danger = hex(0xCE0927);
         c.success = hex(0x1E7A3A);
         c.warning = hex(0xA86500);
+        c.info = hex(0x2F64A8);
         c.sidebar = hex(0xF4F4EF);
         c.sidebar_foreground = hex(0x34342F);
         c.sidebar_accent = hex(0xE8E8E1);

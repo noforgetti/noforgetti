@@ -4,7 +4,7 @@
 //! at the same step. Rules from the organisation skip the steps they already answer.
 
 use super::widgets::{group, muted, row, wide_row};
-use crate::app::{self, Model, Route};
+use crate::app::{self, Model, Route, Tone};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::label::Label;
@@ -176,7 +176,7 @@ impl Model {
         let recording = match Recording::start_with(&dir, options) {
             Ok(r) => r,
             Err(e) => {
-                self.toast = Some(format!("{e:#}").into());
+                self.say(Tone::Error, format!("{e:#}"));
                 cx.notify();
                 return;
             }

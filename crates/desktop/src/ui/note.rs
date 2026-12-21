@@ -8,7 +8,7 @@
 use super::job::{self, Progress};
 use super::note_doc::{self, Doc, Item};
 use super::widgets::muted;
-use crate::app::{self, Model, Route};
+use crate::app::{self, Model, Route, Tone};
 use crate::player::{self, Player};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -433,7 +433,7 @@ impl NoteView {
                 });
                 self.load(cx);
             }
-            Err(e) => toast(cx, format!("{e:#}")),
+            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
         cx.notify();
     }
@@ -490,7 +490,7 @@ impl NoteView {
     fn rename_speaker(&mut self, from: &str, to: &str, remember: bool, cx: &mut Context<Self>) {
         let path = self.path.clone();
         if let Err(e) = note::update(&path, |text| note::rename_speaker(text, from, to)) {
-            return toast(cx, format!("{e:#}"));
+            return toast(cx, Tone::Error, format!("{e:#}"));
         }
         let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| {
             if remember {
@@ -630,7 +630,7 @@ impl NoteView {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         self.copied = Some(what);
         self.say(&t("Copied", "Kopiert"));
-        toast(cx, t("Copied", "Kopiert").to_string());
+        toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(2)).await;
             let _ = this.update(cx, |this, cx| {
@@ -669,9 +669,9 @@ impl NoteView {
                 Ok(target) => {
                     let name = target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     this.say(&t("Saved", "Gespeichert"));
-                    toast(cx, format!("{} {name}", t("Saved:", "Gespeichert:")));
+                    toast(cx, Tone::Success, format!("{} {name}", t("Saved:", "Gespeichert:")));
                 }
-                Err(e) => toast(cx, format!("{e:#}")),
+                Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
             });
         })
         .detach();
@@ -723,9 +723,9 @@ impl NoteView {
                     m.refresh_history(cx);
                     m.back(cx);
                 });
-                toast(cx, t("Moved to the bin", "In den Papierkorb gelegt").to_string());
+                toast(cx, Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt").to_string());
             }
-            Err(e) => toast(cx, format!("{e:#}")),
+            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
     }
 
@@ -781,8 +781,8 @@ impl NoteView {
                 self.saved = true;
                 self.say(&t("Saved", "Gespeichert"));
             }
-            Ok(_) => toast(cx, t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()),
-            Err(e) => toast(cx, format!("{e:#}")),
+            Ok(_) => toast(cx, Tone::Warning, t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()),
+            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
         cx.notify();
@@ -808,9 +808,9 @@ impl ExportKind {
     }
 }
 
-pub fn toast(cx: &mut App, text: String) {
+pub fn toast(cx: &mut App, tone: Tone, text: String) {
     app::model(cx).update(cx, |m, cx| {
-        m.toast = Some(text.into());
+        m.say(tone, text);
         cx.notify();
     });
 }

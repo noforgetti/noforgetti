@@ -4,7 +4,7 @@
 
 use super::job::{self, Progress};
 use super::widgets::muted;
-use crate::app::{self, Model, Route, Section};
+use crate::app::{self, Model, Route, Section, Tone};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::label::Label;
@@ -322,7 +322,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
                 .child(muted(t("AI answer. Please check it against the notes.", "KI-Antwort. Bitte an den Notizen prüfen."), cx))
                 .child(Button::new("ask-copy").small().outline().icon(IconName::Copy).label(t("Copy", "Kopieren")).on_click(move |_, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
-                    super::note::toast(cx, t("Copied", "Kopiert").to_string());
+                    super::note::toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());
                 })),
         );
     }

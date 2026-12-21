@@ -141,7 +141,7 @@ impl Model {
             Some(Source::Start) => {
                 self.start.cancel.store(true, Ordering::Relaxed);
                 let kept = noforgetti_core::models::selected(&self.config.transcription.model).name;
-                self.toast = Some(t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept).into());
+                self.say(crate::app::Tone::Info, t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept));
             }
             Some(Source::Job(id)) => self.cancel_job(id, cx),
             None => {}

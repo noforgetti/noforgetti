@@ -4,7 +4,7 @@
 //! `mod.rs` keeps the window itself; this file is what is drawn at its edges.
 
 use super::{MainView, logo, menu_item};
-use crate::app::{self, Model, Route, Section};
+use crate::app::{self, Model, Route, Section, Tone};
 use crate::hotkeys::Which;
 use crate::recording as rec;
 use crate::shell::{self, DeleteSelected, FocusSearch, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
@@ -494,9 +494,9 @@ impl MainView {
                     let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
                     m.shell.selected = None;
                     m.refresh_history(cx);
-                    m.toast = Some(t("Moved to the bin", "In den Papierkorb gelegt").into());
+                    m.say(Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt"));
                 }
-                Err(e) => m.toast = Some(format!("{e:#}").into()),
+                Err(e) => m.say(Tone::Error, format!("{e:#}")),
             });
         });
     }

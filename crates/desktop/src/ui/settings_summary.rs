@@ -4,7 +4,7 @@
 use super::settings::{Pick, choice, confirm, menu, select};
 use super::settings_state::{Test, ui};
 use super::widgets::{group, muted, page, row, wide_row, row_i};
-use crate::app::{self, Model};
+use crate::app::{self, Model, Tone};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogButtonProps, DialogId};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
@@ -488,7 +488,7 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
                 };
                 if entry.name.is_empty() || entry.instructions.is_empty() {
                     app::model(cx).update(cx, |m, cx| {
-                        m.toast = Some(t("A template needs a name and sections.", "Eine Vorlage braucht einen Namen und Abschnitte.").into());
+                        m.say(Tone::Warning, t("A template needs a name and sections.", "Eine Vorlage braucht einen Namen und Abschnitte."));
                         cx.notify();
                     });
                     return false;
@@ -500,7 +500,7 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
                 }
                 if let Err(e) = templates::save_custom(&all) {
                     app::model(cx).update(cx, |m, cx| {
-                        m.toast = Some(format!("{e:#}").into());
+                        m.say(Tone::Error, format!("{e:#}"));
                         cx.notify();
                     });
                     return false;

@@ -6,7 +6,7 @@
 
 use super::settings_state::ui;
 use super::widgets::{group, muted, page, row, wide_row, row_i};
-use crate::app::{self, Model, Section};
+use crate::app::{self, Model, Section, Tone};
 use crate::hotkeys::Which;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::Textarea;
@@ -526,7 +526,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.privacy.consent_notice = String::new()));
                         let text = noforgetti_core::config::default_consent_notice();
                         ui(cx).notice.clone().update(cx, |f, cx| f.set_value(text, window, cx));
-                        app::model(cx).update(cx, |m, _| m.toast = Some(t("Default text restored", "Standardtext wiederhergestellt").into()));
+                        app::model(cx).update(cx, |m, _| m.say(Tone::Success, t("Default text restored", "Standardtext wiederhergestellt")));
                     })), cx),
             wide_row(Textarea::new(&ui(cx).notice).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
             wide_row(muted(t("Only record when everyone agrees. In Germany, recording without consent is a criminal offence (§ 201 StGB).",

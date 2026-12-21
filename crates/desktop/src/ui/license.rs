@@ -4,7 +4,7 @@
 
 use super::MainView;
 use super::widgets::{muted, page};
-use crate::app::{self, Model, Section};
+use crate::app::{self, Model, Section, Tone};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::WindowExt as _;
@@ -34,10 +34,10 @@ impl Model {
     }
 
     fn remove_license(&mut self, cx: &mut Context<Self>) {
-        self.toast = Some(match license::remove_user_license() {
-            Ok(()) => t("Licence file removed.", "Lizenzdatei entfernt.").into(),
-            Err(e) => format!("{e:#}").into(),
-        });
+        match license::remove_user_license() {
+            Ok(()) => self.say(Tone::Success, t("Licence file removed.", "Lizenzdatei entfernt.")),
+            Err(e) => self.say(Tone::Error, format!("{e:#}")),
+        }
         self.refresh_license();
         cx.notify();
     }
@@ -167,7 +167,7 @@ fn run(action: Action, window: &mut Window, cx: &mut App) {
         Action::CopyItNote => app::model(cx).update(cx, |m, cx| {
             if let Some(note) = m.lic.state.status.it_note() {
                 cx.write_to_clipboard(ClipboardItem::new_string(note));
-                m.toast = Some(t("Copied", "Kopiert").into());
+                m.say(Tone::Success, t("Copied", "Kopiert"));
                 cx.notify();
             }
         }),

@@ -425,7 +425,7 @@ fn tick(cx: &mut App) -> bool {
             Follow::DeviceSwitched(text) => {
                 // "Aufnahme läuft auf ‚Laptop-Mikrofon‘ weiter." as a short message in the window.
                 app::model(cx).update(cx, |m, cx| {
-                    m.toast = Some(text.into());
+                    m.say(app::Tone::Info, text);
                     cx.notify();
                 });
                 // The Live page says it; the notice goes after a while so it never looks permanent.

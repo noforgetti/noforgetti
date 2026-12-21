@@ -8,6 +8,9 @@ use noforgetti_core::pipeline::{Event, JobId, Pipeline, Source};
 use noforgetti_core::policy::Policy;
 use std::sync::{Arc, Mutex};
 
+/// What kind of in-window message it is: the kind picks the message's icon and its quiet tint.
+pub use gpui_kit::component::notification::NotificationType as Tone;
+
 /// Where the main window is. Going back always returns to where one came from (a note opened from "Ask"
 /// goes back to "Ask"), so routes that are entered from elsewhere carry the route to return to.
 #[derive(Clone, Debug, PartialEq)]
@@ -139,8 +142,8 @@ pub struct Model {
     pub hits: Vec<Hit>,
     /// The open note's text, read when it is opened.
     pub note_text: Option<String>,
-    /// Shown in the window as a short in-window message (top right, five seconds).
-    pub toast: Option<SharedString>,
+    /// Shown in the window as a short in-window message (top right, five seconds), with its kind.
+    pub toast: Option<(Tone, SharedString)>,
     /// What the settings pages keep: running downloads, sign-in, test results (ui/settings_state.rs).
     pub settings: crate::ui::settings_state::SettingsState,
     /// The licence as the pages show it (`ui/license.rs`) and the first start's own memory (`ui/onboarding.rs`).
@@ -190,7 +193,7 @@ impl Model {
             Event::Failed { id, error } => self.set_job(id, JobState::Failed(error)),
             Event::SummaryFailed { id, error } => {
                 self.jobs.retain(|j| j.id != id);
-                self.toast = Some(format!("{}: {error}", noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")).into());
+                self.say(Tone::Error, format!("{}: {error}", noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")));
             }
         }
         cx.notify();
@@ -239,10 +242,10 @@ impl Model {
         match noforgetti_core::license::import(path) {
             Ok(_) => {
                 self.refresh_license();
-                self.toast = Some(noforgetti_core::i18n::t("Licence loaded. Thank you!", "Lizenz geladen. Danke!").into());
+                self.say(Tone::Success, noforgetti_core::i18n::t("Licence loaded. Thank you!", "Lizenz geladen. Danke!"));
                 self.open_settings(Section::License, cx);
             }
-            Err(e) => self.toast = Some(format!("{e:#}").into()),
+            Err(e) => self.say(Tone::Error, format!("{e:#}")),
         }
         cx.notify();
     }
@@ -282,6 +285,11 @@ impl Model {
             }
         }
         cx.notify();
+    }
+
+    /// A short message in the window (top right, a few seconds). The same text again replaces the one shown.
+    pub fn say(&mut self, tone: Tone, text: impl Into<SharedString>) {
+        self.toast = Some((tone, text.into()));
     }
 
     pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {

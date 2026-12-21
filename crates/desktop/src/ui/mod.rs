@@ -129,8 +129,9 @@ impl MainView {
             // In-window messages ("Lizenz geladen. Danke!") appear top right for five seconds. The same message
             // again replaces the one shown instead of stacking up.
             cx.observe_in(&model, window, |_, model, window, cx| {
-                if let Some(text) = model.update(cx, |m, _| m.toast.take()) {
-                    window.push_notification(Notification::new().message(text.clone()).id1::<Toast>(text), cx);
+                if let Some((tone, text)) = model.update(cx, |m, _| m.toast.take()) {
+                    let note = toast(tone, text, cx);
+                    window.push_notification(note, cx);
                 }
             }),
             // "System" appearance follows the OS when it switches.
@@ -298,6 +299,24 @@ impl MainView {
         let list = div().id("history-list").key_context(shell::LIST).track_focus(&focus).role(Role::ListBox).aria_label(t("Conversations", "Gespräche")).child(body);
         self.with_list_actions(list, cx).into_any_element()
     }
+}
+
+/// An in-window message: the icon of its kind and a faint wash of the kind's colour over the usual surface, so
+/// success, warning and error are told apart at a glance without shouting.
+fn toast(tone: app::Tone, text: SharedString, cx: &App) -> Notification {
+    let theme = cx.theme();
+    let color = match tone {
+        app::Tone::Info => theme.info,
+        app::Tone::Success => theme.success,
+        app::Tone::Warning => theme.warning,
+        app::Tone::Error => theme.danger,
+    };
+    Notification::new()
+        .message(text.clone())
+        .with_type(tone)
+        .id1::<Toast>(text)
+        .bg(theme.popover.blend(color.opacity(0.09)))
+        .border_color(theme.popover.blend(color.opacity(0.32)))
 }
 
 /// A sidebar entry: icon and label, marked when it is the current place, 32 px high with room around the text.
