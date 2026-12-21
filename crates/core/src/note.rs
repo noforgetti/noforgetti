@@ -237,7 +237,49 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
     let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses };
     let head = MODEL.replace(&text[..heading.end()], |c: &regex::Captures| format!("{}{model}{}", &c[1], &c[2]));
-    Some(with_speakers(&format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(lines, &m), nl)), lines))
+    let lines = keep_names(&text[heading.end()..], lines);
+    Some(with_speakers(&format!("{head}{nl}{nl}{}", with_newlines(&transcript_markdown(&lines, &m), nl)), &lines))
+}
+
+/// Names the user gave in the old transcript, carried over to the voices of the new one: each newly numbered voice
+/// takes the name of the old speaker it overlaps most in time, if that speaker was named (not "Participant 2" and
+/// not the user). A name goes to one voice only.
+fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
+    static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[(\d{1,2}):(\d{2}):(\d{2})\] ([^:*]+):\*\*").unwrap());
+    let numbered = |name: &str| name.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    let generic = ["Me", "Ich", "Participants", "Teilnehmer"];
+    // Old turns as (from, to, name), each until the next one starts.
+    let starts: Vec<(f64, String)> = TURN
+        .captures_iter(old)
+        .map(|c| (c[1].parse::<f64>().unwrap_or(0.0) * 3600.0 + c[2].parse::<f64>().unwrap_or(0.0) * 60.0 + c[3].parse::<f64>().unwrap_or(0.0), c[4].trim().to_string()))
+        .collect();
+    let old_turns: Vec<(f64, f64, &str)> =
+        starts.iter().enumerate().map(|(i, (s, n))| (*s, starts.get(i + 1).map_or(f64::MAX, |n| n.0), n.as_str())).collect();
+    let mut overlap: std::collections::HashMap<(String, &str), f64> = std::collections::HashMap::new();
+    for l in lines.iter().filter(|l| matches!(l.speaker, Speaker::Participant(_))) {
+        for (from, to, name) in old_turns.iter().filter(|(_, _, n)| !numbered(n) && !generic.contains(n)) {
+            let o = (l.end.min(*to) - l.start.max(*from)).max(0.0);
+            if o > 0.0 {
+                *overlap.entry((l.speaker.label(), name)).or_default() += o;
+            }
+        }
+    }
+    // Biggest overlaps first; each voice and each name once.
+    let mut pairs: Vec<((String, &str), f64)> = overlap.into_iter().collect();
+    pairs.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut names: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for ((voice, name), _) in pairs {
+        if !names.contains_key(&voice) && !names.values().any(|n| n == name) {
+            names.insert(voice, name.to_string());
+        }
+    }
+    lines
+        .iter()
+        .map(|l| match names.get(&l.speaker.label()) {
+            Some(name) if matches!(l.speaker, Speaker::Participant(_)) => Line { speaker: Speaker::Named(name.clone()), ..l.clone() },
+            _ => l.clone(),
+        })
+        .collect()
 }
 
 /// The note text for the spike in the desktop app, which shows the transcript without saving a full note.
@@ -759,7 +801,7 @@ mod tests {
         let one_voice = write(dir.path(), &meeting("Other"), &[line(Speaker::Others, 0.0, "Hello.")]).unwrap();
         assert!(!fs::read_to_string(one_voice).unwrap().contains("speakers:"), "an other side not told apart has no people of its own");
 
-        let again = retranscribed(&named, &[line(Speaker::Participant(1), 0.0, "New."), line(Speaker::Participant(2), 2.0, "Too."), line(Speaker::Participant(3), 4.0, "Three.")], "Parakeet").unwrap();
+        let again = retranscribed(&text, &[line(Speaker::Participant(1), 0.0, "New."), line(Speaker::Participant(2), 2.0, "Too."), line(Speaker::Participant(3), 4.0, "Three.")], "Parakeet").unwrap();
         assert!(frontmatter(&again).contains("speakers:\n  - \"Participant 1\"\n  - \"Participant 2\"\n  - \"Participant 3\"\ntags:"), "{again}");
     }
 
@@ -780,6 +822,11 @@ mod tests {
         assert!(!new.contains("Old words."));
         assert!(new.contains("**[00:00:02] Participant 1:** New words.\r\n\r\n_(Recording paused 14:40–14:45)_\r\n\r\n**[00:16:00] Me:** Later.\r\n"), "{new}");
         assert!(!new.replace("\r\n", "").contains('\n'), "line endings stay Windows ones");
+
+        // A name the user gave stays with the new voice that speaks at the same times.
+        let named = rename_speaker(&new, "Participant 1", "Mia");
+        let again = retranscribed(&named, &[line(Speaker::Participant(2), 2.5, "Hi again."), line(Speaker::Participant(1), 1000.0, "Someone else.")], "Parakeet").unwrap();
+        assert!(again.contains("] Mia:** Hi again.") && again.contains("] Participant 1:** Someone else."), "{again}");
 
         let two_parts = format!("{text}\n---\n\n## 16:30 — Weekly\n\n> [!info] Recorded 2026-03-04 16:30–16:40 (10m)\n\n**[00:00:00] Me:** Part two.\n");
         assert!(retranscribed(&two_parts, &[], "Parakeet").is_none(), "a call in several parts is not made again");
