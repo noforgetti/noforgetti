@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status:** the program is not Authenticode-signed yet. Noforgetti is open source under the GPL 3.0, and signing through [SignPath Foundation](https://signpath.org), which signs open-source software for free, is being set up. Until then Windows SmartScreen may warn on first start (**More info**, then **Run anyway**). Every release carries the project's own ECDSA signature either way, and the updater installs nothing without it.
+**Status:** the program is not Authenticode-signed yet. Until it is, Windows SmartScreen may warn on first start (**More info**, then **Run anyway**). Every release carries the project's own ECDSA signature either way, and the updater installs nothing without it.
 
 The rules below apply as soon as releases are Authenticode-signed.
 
