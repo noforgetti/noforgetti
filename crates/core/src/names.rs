@@ -182,8 +182,13 @@ pub fn caller_name(title: &str) -> Option<String> {
     if is_generic_title(title) {
         return None;
     }
-    // Teams names a call with a colleague after the person and their organisation: "Mia Schulz - Contoso".
-    let person = title.split(" - ").next().and_then(|t| t.split(" – ").next()).unwrap_or(title);
+    // A call with a colleague can be named after the person and their company: "Mia Schulz - Contoso GmbH". Only a
+    // company is cut off; "Live-Demo Dashboard - Pia Dorn" is a meeting named after its guest, not a caller.
+    const LEGAL_FORMS: &[&str] = &["gmbh", "ag", "kg", "se", "ug", "gbr", "inc", "inc.", "ltd", "ltd.", "llc", "plc", "corp", "corp."];
+    let person = match title.split_once(" - ") {
+        Some((who, company)) if company.split_whitespace().any(|w| LEGAL_FORMS.contains(&w.to_lowercase().as_str())) => who,
+        _ => title,
+    };
     let name = person_name(person)?;
     let words: Vec<&str> = name.split(' ').collect();
     let looks_like_a_person = words.iter().all(|w| w.chars().next().is_some_and(char::is_uppercase))
@@ -233,6 +238,7 @@ mod tests {
         }
         assert_eq!(caller_name("Mia Schulz - Contoso GmbH").as_deref(), Some("Mia Schulz"));
         assert_eq!(caller_name("Projekt - Phase 2"), None);
+        assert_eq!(caller_name("Live-Demo Dashboard - Pia Dorn"), None);
         for not_a_person in ["Weekly sync", "Weekly Sync", "Teams-Gespräch", "Projekt Nord", "Jour Fixe", "Zoom Meeting", "Angebot Praxis Lindner", "Vertrieb", "1:1 mit Mia", "IT", ""] {
             assert_eq!(caller_name(not_a_person), None, "{not_a_person}");
         }
