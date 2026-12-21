@@ -50,7 +50,8 @@ pub(super) fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config
     }))
 }
 
-/// A switch in the app's colours: "on" is a muted olive with a light knob, calmer than the lime of the buttons.
+/// A switch in the app's colours: "on" is lime with a light knob. Every switch goes through this: the kit's own
+/// "on" is the button colour, near-white in the dark theme, and its white knob vanished on it.
 pub struct Calm(pub Switch);
 
 impl IntoElement for Calm {
@@ -303,7 +304,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
                 };
                 let id = app.id;
                 rows.push(row(app.name, place.map(Into::into),
-                    Switch::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
+                    Calm(Switch::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
                         let on = *on;
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| {
                             c.recording.disabled_apps.retain(|d| !d.eq_ignore_ascii_case(id));
@@ -311,7 +312,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
                                 c.recording.disabled_apps.push(id.to_string());
                             }
                         }));
-                    }), cx));
+                    })), cx));
             }
         }
     }
