@@ -126,7 +126,7 @@ fn try_separate(
         min_duration_on: 0.3,
         min_duration_off: 0.5,
     };
-    let turns: Vec<Turn> = {
+    let mut turns: Vec<Turn> = {
         let diarization = OfflineSpeakerDiarization::create(&config).ok_or_else(|| anyhow!("could not load the speaker models"))?;
         let result = diarization.process(samples).ok_or_else(|| anyhow!("speaker diarization gave no result"))?;
         result.sort_by_start_time().into_iter().map(|s| Turn { start: s.start, end: s.end, speaker: s.speaker }).collect()
@@ -143,6 +143,13 @@ fn try_separate(
     clusters.dedup();
     let prints: BTreeMap<i32, Vec<f32>> =
         clusters.iter().filter_map(|&c| voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c)).map(|p| (c, p))).collect();
+
+    // With no voice sure enough, a track in fragments, the others keep one label rather than a number per
+    // snippet (a call with one person whose sound kept dropping out came out as nine voices, Dec 2026).
+    if prints.is_empty() {
+        return Ok(None);
+    }
+    fold_unsure(&mut turns, &prints, &embed);
 
     // When people talk over each other at a turn change, speech recognition hears one long line. Cut it
     // where the voice changes and recognise each piece on its own, so "I'll do it" stays with whoever said it.
@@ -211,6 +218,17 @@ fn try_separate(
     };
     log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised", order.len());
     Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints }))
+}
+
+/// A voice heard only in snippets (not 2 s of steady speech, so no print) is too unsure to be a person of its
+/// own: its turns go to the sure voice they sound most like, or to the one nearest in time.
+fn fold_unsure(turns: &mut [Turn], prints: &BTreeMap<i32, Vec<f32>>, embed: &dyn Fn(f32, f32) -> Option<Vec<f32>>) {
+    let sure: Vec<Turn> = turns.iter().filter(|t| prints.contains_key(&t.speaker)).copied().collect();
+    for turn in turns.iter_mut().filter(|t| !prints.contains_key(&t.speaker)) {
+        turn.speaker = embed(turn.start, turn.end)
+            .and_then(|print| prints.iter().max_by(|a, b| cosine(a.1, &print).total_cmp(&cosine(b.1, &print))).map(|(c, _)| *c))
+            .unwrap_or_else(|| dominant(&sure, turn.start, turn.end));
+    }
 }
 
 /// "Participant 2" in the app language; the notes and `is_numbered` know both languages.
@@ -686,6 +704,16 @@ mod tests {
 
     fn turn(start: f32, end: f32, speaker: i32) -> Turn {
         Turn { start, end, speaker }
+    }
+
+    #[test]
+    fn voices_heard_only_in_snippets_join_a_sure_one() {
+        let prints = BTreeMap::from([(0, vec![1.0, 0.0]), (1, vec![0.0, 1.0])]);
+        let mut turns = [turn(0.0, 5.0, 0), turn(5.2, 5.8, 7), turn(10.0, 15.0, 1), turn(16.0, 16.5, 8), turn(1.0, 1.4, 9)];
+        // Snippet 7 sounds like voice 1; 8 and 9 are too short to say, so time decides.
+        let embed = |from: f32, _: f32| (from == 5.2).then(|| vec![0.1, 0.9]);
+        fold_unsure(&mut turns, &prints, &embed);
+        assert_eq!(turns.map(|t| t.speaker), [0, 1, 1, 1, 0]);
     }
 
     #[test]
