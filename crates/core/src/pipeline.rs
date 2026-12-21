@@ -273,6 +273,13 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
     }
 }
 
+/// "Neu transkribieren" without the queue, for the command line (`--retranscribe`): the note's transcript made again
+/// from its audio. Returns the audio's length in seconds.
+pub fn retranscribe(path: &Path, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<f64> {
+    let work = paths::recordings_dir().join(format!("redo-cli-{}", std::process::id()));
+    redo(path, &work, config, progress, cancel).map(|(seconds, _)| seconds)
+}
+
 /// Makes the transcript of the note at `path` again from the audio its frontmatter lists: a call's two tracks
 /// (`mic.*` and `system.*`, as the recording folder keeps them) or the one file that was transcribed. The same
 /// rules as for a new call apply, with the model and speaker separation chosen now. Returns the audio's length
@@ -287,7 +294,10 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     );
     let files: Vec<PathBuf> = note::front_list(&text, "audio").into_iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
     anyhow::ensure!(!files.is_empty(), t("The audio of this conversation is no longer there.", "Das Audio dieses Gesprächs ist nicht mehr da."));
-    let track = |name: &str| files.iter().find(|p| p.file_stem().is_some_and(|s| s == name));
+    // "mic.flac" in a recording folder; "<date>_<title>_mic.m4a" from the first version.
+    let track = |name: &str| {
+        files.iter().find(|p| p.file_stem().map(|s| s.to_string_lossy().to_lowercase()).is_some_and(|s| s == name || s.ends_with(&format!("_{name}"))))
+    };
     let (mic, system) = match (track("mic"), track("system")) {
         (Some(m), Some(s)) => (Some(m), s),
         _ => (None, &files[0]),

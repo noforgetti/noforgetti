@@ -50,6 +50,13 @@ pub fn run(args: &[String]) -> Option<i32> {
             None => usage_error("Noforgetti.exe --transcribe <audio-file> [Parakeet|Cohere|Canary|Omnilingual|Whisper]"),
         });
     }
+    if has("--retranscribe") {
+        attach_console();
+        return Some(match value("--retranscribe", 1) {
+            Some(note) => retranscribe(Path::new(&note)),
+            None => usage_error("Noforgetti.exe --retranscribe <note.md>"),
+        });
+    }
     if has("--summarize") {
         attach_console();
         return Some(match value("--summarize", 1) {
@@ -87,6 +94,7 @@ fn usage() -> String {
         "  Noforgetti.exe --toggle-recording    Start or stop recording in the running Noforgetti.",
         "  Noforgetti.exe --show-live           Open the Live page of the running recording.",
         "  Noforgetti.exe --transcribe <file> [model]   Transcribe a file into a test folder and print where the note is.",
+        "  Noforgetti.exe --retranscribe <note>  Make a note's transcript again from its kept audio, in place.",
         "  Noforgetti.exe --summarize <note> [provider] Summarise a note, in place.",
         "  Noforgetti.exe --selftest [seconds]  Check devices, call detection, recording and packing the audio.",
         "  Noforgetti.exe --install [--silent] [--no-launch]       Install or update for this user.",
@@ -147,6 +155,37 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
         Ok((path, lines, seconds)) => {
             println!("{} · {} · {lines} {} · {:.1} s", models::selected(&config.transcription.model).name, noforgetti_core::i18n::duration(seconds), t("lines", "Zeilen"), started.elapsed().as_secs_f64());
             println!("{}", path.display());
+            0
+        }
+        Err(e) => {
+            eprintln!("{e:#}");
+            1
+        }
+    }
+}
+
+/// "Neu transkribieren" from the command line: the note's transcript made again from its kept audio, with the model
+/// and speaker separation in the settings. Title, summary and the user's notes stay.
+fn retranscribe(note: &Path) -> i32 {
+    let config = Config::load();
+    noforgetti_core::http::set_offline(config.privacy.offline);
+    let cancel = AtomicBool::new(false);
+    let started = Instant::now();
+    let mut last = 0;
+    let result = pipeline::ensure_models(&config, &cancel, &mut |percent, text| println!("{text}{}", percent.map(|p| format!(" {p} %")).unwrap_or_default()))
+        .and_then(|()| {
+            pipeline::retranscribe(note, &config, &mut |f| {
+                let percent = (f * 100.0) as u32 / 10 * 10;
+                if percent != last {
+                    last = percent;
+                    println!("  {percent} %");
+                }
+            }, &cancel)
+        });
+    match result {
+        Ok(seconds) => {
+            println!("{} · {} · {:.1} s", models::selected(&config.transcription.model).name, noforgetti_core::i18n::duration(seconds), started.elapsed().as_secs_f64());
+            println!("{}", note.display());
             0
         }
         Err(e) => {
