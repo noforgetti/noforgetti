@@ -176,7 +176,6 @@ img { max-width: 100%; height: auto; display: block; }
 .lv-own li { position: relative; margin-bottom: 1.5cqw; padding-left: 14px; }
 .lv-own li::before { content: ""; position: absolute; left: 0; top: .5em; width: 6px; height: 6px; border-radius: 50%; background: #B6D94A; }
 .lv-own li:empty { visibility: hidden; }
-.lv ~ .win-pill { display: none; } /* the red live dot already says it is listening */
 .bar { position: absolute; left: -6%; right: -6%; top: 0; height: 2px; border-radius: 2px; opacity: 0; pointer-events: none; background: #B6D94A; box-shadow: 0 0 14px 5px rgba(215, 244, 119, .75); }
 .win-body.fade { opacity: 0; transition: opacity .6s ease; }
 .win-gen { position: absolute; left: 50%; bottom: 4cqw; display: flex; align-items: center; gap: 9px; padding: 10px 20px 10px 16px; border-radius: 999px; background: #1F1F1C; color: #F6F6F2; font-size: clamp(12px, 2.2cqw, 15px); white-space: nowrap; box-shadow: 0 12px 28px -12px rgba(31, 31, 28, .6); opacity: 0; transform: translateX(-50%) scale(.94); transition: opacity .4s ease, transform .4s ease; pointer-events: none; }
@@ -263,9 +262,40 @@ img { max-width: 100%; height: auto; display: block; }
 .hiw-steps { grid-area: steps; display: flex; flex-direction: column; gap: 96px; padding: 120px 0 24px; }
 .hiw-step h3 { font-size: clamp(20px, 1.8vw, 24px); line-height: 1.15; letter-spacing: -.015em; }
 .hiw-step > p:not(.hiw-label) { margin-top: 8px; max-width: 460px; font-size: 16px; color: var(--mute); }
-/* Pictures stand upright; the app floats in the middle of its colour field and runs off the right edge. */
+/* Pictures stand upright. Before the call the app window leaves the picture by the left side, during the call by
+   the bottom; after the call the note floats free with the photo around it. Where the browser can, each window
+   slides in as its picture scrolls into view. */
 .hiw-step .stage { margin-top: 24px; aspect-ratio: 1; border-radius: 16px; display: flex; flex-direction: column; justify-content: safe center; padding-top: 0; }
-.hiw-step .stage > .mock { border-radius: 14px 0 0 14px; }
+.hiw-step .st > .sw { inset: 8%; width: auto; height: auto; border-radius: 22px; }
+.hiw-src-0 .st > .sw { left: 0; border-radius: 0 22px 22px 0; --from: -14% 0; }
+.hiw-src-1 .st > .sw { right: 30%; bottom: 0; padding-right: 9cqw; border-radius: 22px 22px 0 0; --from: 0 14%; }
+.hiw-src-2 .st > .sw { inset: 6%; --from: 0 8%; }
+.st .sw-more { margin-right: 0; }
+/* Type in the step pictures is large and sparse, so each picture reads at a glance. */
+.st .sw h4, .st .sw .m-h { margin: .5cqw 0 3.4cqw; font-size: clamp(21px, 5.6cqw, 34px); }
+.st .sw-list .m-row { gap: 3cqw; padding: 2.6cqw 3cqw; border-radius: 2.2cqw; }
+.st .sw-list .m-row b { font-size: clamp(14px, 3.2cqw, 20px); }
+.st .sw-list .m-row :is(small, time) { font-size: clamp(12px, 2.5cqw, 15px); }
+.st .lv { width: auto; margin-top: 0; }
+.st .lv-h { margin-bottom: 2.4cqw; font-size: clamp(11px, 2.4cqw, 14px); }
+.st .lv-tx p { margin-bottom: 2.2cqw; font-size: clamp(13px, 3cqw, 18px); }
+.st .lv-own { margin-top: 3cqw; padding-top: 3cqw; }
+.st .lv-own ul { font-size: clamp(13px, 3cqw, 18px); }
+.st .lv-own li { margin-bottom: 1.8cqw; padding-left: 2.8cqw; }
+.st .m-chips { gap: 1.4cqw; margin-top: 0; }
+.st .m-chips > span { gap: 1cqw; padding: .9cqw 1.8cqw .9cqw 1.4cqw; border-radius: 1.4cqw; font-size: clamp(11px, 2.3cqw, 14px); }
+.st .m-sum { margin-top: 3.4cqw; padding: 3.2cqw 3.6cqw; border-radius: 2.4cqw; }
+.st .m-sum-h { font-size: clamp(14px, 3.2cqw, 19px); }
+.st .m-sum small { margin-top: 2.6cqw; font-size: clamp(11px, 2.3cqw, 14px); }
+.st .m-sum p { margin-top: .8cqw; font-size: clamp(13px, 2.9cqw, 17px); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The picture clips (so it counts as a scroll container itself): the window follows the picture's own timeline. */
+    .hiw-step .st { view-timeline: --st block; }
+    .hiw-step .st > .sw { animation: sw-in linear both; animation-timeline: --st; animation-range: entry 0% cover 40%; }
+  }
+}
+@keyframes sw-in { from { translate: var(--from); } }
 .hiw-step .stage.s-aub { display: grid; place-content: center; place-items: center; }
 .hiw-label { display: none; }
 @supports (animation-timeline: view()) {
@@ -300,16 +330,17 @@ img { max-width: 100%; height: auto; display: block; }
 .pane { padding: 40px 0 0 40px; }
 .pane .mock { min-height: 420px; }
 
-.m-card { width: min(380px, 100%); padding: 18px 20px; border-radius: 14px; background: #FCFCF8; color: #1F1F1C; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .6); font-size: 14px; }
+/* The detected-call card is dark, so it stands out in front of the light app window on any background. */
+.m-card { width: min(380px, 100%); padding: 18px 20px; border-radius: 14px; background: #1F1F1C; color: #F2F1EA; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 30px 60px -20px rgba(0, 0, 0, .6); font-size: 14px; }
 .m-card-h { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .m-card-h svg { width: 20px; height: 20px; }
-.m-rec { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #8A8A84; font-variant-numeric: tabular-nums; }
+.m-rec { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: #A8A79F; font-variant-numeric: tabular-nums; }
 .m-rec::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #E5484D; }
 .m-card-t { margin-top: 12px; font-size: 17px; font-weight: 600; }
 .m-card-q { margin-top: 2px; color: #8A8A84; }
 .m-card-b { display: flex; gap: 8px; margin-top: 14px; }
-.m-card-b span { padding: 7px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px #E1E0D8; font-weight: 600; font-size: 13px; }
-.m-card-b span.on { background: #1F1F1C; color: #F6F6F2; box-shadow: none; }
+.m-card-b span { padding: 7px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); font-weight: 600; font-size: 13px; }
+.m-card-b span.on { background: #F6F6F2; color: #1F1F1C; box-shadow: none; }
 
 .m-live-h { display: flex; align-items: center; gap: 8px; font-size: 15px; }
 .m-dot { width: 9px; height: 9px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 5px rgba(229, 72, 77, .15); }
@@ -352,6 +383,11 @@ img { max-width: 100%; height: auto; display: block; }
 /* The answer under the question: grey like the AI's words in the note, then its sources. */
 .askbox .a { margin-top: 18px; min-height: 3em; font-size: 17px; line-height: 1.5; color: #55554F; }
 .askbox .chips2 { transition: opacity .4s ease; }
+.askbox .ans { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; }
+.askbox .ans > :not(.spark) { grid-column: 2; }
+.askbox .spark { grid-row: 1 / span 2; display: grid; place-items: center; width: 28px; height: 28px; margin-top: 16px; border-radius: 50%; background: #EFF9CE; color: #3D4A10; }
+.askbox .spark svg { width: 16px; height: 16px; }
+.askbox .ask-bar { margin-top: 24px; }
 .askbox.wait .chips2 { opacity: 0; }
 @keyframes caret { 50% { opacity: 0; } }
 .chips2 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
@@ -678,19 +714,34 @@ footer { margin-top: 96px; padding: 72px 0 40px; font-size: 14px; color: var(--m
 .sw-sk i { display: block; height: 2.2cqw; min-height: 9px; margin: 3.4cqw 0; border-radius: 99px; background: #E9E8E0; }
 .sw-sk i:nth-child(1) { width: 46%; height: 3.4cqw; background: #DEDDD4; }
 .sw-sk i:nth-child(2) { width: 30%; } .sw-sk i:nth-child(3) { width: 70%; } .sw-sk i:nth-child(4) { width: 62%; } .sw-sk i:nth-child(5) { width: 40%; }
-.st .st-card { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: min(82%, 400px); }
-.st-call { left: auto; right: 6%; top: auto; bottom: 7%; width: 30%; }
-.st .m-note.sw { border-radius: 14px 0 0 0; }
-.st-chips { position: absolute; left: 6%; right: 6%; bottom: 7%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.st-chips span { padding: 9px 15px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 0 0 1px #E2E1D9, 0 12px 28px -14px rgba(0, 0, 0, .5); font-size: 13px; font-weight: 500; color: #1F1F1C; white-space: nowrap; }
-.st-chips span:first-child { background: linear-gradient(100deg, #FFFFFF 0 40%, #EEF8C7 50%, #FFFFFF 60% 100%) 0 0 / 300% 100%; animation: chip-shine 2.6s linear infinite; }
+/* The call card is the subject of the first picture: large, in front of the list, overlapping its right edge. */
+.st .st-card { position: absolute; left: 56%; bottom: 10%; translate: -50% 0; width: 78%; padding: 4.4cqw 4.8cqw; border-radius: 3.4cqw; }
+.st .st-card .m-card-h { gap: 2cqw; font-size: clamp(12px, 2.7cqw, 16px); }
+.st .st-card .m-card-h svg { width: clamp(18px, 4.6cqw, 28px); height: clamp(18px, 4.6cqw, 28px); }
+.st .st-card .m-card-t { margin-top: 2.8cqw; font-size: clamp(18px, 4.8cqw, 29px); letter-spacing: -.01em; }
+.st .st-card .m-card-b { gap: 2cqw; margin-top: 3.6cqw; }
+.st .st-card .m-card-b span { display: inline-flex; align-items: center; gap: 1.4cqw; padding: 2cqw 3.6cqw 2cqw 3cqw; font-size: clamp(12px, 2.8cqw, 16px); }
+.st .st-card .m-card-b svg { width: 1.15em; height: 1.15em; }
+.st .st-card .m-card-b b { font-weight: 600; }
+.m-card-auto { display: flex; align-items: center; gap: 2cqw; margin-top: 1.6cqw; font-size: clamp(12px, 2.7cqw, 16px); color: #C9C8C0; }
+.m-card-auto .wave { height: 1.1em; gap: 2px; }
+.m-card-auto .wave i { width: 2.5px; background: var(--lime); }
+.st-call { left: auto; right: 6%; top: 17%; width: 31%; }
+.st-chips { position: absolute; left: 8%; right: 8%; bottom: calc(6% + 4.4cqw); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.st-chips span { display: inline-flex; align-items: center; gap: 1.1cqw; padding: 1.6cqw 2.3cqw 1.6cqw 2cqw; border-radius: 999px; background: #1F1F1C; color: #F2F1EA; box-shadow: 0 14px 28px -16px rgba(0, 0, 0, .6); font-size: clamp(11.5px, 2.25cqw, 14px); font-weight: 500; white-space: nowrap; }
+.st-chips svg { width: 1.15em; height: 1.15em; flex: none; }
+.st-chips b { font-weight: 500; }
+.st-chips span:first-child { background: linear-gradient(100deg, #1F1F1C 0 40%, #46521C 50%, #1F1F1C 60% 100%) 0 0 / 300% 100%; animation: chip-shine 2.6s linear infinite; }
 @keyframes chip-shine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 @media (prefers-reduced-motion: reduce) { .st-chips span:first-child { animation: none; } }
-@media (max-width: 600px) { .st-chips { gap: 6px; } .st-chips span { padding: 7px 11px; font-size: 12px; } .st-chips span:nth-child(3) { display: none; } }
+@media (max-width: 600px) { .st-chips { gap: 6px; } .st-chips span { font-size: 12px; } .st-chips span:nth-child(2) { display: none; } }
 
 /* The end of the start page: a window over the hero's pieces, lime stripes on the left, the burst on the right. */
 .finale { position: relative; display: grid; place-items: center; margin-top: 96px; padding: 104px 20px; overflow: hidden; }
-.finale .bgi { object-position: 55% 100%; } /* keep the point the rays come from in view */
+.finale .bgi { object-position: 55% 100%; }
+/* At the foot of the page the menu of other versions opens upwards, so the picture's edge does not cut it. */
+.finale .dl-pop { top: auto; bottom: 100%; margin: 0 0 4px; }
+.finale .dl-other::before { top: auto; bottom: 100%; } /* keep the point the rays come from in view */
 .fin-card { container-type: inline-size; --ink: #1F1F1C; --mute: #5A5A54; --btn: #1F1F1C; --btn-hover: #000000; --on-btn: #F6F6F2; --line: #E2E1D9; position: relative; width: min(800px, 100%); padding: 30px 48px 46px; border-radius: 22px; background: #F8F8F3; color: #1F1F1C; box-shadow: 0 0 0 1px rgba(31, 31, 28, .06), 0 50px 100px -40px rgba(0, 0, 0, .6); }
 .fin-card .win-cap { margin-bottom: 0; }
 .fin-card .win-cap i { width: 11px; height: 11px; }
@@ -737,17 +788,21 @@ footer .wrap { container-type: inline-size; }
 .fe-nav { display: flex; align-items: center; gap: .5cqw; padding: .55cqw 1cqw; border-radius: 999px; box-shadow: inset 0 0 0 1px #E2E1D9; }
 .fe-sp { flex: 1; }
 .fe-sharebtn, .fe-link { display: flex; align-items: center; height: clamp(26px, 3.6cqw, 46px); background: #2A2A27; color: #F6F6F2; }
-.fe-sharebtn { gap: .6cqw; margin-right: -.9cqw; padding: 0 1.5cqw 0 1.3cqw; border-radius: 999px 6px 6px 999px; font-size: clamp(12px, 1.6cqw, 20px); }
+/* Share and the link button form one pill, split by a fine grey line. */
+.fe-sharebtn { gap: .6cqw; margin-right: -1.2cqw; padding: 0 1.4cqw 0 1.5cqw; border-radius: 999px 0 0 999px; font-size: clamp(12px, 1.6cqw, 20px); }
 .fe-sharebtn b { font-weight: 500; }
-.fe-link { justify-content: center; width: clamp(28px, 3.8cqw, 48px); border-radius: 6px 999px 999px 6px; }
-.fe-note .fe-share { position: absolute; z-index: 2; top: calc(100% + 1cqw); right: -16.4cqw; display: grid; gap: .3cqw; width: 36cqw; padding: .8cqw; border-radius: 1.8cqw; background: #2A2A27; color: #F2F1EA; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 40px 80px -30px rgba(0, 0, 0, .6); }
-.fe-share > span { display: grid; grid-template-columns: auto 1fr; column-gap: 1.2cqw; align-items: center; padding: .9cqw 1cqw; border-radius: 1.1cqw; }
-.fe-share > span:first-child { background: #3B3B37; }
-.fe-share .ic { grid-row: span 2; display: grid; place-items: center; width: clamp(26px, 3.6cqw, 46px); height: clamp(26px, 3.6cqw, 46px); border-radius: 50%; background: #45453F; color: #F2F1EA; }
-.fe-share > span:first-child .ic { background: var(--lime); color: #1F1F1C; }
-.fe-share .ic svg { width: 48%; height: 48%; }
-.fe-share b { font-size: clamp(12px, 1.6cqw, 20px); font-weight: 500; line-height: 1.25; }
-.fe-share small { font-size: clamp(10px, 1.25cqw, 16px); color: #A8A79F; }
+/* A small tip under Share points into the open menu, so the menu reads as Share's own. */
+.fe-sharebtn { position: relative; --tip: clamp(9px, 1.3cqw, 15px); }
+.fe-sharebtn::after { content: ""; position: absolute; left: 50%; top: calc(100% + 1cqw - var(--tip) / 2); width: var(--tip); height: var(--tip); border-radius: 2px 0 0 0; background: #2A2A27; translate: -50% 0; rotate: 45deg; }
+.fe-link { justify-content: center; width: clamp(30px, 4cqw, 50px); padding-right: .3cqw; border-radius: 0 999px 999px 0; box-shadow: inset 1px 0 0 #5A5A54; }
+.fe-note .fe-menu { position: absolute; z-index: 2; top: calc(100% + 1cqw); right: -16.4cqw; display: grid; gap: .3cqw; width: 36cqw; padding: .8cqw; border-radius: 1.8cqw; background: #2A2A27; color: #F2F1EA; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 40px 80px -30px rgba(0, 0, 0, .6); }
+.fe-menu > span { display: grid; grid-template-columns: auto 1fr; column-gap: 1.2cqw; align-items: center; padding: .9cqw 1cqw; border-radius: 1.1cqw; }
+.fe-menu > span:first-child { background: #3B3B37; }
+.fe-menu .ic { grid-row: span 2; display: grid; place-items: center; width: clamp(26px, 3.6cqw, 46px); height: clamp(26px, 3.6cqw, 46px); border-radius: 50%; background: #45453F; color: #F2F1EA; }
+.fe-menu > span:first-child .ic { background: var(--lime); color: #1F1F1C; }
+.fe-menu .ic svg { width: 48%; height: 48%; }
+.fe-menu b { font-size: clamp(12px, 1.6cqw, 20px); font-weight: 500; line-height: 1.25; }
+.fe-menu small { font-size: clamp(10px, 1.25cqw, 16px); color: #A8A79F; }
 .fe-note h4 { margin: 2.6cqw 0 1.6cqw; font-size: clamp(20px, 3.3cqw, 44px); }
 .fe-chips { display: flex; gap: .9cqw; margin-bottom: 2.4cqw; color: #55554F; font-size: clamp(11px, 1.6cqw, 20px); }
 .fe-chips > span { display: flex; align-items: center; gap: .6cqw; padding: .55cqw 1.2cqw; border-radius: 999px; box-shadow: inset 0 0 0 1px #E2E1D9; }
@@ -760,7 +815,7 @@ footer .wrap { container-type: inline-size; }
 .fe-h { display: flex; gap: .9cqw; margin-top: 1.4cqw; font-size: clamp(12px, 1.75cqw, 22px); font-weight: 600; color: #3A3A36; }
 .fe-h i { font-style: normal; font-weight: 500; color: #B5B4AC; }
 .fe-note ul { margin: .4cqw 0 0; padding-left: 4.6cqw; font-size: clamp(12px, 1.75cqw, 22px); line-height: 1.6; color: #55554F; }
-@media (max-width: 900px) { .fe-note { left: 5%; width: 90%; } .fe-note .fe-share { right: 0; width: 72%; } .fe-nav, .fe-more { display: none; } }
+@media (max-width: 900px) { .fe-note { left: 5%; width: 90%; } .fe-note .fe-menu { right: 0; width: 72%; } .fe-nav, .fe-more { display: none; } }
 /* "Works with every call app": the apps it notices by itself drift past in two lanes (plain names in our type and
    colour, a grey pill outline); below, that any other call works with one click. Still for less motion. */
 .fe-apps { display: grid; place-items: center; }
@@ -799,11 +854,8 @@ footer .wrap { container-type: inline-size; }
 /* Inside the step windows: the list of calls, and the ask bar at the bottom, as in the app. */
 .sw-list { padding: 4.4cqw 5cqw; }
 .sw-list .m-h { font-size: clamp(18px, 4cqw, 24px); }
-.sw-ask { position: absolute; left: 16px; right: 16px; bottom: 18px; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 5px 0 16px; border-radius: 999px; background: #ECEBE4; color: #A3A39D; font-size: 13px; }
-.sw-ask i, .ask-bar i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #1F1F1C; color: #F6F6F2; }
-.sw-ask svg, .ask-bar svg { width: 14px; height: 14px; }
-.st .st-card { top: auto; bottom: 9%; transform: translateX(-50%); }
-.st-chips { bottom: calc(6.2% + 70px); }
+.ask-bar i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #1F1F1C; color: #F6F6F2; }
+.ask-bar svg { width: 14px; height: 14px; }
 /* The ask band as Granola's chat: label and a very large line on the left, a white input card on the right. */
 .ask-bar { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid #EEEDE6; font-size: 14px; color: #6A6A63; }
 /* The share picture: a real note, its Share button, and the menu beside it. */
@@ -868,7 +920,7 @@ footer .wrap { container-type: inline-size; }
   .art { aspect-ratio: .8; }
   .win { left: 3%; width: 68%; height: 76%; }
   .tx p:nth-child(n+4) { display: none; }
-  .lv { width: 62%; } .lv-tx p:nth-child(n+3), .lv-own li:nth-child(2), .sw:has(.lv) .win-chips { display: none; }
+  .lv-tx p:nth-child(n+3), .lv-own li:nth-child(2) { display: none; }
   .call { left: 68%; top: 40%; width: 30%; }
   .win-body { padding-right: 10%; }
   .sec { padding-top: 96px; }
@@ -926,14 +978,18 @@ footer .wrap { container-type: inline-size; }
 
 /* Phones: the pictures get fewer layers, so what each one is about stays readable. */
 @media (max-width: 600px) {
-  /* Before the call: the detected-call card in front of a dimmed list. */
-  .hiw-src-0 .sw-list { opacity: .4; }
-  .hiw-src-0 .st-card { box-shadow: 0 0 0 1px rgba(31, 31, 28, .1), 0 26px 50px -18px rgba(0, 0, 0, .55); }
-  /* During the call: no ask bar; Mia and Ben sit small at the top right, beside the conversation. */
-  .hiw-src-1 .sw-ask { display: none; }
-  .hiw-src-1 .st-call { top: 34%; bottom: auto; right: 4%; width: 22%; }
-  /* After the call: the note on its own, without the ask bar and the buttons over it. */
-  .hiw-src-2 .sw-ask, .hiw-src-2 .st-chips { display: none; }
+  /* During the call: the window takes the width; Mia and Ben sit side by side in a small call at the bottom right,
+     beside your notes. */
+  .hiw-src-1 .st > .sw { right: 7%; padding-right: 5cqw; }
+  .hiw-src-1 .st .sw h4 { font-size: 18px; }
+  .hiw-src-1 .st-call { left: auto; top: auto; bottom: 3%; right: 5%; width: 36%; grid-template-columns: 1fr 1fr; }
+  .hiw-src-1 .st-call .ctl { grid-column: 1 / -1; }
+  .hiw-src-1 .lv-own { max-width: 52%; }
+  /* After the call: title, summary and decision; the date row and the tasks make room for two buttons. */
+  .hiw-src-2 .m-chips, .hiw-src-2 .m-todo, .hiw-src-2 .m-sum p + small { display: none; }
+  .hiw-src-2 .st .sw .m-h { font-size: 19px; }
+  /* Before the call: the card a little wider, so its first line stays one line. */
+  .st .st-card { left: 52%; width: 88%; }
   /* People in the call: the note window alone, tall enough for the notes to write themselves. */
   .fe-call { display: none; }
   .feat-pic.fp-split { aspect-ratio: .82; }

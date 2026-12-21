@@ -282,8 +282,7 @@
         // They talk; you note a point while they go on, then a second one.
         await speak(call, lines[0], said[0]); await pause(300);
         await speak(call, lines[1], said[1]); await pause(400);
-        await Promise.all([type(own[0], mine[0]), speak(call, lines[2], said[2])]); await pause(300);
-        await speak(call, lines[3], said[3]); await pause(400);
+        await Promise.all([type(own[0], mine[0]), speak(call, lines[2], said[2])]); await pause(400);
         await type(own[1], mine[1]);
         await pause(5000);
       }
@@ -326,6 +325,9 @@
     (async () => {
       for (;;) {
         while (!seen || document.hidden) await wait(400);
+        // Hold the box at its finished size, so it does not grow while the text types itself.
+        q.style.minHeight = a.style.minHeight = "";
+        q.style.minHeight = `${q.getBoundingClientRect().height}px`; a.style.minHeight = `${a.getBoundingClientRect().height}px`;
         q.textContent = ""; a.textContent = ""; ask.classList.add("wait");
         q.classList.add("caret"); a.classList.remove("caret");
         await wait(400);
