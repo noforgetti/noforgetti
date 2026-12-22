@@ -601,8 +601,3 @@ fn privacy(m: &Model, cx: &App) -> Div {
             wide_row(Textarea::new(&ui(cx).notice).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
         ], cx))
 }
-
-#[allow(unused)]
-fn _theme_probe(cx: &App) -> Hsla {
-    cx.theme().border
-}

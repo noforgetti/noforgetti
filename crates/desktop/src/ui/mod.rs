@@ -18,7 +18,7 @@ pub mod settings_state;
 pub mod settings_summary;
 pub mod widgets;
 
-use crate::app::{self, Model, Route, Section};
+use crate::app::{self, Model, Route};
 use crate::recording as rec;
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants as _};
@@ -534,10 +534,4 @@ pub fn pick_watch_folder(_window: &mut Window, cx: &mut App) {
         }
     })
     .detach();
-}
-
-#[allow(unused)]
-fn unused(cx: &App) -> Section {
-    let _ = cx;
-    Section::General
 }
