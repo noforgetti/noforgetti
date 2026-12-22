@@ -318,7 +318,7 @@ jobs:
 
       - name: Authenticode-sign the executables (SignPath, waits for approval)
         if: env.AUTHENTICODE == 'signpath'
-        uses: signpath/github-action-submit-signing-request@v3.2
+        uses: signpath/github-action-submit-signing-request@v3.3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
