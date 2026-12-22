@@ -9,7 +9,7 @@
 
 ### In short
 
-Noforgetti records and transcribes on your computer. It has no account and no telemetry, and it never uploads audio. On its own it connects to the internet only to download the speech models you choose, to look once a day for a new version (you can switch this off) and, with an organisation package, to renew its licence file. Transcripts leave the computer in one case: you choose an online service for summaries, questions or translations, and then the text of that note goes to the provider you chose. The built-in model and Ollama on your own computer keep everything local, and Offline mode stops every connection.
+Noforgetti records and transcribes on your computer. It has no account and no telemetry, and it never uploads audio. On its own it connects to the internet only to download the models it needs (for speech, and for summaries if you switched them on for your computer), to look once a day for a new version (you can switch this off), to read your calendar if you connected it and, with an organisation package, to renew its licence file. Transcripts leave the computer in one case: you choose an online service for summaries, questions or translations, and then the text of that note goes to the provider you chose. The built-in model and Ollama on your own computer keep everything local, and Offline mode stops every connection.
 
 ### What is stored where
 
@@ -37,7 +37,7 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 
 | When | Where to | What is sent |
 |---|---|---|
-| A speech model is needed for the first time, after switching it, for the speaker models, and after **Download** for the built-in summary model | `huggingface.co`, `github.com` and their download servers | The download request |
+| A speech model is needed for the first time, after switching it, for the speaker models, and for the built-in summary model once you switch on summaries on your computer | `huggingface.co`, `github.com` and their download servers | The download request |
 | Once a day while the update check is on, and with *Check now*; again when an update is installed | `github.com` | The request with the user agent `Noforgetti/<version>`, no personal data |
 | Only with an organisation package's licence file, from 45 days before its end date until 60 days after it | `license.noforgetti.com` | `GET /license/latest?id=<licence ID>`: the licence ID |
 | When you click *Send* for feedback; a crash report at the next start, only if you allowed crash reports (off by default) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, configured not to store IP addresses | Your message, version, system, architecture, speech model and app language; optionally the last 300 log lines, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines |
@@ -81,7 +81,7 @@ Delete a note in the window (it goes to the recycle bin with the audio Noforgett
 
 ### Kurz gesagt
 
-Noforgetti nimmt auf deinem Rechner auf und schreibt dort mit. Es gibt kein Konto und keine Telemetrie, und es lädt nie Ton hoch. Von selbst verbindet es sich nur, um die Sprachmodelle zu laden, die du wählst, um einmal am Tag nach einer neuen Version zu sehen (abschaltbar) und, mit einem Organisationspaket, um dessen Lizenzdatei zu erneuern. Transkripte verlassen den Rechner in einem Fall: Du wählst einen Online-Dienst für Zusammenfassungen, Fragen oder Übersetzungen, dann geht der Text dieser Notiz an den Anbieter, den du gewählt hast. Mit dem eingebauten Modell oder Ollama auf deinem eigenen Rechner bleibt alles lokal, und der Offline-Modus stoppt jede Verbindung.
+Noforgetti nimmt auf deinem Rechner auf und schreibt dort mit. Es gibt kein Konto und keine Telemetrie, und es lädt nie Ton hoch. Von selbst verbindet es sich nur, um die nötigen Modelle zu laden (für die Sprache, und für Zusammenfassungen, wenn du sie auf deinem Rechner eingeschaltet hast), um einmal am Tag nach einer neuen Version zu sehen (abschaltbar), um deinen Kalender zu lesen, wenn du ihn verbunden hast, und, mit einem Organisationspaket, um dessen Lizenzdatei zu erneuern. Transkripte verlassen den Rechner in einem Fall: Du wählst einen Online-Dienst für Zusammenfassungen, Fragen oder Übersetzungen, dann geht der Text dieser Notiz an den Anbieter, den du gewählt hast. Mit dem eingebauten Modell oder Ollama auf deinem eigenen Rechner bleibt alles lokal, und der Offline-Modus stoppt jede Verbindung.
 
 ### Was wo gespeichert wird
 
@@ -109,7 +109,7 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 
 | Wann | Wohin | Was geht raus |
 |---|---|---|
-| Ein Sprachmodell wird zum ersten Mal gebraucht, nach dem Wechseln, für die Sprechermodelle und nach **Herunterladen** für das eingebaute Zusammenfassungsmodell | `huggingface.co`, `github.com` und deren Download-Server | Die Download-Anfrage |
+| Ein Sprachmodell wird zum ersten Mal gebraucht, nach dem Wechseln, für die Sprechermodelle und für das eingebaute Zusammenfassungsmodell, sobald du Zusammenfassungen auf deinem Rechner einschaltest | `huggingface.co`, `github.com` und deren Download-Server | Die Download-Anfrage |
 | Einmal am Tag, solange die Update-Prüfung an ist, und bei *Jetzt prüfen*; erneut, wenn ein Update installiert wird | `github.com` | Die Anfrage mit dem User-Agent `Noforgetti/<Version>`, keine personenbezogenen Daten |
 | Nur mit der Lizenzdatei eines Organisationspakets, von 45 Tagen vor bis 60 Tage nach dem Ablaufdatum | `license.noforgetti.com` | `GET /license/latest?id=<Lizenz-ID>`: die Lizenz-ID |
 | Wenn du bei Feedback auf *Senden* klickst; ein Absturzbericht beim nächsten Start, nur wenn du Absturzberichte erlaubt hast (standardmäßig aus) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, so eingestellt, dass keine IP-Adressen gespeichert werden | Deine Nachricht, Version, System, Architektur, Sprachmodell und App-Sprache; auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehlertext und die Stelle im Programm, dieselben Angaben und die bereinigten Protokollzeilen |

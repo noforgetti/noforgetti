@@ -121,6 +121,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `recording.minimum_seconds` | Sekunden | `20` | Kürzere Aufnahmen werden ohne Notiz verworfen. `0` behält jede Aufnahme |
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und Pille in Bildschirmfreigaben |
+| `recording.read_call_window` | `0`, `1` | `1` | Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen |
@@ -135,6 +136,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `updates.auto` | `0`, `1` | `1` | Automatisch nach Updates suchen |
 | `updates.beta` | `0`, `1` | `0` | Beta-Versionen erhalten |
 | `general.language` | `auto`, `de`, `en` | `auto` | Sprache der App und neuer Notizen |
+| `general.name` | Text | leer | Name des Benutzers in der Notiz. Leer heißt „Ich“ |
 | `general.notes_folder` | vollständiger Pfad | leer | Notizen-Ordner. Leer heißt `Dokumente\Noforgetti`, und das liegt in OneDrive, wenn *Dokumente* dorthin umgeleitet ist |
 | `general.watch_folder` | vollständiger Pfad | leer | Beobachteter Ordner: neue Audiodateien darin werden von selbst transkribiert (was beim Einstellen schon da ist, nicht). Leer heißt aus |
 | `general.autostart` | `0`, `1` | `1` | Beim Anmelden starten |
@@ -176,14 +178,15 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 
 | Adresse | Wann | Was gesendet wird | Vermeiden |
 |---|---|---|---|
-| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für die zwei Sprechermodelle und bei **Herunterladen** beim eingebauten KI-Modell | Abruf von Modelldateien | Modellordner kopieren (unten) |
-| `github.com` und die Download-Server von GitHub | `silero_vad.onnx` (Spracherkennung) zu jedem Sprachmodell und bei **Herunterladen** die Laufzeit des eingebauten KI-Modells | Abruf von Dateien | Modellordner kopieren |
+| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für die zwei Sprechermodelle und für das eingebaute KI-Modell, sobald ein Benutzer Zusammenfassungen damit einschaltet | Abruf von Modelldateien | Modellordner kopieren (unten) |
+| `github.com` und die Download-Server von GitHub | `silero_vad.onnx` (Spracherkennung) zu jedem Sprachmodell und mit dem eingebauten KI-Modell dessen Laufzeit | Abruf von Dateien | Modellordner kopieren |
 | `github.com` und die Download-Server von GitHub | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit der Lizenzdatei des Organisationspakets, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
 | `ingest.de.sentry.io` (Sentry, EU) | Wenn ein Benutzer im Feedback bei einem Problem oder Lob auf **Senden** klickt. Ein Absturzbericht geht beim nächsten Start raus, nur wenn `privacy.crash_reports` an ist | Die Nachricht, dazu Version, System (Windows-Version und Build), Architektur, Sprachmodell und App-Sprache. Bei einem Problem auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehler, dieselben Angaben und die bereinigten letzten 300 Protokollzeilen | Offline-Modus oder sperren; Absturzberichte sind standardmäßig aus |
 | `api.openai.com`, `auth.openai.com` | Nur wenn ein Benutzer ChatGPT für Zusammenfassungen wählt: Zusammenfassen, *Fragen*, Übersetzen, Anmelden, Laden der Modelle | Beim Zusammenfassen der Text der Notiz: Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript, dazu die Wortliste | `summary.provider` festlegen oder am Proxy sperren |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur wenn ein Benutzer diesen Anbieter mit einem API-Schlüssel wählt | Wie oben, dazu der API-Schlüssel des Benutzers | `summary.provider` festlegen oder am Proxy sperren |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434`, oder die Adresse eures eigenen Servers | Nur mit diesen Anbietern | Wie oben, an diese Adresse | |
+| Der Server im Kalender-Link eines Benutzers, etwa `calendar.google.com` oder `outlook.office365.com` | Nur wenn ein Benutzer seinen Kalender verbindet: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Abruf des Links | Am Proxy sperren oder Offline-Modus |
 
 Einen Ollama oder eigenen Server auf einem anderen Rechner behandelt Noforgetti wie einen Cloud-Anbieter. Im Offline-Modus erreicht es nur Adressen auf diesem Rechner.
 

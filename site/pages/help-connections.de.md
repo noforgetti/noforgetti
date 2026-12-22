@@ -20,7 +20,7 @@ Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede V
 
 | Adresse | Wann | Was gesendet wird | Abschalten |
 |---|---|---|---|
-| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach der Wahl eines anderen Modells, für die zwei Sprechermodelle, wenn Sprecher unterschieden werden, und beim Laden des eingebauten Modells für Zusammenfassungen | Die Download-Anfrage für die Modelldateien | Offline-Modus, oder den Modell-Ordner kopieren |
+| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach der Wahl eines anderen Modells, für die zwei Sprechermodelle, wenn Sprecher unterschieden werden, und für das eingebaute Modell, wenn du Zusammenfassungen auf deinem Rechner einschaltest | Die Download-Anfrage für die Modelldateien | Offline-Modus, oder den Modell-Ordner kopieren |
 | `github.com` und seine Download-Server | Mit der ersten Transkription für den Spracherkenner `silero_vad.onnx`, und für das Programm, das das eingebaute Zusammenfassungsmodell ausführt (Windows) | Die Download-Anfrage | Offline-Modus, oder den Modell-Ordner kopieren |
 | `github.com` | Einmal täglich und bei „Jetzt prüfen“ unter Einstellungen → Info | Nur die Anfrage | „Nach Updates suchen“ unter Einstellungen → Datenschutz, oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit Lizenz, von 45 Tagen vor ihrem Ablaufdatum bis 60 Tage danach: einige Minuten nach dem Start, dann täglich. Die Anfrage lautet `GET /license/latest?id=<Lizenznummer>` | Die Lizenznummer | Offline-Modus |
@@ -29,6 +29,7 @@ Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede V
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur, wenn du „API-Schlüssel“ und diesen Anbieter gewählt hast | Der Text der Notiz und dein Schlüssel | Genauso |
 | Die Adresse, die du für einen eigenen Server einträgst | Nur, wenn du „API-Schlüssel“ mit einem eigenen Server gewählt hast | Der Text der Notiz | Genauso |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434` | Nur mit Ollama | Der Text der Notiz | Genauso |
+| Der Server in deinem Kalender-Link, zum Beispiel `calendar.google.com` | Nur, wenn du einen Kalender verbunden hast: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Abruf des Links, sonst nichts | „Trennen“ unter Einstellungen → Allgemein, oder Offline-Modus |
 
 Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript und deiner Wortliste. Bei „Fragen“ gehen nur Auszüge der Notizen, die zu deiner Frage passen. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
 
@@ -40,7 +41,7 @@ Audio verlässt deinen Rechner nie. Transkripte und Notizen auch nicht, abgesehe
 
 ## Offline-Modus
 
-Einstellungen → Datenschutz → „Offline-Modus“ sorgt dafür, dass Noforgetti keine einzige Verbindung öffnet. Das stoppt die Suche nach Updates, die Modell-Downloads, die Lizenzverlängerung, Feedback und Absturzberichte sowie jede Zusammenfassung, Antwort und Übersetzung über einen Online-Anbieter. Die Zeilen unter „Was ins Internet geht“ zeigen dann alle „aus“. Aufnahme, Transkription, das eingebaute Modell und Ollama auf deinem eigenen Rechner laufen weiter. Deine IT kann den Offline-Modus per Regel festlegen.
+Einstellungen → Datenschutz → „Offline-Modus“ sorgt dafür, dass Noforgetti keine einzige Verbindung öffnet. Das stoppt die Suche nach Updates, die Modell-Downloads, die Lizenzverlängerung, den Kalender, Feedback und Absturzberichte sowie jede Zusammenfassung, Antwort und Übersetzung über einen Online-Anbieter. Die Zeilen unter „Was ins Internet geht“ zeigen dann alle „aus“. Aufnahme, Transkription, das eingebaute Modell und Ollama auf deinem eigenen Rechner laufen weiter. Deine IT kann den Offline-Modus per Regel festlegen.
 
 Lade die Modelle, die du brauchst, bevor du ihn einschaltest, denn der Offline-Modus stoppt auch die Downloads.
 

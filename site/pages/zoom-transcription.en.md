@@ -15,7 +15,7 @@ Noforgetti asks the system every 2 seconds whether Zoom is using a microphone. I
 
 The note is named after the Zoom window's title. If that gives nothing usable, it is called *Zoom meeting*, and an optional summary later suggests a title from what was said. In the default mode **Ask**, recording starts at once, before anyone has answered (so the part up to the yes is recorded without consent, even if you discard it; choose **Only by hand** if that is not acceptable), and a small card asks whether to keep it. **Discard** deletes everything recorded so far.
 
-Your microphone is its own track, so your lines are always labelled *Me*. The other side becomes *Participant 1*, *Participant 2* and so on; a single voice is called *Participants*. Click a name in the note to type who it is.
+Your microphone is its own track, so your lines always carry your name (or *Me* if you entered none). The other side becomes *Participant 1*, *Participant 2* and so on; a single voice is called *Participants*. Click a name in the note to type who it is.
 
 ## Transcribing a Zoom recording afterwards
 

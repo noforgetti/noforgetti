@@ -15,7 +15,7 @@ Alle 2 Sekunden fragt Noforgetti das System, ob Zoom gerade ein Mikrofon nutzt. 
 
 Die Notiz heißt wie das Zoom-Fenster. Gibt der Fenstertitel nichts her, heißt sie *Zoom-Gespräch*, und eine Zusammenfassung schlägt später einen Titel aus dem Gesagten vor. Im Standardmodus **Fragen** läuft die Aufnahme sofort mit, noch bevor jemand geantwortet hat (der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt), und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde.
 
-Dein Mikrofon ist eine eigene Spur, deine Beiträge heißen deshalb immer *Ich*. Die Gegenseite wird zu *Teilnehmer 1*, *Teilnehmer 2* und so weiter, eine einzelne Stimme heißt *Teilnehmer*. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
+Dein Mikrofon ist eine eigene Spur, deine Beiträge stehen deshalb immer unter deinem Namen (oder *Ich*, wenn du keinen eingetragen hast). Die Gegenseite wird zu *Teilnehmer 1*, *Teilnehmer 2* und so weiter, eine einzelne Stimme heißt *Teilnehmer*. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
 
 ## Zoom-Aufnahme nachträglich transkribieren
 

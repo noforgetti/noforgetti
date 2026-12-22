@@ -19,8 +19,8 @@ Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt.
 
 - Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet etwa 12 Sekunden, nachdem du es verlassen hast.
 - Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht.
-- Die Notiz heißt wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
-- Chats, Teilnehmerlisten und Kalender liest Noforgetti nicht, und auch sonst nichts aus Teams.
+- Die Notiz heißt wie dein Termin, wenn du deinen Kalender verbunden hast, sonst wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
+- Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Deinen Kalender liest es nur, wenn du ihn verbindest.
 
 Sollen Teams-Gespräche nie aufgenommen werden, schalte Teams unter *Automatik → Erkannte Apps* ab.
 
@@ -34,7 +34,7 @@ Die anderen Modi stehen unter *Automatik → Wenn ein Gespräch beginnt*. Bei **
 
 ## Das Protokoll nach dem Gespräch
 
-Dein Mikrofon ist eine eigene Spur, deine Beiträge heißen deshalb immer *Ich*. Die Gegenseite teilt Noforgetti auf deinem Rechner in *Teilnehmer 1*, *Teilnehmer 2* und so weiter auf. Hört es nur eine Stimme, heißt sie *Teilnehmer*. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
+Dein Mikrofon ist eine eigene Spur, deine Beiträge stehen deshalb immer unter deinem Namen (oder *Ich*, wenn du keinen eingetragen hast). Die Stimmen der Gegenseite trennt Noforgetti auf deinem Rechner und nimmt die Namen aus dem Teams-Fenster. Wo es keinen findet, steht *Teilnehmer 1*, *Teilnehmer 2* und so weiter. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
 
 Schaltest du Zusammenfassungen ein (*Einstellungen → Zusammenfassung*), bekommt die Notiz eine Kurzfassung mit Entscheidungen, Aufgaben als Checkboxen und offenen Fragen. Sie ist in der Notiz als KI-erstellt gekennzeichnet. Steht *Daily* im Titel, nimmt Noforgetti die Vorlage Stand-up, bei *Kunde* die Vorlage Kundengespräch. **Zusammenfassung kopieren** legt sie in die Zwischenablage, du kannst sie also direkt in den Teams-Chat oder eine Mail einfügen. Die Zusammenfassung schreibt das eingebaute Modell oder Ollama auf deinem Rechner. Wählst du ChatGPT oder einen Anbieter per API-Schlüssel, bekommt dieser das Transkript.
 

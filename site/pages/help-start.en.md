@@ -24,16 +24,15 @@ Closing the window does not quit Noforgetti. The first time you close it, a noti
 
 ## The first start, step by step
 
-The window shows only the current step. Bottom left you see the steps as dots and the download of the speech model, which begins on the first screen. Bottom right are **Back** and one button. If you quit in the middle, the next start continues at the same step.
+The window shows only the current step. At the bottom you see how far the speech model has been downloaded. The download begins with **Let's go**. If you quit in the middle, the next start continues at the same step.
 
-1. Welcome. "You talk. Noforgetti takes notes." The button is **Let's go**. The default speech model, Parakeet, is about 670 MB. It is downloaded once. After that, transcription needs no internet.
-2. Microphone access. This step appears only if Windows blocks the microphone for apps. It shows the way in the Windows settings (Privacy & security → Microphone) and a button **Open settings**. Without access your voice is missing from the note.
-3. What should happen when a meeting starts? Three cards: **Ask** (the default), **Always record** and **Only by hand**. The text above them says: Only record when everyone agrees. [Recording](/help/recording/) describes the three modes.
-4. All set. Four things: bring the icon into the taskbar, the notes folder (Documents\Noforgetti, with **Change…**), **Check the sound** with two levels that should move when you speak and when something plays, and the tip that you can drag audio files into the window. The button is **Done**.
+1. Welcome. "You talk. Noforgetti takes notes." In the top left corner you choose English or German. Noforgetti picks the speech model that fits your language and your computer, for English and German mostly Parakeet with about 670 MB. It is downloaded once. After that, transcription needs no internet.
+2. A little about you. Your name then stands in the note instead of "Me". And if you like, you connect your calendar: conversations are then called like your appointments. Both can wait until later.
+3. Windows blocks the microphone. This step appears only if that is the case. It shows the way in the Windows settings (Privacy & security → Microphone) and a button **Open settings**. Without access your voice is missing from the note.
+4. What should happen when a call starts? Three cards: ask first (the default), always record and only by hand. [Recording](/help/recording/) describes the three modes.
+5. All set. Here you switch the summary for every conversation on or off, bring the icon into the taskbar, choose the notes folder and check the sound with two levels that should move when you speak and when something plays.
 
-If your IT manages the installation, step 2 is skipped, and so is step 4 when a rule fixes the mode.
-
-Noforgetti does not ask for a language, a folder, a summary or an account. You land in the empty history. After your first note without a summary, one hint asks whether Noforgetti should summarise calls too, with **Set up** and **Not now**. That works on your computer, without the internet.
+If your IT fixes the mode by rule, step 4 is skipped. There is no account. The summary is written on your computer and needs one larger download for that; its size stands next to the switch.
 
 ## Keyboard shortcuts
 

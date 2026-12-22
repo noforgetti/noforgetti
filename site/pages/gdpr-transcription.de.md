@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Sprachmodelle, für die tägliche Frage nach einer neuen Version und, mit einem Organisationspaket, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
+Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Modelle, für die tägliche Frage nach einer neuen Version und, mit einem Organisationspaket, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Dazu kommt der Kalender, wenn jemand seinen verbindet. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
 
 ## Was auf dem Rechner bleibt
 
@@ -16,7 +16,8 @@ Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribie
 | Audio einer Aufnahme | Zwei Tonspuren in `%APPDATA%\Noforgetti\recordings`. Nach dem Schreiben der Notiz standardmäßig 30 Tage aufbewahrt, einstellbar auf nie, 7, 30, 90 Tage oder immer. Bei *Nie* gelöscht, sobald die Notiz geschrieben ist | Nein, von sich aus nie |
 | Transkripte und Notizen | Notizen-Ordner nach Wahl, standardmäßig `Dokumente\Noforgetti` | Nur wenn der Ordner synchronisiert wird (auch ein synchronisiertes Dokumente-Verzeichnis zählt) oder ein Cloud-Anbieter für Zusammenfassungen gewählt ist |
 | Einstellungen | `%APPDATA%\Noforgetti\settings.json` | Nie |
-| API-Schlüssel und Anmeldung bei ChatGPT | `%APPDATA%\Noforgetti\secrets.json`, verschlüsselt für den Windows-Benutzer | Ein Schlüssel geht nur an seinen eigenen Anbieter |
+| API-Schlüssel, Anmeldung bei ChatGPT und Links verbundener Kalender | Im Datenordner `%APPDATA%\Noforgetti`, verschlüsselt für den Windows-Benutzer | Ein Schlüssel oder Link geht nur an seinen eigenen Anbieter |
+| Wer im Teams-Fenster zu sehen war, wer sprach und ob der Benutzer stumm war (abschaltbar) | `window.jsonl` neben der Aufnahme, so lange wie das Audio | Nie |
 | Gespeicherte Stimmen (standardmäßig aus) | `%APPDATA%\Noforgetti\voices.json` | Nie |
 | Protokoll | `%APPDATA%\Noforgetti\logs`. Enthält keinen Transkripttext, kann aber Titel von Gesprächen enthalten. Wird bei 5 MB abgelöst, eine ältere Datei bleibt | Nur wenn der Benutzer es im Feedback-Fenster selbst anhängt |
 
@@ -29,6 +30,7 @@ Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt n
 | Beim ersten Start, bei einem anderen Modell oder wenn der Benutzer das eingebaute Zusammenfassungs-Modell lädt | `huggingface.co`, `github.com` | Nichts über den Benutzer, die Modelldateien werden heruntergeladen |
 | Einmal täglich, abschaltbar | `github.com` | Nichts über den Benutzer, gelesen wird eine kleine Versionsangabe |
 | Kurz bevor ein Organisationspaket abläuft | `license.noforgetti.com` | Die Lizenz-ID |
+| Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Server im Kalender-Link | Der Abruf des Links, sonst nichts |
 | Nur bei einer Zusammenfassung mit ChatGPT oder einem Anbieter per API-Schlüssel | OpenAI oder der gewählte Anbieter | Die Notiz ohne Metadaten und ohne frühere Zusammenfassung: Titel, Uhrzeiten, eigene Notizen und Transkript |
 | Nur wenn der Benutzer im Feedback-Fenster auf **Senden** klickt | Sentry, gehostet in der EU | Die Nachricht und die Angaben, die vor dem Senden angezeigt werden |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus) | Sentry, gehostet in der EU | Ein Absturzbericht ohne Namen, Aufnahmen und Transkripte |

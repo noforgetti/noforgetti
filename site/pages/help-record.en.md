@@ -54,13 +54,13 @@ Detection looks at who uses the microphone, not at windows. Under Auto-record â†
 
 In a browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi), a call counts only while a window title shows a meeting of Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX or WhatsApp. Dictation in a browser starts nothing. Google Meet, Jitsi and Whereby work in the browser only, GoTo as an app only.
 
-The title comes from the window. If none names the call, it gets a stand-in such as "Teams meeting" or "3CX call", which a summary can later replace.
+If you connected your calendar, the conversation is called like your appointment. Otherwise the title comes from the window. If none names the call, it gets a stand-in such as "Teams meeting" or "3CX call", which a summary can later replace.
 
 ## Devices, audio and short recordings
 
 Under Settings â†’ Recording you pick the **Microphone** (your voice) and the **Speakers or headset** (the others). **Check** next to "Check sound" shows both levels without recording. On Windows, Noforgetti also records the devices the call app itself uses, and it follows when you change them during the call, for example from the headset to the speakers.
 
-**Muting yourself in Teams, Zoom or another call app does not mute the recording.** The others cannot hear you, but your microphone keeps running, and what you say is in your note. If it should not be, mute the microphone on the headset or in Windows, or pause the recording.
+**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** In Zoom and other apps it does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in Windows, or pause the recording.
 
 - **Hide in screen shares** (off by default) keeps card and pill out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.

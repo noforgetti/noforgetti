@@ -19,8 +19,8 @@ Every 2 seconds Noforgetti asks the system whether Teams is using a microphone r
 
 - Recording starts about 4 seconds into the call and stops about 12 seconds after you leave.
 - Teams in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc works too. Because browsers also use the microphone for dictation, a browser only starts a recording while one of its windows looks like a Teams call.
-- The note is named after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
-- Noforgetti reads no chats, participant lists or calendars, and nothing else inside Teams.
+- The note is named after your appointment if you connected your calendar, otherwise after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
+- Noforgetti reads no chats. From the Teams window it reads who is there, who is speaking and whether you are muted; you can switch that off under *Recording → Take names from Teams*. It reads your calendar only if you connect it.
 
 If you never want Teams calls recorded, switch Teams off under *Auto-record → Detected apps*.
 
@@ -34,7 +34,7 @@ The pencil on the pill (*Take notes*) opens the Live page during the call. It sh
 
 ## The note after the call
 
-Your microphone is its own track, so your lines are always labelled *Me*. The other side is split into *Participant 1*, *Participant 2* and so on, on your computer. If it hears only one voice, that voice is called *Participants*. Click a name in the note to type who it is.
+Your microphone is its own track, so your lines always carry your name (or *Me* if you entered none). Noforgetti tells the voices on the other side apart on your computer and takes their names from the Teams window. Where it finds none, it writes *Participant 1*, *Participant 2* and so on. Click a name in the note to type who it is.
 
 If you switch on summaries (*Settings → Summary*), the note gets a short summary with decisions, action items as checkboxes and open questions. The note marks it as AI-generated. A meeting with *Daily* in its title gets the stand-up template, one with *customer* the customer-call template. **Copy summary** puts it on the clipboard, so you can paste it into the Teams chat or an email. The summary is written on your computer with the built-in model or Ollama. If you choose ChatGPT or an API-key provider, that provider receives the transcript.
 

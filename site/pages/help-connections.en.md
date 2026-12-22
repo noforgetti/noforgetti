@@ -20,7 +20,7 @@ Every connection shows your IP address to the server it reaches, as any connecti
 
 | Address | When | What is sent | Switch off |
 |---|---|---|---|
-| `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after you pick another model, for the two speaker models if speakers are told apart, and when you download the built-in summary model | The download request for the model files | Offline mode, or copy the models folder |
+| `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after you pick another model, for the two speaker models if speakers are told apart, and for the built-in model when you switch on summaries on your computer | The download request for the model files | Offline mode, or copy the models folder |
 | `github.com` and its download servers | With the first transcription for the speech detector `silero_vad.onnx`, and for the program that runs the built-in summary model (Windows) | The download request | Offline mode, or copy the models folder |
 | `github.com` | Once a day, and when you click "Check now" in Settings → About | The request only | "Check for updates" under Settings → Privacy, or Offline mode |
 | `license.noforgetti.com` | Only with a licence, from 45 days before its end date until 60 days after it: a few minutes after the start, then daily. The request is `GET /license/latest?id=<licence number>` | The licence number | Offline mode |
@@ -29,6 +29,7 @@ Every connection shows your IP address to the server it reaches, as any connecti
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if you chose "API key" and that provider | The text of the note and your key | Same |
 | The address you enter for an own server | Only if you chose "API key" with an own server | The text of the note | Same |
 | The Ollama address, by default `http://localhost:11434` | Only with Ollama | The text of the note | Same |
+| The server in your calendar link, for example `calendar.google.com` | Only if you connected a calendar: at the start, every 15 minutes and when a recording starts | The request for the link, nothing else | "Disconnect" under Settings → General, or Offline mode |
 
 The text of the note is the title, date, times, your own notes, the transcript and your word list, in a summary or a translation. For "Ask", only excerpts of the notes that match your question go. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
 
@@ -40,7 +41,7 @@ Audio never leaves your computer. Neither do transcripts or notes, apart from th
 
 ## Offline mode
 
-Settings → Privacy → "Offline mode" makes Noforgetti open no connection at all. That stops the update check, model downloads, the licence renewal, feedback and crash reports, and every summary, answer and translation through an online provider. The rows under "What goes online" then all show "off". Recording, transcription, the built-in model and Ollama on your own computer keep working. Your IT can fix Offline mode by rule.
+Settings → Privacy → "Offline mode" makes Noforgetti open no connection at all. That stops the update check, model downloads, the licence renewal, the calendar, feedback and crash reports, and every summary, answer and translation through an online provider. The rows under "What goes online" then all show "off". Recording, transcription, the built-in model and Ollama on your own computer keep working. Your IT can fix Offline mode by rule.
 
 Download the models you need before you switch it on, because Offline mode also stops the downloads.
 

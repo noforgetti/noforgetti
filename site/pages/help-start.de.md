@@ -24,16 +24,15 @@ Wenn du das Fenster schließt, läuft Noforgetti weiter. Beim ersten Mal sagt di
 
 ## Der erste Start, Schritt für Schritt
 
-Das Fenster zeigt nur den aktuellen Schritt. Unten links stehen die Schritte als Punkte und der Download des Sprachmodells, der schon auf dem ersten Bild beginnt. Unten rechts findest du „Zurück“ und einen Knopf. Wenn du mittendrin abbrichst, geht es beim nächsten Start am selben Schritt weiter.
+Das Fenster zeigt nur den aktuellen Schritt. Unten siehst du, wie weit das Sprachmodell geladen ist. Der Download beginnt mit „Los geht’s“. Wenn du mittendrin abbrichst, geht es beim nächsten Start am selben Schritt weiter.
 
-1. Willkommen. „Du redest. Noforgetti schreibt mit.“ Der Knopf heißt „Los geht’s“. Das Sprachmodell Parakeet ist etwa 670 MB groß. Es wird einmal geladen, danach braucht die Transkription kein Internet mehr.
-2. Zugriff. Dieser Schritt erscheint nur, wenn Windows das Mikrofon für Apps sperrt. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
-3. Was soll passieren, wenn ein Gespräch beginnt? Drei Karten: „Fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Darüber steht: „Nimm nur auf, wenn alle einverstanden sind.“ Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
-4. Alles bereit. Vier Dinge: das Symbol in die Taskleiste holen, der Notizen-Ordner (Dokumente\Noforgetti, mit „Ändern…“), „Ton prüfen“ mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt, und der Tipp, dass du Audiodateien einfach ins Fenster ziehen kannst. Der Knopf heißt „Fertig“.
+1. Willkommen. „Du redest. Noforgetti schreibt mit.“ Oben links wählst du Deutsch oder Englisch. Noforgetti nimmt das Sprachmodell, das zu deiner Sprache und deinem Rechner passt, für Deutsch und Englisch meist Parakeet mit etwa 670 MB. Es wird einmal geladen, danach braucht die Transkription kein Internet mehr.
+2. Kurz zu dir. Dein Name steht dann in der Notiz statt „Ich“. Und wenn du magst, verbindest du deinen Kalender: Gespräche heißen dann wie deine Termine. Beides geht auch später.
+3. Windows sperrt das Mikrofon. Dieser Schritt erscheint nur, wenn das so ist. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
+4. Was soll passieren, wenn ein Gespräch beginnt? Drei Karten: „Erst fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
+5. Alles bereit. Hier schaltest du die Kurzfassung zu jedem Gespräch ein oder aus, holst das Symbol in die Taskleiste, wählst den Notizen-Ordner und prüfst den Ton mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt.
 
-Verwaltet deine IT die Installation, fällt Schritt 2 weg. Schritt 4 fällt weg, wenn eine Regel den Modus festlegt.
-
-Noforgetti fragt nicht nach Sprache, Ordner, Zusammenfassung oder Konto. Ein Konto gibt es nicht. Danach stehst du in der leeren Liste der Gespräche. Nach deiner ersten Notiz ohne Zusammenfassung fragt ein einmaliger Hinweis, ob Noforgetti Gespräche auch zusammenfassen soll, mit „Einrichten“ und „Nicht jetzt“. Das geht auf deinem Rechner, ohne Internet.
+Legt deine IT den Modus per Regel fest, fällt Schritt 4 weg. Ein Konto gibt es nicht. Die Kurzfassung entsteht auf deinem Rechner und braucht dafür einmal einen größeren Download; wie groß er ist, steht neben dem Schalter.
 
 ## Tastenkürzel
 

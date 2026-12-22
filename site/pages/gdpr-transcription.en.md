@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti records and transcribes calls on the user's own computer ({{os}}). On its own, audio never leaves the computer. There is no Noforgetti server for calls and no account, so the publisher never receives recordings or transcripts. On its own, Noforgetti goes online for three things: the one-time download of the speech models, the daily check for a new version, and, with an organisation package, the renewal shortly before it runs out, which sends nothing but the licence ID. Whoever wants no connection at all switches on offline mode. A transcript leaves the computer in one case only: when the user picks ChatGPT or another cloud provider for summaries. This page explains what that means for data protection under the GDPR. It is information, not legal advice.
+Noforgetti records and transcribes calls on the user's own computer ({{os}}). On its own, audio never leaves the computer. There is no Noforgetti server for calls and no account, so the publisher never receives recordings or transcripts. On its own, Noforgetti goes online for three things: the one-time download of the speech models, the daily check for a new version, and, with an organisation package, the renewal shortly before it runs out, which sends nothing but the licence ID. The calendar joins them if someone connects theirs. Whoever wants no connection at all switches on offline mode. A transcript leaves the computer in one case only: when the user picks ChatGPT or another cloud provider for summaries. This page explains what that means for data protection under the GDPR. It is information, not legal advice.
 
 ## What stays on the computer
 
@@ -16,7 +16,8 @@ Noforgetti records and transcribes calls on the user's own computer ({{os}}). On
 | Audio of a recording | Two audio tracks in `%APPDATA%\Noforgetti\recordings`. Kept for 30 days after the note is written by default, adjustable to never, 7, 30, 90 days or forever. With *Never*, deleted as soon as the note is written | No, never on its own |
 | Transcripts and notes | A notes folder the user chooses, by default `Documents\Noforgetti` | Only if that folder is synced (a synced Documents folder counts too), or the user picks a cloud summary provider |
 | Settings | `%APPDATA%\Noforgetti\settings.json` | Never |
-| API keys and the ChatGPT sign-in | `%APPDATA%\Noforgetti\secrets.json`, encrypted for the Windows user | A key goes only to its own provider |
+| API keys, the ChatGPT sign-in and the links of connected calendars | In the data folder `%APPDATA%\Noforgetti`, encrypted for the Windows user | A key or link goes only to its own provider |
+| Who was shown in the Teams window, who spoke and whether the user was muted (can be switched off) | `window.jsonl` next to the recording, as long as the audio | Never |
 | Saved voices (off by default) | `%APPDATA%\Noforgetti\voices.json` | Never |
 | Log | `%APPDATA%\Noforgetti\logs`. It holds no transcript text but may hold call titles. Rotated at 5 MB, one older file is kept | Only if the user attaches it to feedback |
 
@@ -29,6 +30,7 @@ Noforgetti's window is part of the program, not a web page. It loads nothing fro
 | First start, when another model is chosen, or when the user downloads the built-in summary model | `huggingface.co`, `github.com` | Nothing about the user; the model files are downloaded |
 | Once a day, can be switched off | `github.com` | Nothing about the user; a small piece of version information is read |
 | Shortly before an organisation package runs out | `license.noforgetti.com` | The licence ID |
+| Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the calendar link | The request for the link, nothing else |
 | Only when a summary runs with ChatGPT or an API-key provider | OpenAI, or the provider the user chose | The note without its metadata and without an earlier summary: title, times, the user's own notes and the transcript |
 | Only when the user clicks **Send** in the feedback window | Sentry, hosted in the EU | The message and the facts shown before sending |
 | Only when the user has switched on *Send crash reports* (off by default) | Sentry, hosted in the EU | A crash report without names, recordings or transcripts |
