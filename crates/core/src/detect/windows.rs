@@ -11,7 +11,7 @@
 use super::{Attention, apps};
 use ::windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, TRUE};
 use ::windows::Win32::Media::Audio::{
-    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture,
+    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
 };
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
@@ -46,8 +46,9 @@ impl Probe {
     /// Names of the programs using a microphone now (exe name without ".exe"), Noforgetti itself left out,
     /// capture sessions first.
     pub fn mic_users(&mut self) -> Vec<String> {
-        let running = processes();
-        let name_of = |pid: u32| running.iter().find(|(p, _)| *p == pid).map(|(_, name)| name.clone());
+        let running = Processes::now();
+        // Teams and Zoom open the microphone in a helper program: the call app above it counts.
+        let name_of = |pid: u32| running.call_app(pid).or_else(|| running.name(pid)).map(str::to_owned);
         let mut users: Vec<String> = match self.capture_pids() {
             Ok(pids) => {
                 self.failing = false;
@@ -64,7 +65,7 @@ impl Probe {
             }
         };
         let (desktop, packages) = consent_in_use();
-        let names: Vec<&str> = running.iter().map(|(_, n)| n.as_str()).collect();
+        let names: Vec<&str> = running.0.iter().map(|p| p.name.as_str()).collect();
         for user in consent_users(&desktop, &packages, &names) {
             if !users.iter().any(|u| u.eq_ignore_ascii_case(&user)) {
                 users.push(user);
@@ -81,26 +82,45 @@ impl Probe {
             None => unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)? },
         };
         self.devices = Some(devices.clone());
-        let mut pids = Vec::new();
-        unsafe {
-            let endpoints = devices.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
-            for i in 0..endpoints.GetCount()? {
-                // A device can vanish between listing and opening (headset unplugged): skip it.
-                let Ok(manager) = endpoints.Item(i).and_then(|d| d.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None)) else { continue };
-                let sessions = manager.GetSessionEnumerator()?;
-                for j in 0..sessions.GetCount()? {
-                    let Ok(session) = sessions.GetSession(j) else { continue };
-                    if session.GetState().is_ok_and(|s| s == AudioSessionStateActive)
-                        && let Ok(pid) = session.cast::<IAudioSessionControl2>().and_then(|s| s.GetProcessId())
-                        && pid != 0
-                    {
-                        pids.push(pid);
-                    }
+        Ok(sessions_on(&devices, true)?.into_iter().flat_map(|(_, pids)| pids).collect())
+    }
+}
+
+/// Every active device and the processes (Noforgetti left out) whose sound runs on it now.
+fn sessions_on(devices: &IMMDeviceEnumerator, capture: bool) -> ::windows::core::Result<Vec<(IMMDevice, Vec<u32>)>> {
+    let mut out = Vec::new();
+    // SAFETY: plain COM calls on interfaces that live until the end of this function.
+    unsafe {
+        let endpoints = devices.EnumAudioEndpoints(if capture { eCapture } else { eRender }, DEVICE_STATE_ACTIVE)?;
+        for i in 0..endpoints.GetCount()? {
+            // A device can vanish between listing and opening (headset unplugged): skip it.
+            let Ok(device) = endpoints.Item(i) else { continue };
+            let Ok(sessions) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None).and_then(|m| m.GetSessionEnumerator()) else { continue };
+            let mut pids = Vec::new();
+            for j in 0..sessions.GetCount().unwrap_or(0) {
+                let Ok(session) = sessions.GetSession(j) else { continue };
+                if session.GetState().is_ok_and(|s| s == AudioSessionStateActive)
+                    && let Ok(pid) = session.cast::<IAudioSessionControl2>().and_then(|s| s.GetProcessId())
+                    && pid != 0
+                    && pid != std::process::id()
+                {
+                    pids.push(pid);
                 }
             }
+            out.push((device, pids));
         }
-        Ok(pids)
     }
+    Ok(out)
+}
+
+/// The same for the recorder, which has COM running on its thread or gets it here.
+pub fn active_sessions(capture: bool) -> ::windows::core::Result<Vec<(IMMDevice, Vec<u32>)>> {
+    // SAFETY: see above; starting COM twice on a thread is allowed.
+    let devices: IMMDeviceEnumerator = unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?
+    };
+    sessions_on(&devices, capture)
 }
 
 impl Drop for Probe {
@@ -151,8 +171,42 @@ fn exe_name(path: &str) -> &str {
     }
 }
 
-/// Every running process as (id, exe name without ".exe").
-fn processes() -> Vec<(u32, String)> {
+struct Process {
+    pid: u32,
+    parent: u32,
+    /// The exe name without ".exe".
+    name: String,
+}
+
+/// The programs running at one moment.
+pub struct Processes(Vec<Process>);
+
+impl Processes {
+    pub fn now() -> Self {
+        Self(processes())
+    }
+
+    fn name(&self, pid: u32) -> Option<&str> {
+        self.0.iter().find(|p| p.pid == pid).map(|p| p.name.as_str())
+    }
+
+    /// The call app or browser a process belongs to: itself, or one that started it. Teams runs a call's sound in
+    /// "ms-teams_modulehost", Zoom in "aomhost64", WebView apps in "msedgewebview2".
+    pub fn call_app(&self, pid: u32) -> Option<&str> {
+        let mut at = pid;
+        for _ in 0..5 {
+            let p = self.0.iter().find(|p| p.pid == at)?;
+            if apps::for_process(&p.name).is_some() || apps::is_browser(&p.name) {
+                return Some(&p.name);
+            }
+            at = p.parent;
+        }
+        None
+    }
+}
+
+/// Every running process.
+fn processes() -> Vec<Process> {
     let mut out = Vec::new();
     unsafe {
         let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return out };
@@ -160,7 +214,7 @@ fn processes() -> Vec<(u32, String)> {
         let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
         while more {
             let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
-            out.push((entry.th32ProcessID, exe_name(&String::from_utf16_lossy(&entry.szExeFile[..len])).to_string()));
+            out.push(Process { pid: entry.th32ProcessID, parent: entry.th32ParentProcessID, name: exe_name(&String::from_utf16_lossy(&entry.szExeFile[..len])).to_string() });
             more = Process32NextW(snapshot, &mut entry).is_ok();
         }
         let _ = CloseHandle(snapshot);
@@ -170,7 +224,7 @@ fn processes() -> Vec<(u32, String)> {
 
 /// The captions of the visible top-level windows of every process with this name, front to back.
 pub fn window_titles(process: &str) -> Vec<String> {
-    let pids: HashSet<u32> = processes().into_iter().filter(|(_, name)| name.eq_ignore_ascii_case(process)).map(|(pid, _)| pid).collect();
+    let pids: HashSet<u32> = processes().into_iter().filter(|p| p.name.eq_ignore_ascii_case(process)).map(|p| p.pid).collect();
     if pids.is_empty() {
         return Vec::new();
     }
@@ -234,6 +288,17 @@ mod tests {
     }
 
     #[test]
+    fn a_helper_program_belongs_to_the_call_app_that_started_it() {
+        let p = |pid, parent, name: &str| Process { pid, parent, name: name.into() };
+        let all = Processes(vec![p(1, 0, "explorer"), p(10, 1, "ms-teams"), p(11, 10, "ms-teams_modulehost"), p(20, 1, "Zoom"), p(21, 20, "aomhost64"), p(30, 1, "Spotify"), p(40, 40, "loop")]);
+        assert_eq!(all.call_app(11), Some("ms-teams"));
+        assert_eq!(all.call_app(21), Some("Zoom"));
+        assert_eq!(all.call_app(30), None);
+        assert_eq!(all.call_app(40), None, "a process that is its own parent ends the search");
+        assert_eq!(all.call_app(99), None);
+    }
+
+    #[test]
     fn a_marker_counts_only_while_its_program_runs() {
         let desktop = strings(&[r"C:#Program Files#Zoom#bin#Zoom.exe", r"C:#Program Files#Google#Chrome#Application#chrome.exe"]);
         assert_eq!(consent_users(&desktop, &[], &["zoom", "explorer"]), vec!["zoom"]);
@@ -255,7 +320,7 @@ mod tests {
         let mut probe = Probe::new();
         println!("capture sessions: {:?}", probe.capture_pids().map(|pids| {
             let running = processes();
-            pids.iter().map(|pid| (*pid, running.iter().find(|(p, _)| p == pid).map(|(_, n)| n.clone()))).collect::<Vec<_>>()
+            pids.iter().map(|pid| (*pid, running.iter().find(|p| p.pid == *pid).map(|p| p.name.clone()))).collect::<Vec<_>>()
         }));
         println!("privacy markers in use: {:?}", consent_in_use());
         let users = probe.mic_users();

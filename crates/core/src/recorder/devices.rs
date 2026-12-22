@@ -8,6 +8,10 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+/// How much sound Windows keeps for us. The default is 20 ms: a computer that is busy for a moment (a note being
+/// written, a build, an update) then loses words. The size costs nothing, sound still comes every 10 ms.
+const BUFFER_SECONDS: u32 = 1;
+
 /// Which device a slot wants. Names match by "contains", ignoring case, like the first version did.
 #[derive(Clone, Debug)]
 pub enum Want {
@@ -17,6 +21,8 @@ pub enum Want {
     Output(String),
     /// Windows: the communications playback device, only if it is not the default one.
     CommsOutput,
+    /// Windows: the playback device a call app uses, if it is neither of the two.
+    CallOutput,
 }
 
 pub struct Slot {
@@ -24,10 +30,15 @@ pub struct Slot {
     want: Want,
     source: Arc<Source>,
     open: Option<(cpal::Stream, String)>,
+    /// The number of the stream whose sound counts. While another device opens, the old one keeps recording.
+    live: Arc<AtomicU32>,
+    opened: u32,
     errored: Arc<AtomicBool>,
     /// Discontinuities the device reported: logged once at the end instead of each time.
     glitches: Arc<AtomicU32>,
     ever_opened: bool,
+    /// The open device was taken because a call app uses it. It stays when the app falls silent for a moment.
+    following: bool,
     retry_at: f64,
 }
 
@@ -39,7 +50,7 @@ pub struct Switched {
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, errored: Default::default(), glitches: Default::default(), ever_opened: false, retry_at: 0.0 }
+        Self { side, want, source, open: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0 }
     }
 
     pub fn glitches(&self) -> u32 {
@@ -65,15 +76,20 @@ impl Slot {
         if now < self.retry_at {
             return None;
         }
-        let desired = resolve(host, &self.want);
+        let held = self.open.as_ref().filter(|_| self.following).map(|(_, name)| name.as_str());
+        let (desired, following) = resolve(host, &self.want, held);
+        self.following = following;
         match (&self.open, desired) {
             (Some((_, current)), Some((_, name))) if *current == name => None,
             (_, Some((device, name))) => {
-                self.open = None;
+                // The old device goes on until the new one runs (a webcam takes seconds to open), and stays when the
+                // new one does not open.
                 match self.open_device(&device) {
                     Ok(stream) => {
                         log::info!("audio device opened ({:?})", self.side);
                         self.open = Some((stream, name.clone()));
+                        // Whatever the replaced device reported last is not about this one.
+                        self.errored.store(false, Ordering::Relaxed);
                         let switched = self.ever_opened.then(|| Switched { side: self.side, name });
                         self.ever_opened = true;
                         switched
@@ -85,8 +101,8 @@ impl Slot {
                     }
                 }
             }
-            // The optional communications device is the same as the default now: record it once only.
-            (Some(_), None) if matches!(self.want, Want::CommsOutput) => {
+            // The optional second and third device are the same as the default now: record it once only.
+            (Some(_), None) if matches!(self.want, Want::CommsOutput | Want::CallOutput) => {
                 self.open = None;
                 None
             }
@@ -95,14 +111,21 @@ impl Slot {
         }
     }
 
-    fn open_device(&self, device: &cpal::Device) -> Result<cpal::Stream> {
+    fn open_device(&mut self, device: &cpal::Device) -> Result<cpal::Stream> {
         let output = !matches!(self.want, Want::Mic(_));
         // An input stream on an output device is WASAPI loopback: everything the PC plays.
         let cfg = if output { device.default_output_config()? } else { device.default_input_config()? };
-        self.source.set_rate(cfg.sample_rate());
+        let rate = cfg.sample_rate();
         let channels = cfg.channels() as usize;
-        let (source, errored, glitches) = (self.source.clone(), self.errored.clone(), self.glitches.clone());
+        self.opened += 1;
+        let id = self.opened;
+        let (source, live, errored, glitches) = (self.source.clone(), self.live.clone(), self.errored.clone(), self.glitches.clone());
+        let alive = self.live.clone();
         let on_error = move |e: cpal::Error| {
+            // An old stream that is being replaced has nothing more to say.
+            if alive.load(Ordering::Relaxed) > id {
+                return;
+            }
             if breaks_stream(e.kind()) {
                 log::warn!("audio stream error: {e}");
                 errored.store(true, Ordering::Relaxed);
@@ -111,28 +134,34 @@ impl Slot {
             }
         };
         let mut mono = Vec::new();
+        let mut stream_config: cpal::StreamConfig = cfg.clone().into();
+        if cfg!(windows) {
+            stream_config.buffer_size = cpal::BufferSize::Fixed(rate * BUFFER_SECONDS);
+        }
         let stream = match cfg.sample_format() {
             cpal::SampleFormat::F32 => device.build_input_stream(
-                cfg.into(),
-                move |data: &[f32], _: &_| feed(&source, data, channels, &mut mono, |s| s),
+                stream_config,
+                move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s) },
                 on_error,
                 None,
             )?,
             cpal::SampleFormat::I16 => device.build_input_stream(
-                cfg.into(),
-                move |data: &[i16], _: &_| feed(&source, data, channels, &mut mono, |s| s as f32 / 32768.0),
+                stream_config,
+                move |data: &[i16], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 32768.0) },
                 on_error,
                 None,
             )?,
             cpal::SampleFormat::I32 => device.build_input_stream(
-                cfg.into(),
-                move |data: &[i32], _: &_| feed(&source, data, channels, &mut mono, |s| s as f32 / 2_147_483_648.0),
+                stream_config,
+                move |data: &[i32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 2_147_483_648.0) },
                 on_error,
                 None,
             )?,
             f => return Err(anyhow!("unsupported sample format {f:?}")),
         };
         stream.play()?;
+        self.source.set_rate(rate);
+        self.live.store(id, Ordering::Relaxed);
         Ok(stream)
     }
 }
@@ -145,9 +174,17 @@ fn breaks_stream(kind: cpal::ErrorKind) -> bool {
     !matches!(kind, cpal::ErrorKind::DeviceChanged | cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied)
 }
 
-fn feed<T: Copy>(source: &Source, data: &[T], channels: usize, mono: &mut Vec<f32>, f: impl Fn(T) -> f32) {
+/// How long ago the last frame of a piece was recorded.
+fn late(info: &cpal::InputCallbackInfo, frames: usize, rate: u32) -> f64 {
+    let t = info.timestamp();
+    let age = t.callback.duration_since(t.capture).as_secs_f64();
+    // Never more than the buffer holds: a driver without a proper clock must not move the sound.
+    (age - frames as f64 / rate as f64).clamp(0.0, BUFFER_SECONDS as f64 + 0.1)
+}
+
+fn feed<T: Copy>(source: &Source, data: &[T], channels: usize, late: f64, mono: &mut Vec<f32>, f: impl Fn(T) -> f32) {
     downmix(data, channels, mono, f);
-    source.push(mono);
+    source.push_late(mono, late);
 }
 
 pub fn downmix<T: Copy>(data: &[T], channels: usize, out: &mut Vec<f32>, f: impl Fn(T) -> f32) {
@@ -164,7 +201,48 @@ fn find(devices: impl Iterator<Item = cpal::Device>, name: &str, exact: bool) ->
     devices.filter_map(|d| name_of(&d).map(|n| (d, n))).find(|(_, n)| if exact { n == name } else { n.to_lowercase().contains(&lower) })
 }
 
-fn resolve(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, String)> {
+/// The device to record from now, and whether it was taken because a call app uses it. `held`: the open device, if it
+/// was taken for that reason.
+fn resolve(host: &cpal::Host, want: &Want, held: Option<&str>) -> (Option<(cpal::Device, String)>, bool) {
+    let outputs = || host.output_devices().into_iter().flatten();
+    match want {
+        Want::Mic(name) if name.trim().is_empty() => {
+            let default = system::default_name(true, true);
+            let used = system::used_by_calls(true);
+            if let Some(name) = follow(&used, &[default.as_deref()], held)
+                && let Some(found) = find(host.input_devices().into_iter().flatten(), &name, true)
+            {
+                return (Some(found), true);
+            }
+        }
+        Want::CallOutput => {
+            let used = system::used_by_calls(false);
+            let (default, comms) = (host.default_output_device().and_then(|d| name_of(&d)), system::default_name(false, true));
+            let found = follow(&used, &[default.as_deref(), comms.as_deref()], held).and_then(|name| find(outputs(), &name, true));
+            let following = found.is_some();
+            return (found, following);
+        }
+        _ => {}
+    }
+    (resolve_default(host, want), false)
+}
+
+/// The device to follow a call app to: one it uses that is not recorded as a default anyway. While the app is silent
+/// (`used` empty) the one held so far stays, unless it has become a default.
+fn follow(used: &[String], defaults: &[Option<&str>], held: Option<&str>) -> Option<String> {
+    let is_default = |name: &str| defaults.contains(&Some(name));
+    if used.is_empty() {
+        return held.filter(|h| !is_default(h)).map(str::to_owned);
+    }
+    // A call that uses a default device is recorded there; with several, the one held so far wins over jumping.
+    if defaults.len() == 1 && used.iter().any(|u| is_default(u)) {
+        return None;
+    }
+    let others: Vec<&String> = used.iter().filter(|u| !is_default(u)).collect();
+    others.iter().find(|u| Some(u.as_str()) == held).or(others.first()).map(|u| u.to_string())
+}
+
+fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, String)> {
     let by_default = |d: Option<cpal::Device>| d.and_then(|d| name_of(&d).map(|n| (d, n)));
     match want {
         Want::Mic(name) | Want::Output(name) => {
@@ -195,6 +273,7 @@ fn resolve(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, String)> {
             }
             find(host.output_devices().ok()?, &comms, true)
         }
+        Want::CallOutput => None,
     }
 }
 
@@ -214,6 +293,22 @@ pub fn list(side: Side) -> Vec<String> {
 mod tests {
     use super::*;
     use cpal::ErrorKind::*;
+
+    #[test]
+    fn the_recording_follows_the_devices_a_call_app_uses() {
+        let used = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mic = |u: &[&str], held| follow(&used(u), &[Some("Laptop")], held);
+        assert_eq!(mic(&[], None), None, "no call: the default");
+        assert_eq!(mic(&["Laptop"], None), None);
+        assert_eq!(mic(&["Headset"], None).as_deref(), Some("Headset"), "Teams is set to the headset");
+        assert_eq!(mic(&[], Some("Headset")).as_deref(), Some("Headset"), "the app let go for a moment");
+        assert_eq!(mic(&["Laptop"], Some("Headset")), None, "changed back in the app");
+        assert_eq!(mic(&["Headset", "Laptop"], None), None, "two programs: the default wins");
+        let out = |u: &[&str], held| follow(&used(u), &[Some("Speakers"), Some("Speakers")], held);
+        assert_eq!(out(&["Speakers"], None), None, "recorded as the default already");
+        assert_eq!(out(&["Speakers", "Headset"], None).as_deref(), Some("Headset"));
+        assert_eq!(out(&["Monitor", "Headset"], Some("Headset")).as_deref(), Some("Headset"), "no jumping");
+    }
 
     #[test]
     fn glitches_keep_the_stream_and_a_lost_device_reopens_it() {

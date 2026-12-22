@@ -9,9 +9,16 @@ use super::wav::WavWriter;
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// How far the file may lag behind the clock before silence is added for a quiet source. Real audio
-/// arrives in bursts of up to a few hundred ms, and padding too eagerly would push it later than it was.
-const LAG: f64 = 0.5;
+/// How far the file may lag behind the clock before silence is added for a quiet source. On a busy computer sound
+/// arrives up to a second late, all at once (`devices::BUFFER_SECONDS`), and padding too eagerly would push it later
+/// than it was.
+const LAG: f64 = 1.3;
+
+/// How far, in samples (200 ms), a device may be off the clock before its track is put right.
+const SLIP: i64 = RATE as i64 / 5;
+
+/// Below this peak (-50 dB) nobody speaks.
+const QUIET: f32 = 0.003;
 
 /// Time since the recording began, without the time it was paused. Tests drive it by hand.
 pub struct Clock {
@@ -21,6 +28,8 @@ pub struct Clock {
 
 enum Time {
     Real(Mutex<Instant>),
+    /// The tests turn this one by hand.
+    #[cfg_attr(not(test), allow(dead_code))]
     Manual(Mutex<f64>),
 }
 
@@ -163,16 +172,28 @@ impl Source {
 
     /// Mono samples as the device delivers them. Dropped while the recording is paused.
     pub fn push(&self, mono: &[f32]) {
+        self.push_late(mono, 0.0);
+    }
+
+    /// Like `push`, for samples whose last one was recorded `late` seconds ago: after a stall a second of sound arrives
+    /// in one go, and each piece belongs where it was heard, not where it arrived.
+    pub fn push_late(&self, mono: &[f32], late: f64) {
         if mono.is_empty() || self.clock.is_paused() {
             return;
         }
-        let expected = samples_at(self.clock.active());
+        let expected = samples_at(self.clock.active() - late);
         let mut s = self.inner.lock().unwrap();
-        // A gap of more than 200 ms before this chunk means the device sent nothing: fill it with silence.
         let incoming = (mono.len() as f64 / s.resampler.ratio) as u64;
-        if expected > s.produced + incoming + RATE as u64 / 5 {
-            let gap = expected - incoming - s.produced;
-            s.silence(gap);
+        let quiet = mono.iter().all(|x| x.abs() < QUIET);
+        let behind = expected as i64 - (s.produced + incoming) as i64;
+        // Missing time means the device sent nothing: it is filled with silence. A small deficit (a device clock
+        // that runs a little slow) waits for a quiet moment, or the silence would land inside a word.
+        if behind > (if quiet { SLIP } else { 2 * SLIP }) {
+            s.silence(behind as u64);
+        } else if quiet && behind < -SLIP {
+            // Ahead of the clock (late sound after silence was already written, or a device clock that runs fast): a
+            // quiet piece is left out, so the tracks come together again without losing a word.
+            return;
         }
         s.received = true;
         let mut out = std::mem::take(&mut s.scratch);
@@ -283,36 +304,69 @@ impl Track {
         self.writer.flush_header()
     }
 
+    #[cfg(test)]
     pub fn finalize(self) -> std::io::Result<()> {
         self.writer.finalize()
     }
 }
 
-/// Streaming linear-interpolation resampler to 16 kHz.
-// Simplification: no low-pass before decimating, so a little aliasing; speech models don't mind. Use rubato if quality tests say so.
+/// Streaming resampler to 16 kHz: a windowed sinc, so what 16 kHz cannot hold (above 8 kHz) is filtered out. Without
+/// the filter the hiss of an "s" folds back into the speech as noise.
 pub struct Resampler {
     pub ratio: f64,
+    /// Where the next output sample lies in `buf`.
     t: f64,
-    prev: f32,
+    buf: Vec<f32>,
+    /// `PHASES` ready-made filters, one per fraction of an input sample.
+    filters: Vec<f32>,
+    /// Input samples to each side that count.
+    half: usize,
 }
+
+const PHASES: usize = 256;
 
 impl Resampler {
     pub fn new(in_rate: u32) -> Self {
-        Self { ratio: in_rate as f64 / RATE as f64, t: 0.0, prev: 0.0 }
+        let ratio = in_rate as f64 / RATE as f64;
+        // 24 samples of the slower side each way: flat to 6.5 kHz, gone (-70 dB) where folding would reach the speech.
+        let stretch = ratio.max(1.0);
+        let half = (24.0 * stretch).ceil() as usize;
+        let cutoff = if ratio == 1.0 { 1.0 } else { 0.925 / stretch };
+        let mut filters = Vec::with_capacity((PHASES + 1) * 2 * half);
+        for phase in 0..=PHASES {
+            let frac = phase as f64 / PHASES as f64;
+            let row: Vec<f64> = (0..2 * half)
+                .map(|i| {
+                    // Distance from the output's place to input sample `floor - half + 1 + i`.
+                    let x = i as f64 - half as f64 + 1.0 - frac;
+                    let sinc = if x.abs() < 1e-9 { 1.0 } else { (std::f64::consts::PI * cutoff * x).sin() / (std::f64::consts::PI * cutoff * x) };
+                    let w = (x / half as f64).clamp(-1.0, 1.0);
+                    sinc * (0.42 + 0.5 * (std::f64::consts::PI * w).cos() + 0.08 * (2.0 * std::f64::consts::PI * w).cos())
+                })
+                .collect();
+            let sum: f64 = row.iter().sum();
+            filters.extend(row.iter().map(|v| (v / sum) as f32));
+        }
+        // Starts with silence on both sides, so as many samples come out as go in (1.5 ms later).
+        Self { ratio, t: half as f64 - 1.0, buf: vec![0.0; 2 * half - 1], filters, half }
     }
 
     pub fn push(&mut self, input: &[f32], out: &mut Vec<f32>) {
-        let Some(&last) = input.last() else { return };
-        let get = |i: isize| if i < 0 { self.prev } else { input[i as usize] };
-        // Strictly below the last index, so `i + 1` stays inside; the last sample is used as `prev` next time.
-        while self.t < (input.len() - 1) as f64 {
-            let i = self.t.floor();
-            let (a, b) = (get(i as isize), get(i as isize + 1));
-            out.push(a + (b - a) * (self.t - i) as f32);
+        self.buf.extend_from_slice(input);
+        let n = 2 * self.half;
+        loop {
+            let at = self.t.floor() as usize;
+            if at + self.half >= self.buf.len() {
+                break;
+            }
+            let row = ((self.t - at as f64) * PHASES as f64).round() as usize * n;
+            let from = at + 1 - self.half;
+            out.push(self.buf[from..from + n].iter().zip(&self.filters[row..row + n]).map(|(a, b)| a * b).sum());
             self.t += self.ratio;
         }
-        self.t -= input.len() as f64;
-        self.prev = last;
+        let done = (self.t.floor() as usize + 1 - self.half).min(self.buf.len());
+        self.buf.drain(..done);
+        self.t -= done as f64;
     }
 }
 
@@ -369,8 +423,9 @@ mod tests {
         }
         // While running, both are within the lag of the clock, and of each other.
         let (m, s) = (mic.written() as i64, sys.written() as i64);
-        assert!((m - s).abs() <= RATE as i64, "{m} vs {s}");
-        assert!(s >= 19 * RATE as i64, "silent track did not follow the clock: {s}");
+        let lag = ((LAG + 0.2) * RATE as f64) as i64;
+        assert!((m - s).abs() <= lag, "{m} vs {s}");
+        assert!(s >= 20 * RATE as i64 - lag, "silent track did not follow the clock: {s}");
         mic.advance(&clock, true).unwrap();
         sys.advance(&clock, true).unwrap();
         let total = (20.0 * RATE as f64) as i64;
@@ -484,6 +539,77 @@ mod tests {
             r.push(&[0.5; 480], &mut out); // 100 x 10 ms
         }
         assert!((out.len() as i64 - 16_000).abs() <= 1, "{}", out.len());
-        assert!(out.iter().all(|&s| (s - 0.5).abs() < 1e-6 || s == 0.0));
+        assert!(out[60..].iter().all(|&s| (s - 0.5).abs() < 1e-3));
+    }
+
+    /// Loudness of a tone after the resampler, 1 = unchanged.
+    fn gain(rate: u32, freq: f64) -> f64 {
+        let input: Vec<f32> = (0..rate).map(|i| (i as f64 * freq * std::f64::consts::TAU / rate as f64).sin() as f32).collect();
+        let mut r = Resampler::new(rate);
+        let mut out = Vec::new();
+        input.chunks(441).for_each(|c| r.push(c, &mut out));
+        let mid = &out[1000..15_000];
+        (mid.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / mid.len() as f64 * 2.0).sqrt()
+    }
+
+    #[test]
+    fn speech_passes_untouched_and_hiss_does_not_fold_back() {
+        for rate in [44_100, 48_000, 96_000] {
+            for freq in [100.0, 1000.0, 3400.0, 6000.0] {
+                let g = gain(rate, freq);
+                assert!((0.95..1.05).contains(&g), "{freq} Hz at {rate}: {g}");
+            }
+            for freq in [9000.0, 10_000.0, 12_000.0, 15_000.0] {
+                let g = gain(rate, freq);
+                assert!(g < 0.003, "{freq} Hz at {rate} comes back at {g}");
+            }
+        }
+        assert!((0.95..1.05).contains(&gain(8_000, 3000.0)), "a Bluetooth headset at 8 kHz");
+        assert!((gain(16_000, 7000.0) - 1.0).abs() < 1e-3, "16 kHz stays as it is");
+    }
+
+    #[test]
+    fn sound_that_arrives_late_lands_where_it_was_heard() {
+        let clock = Arc::new(Clock::manual());
+        let (mut mic, path) = track_at("late", &clock, &[16_000]);
+        // One second on time, then the computer stalls for 0.9 s and the ten missing pieces come at once.
+        for _ in 0..100 {
+            tick(&clock, Some(&mic.sources[0]), 16_000, 0.2);
+            mic.advance(&clock, false).unwrap();
+        }
+        clock.advance(0.9);
+        mic.advance(&clock, false).unwrap();
+        for piece in 0..90 {
+            mic.sources[0].push_late(&[0.4; 160], 0.9 - 0.01 * (piece + 1) as f64);
+        }
+        for _ in 0..100 {
+            tick(&clock, Some(&mic.sources[0]), 16_000, 0.6);
+        }
+        mic.advance(&clock, true).unwrap();
+        assert!(mic.sources[0].filled_seconds() < 0.01, "nothing was missing");
+        mic.finalize().unwrap();
+        let pcm: Vec<i16> = hound::WavReader::open(path).unwrap().samples::<i16>().map(Result::unwrap).collect();
+        let at = |s: f64| pcm[(s * RATE as f64) as usize] as f32 / i16::MAX as f32;
+        assert!((at(0.5) - 0.2).abs() < 0.01 && (at(1.5) - 0.4).abs() < 0.01 && (at(2.5) - 0.6).abs() < 0.01, "{} {} {}", at(0.5), at(1.5), at(2.5));
+    }
+
+    #[test]
+    fn a_track_that_ran_ahead_comes_back_in_a_quiet_moment() {
+        let clock = Arc::new(Clock::manual());
+        let mic = track("ahead", &clock, &[16_000]);
+        // Silence was written for a stalled device, then the late second arrives in one go.
+        clock.advance(1.0);
+        mic.sources[0].push(&[0.3; 160]);
+        mic.sources[0].push(&vec![0.3; 16_000]);
+        let ahead = |s: &Source, c: &Clock| s.inner.lock().unwrap().produced as i64 - samples_at(c.active()) as i64;
+        assert!(ahead(&mic.sources[0], &clock) > 15_000);
+        for _ in 0..100 {
+            tick(&clock, Some(&mic.sources[0]), 16_000, 0.3);
+        }
+        assert!(ahead(&mic.sources[0], &clock) > 15_000, "speech is never cut");
+        for _ in 0..100 {
+            tick(&clock, Some(&mic.sources[0]), 16_000, 0.0005);
+        }
+        assert!(ahead(&mic.sources[0], &clock) <= SLIP + 160, "{}", ahead(&mic.sources[0], &clock));
     }
 }

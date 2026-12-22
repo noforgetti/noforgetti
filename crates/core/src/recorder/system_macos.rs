@@ -17,3 +17,8 @@ pub fn wants(_playback: &str) -> Vec<Want> {
 pub fn default_name(_capture: bool, _communications: bool) -> Option<String> {
     None
 }
+
+/// Which devices the call apps use: not looked up here yet, so the defaults are recorded.
+pub fn used_by_calls(_capture: bool) -> Vec<String> {
+    Vec::new()
+}
