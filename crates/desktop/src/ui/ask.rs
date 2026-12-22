@@ -273,12 +273,12 @@ fn card(cx: &App) -> Div {
 
 fn setup_card(cx: &App) -> Div {
     let text = ask::needs_model();
-    // "Fragen braucht ein KI-Modell. Lade …": the first sentence is the heading, the rest the explanation.
+    // "Wähle zuerst eine KI aus. Sie liest …": the first sentence is the heading, the rest the explanation.
     let (head, rest) = text.split_once(". ").map_or((text.clone(), String::new()), |(a, b)| (a.to_string(), b.to_string()));
     card(cx)
         .child(Label::new(head).font_semibold())
         .when(!rest.is_empty(), |el| el.child(muted(rest, cx)))
-        .child(h_flex().child(Button::new("ask-setup").primary().label(t("Set up", "Einrichten")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))))
+        .child(h_flex().child(Button::new("ask-setup").primary().label(t("Choose an AI", "KI auswählen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))))
 }
 
 fn failure_card(question: &str, message: &str, not_set_up: bool, cx: &App) -> Div {
@@ -289,7 +289,7 @@ fn failure_card(question: &str, message: &str, not_set_up: bool, cx: &App) -> Di
         .child(h_flex().gap_2().items_center().child(Icon::new(IconName::TriangleAlert).small().text_color(cx.theme().danger)).child(Label::new(t("No answer", "Keine Antwort")).font_semibold()))
         .child(muted(message.to_string(), cx))
         .child(h_flex().child(if not_set_up {
-            Button::new("ask-setup").primary().label(t("Set up", "Einrichten")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))
+            Button::new("ask-setup").primary().label(t("Choose an AI", "KI auswählen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))
         } else {
             Button::new("ask-again").primary().label(t("Ask again", "Erneut fragen")).on_click(move |_, _, cx| {
                 let q = question.clone();

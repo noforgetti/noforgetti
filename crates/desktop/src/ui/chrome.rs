@@ -53,7 +53,8 @@ impl MainView {
     /// window, a double click maximises it, closing goes to the tray as before (the close button sends WM_CLOSE).
     pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
         let settings = matches!(m.route, Route::Settings { .. });
-        let narrow = side == Some(ICONS_WIDTH);
+        // While the width moves, the shape it is closer to.
+        let narrow = side.is_some_and(|w| w < (ICONS_WIDTH + SIDEBAR_WIDTH) / 2.);
         let left = h_flex()
             .id("title-left")
             .h_full()
@@ -109,6 +110,8 @@ impl MainView {
         Sidebar::new("sidebar")
             .collapsible(false)
             .w(px(SIDEBAR_WIDTH))
+            .border_0()
+            .bg(transparent_black())
             .header(v_flex().w_full().pt(px(4.)).child(self.record_button(cx)))
             .child(self.nav_items(m, cx))
             .footer(
@@ -145,10 +148,14 @@ impl MainView {
     fn icon_sidebar(&self, m: &Model, cx: &App) -> AnyElement {
         let running = rec::clock_text(cx);
         let record_label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
+        // As tall as the wide sidebar's button, so the places below it stay where they were when the sidebar narrows.
+        let red = Brand::recording(cx);
         let record = Button::new("record")
             .outline()
+            .border_color(red.opacity(0.35))
+            .bg(red.opacity(0.14))
             .rounded_full()
-            .size(px(32.))
+            .size(px(34.))
             .accessibility_label(record_label.clone())
             .tooltip(record_label)
             .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
@@ -163,14 +170,16 @@ impl MainView {
         Sidebar::new("sidebar")
             .collapsible(SidebarCollapsible::Icon)
             .collapsed(true)
-            .header(
-                v_flex().w_full().gap_2().items_center().pt(px(4.)).child(record).child(icon_button("search", IconName::Search, &format!("{} ({})", t("Search and commands", "Suchen und Befehle"), shortcut("K")), super::palette::open)),
-            )
+            .border_0()
+            .bg(transparent_black())
+            // The narrow shape adds 4 px above and 16 px below the header; these even it out, so the button and the
+            // places start at the same height as in the wide sidebar.
+            .header(v_flex().w_full().items_center().pt(px(8.)).mb(px(-16.)).child(record))
             .child(self.nav_items(m, cx))
             .footer(
                 v_flex()
                     .w_full()
-                    .gap_1()
+                    .gap(px(10.))
                     .items_center()
                     .children(download.map(|d| {
                         let text = download_text(&d);
@@ -179,6 +188,11 @@ impl MainView {
                     .children(m.lic.state.status.sidebar().map(|text| {
                         icon_button("licence-line", IconName::Building2, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
                     }))
+                    .child(icon_button("sidebar-settings", IconName::Settings, t("Settings", "Einstellungen"), |_, cx| {
+                        app::model(cx).update(cx, |m, cx| m.open_settings_last(cx))
+                    }).h(px(32.)))
+                    // As in the wide sidebar: the line, then the menu, each at the height it has there.
+                    .child(div().w(px(24.)).h_px().bg(cx.theme().sidebar_border))
                     .child(app_menu_button(m, true, cx)),
             )
             .into_any_element()
@@ -188,7 +202,7 @@ impl MainView {
     /// app, then "Noforgetti" with the licence and the about page. With something typed in the search, the rows it
     /// finds instead of the pages.
     fn settings_sidebar(&self, m: &Model, current: Section, collapsed: bool, cx: &App) -> AnyElement {
-        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).when(!collapsed, |b| b.w(px(SIDEBAR_WIDTH)));
+        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).border_0().bg(transparent_black()).when(!collapsed, |b| b.w(px(SIDEBAR_WIDTH)));
         let running = rec::clock_text(cx);
         if collapsed {
             bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarGroup::new(t("Search", "Suchen")).child(SidebarMenu::new().child(
@@ -264,15 +278,6 @@ fn back_button(narrow: bool) -> Button {
         .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx)))
 }
 
-/// A window shortcut as it reads here: "Strg + K", "Ctrl + K", "⌘K".
-pub fn shortcut(key: &str) -> String {
-    if cfg!(target_os = "macos") {
-        format!("⌘{key}")
-    } else {
-        format!("{} + {key}", if german() { "Strg" } else { "Ctrl" })
-    }
-}
-
 /// The row at the foot of the sidebar: logo, name and a dot when an update waits. It opens the app menu above it:
 /// version and update, templates, transcribing a file, the notes folder, the guide, feedback, the settings.
 fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
@@ -287,7 +292,7 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
     let button = Button::new("app-menu")
         .ghost()
         .accessibility_label(t("Noforgetti menu", "Noforgetti-Menü"))
-        .when(icon_only, |b| b.size(px(32.)).tooltip(t("Noforgetti menu", "Noforgetti-Menü")).child(logo(20.)))
+        .when(icon_only, |b| b.size(px(36.)).p_0().tooltip(t("Noforgetti menu", "Noforgetti-Menü")).child(logo(20.)))
         .when(!icon_only, |b| {
             b.w_full().h(px(36.)).px(px(6.)).child(
                 h_flex()

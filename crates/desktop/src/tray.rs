@@ -369,7 +369,7 @@ fn update_status(m: &app::Model) -> String {
 /// Whether the taskbar is light (dark violet icon) or dark (lime icon). The menu bar on the Mac follows its own
 /// rules; the Mac side decides there.
 #[cfg(windows)]
-fn taskbar_is_light() -> bool {
+pub(crate) fn taskbar_is_light() -> bool {
     use winreg::RegKey;
     use winreg::enums::HKEY_CURRENT_USER;
     RegKey::predef(HKEY_CURRENT_USER)
@@ -379,7 +379,7 @@ fn taskbar_is_light() -> bool {
 }
 
 #[cfg(not(windows))]
-fn taskbar_is_light() -> bool {
+pub(crate) fn taskbar_is_light() -> bool {
     false
 }
 

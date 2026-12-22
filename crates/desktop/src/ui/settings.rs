@@ -14,7 +14,6 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::radio::Radio;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
@@ -44,15 +43,39 @@ pub fn render(section: Section, m: &Model, cx: &App) -> AnyElement {
 /// A switch bound to one setting. `key` is the setting's path, used for the lock and as the element id.
 pub(super) fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool)) -> Calm {
     let locked = m.policy.locked(key);
-    Calm(Switch::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
+    Calm::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
         let checked = *checked;
         app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, checked)));
-    }))
+    })
 }
 
-/// A switch in the app's colours: "on" is lime with a light knob. Every switch goes through this: the kit's own
-/// "on" is the button colour, near-white in the dark theme, and its white knob vanished on it.
-pub struct Calm(pub Switch);
+/// The app's switch. "On" is the lime track with a small near-black knob and a fine dark edge, so the knob stands
+/// out in light and dark mode alike (the kit's white knob vanished on lime); "off" keeps the kit's grey track and
+/// light knob. Built from the same parts as the kit's switch: keyboard, focus ring, spring and screen reader stay.
+pub struct Calm {
+    id: ElementId,
+    checked: bool,
+    disabled: bool,
+    on_click: Option<std::rc::Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
+}
+
+impl Calm {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self { id: id.into(), checked: false, disabled: false, on_click: None }
+    }
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
+    }
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+    pub fn on_click(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
+        self.on_click = Some(std::rc::Rc::new(f));
+        self
+    }
+}
 
 impl IntoElement for Calm {
     type Element = ViewElement<Self>;
@@ -62,8 +85,39 @@ impl IntoElement for Calm {
 }
 
 impl RenderOnce for Calm {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        self.0.color(crate::theme::Brand::switch_on(cx))
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui_kit::base::{LogicalStyledExt as _, Switch as BaseSwitch, SwitchThumb, SwitchTrack, spring};
+        use gpui_kit::component::ThemeStyled as _;
+        let (width, height, knob, inset) = (px(36.), px(20.), px(12.), px(4.));
+        let ink = gpui_kit::rgb(0x1F1F1C);
+        let focus = window.use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle()).read(cx).clone();
+        let ring = focus.is_focused(window) && window.last_input_was_keyboard();
+        let travel = if self.checked { width - knob - inset * 2 } else { px(0.) };
+        let x = spring((self.id.clone(), "thumb"), travel, cx.theme().motion_tokens().spring_move.with_travel(!self.disabled), window, cx);
+        let track: gpui_kit::Hsla = if self.checked { crate::theme::Brand::switch_on(cx) } else { cx.theme().switch };
+        let thumb: gpui_kit::Hsla = if self.checked { ink.into() } else { cx.theme().switch_thumb };
+        BaseSwitch::new(self.id.clone())
+            .checked(self.checked)
+            .disabled(self.disabled)
+            .when_some(self.on_click, |this, f| this.on_change(move |next, _, window, cx| f(&next, window, cx)))
+            .track_focus(&focus)
+            .child(
+                SwitchTrack::new((self.id.clone(), "track"))
+                    .checked(self.checked)
+                    .disabled(self.disabled)
+                    .w(width)
+                    .h(height)
+                    .flex_shrink_0()
+                    .rounded(height)
+                    .flex()
+                    .items_center()
+                    .border_1()
+                    .border_color(if self.checked { gpui_kit::Hsla::from(ink).opacity(0.55) } else { cx.theme().transparent })
+                    .p(inset - px(1.))
+                    .bg(if self.disabled { track.opacity(0.5) } else { track })
+                    .when(ring, |this| this.focus_ring_style(window, cx))
+                    .child(SwitchThumb::new(self.checked).rounded(knob).size(knob).inset_s(x, cx).bg(thumb)),
+            )
     }
 }
 
@@ -302,7 +356,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
                 };
                 let id = app.id;
                 rows.push(row(app.name, place.map(Into::into),
-                    Calm(Switch::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
+                    Calm::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
                         let on = *on;
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| {
                             c.recording.disabled_apps.retain(|d| !d.eq_ignore_ascii_case(id));
@@ -310,7 +364,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
                                 c.recording.disabled_apps.push(id.to_string());
                             }
                         }));
-                    })), cx));
+                    }), cx));
             }
         }
     }

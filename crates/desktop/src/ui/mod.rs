@@ -236,9 +236,24 @@ impl Render for MainView {
         }
         // Below 820 px the sidebar shows only icons, unless the search has opened it.
         let collapsed = window.viewport_size().width < px(chrome::COLLAPSE_BELOW) && !m.shell.search_open;
-        let side = Self::sidebar_width(collapsed);
-        let title_bar = self.title_bar(m, side, cx);
-        let sidebar = side.map(|_| self.sidebar(m, collapsed, cx));
+        // The sidebar narrows and widens with the window on a spring, not in one jump; the title bar's left part follows.
+        // The content already has its new shape, so it is revealed or covered as the width moves.
+        let target = Self::sidebar_width(collapsed).unwrap_or(0.);
+        let motion = cx.theme().motion_tokens().spring_move.with_travel(true);
+        let width = f32::from(gpui_kit::base::spring((ElementId::from("sidebar"), "width"), px(target), motion, window, cx));
+        let m = model.read(cx);
+        let title_bar = self.title_bar(m, Some(width), cx);
+        let sidebar = Some(
+            div()
+                .h_full()
+                .flex_none()
+                .w(px(width))
+                .overflow_hidden()
+                .bg(cx.theme().sidebar)
+                .border_r_1()
+                .border_color(cx.theme().sidebar_border)
+                .child(self.sidebar(m, collapsed, cx)),
+        );
         let scroll = m.shell.scroll.clone();
         // Polite announcements for screen readers: the recording's story, the model download (at 25, 50, 75 %);
         // a failure interrupts.

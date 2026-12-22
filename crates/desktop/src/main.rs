@@ -207,10 +207,19 @@ struct AppAssets;
 pub const MARK_ICON: &str = "icons/noforgetti-mark.svg";
 const MARK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4.4" y="7.5" width="2.4" height="9" rx="1.2"/><rect x="8.6" y="4.2" width="2.4" height="15.6" rx="1.2"/><rect x="13" y="2" width="2.4" height="20" rx="1.2"/><rect x="17.2" y="7.5" width="2.4" height="9" rx="1.2"/></svg>"#;
 
+/// The corner of a Windows 11 screen: the cursor opens the hidden icons with the arrow beside the clock and drags the
+/// Noforgetti icon down into the bar. One for a dark and one for a light taskbar, each with the icon as it is drawn
+/// there. Shown by the setup's "put the icon at the bottom right".
+pub const TRAY_PIN_DARK: &str = "images/tray-pin-dark.gif";
+pub const TRAY_PIN_LIGHT: &str = "images/tray-pin-light.gif";
+
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
-        if path == MARK_ICON {
-            return Ok(Some(std::borrow::Cow::Borrowed(MARK_SVG.as_bytes())));
+        match path {
+            MARK_ICON => return Ok(Some(std::borrow::Cow::Borrowed(MARK_SVG.as_bytes()))),
+            TRAY_PIN_DARK => return Ok(Some(std::borrow::Cow::Borrowed(include_bytes!("../assets/tray-pin-dark.gif")))),
+            TRAY_PIN_LIGHT => return Ok(Some(std::borrow::Cow::Borrowed(include_bytes!("../assets/tray-pin-light.gif")))),
+            _ => {}
         }
         gpui_kit::assets::Assets.load(path).or_else(|_| ExtraIcons.load(path))
     }
@@ -249,7 +258,7 @@ pub fn open_main(cx: &mut App) {
     // The window draws its own title bar (the sidebar and the page reach to the top, the caption buttons sit on them).
     let options = WindowOptions {
         window_bounds: Some(bounds(place, cx)),
-        window_min_size: Some(size(px(800.), px(560.))),
+        window_min_size: Some(size(px(640.), px(520.))),
         ..gpui_kit::component::TitleBar::window_options()
     };
     let task = gpui_kit::open_window(options, cx, |window, cx| {

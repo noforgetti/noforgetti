@@ -99,6 +99,10 @@ impl Model {
         });
         if current == DONE {
             self.route = Route::History;
+            // The taskbar animation is decoded frame by frame (tens of MB); it is not shown again, so it leaves memory.
+            for clip in [crate::TRAY_PIN_DARK, crate::TRAY_PIN_LIGHT] {
+                ImageSource::from(clip).remove_asset(cx);
+            }
         }
         // The first click ("Los geht's") starts the speech model download; later steps keep it going.
         if !matches!(self.start.download, Download::Ready) {
@@ -225,7 +229,7 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
     let steps = m.onboarding_steps();
     let first = steps.first() == Some(&step);
     let body = match step {
-        WELCOME => welcome(m, cx),
+        WELCOME => welcome(cx),
         ACCESS => access(cx),
         START_MODE => start_mode(m, cx),
         _ => done(m, cx),
@@ -243,6 +247,8 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
         .gap_3()
         .items_center()
         .justify_center()
+        // On the welcome: the daily update check as a pill, then "Let's go" beside it.
+        .when(step == WELCOME, |el| el.children(updates_pill(m, cx)))
         .when(!first, |el| {
             el.child(Button::new("onboarding-back").ghost().rounded_full().h(px(40.)).px(px(20.)).label(t("Back", "Zurück")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.onboarding_back(cx))
@@ -273,7 +279,9 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
                 .overflow_y_scroll()
                 .child(div().flex_1().min_h(px(16.)))
                 .child(v_flex().w_full().max_w(px(CARDS + 64.)).px(px(32.)).gap(px(32.)).items_center().child(body).child(buttons))
-                .child(div().flex_1().min_h(px(16.))),
+                .child(div().flex_1().min_h(px(16.)))
+                // The welcome sits a little above the middle.
+                .when(step == WELCOME, |el| el.child(div().flex_none().h(px(56.)))),
         )
         .child(footer(m, &steps, step, cx))
         .into_any_element()
@@ -332,56 +340,65 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
     }
 }
 
-fn welcome(m: &Model, cx: &App) -> AnyElement {
+fn welcome(cx: &App) -> AnyElement {
     v_flex()
         .w_full()
         .gap(px(20.))
         .items_center()
         .text_center()
-        .child(super::logo(64.))
+        // The mark, large, in an app-icon outline; mark and line in one quiet grey that melts into the page.
+        .child({
+            let grey = cx.theme().muted_foreground.opacity(0.5);
+            div()
+                .mb(px(20.))
+                .size(px(208.))
+                .rounded(px(48.))
+                .border_2()
+                .border_color(grey)
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(Icon::empty().path(crate::MARK_ICON).size(px(150.)).text_color(grey))
+        })
         .child(
             v_flex()
                 .items_center()
-                .child(Label::new(t("You talk.", "Du redest.")).text_size(px(34.)).line_height(px(42.)).font_semibold())
-                .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(px(34.)).line_height(px(42.)).font_semibold().text_color(Brand::accent(cx))),
+                .child(Label::new(t("You talk.", "Du redest.")).text_size(px(34.)).line_height(px(42.)).font_bold())
+                .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(px(34.)).line_height(px(42.)).font_bold().text_color(Brand::accent(cx))),
         )
-        .child(Label::new(t("Your calls become notes. Everything stays on this computer.", "Aus deinen Gesprächen werden Notizen. Alles bleibt auf diesem Rechner.")).text_size(px(15.)).text_color(cx.theme().muted_foreground))
-        .child(agreement(m, cx))
+        // Two sentences, one line each: what it does, and what stays here.
+        .child(
+            v_flex()
+                .items_center()
+                .children(
+                    [
+                        t("Noforgetti records your calls and writes the notes by itself.", "Noforgetti nimmt deine Gespräche auf und schreibt die Notizen von selbst."),
+                        t("Recording and transcription run only on this computer.", "Aufnahme und Transkription laufen nur auf diesem Rechner."),
+                    ]
+                    .map(|line| Label::new(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
+                ),
+        )
         .into_any_element()
 }
 
-/// What makes the licence part of the agreement (the terms are shown before the first click, § 305 (2) BGB) and
-/// what the app does on its own, with the switch right there (reading and sending the version is § 25 TDDDG).
-fn agreement(m: &Model, cx: &App) -> AnyElement {
-    let updates = if m.updates_managed() || m.config.privacy.offline {
-        None
-    } else {
-        Some(group(None, false, vec![row(
-            t("Look for updates", "Nach Updates suchen"),
-            Some(t("Once a day at GitHub, with nothing but the version number.", "Einmal am Tag bei GitHub, nur mit der Versionsnummer.").into()),
-            super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v),
-            cx,
-        )], cx))
-    };
-    v_flex()
-        .w_full()
-        .max_w(px(520.))
-        .gap(px(20.))
-        .items_center()
-        .pt(px(8.))
-        .text_left()
-        .child(
-            h_flex()
-                .flex_wrap()
-                .justify_center()
-                .items_center()
-                .gap_1()
-                .child(muted(t("By clicking “Let’s go” you accept the", "Mit „Los geht’s“ stimmst du den"), cx))
-                .child(Button::new("licence-terms").link().small().label(t("licence terms", "Lizenzbedingungen")).on_click(|_, _, cx| super::about::open_licence_terms(cx)))
-                .when(noforgetti_core::i18n::german(), |el| el.child(muted("zu.".to_string(), cx))),
-        )
-        .children(updates.map(|g| div().w_full().child(g)))
-        .into_any_element()
+/// The welcome's own step before "Let's go": the one thing the app does online by itself, as a pill of the same height
+/// and rounding beside the button, so the two read as the last two steps of the page.
+fn updates_pill(m: &Model, cx: &App) -> Option<AnyElement> {
+    (!m.updates_managed() && !m.config.privacy.offline).then(|| {
+        h_flex()
+            .h(px(40.))
+            .pl(px(20.))
+            .pr(px(12.))
+            .gap(px(14.))
+            .items_center()
+            .rounded_full()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().group_box)
+            .child(Label::new(t("Check for updates daily", "Täglich nach Updates suchen")).text_sm().font_medium())
+            .child(super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v))
+            .into_any_element()
+    })
 }
 
 /// Only shown when Windows blocks the microphone for apps: where to switch it on.
@@ -468,13 +485,30 @@ fn done(m: &Model, cx: &App) -> AnyElement {
         .child(head(t("All set.", "Alles bereit."), t("Noforgetti now waits in the background and speaks up when a call starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx))
         .child(group(None, false, vec![
             row(
-                if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Keep the icon in sight", "Symbol sichtbar machen") },
+                if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Put the icon at the bottom right", "Symbol unten rechts anheften") },
                 Some(if mac {
                     t("A click on the icon opens the menu.", "Ein Klick auf das Symbol öffnet das Menü.")
                 } else {
-                    t("Drag it from the ^ arrow next to the clock into the taskbar.", "Vom Pfeil ^ neben der Uhr in die Taskleiste ziehen.")
+                    t(
+                        "Bottom right, next to the clock: click the arrow and drag the icon into the bar.",
+                        "Unten rechts neben der Uhr: auf den Pfeil klicken und das Symbol in die Leiste ziehen.",
+                    )
                 }.into()),
-                div(),
+                // How it is done, shown on a taskbar like the user's own (light or dark), at the size Windows draws it.
+                // The id keeps the frame count, so the animation plays.
+                if mac {
+                    div().into_any_element()
+                } else {
+                    let clip = if crate::tray::taskbar_is_light() { crate::TRAY_PIN_LIGHT } else { crate::TRAY_PIN_DARK };
+                    div()
+                        .flex_none()
+                        .rounded(px(10.))
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(cx.theme().border)
+                        .child(img(clip).id("tray-pin").w(px(208.)).h(px(116.)))
+                        .into_any_element()
+                },
                 cx,
             ),
             row(

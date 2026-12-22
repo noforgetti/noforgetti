@@ -296,11 +296,11 @@ pub fn destination_line(config: &Config) -> String {
     }
 }
 
-/// The text of the page when nothing is set up yet; the button "Einrichten" goes with it.
+/// The text of the page when nothing is set up yet; the button "KI auswählen" goes with it.
 pub fn needs_model() -> String {
     t(
-        "Asking needs an AI model. Load the built-in model ({}, stays on this computer) or connect your ChatGPT plan.",
-        "Fragen braucht ein KI-Modell. Lade das eingebaute Modell ({}, bleibt auf diesem Rechner) oder verbinde dein ChatGPT-Abo.",
+        "Choose an AI first. It reads your notes and answers your questions: download the free one ({}, it stays on this computer) or connect your ChatGPT account.",
+        "Wähle zuerst eine KI aus. Sie liest deine Notizen und beantwortet deine Fragen: Lade die kostenlose herunter ({}, sie bleibt auf diesem Rechner) oder verbinde dein ChatGPT-Konto.",
     )
     .replace("{}", &i18n::size(local::recommended().bytes))
 }
@@ -422,7 +422,7 @@ mod tests {
     #[test]
     fn the_page_says_where_the_question_goes() {
         let mut c = Config::default();
-        assert!(destination_line(&c).starts_with("Asking needs an AI model"));
+        assert!(destination_line(&c).starts_with("Choose an AI first"));
         c.summary.provider = "local".into();
         assert_eq!(destination_line(&c), "Answers on this computer. Nothing goes online.");
         c.summary.provider = "chatgpt".into();

@@ -50,7 +50,8 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.secondary_active = hex(0x444443);
         c.secondary_foreground = hex(0xF6F6F2);
         c.list = hex(0x292929);
-        c.list_hover = hex(0x2E2E2E);
+        // Hover has to read at a glance: a step above the surface it sits on (page, menu, sidebar).
+        c.list_hover = hex(0x363635);
         c.list_even = hex(0x292929);
         c.list_head = hex(0x292929);
         c.popover = hex(0x363635);
@@ -64,7 +65,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.primary_hover = hex(0xF6F6F2);
         c.primary_active = hex(0xDADBD4);
         c.primary_foreground = hex(0x1F1F1C);
-        c.accent = hex(0x343433);
+        c.accent = hex(0x4A4A47);
         c.accent_foreground = hex(0xF6F6F2);
         c.ring = hex(0xD7F477);
         c.link = hex(0xDEF889);
@@ -76,14 +77,14 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.info = hex(0x8DB4E8);
         c.sidebar = hex(0x212121);
         c.sidebar_foreground = hex(0xD2D2CC);
-        c.sidebar_accent = hex(0x2E2E2E);
+        c.sidebar_accent = hex(0x343433);
         c.sidebar_accent_foreground = hex(0xF6F6F2);
         c.sidebar_border = hex(0x383838);
         c.sidebar_primary = hex(0xD7F477);
         c.sidebar_primary_foreground = hex(0x30213C);
         c.title_bar = hex(0x292929);
         c.title_bar_border = hex(0x292929);
-        c.list_active = hex(0x333333);
+        c.list_active = hex(0x3C3C3B);
         c.list_active_border = hex(0xD7F477);
         c.switch = hex(0x5A5A57);
         c.switch_thumb = hex(0xF6F6F2);
@@ -106,7 +107,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.secondary_active = hex(0xE2E2DB);
         c.secondary_foreground = hex(0x1F1F1C);
         c.list = hex(0xFCFCF8);
-        c.list_hover = hex(0xF1F1EC);
+        c.list_hover = hex(0xEDEDE7);
         c.list_even = hex(0xFCFCF8);
         c.list_head = hex(0xFCFCF8);
         c.popover = hex(0xFFFFFF);
@@ -120,7 +121,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.primary_hover = hex(0x3A3A39);
         c.primary_active = hex(0x1F1F1C);
         c.primary_foreground = hex(0xFCFCF8);
-        c.accent = hex(0xEDEDE7);
+        c.accent = hex(0xE6E6DF);
         c.accent_foreground = hex(0x1F1F1C);
         c.ring = hex(0x55554F);
         c.link = hex(0x1F1F1C);
@@ -132,7 +133,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.info = hex(0x2F64A8);
         c.sidebar = hex(0xF4F4EF);
         c.sidebar_foreground = hex(0x34342F);
-        c.sidebar_accent = hex(0xE8E8E1);
+        c.sidebar_accent = hex(0xE3E3DB);
         c.sidebar_accent_foreground = hex(0x1F1F1C);
         c.sidebar_border = hex(0xE6E6DF);
         c.sidebar_primary = hex(0xD7F477);

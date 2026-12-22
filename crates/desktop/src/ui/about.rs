@@ -8,7 +8,6 @@ use crate::update::State;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
@@ -143,7 +142,7 @@ fn link_button(id: &'static str, label: &str, url: &'static str) -> Button {
 
 fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool), check_when_on: bool) -> super::settings::Calm {
     let locked = m.policy.locked(key);
-    super::settings::Calm(Switch::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
+    super::settings::Calm::new(key).checked(on).disabled(locked).on_click(move |checked: &bool, _, cx| {
         let checked = *checked;
         app::model(cx).update(cx, |m, cx| {
             m.set(cx, |c| set(c, checked));
@@ -151,7 +150,7 @@ fn switch(m: &Model, key: &'static str, on: bool, set: fn(&mut Config, bool), ch
                 m.check_updates(cx);
             }
         });
-    }))
+    })
 }
 
 /// "Noforgetti 2.0.0" with what the update state says, and the buttons of that state.

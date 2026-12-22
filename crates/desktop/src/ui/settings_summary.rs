@@ -10,7 +10,6 @@ use gpui_kit::component::dialog::{DialogButtonProps, DialogId};
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
@@ -141,7 +140,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(group(None, m.policy.locked("summary.auto"), vec![
             row_i(Lucide::Sparkles, t("Summarise every call", "Jedes Gespräch zusammenfassen"),
                 Some(t("Otherwise with “Summarise” in the note.", "Sonst über „Zusammenfassen“ in der Notiz.").into()),
-                super::settings::Calm(Switch::new("summary.auto").checked(c.auto).disabled(m.policy.locked("summary.auto")).on_click(move |on: &bool, window, cx| {
+                super::settings::Calm::new("summary.auto").checked(c.auto).disabled(m.policy.locked("summary.auto")).on_click(move |on: &bool, window, cx| {
                     let on = *on;
                     let needs_consent = on && {
                         let c = &app::model(cx).read(cx).config;
@@ -152,7 +151,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                     } else {
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.auto = on));
                     }
-                })), cx),
+                }), cx),
         ], cx))
         .child(group(Some(t("Who writes the summary", "Wer zusammenfasst")), provider_locked, who_rows, cx));
 
