@@ -4,7 +4,7 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{config, echo, i18n::t, paths, speakers, vocabulary};
+use crate::{callnames, config, echo, i18n::t, paths, speakers, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
@@ -247,6 +247,7 @@ impl Transcriber {
         if self.model.engine == Engine::Whisper {
             text = whisper_clean(&text)?;
         }
+        let text = without_inventions(&text)?;
         let text = vocabulary::respell(&text, &self.terms);
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string()))
     }
@@ -350,6 +351,36 @@ fn whisper_clean(text: &str) -> Option<String> {
     (!text.is_empty() && !INVENTED.iter().any(|i| i.eq_ignore_ascii_case(&text))).then_some(text)
 }
 
+/// Speech models have learned from subtitled films: in noise they write the subtitles' credits, or one phrase over and
+/// over. Such a line goes; a phrase said several times in a row is kept once.
+fn without_inventions(text: &str) -> Option<String> {
+    const CREDITS: &[&str] = &[
+        "amara.org", "untertitelung des zdf", "untertitel im auftrag des zdf", "untertitelung im auftrag des zdf", "untertitel von stephanie geiges",
+        "copyright wdr", "subtitles by the", "sous-titres réalisés", "sous-titrage", "subtítulos realizados", "subtítulos por la comunidad",
+        "sottotitoli creati", "sottotitoli e revisione", "ondertiteling", "legendas pela comunidade", "napisy stworzone",
+    ];
+    const ALONE: &[&str] = &["thanks for watching", "thank you for watching", "danke fürs zuschauen", "vielen dank fürs zuschauen", "vielen dank für's zuschauen"];
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.len() <= 14 && CREDITS.iter().any(|c| lower.contains(c)) || ALONE.contains(&lower.trim_matches(|c: char| !c.is_alphanumeric())) {
+        return None;
+    }
+    let same = |a: &str, b: &str| a.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case(b.trim_matches(|c: char| !c.is_alphanumeric()));
+    let mut kept: Vec<&str> = Vec::with_capacity(words.len());
+    let mut i = 0;
+    while i < words.len() {
+        // "ja, ja, ja" is how people talk; six times one word or four times one phrase is not.
+        let looped = (1..=8).find_map(|n| {
+            let times = (1..).take_while(|k| i + (k + 1) * n <= words.len() && (0..n).all(|j| same(words[i + j], words[i + k * n + j]))).count() + 1;
+            (times >= if n == 1 { 6 } else { 4 }).then_some((n, times))
+        });
+        let (n, times) = looped.unwrap_or((1, 1));
+        kept.extend(&words[i..i + n]);
+        i += n * times;
+    }
+    if kept.len() == words.len() { Some(text.to_string()) } else { Some(kept.join(" ")) }.filter(|t| !t.is_empty())
+}
+
 /// A 16-bit 16 kHz mono WAV, as the recorder writes it; other files are converted before.
 pub fn read_wav(path: &Path) -> Result<Vec<f32>> {
     let mut r = hound::WavReader::open(path).with_context(|| format!("open {}", path.display()))?;
@@ -395,18 +426,27 @@ pub fn others_label() -> &'static str {
 const TURN_GAP: f32 = 4.0;
 
 /// A whole call: my microphone and what the computer played (either may be missing, e.g. an imported file
-/// is `system` only). Loads the selected model for this job only. `progress` gets 0..=1; setting `cancel`
+/// is `system` only). `window` is what the call app's window showed meanwhile (`callnames`), empty without. Loads the
+/// selected model for this job only. `progress` gets 0..=1; setting `cancel`
 /// stops with `Cancelled`.
 pub fn transcribe_call(
     mic: Option<&Path>,
     system: Option<&Path>,
+    window: &[callnames::Mark],
     settings: &config::Transcription,
     progress: &mut dyn FnMut(f32),
     cancel: &AtomicBool,
 ) -> Result<Transcript> {
     let transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
-    let mic = mic.map(read_wav).transpose()?.unwrap_or_default();
+    let mut mic = mic.map(read_wav).transpose()?.unwrap_or_default();
+    // Muted in the call means nobody heard it: a word to someone in the room does not belong in the note.
+    for (from, to) in callnames::muted_stretches(window, mic.len() as f32 / RATE as f32) {
+        let at = |s: f32| ((s * RATE as f32) as usize).min(mic.len());
+        let (from, to) = (at(from), at(to));
+        mic[from..to].fill(0.0);
+    }
     let system = system.map(read_wav).transpose()?.unwrap_or_default();
+    echo::silence_speakers(&mut mic, &system);
 
     // Progress follows the audio length; telling speakers apart gets the last tenth.
     let total = (mic.len() + system.len()).max(1) as f32;
@@ -417,13 +457,19 @@ pub fn transcribe_call(
     let me = echo::remove_echo(me, &others);
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
-    let separated = if settings.separate_speakers {
+    let mut separated = if settings.separate_speakers {
         speakers::separate(&system, &others, others_label(), &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
     } else {
         speakers::Separated::single(&others, others_label())
     };
     if cancel.load(Ordering::Relaxed) {
         return Err(Cancelled.into());
+    }
+
+    let mut said: Vec<callnames::Said> = separated.lines.iter_mut().map(|(s, speaker)| callnames::Said { start: s.start, end: s.end, speaker }).collect();
+    let named = callnames::name_voices(&mut said, window);
+    if !named.is_empty() {
+        separated.voiceprints = separated.voiceprints.into_iter().map(|(label, print)| (named.get(&label).cloned().unwrap_or(label), print)).collect();
     }
 
     let mut lines: Vec<Line> = me.into_iter().map(|s| Line { start: s.start, end: s.end, speaker: me_label().into(), text: s.text }).collect();
@@ -439,7 +485,7 @@ pub fn transcribe_call(
 /// An imported file: one track, so it counts as "the others" and goes through speaker separation like a
 /// call's system track. Same progress and cancel rules as `transcribe_call`.
 pub fn transcribe_file(wav: &Path, settings: &config::Transcription, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Transcript> {
-    transcribe_call(None, Some(wav), settings, progress, cancel)
+    transcribe_call(None, Some(wav), &[], settings, progress, cancel)
 }
 
 /// Lines of both tracks in time order, consecutive lines of one speaker joined: reads like a conversation. A turn
@@ -503,6 +549,18 @@ mod tests {
         assert_eq!(whisper_clean("[BLANK_AUDIO]"), None);
         assert_eq!(whisper_clean("Thank you."), None);
         assert_eq!(whisper_clean("Hallo (Musik) [ music ] zusammen").as_deref(), Some("Hallo (Musik) zusammen"));
+    }
+
+    #[test]
+    fn invented_credits_and_loops_go_and_real_speech_stays() {
+        for invented in ["Untertitel der Amara.org-Community", "Untertitelung des ZDF, 2020", "Thanks for watching!", "Vielen Dank fürs Zuschauen."] {
+            assert_eq!(without_inventions(invented), None, "{invented}");
+        }
+        for real in ["Vielen Dank.", "Ja, ja, ja, genau.", "Die Untertitel von dem Video fehlen noch.", "Wir müssen das Angebot, also das Angebot für Müller, noch schicken."] {
+            assert_eq!(without_inventions(real).as_deref(), Some(real));
+        }
+        assert_eq!(without_inventions("Gut. Und dann, und dann, und dann, und dann, und dann ist Schluss.").unwrap(), "Gut. Und dann, ist Schluss.");
+        assert_eq!(without_inventions("so so so so so so so so").unwrap(), "so");
     }
 
     #[test]
@@ -680,11 +738,17 @@ pub(crate) mod live {
         for (i, s) in theirs.iter().enumerate().skip(after) {
             mic_samples[i] += s / 3.0;
         }
+        // And I cut in while they talk: that must stay although the speakers are in the microphone too.
+        let cut_in = temp("call-cut-in.wav");
+        say(&cut_in, &[("Hedda", "Moment bitte, welche Lieferadresse steht auf der Rechnung?")]);
+        for (i, s) in read_wav(&cut_in).unwrap().iter().enumerate() {
+            mic_samples[after + 9 * RATE as usize + i] += s;
+        }
         write_wav(&mic, &mic_samples);
 
         let settings = config::Transcription::default();
         let mut last = 0.0;
-        let call = transcribe_call(Some(&mic), Some(&system), &settings, &mut |p| { assert!(p >= last); last = p; }, &AtomicBool::new(false)).unwrap();
+        let call = transcribe_call(Some(&mic), Some(&system), &[], &settings, &mut |p| { assert!(p >= last); last = p; }, &AtomicBool::new(false)).unwrap();
         for l in &call.lines {
             println!("[{:5.1}-{:5.1}] {}: {}", l.start, l.end, l.speaker, l.text);
         }
@@ -692,7 +756,8 @@ pub(crate) mod live {
         assert!(speakers.contains(me_label()), "{speakers:?}");
         assert_eq!(speakers.len(), 3, "me and two other voices: {speakers:?}");
         let mine: String = call.lines.iter().filter(|l| l.speaker == me_label()).map(|l| l.text.as_str()).collect();
-        assert!(!mine.contains("Buchhaltung"), "echo was not removed: {mine}");
+        assert!(!mine.contains("Buchhaltung") && !mine.contains("Vertrieb"), "echo was not removed: {mine}");
+        assert!(mine.contains("Lieferadresse") && mine.contains("Vielen Dank") && mine.contains("klingt gut"), "my own words are missing: {mine}");
         assert!(last == 1.0);
     }
 

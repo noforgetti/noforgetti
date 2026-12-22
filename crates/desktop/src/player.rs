@@ -1,6 +1,6 @@
 //! Plays a note's audio: the call's tracks mixed, from any point, through the default output
 //! device. The recorder's files are 16 kHz mono 16-bit WAV with a 44-byte header, so they are read straight from
-//! disk and nothing is held in memory (a two-hour call stays at a few hundred kilobytes). Other files, a transcribed
+//! disk and hardly anything is held in memory (a two-hour call stays at a few hundred kilobytes). Other files, a transcribed
 //! voice message for example, are converted to such a WAV in the temp folder first.
 //!
 //! cpal streams must stay on the thread that made them, so the player is a thread that owns the stream; the window
@@ -8,6 +8,7 @@
 
 use anyhow::{Context, Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use noforgetti_core::echo;
 use noforgetti_core::recorder::RATE;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -100,6 +101,30 @@ impl Drop for Player {
 struct Track {
     file: File,
     frames: u64,
+    /// Steps of `echo::FRAME` left out: there my microphone only heard the speakers, and both tracks together would
+    /// say everything twice.
+    muted: Vec<bool>,
+}
+
+impl Track {
+    fn muted(&self, frame: u64) -> bool {
+        self.muted.get(frame as usize / echo::FRAME).copied().unwrap_or(false)
+    }
+
+    /// The track's loudness curve, read through in steps.
+    fn levels(&mut self) -> Result<Vec<f32>> {
+        let (mut levels, mut bytes) = (Vec::new(), vec![0; echo::FRAME * 2 * 500]);
+        self.file.seek(SeekFrom::Start(HEADER))?;
+        let mut left = self.frames as usize * 2;
+        while left > 0 {
+            let part = &mut bytes[..left.min(echo::FRAME * 2 * 500)];
+            self.file.read_exact(part)?;
+            left -= part.len();
+            let samples: Vec<f32> = part.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0).collect();
+            levels.extend(echo::levels(&samples));
+        }
+        Ok(levels)
+    }
 }
 
 struct Segment {
@@ -127,7 +152,12 @@ impl Mixer {
                 let path = as_wav(path)?;
                 let file = File::open(&path).with_context(|| format!("open {}", path.display()))?;
                 let frames = file.metadata()?.len().saturating_sub(HEADER) / 2;
-                tracks.push(Track { file, frames });
+                tracks.push(Track { file, frames, muted: Vec::new() });
+            }
+            if let [mic, system] = &mut tracks[..]
+                && part.files[0].file_stem().is_some_and(|name| name == "mic")
+            {
+                mic.muted = echo::only_speakers(&mic.levels()?, &system.levels()?);
             }
             let frames = tracks.iter().map(|t| t.frames).max().unwrap_or(0);
             if frames > 0 {
@@ -172,7 +202,11 @@ impl Mixer {
                     continue;
                 }
                 for (i, s) in self.scratch.chunks_exact(2).enumerate() {
-                    self.block[(a - from) as usize + i] += i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0;
+                    // From one step to the next the muting fades, so that it does not click.
+                    let at = begin + i as u64;
+                    let into = (at % echo::FRAME as u64) as f32 / echo::FRAME as f32;
+                    let gain = if track.muted(at) { 0.0 } else { 1.0 - into } + if track.muted(at + echo::FRAME as u64) { 0.0 } else { into };
+                    self.block[(a - from) as usize + i] += i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0 * gain;
                 }
             }
         }
