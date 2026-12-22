@@ -20,7 +20,9 @@ pub mod translate;
 use crate::config::Config;
 use crate::http::Offline;
 use crate::i18n::t;
+use crate::paths;
 use anyhow::{Result, bail};
+use std::path::PathBuf;
 
 pub use note_text::{NOTE_LOCK, has_summary, read_note, summary_text, write_note};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -144,6 +146,23 @@ pub fn background_allowed(config: &Config) -> bool {
         Destination::Computer => true,
         Destination::Online(_) => config.summary.background_consent && !config.privacy.offline,
         Destination::NotSet => false,
+    }
+}
+
+fn waiting_file() -> PathBuf {
+    paths::data_dir().join("summaries-waiting.json")
+}
+
+/// Notes, with their titles, that get their summary once the built-in model is there.
+pub fn waiting() -> Vec<(PathBuf, String)> {
+    std::fs::read(waiting_file()).ok().and_then(|json| serde_json::from_slice(&json).ok()).unwrap_or_default()
+}
+
+pub fn keep_waiting(notes: &[(PathBuf, String)]) {
+    if notes.is_empty() {
+        let _ = std::fs::remove_file(waiting_file());
+    } else if let Err(e) = std::fs::write(waiting_file(), serde_json::to_vec(notes).unwrap_or_default()) {
+        log::warn!("the notes that wait for a summary were not kept: {e}");
     }
 }
 

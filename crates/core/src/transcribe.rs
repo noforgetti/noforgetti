@@ -356,8 +356,8 @@ fn whisper_clean(text: &str) -> Option<String> {
 fn without_inventions(text: &str) -> Option<String> {
     const CREDITS: &[&str] = &[
         "amara.org", "untertitelung des zdf", "untertitel im auftrag des zdf", "untertitelung im auftrag des zdf", "untertitel von stephanie geiges",
-        "copyright wdr", "subtitles by the", "sous-titres réalisés", "sous-titrage", "subtítulos realizados", "subtítulos por la comunidad",
-        "sottotitoli creati", "sottotitoli e revisione", "ondertiteling", "legendas pela comunidade", "napisy stworzone",
+        "copyright wdr", "subtitles by the amara", "sous-titres réalisés", "sous-titrage st'", "sous-titrage société", "subtítulos realizados", "subtítulos por la comunidad",
+        "sottotitoli creati", "sottotitoli e revisione", "legendas pela comunidade", "napisy stworzone",
     ];
     const ALONE: &[&str] = &["thanks for watching", "thank you for watching", "danke fürs zuschauen", "vielen dank fürs zuschauen", "vielen dank für's zuschauen"];
     let lower = text.to_lowercase();
@@ -366,13 +366,18 @@ fn without_inventions(text: &str) -> Option<String> {
         return None;
     }
     let same = |a: &str, b: &str| a.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case(b.trim_matches(|c: char| !c.is_alphanumeric()));
+    // A dictated number may well be "null, null, null, null, null, null".
+    const DIGITS: &[&str] = &[
+        "null", "eins", "zwei", "zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    ];
+    let digit = |w: &str| w.chars().any(|c| c.is_ascii_digit()) || DIGITS.contains(&w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().as_str());
     let mut kept: Vec<&str> = Vec::with_capacity(words.len());
     let mut i = 0;
     while i < words.len() {
         // "ja, ja, ja" is how people talk; six times one word or four times one phrase is not.
         let looped = (1..=8).find_map(|n| {
             let times = (1..).take_while(|k| i + (k + 1) * n <= words.len() && (0..n).all(|j| same(words[i + j], words[i + k * n + j]))).count() + 1;
-            (times >= if n == 1 { 6 } else { 4 }).then_some((n, times))
+            (times >= if n == 1 { 6 } else { 4 } && !words[i..i + n].iter().all(|w| digit(w))).then_some((n, times))
         });
         let (n, times) = looped.unwrap_or((1, 1));
         kept.extend(&words[i..i + n]);
@@ -446,7 +451,7 @@ pub fn transcribe_call(
         mic[from..to].fill(0.0);
     }
     let system = system.map(read_wav).transpose()?.unwrap_or_default();
-    echo::silence_speakers(&mut mic, &system);
+    let speakers_heard = echo::silence_speakers(&mut mic, &system);
 
     // Progress follows the audio length; telling speakers apart gets the last tenth.
     let total = (mic.len() + system.len()).max(1) as f32;
@@ -454,7 +459,7 @@ pub fn transcribe_call(
     let (me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
     let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
     langs.extend(heard);
-    let me = echo::remove_echo(me, &others);
+    let me = echo::remove_echo(me, &others, speakers_heard);
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
     let mut separated = if settings.separate_speakers {
@@ -467,7 +472,7 @@ pub fn transcribe_call(
     }
 
     let mut said: Vec<callnames::Said> = separated.lines.iter_mut().map(|(s, speaker)| callnames::Said { start: s.start, end: s.end, speaker }).collect();
-    let named = callnames::name_voices(&mut said, window);
+    let named = callnames::name_voices(&mut said, window, separated.told_apart);
     if !named.is_empty() {
         separated.voiceprints = separated.voiceprints.into_iter().map(|(label, print)| (named.get(&label).cloned().unwrap_or(label), print)).collect();
     }
@@ -556,7 +561,7 @@ mod tests {
         for invented in ["Untertitel der Amara.org-Community", "Untertitelung des ZDF, 2020", "Thanks for watching!", "Vielen Dank fürs Zuschauen."] {
             assert_eq!(without_inventions(invented), None, "{invented}");
         }
-        for real in ["Vielen Dank.", "Ja, ja, ja, genau.", "Die Untertitel von dem Video fehlen noch.", "Wir müssen das Angebot, also das Angebot für Müller, noch schicken."] {
+        for real in ["Vielen Dank.", "Ja, ja, ja, genau.", "Die Untertitel von dem Video fehlen noch.", "Wir müssen das Angebot, also das Angebot für Müller, noch schicken.", "Can we get the subtitles by the end of the week?", "Die Nummer ist null null null null null null sieben.", "Call 0 0 0 0 0 0 0 1."] {
             assert_eq!(without_inventions(real).as_deref(), Some(real));
         }
         assert_eq!(without_inventions("Gut. Und dann, und dann, und dann, und dann, und dann ist Schluss.").unwrap(), "Gut. Und dann, ist Schluss.");

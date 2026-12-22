@@ -106,8 +106,8 @@ pub fn get(url: &str, headers: &[(&str, &str)]) -> Result<Response> {
 
 /// GETs an address whose path is itself the secret (a calendar's private link): whoever has it can read everything.
 /// The logs name the computer it went to and `shown` instead of the path.
-pub fn get_secret(url: &str, shown: &str) -> Result<Response> {
-    send_shown("GET", url, &[], &[], GET_IDLE, Some(shown))
+pub fn get_secret(url: &str, headers: &[(&str, &str)], shown: &str) -> Result<Response> {
+    send_shown("GET", url, headers, &[], GET_IDLE, Some(shown))
 }
 
 /// POSTs `body` as JSON. Read the answer whole, or stream it with [`events`] (server-sent events, the LLM APIs)

@@ -164,10 +164,6 @@ impl Model {
             Some(Source::Job(id)) => self.cancel_job(id, cx),
             Some(Source::Summary) => {
                 self.cancel_llm(cx);
-                // Or the next start would fetch it again.
-                if noforgetti_core::summary::model_missing(&self.config) {
-                    self.set(cx, |c| c.summary.auto = false);
-                }
                 self.say(crate::app::Tone::Info, t("Download cancelled. You can set up summaries under Settings → Summary.", "Download abgebrochen. Kurzfassungen kannst du unter Einstellungen → Zusammenfassung einrichten."));
             }
             None => {}

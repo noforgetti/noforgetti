@@ -119,7 +119,19 @@ impl SpeechModel {
         let configured = configured.trim().to_ascii_lowercase();
         match self.languages_mode {
             Languages::Detects => None,
-            Languages::Either => (!configured.is_empty() && configured != "auto").then_some(configured),
+            // The system's code for some languages is another one than the model's; a code it does not know at all
+            // would end the program.
+            Languages::Either => {
+                let code = match configured.as_str() {
+                    "nb" => "no",
+                    "fil" => "tl",
+                    "jv" => "jw",
+                    "iw" => "he",
+                    "in" => "id",
+                    other => other,
+                };
+                WHISPER_LANGUAGES.split(' ').find(|l| *l == code).map(String::from)
+            }
             Languages::Fixed if self.languages.contains(&configured.as_str()) => Some(configured),
             Languages::Fixed => {
                 let app = if i18n::german() { "de" } else { "en" };
@@ -133,6 +145,8 @@ impl SpeechModel {
         self.engine == Engine::Transducer
     }
 }
+
+const WHISPER_LANGUAGES: &str = "en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su";
 
 const PARAKEET_LANGUAGES: &[&str] = &[
     "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro",
@@ -521,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn languages_resolve_like_the_dotnet_app() {
+    fn each_model_gets_a_language_it_knows() {
         let canary = get("canary").unwrap();
         assert_eq!(canary.language_for("fr").as_deref(), Some("fr"));
         // Not one of its languages, or "auto": the app language (other tests switch it, so either).
@@ -530,6 +544,8 @@ mod tests {
         assert_eq!(get("parakeet").unwrap().language_for("de"), None);
         assert_eq!(get("whisper").unwrap().language_for("auto"), None);
         assert_eq!(get("whisper").unwrap().language_for("DE").as_deref(), Some("de"));
+        assert_eq!(get("whisper").unwrap().language_for("nb").as_deref(), Some("no"));
+        assert_eq!(get("whisper").unwrap().language_for("xx"), None, "a code it does not know is left to detection");
         assert_eq!(selected("sensevoice").id, "parakeet");
     }
 }

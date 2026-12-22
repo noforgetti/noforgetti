@@ -176,6 +176,8 @@ impl Recording {
         std::fs::create_dir_all(dir)?;
         // A call known to be another app's has no Teams window; one started by hand may well be a Teams call.
         let read_window = options.read_call_window && options.fake_audio.is_none() && options.app.as_ref().is_none_or(|a| a.contains("Teams"));
+        // Muted in a Teams call that runs beside it says nothing about a voice memo or a talk in the room.
+        let heed_mute = options.app.is_some();
         let clock = Arc::new(Clock::real());
         let receiving = Arc::new(AtomicBool::new(false));
         let (events_tx, events) = channel();
@@ -220,13 +222,13 @@ impl Recording {
         #[cfg(windows)]
         if read_window {
             let (dir, clock, running) = (dir.to_owned(), clock.clone(), Arc::downgrade(&running));
-            let reader = move || crate::detect::callwin::watch(&dir, || running.upgrade().map(|_| clock.active()));
+            let reader = move || crate::detect::callwin::watch(&dir, heed_mute, || running.upgrade().map(|_| clock.active()));
             if let Err(e) = std::thread::Builder::new().name("call window".into()).spawn(reader) {
                 log::warn!("the call window is not read: {e}");
             }
         }
         #[cfg(not(windows))]
-        let _ = read_window;
+        let _ = (read_window, heed_mute);
         Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread), _running: running })
     }
 

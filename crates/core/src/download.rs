@@ -162,8 +162,9 @@ pub fn check_room(dir: &Path, bytes: u64) -> Result<()> {
     Ok(())
 }
 
-/// Free bytes on the drive that holds `path`; None where it cannot be asked.
+/// Free bytes on the drive that holds `path` (which need not exist yet); None where it cannot be asked.
 pub fn free_space(path: &Path) -> Option<u64> {
+    let path = path.ancestors().find(|p| p.is_dir())?;
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;

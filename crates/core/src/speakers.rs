@@ -68,12 +68,14 @@ pub fn installed() -> bool {
 pub struct Separated {
     pub lines: Vec<(Segment, String)>,
     pub voiceprints: HashMap<String, Vec<f32>>,
+    /// Each label stands for one voice. Without it the one label may be several people.
+    pub told_apart: bool,
 }
 
 impl Separated {
     /// Every line keeps `label`.
     pub fn single(lines: &[Segment], label: &str) -> Self {
-        Self { lines: lines.iter().map(|s| (s.clone(), label.to_string())).collect(), voiceprints: HashMap::new() }
+        Self { lines: lines.iter().map(|s| (s.clone(), label.to_string())).collect(), ..Self::default() }
     }
 }
 
@@ -96,7 +98,10 @@ pub fn separate(
     voices: Option<&VoiceLibrary>,
     people: u8,
 ) -> Separated {
-    if people == 1 || lines.len() < 2 || !installed() || samples.len() as f32 / RATE as f32 > MAX_SECONDS {
+    if people == 1 {
+        return Separated { told_apart: true, ..Separated::single(lines, label) };
+    }
+    if lines.len() < 2 || !installed() || samples.len() as f32 / RATE as f32 > MAX_SECONDS {
         return Separated::single(lines, label);
     }
     match try_separate(samples, lines, label, recognize, voices, people) {
@@ -228,7 +233,7 @@ fn try_separate(
         None => HashMap::new(),
     };
     log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised", order.len());
-    Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints }))
+    Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints, told_apart: true }))
 }
 
 /// Joins voices whose prints sound alike, the closest pair first: on a compressed call line pyannote splits one

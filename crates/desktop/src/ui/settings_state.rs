@@ -12,6 +12,7 @@ use noforgetti_core::download::{self, Progress};
 use noforgetti_core::i18n::t;
 use noforgetti_core::summary::{self, api, chatgpt, local, ollama};
 use noforgetti_core::{models, recorder};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -70,8 +71,6 @@ pub struct SettingsState {
     pub open: Vec<&'static str>,
     pub key_saved: bool,
     pub sound: Option<Sound>,
-    /// Notes finished while the built-in model was still downloading: summarised as soon as it is there.
-    pub waiting_for_llm: Vec<(std::path::PathBuf, String)>,
 }
 
 impl SettingsState {
@@ -128,6 +127,13 @@ pub fn init(window: &mut Window, cx: &mut App) {
             let v = field.read(cx).value().trim().to_string();
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.name = v));
         }
+    })
+    .detach();
+
+    window.subscribe(&ui.calendar, cx, |_, ev: &InputEvent, _, cx| match ev {
+        InputEvent::Change => app::model(cx).update(cx, |m, cx| m.calendar_link_typed(cx)),
+        InputEvent::PressEnter { .. } => app::model(cx).update(cx, |m, cx| m.connect_calendar(None, cx)),
+        _ => {}
     })
     .detach();
 
@@ -373,9 +379,7 @@ impl Model {
                     match result {
                         Ok(()) => {
                             m.set(cx, |c| c.summary.local_model = id.into());
-                            for (note, title) in std::mem::take(&mut m.settings.waiting_for_llm) {
-                                m.pipeline.enqueue(noforgetti_core::pipeline::Source::Summary { note, title });
-                            }
+                            m.summarise_waiting();
                         }
                         Err(_) if cancel.load(Ordering::Relaxed) => {}
                         Err(e) => m.settings.llm_failed = Some((id, e)),
@@ -384,6 +388,32 @@ impl Model {
                 }
             },
         );
+    }
+
+    /// A note finished while the built-in model was still downloading is summarised as soon as the model is there, also
+    /// after a restart. One that has its summary (transcribed again) keeps it.
+    pub fn summarise_later(&mut self, note: PathBuf, title: String) {
+        if noforgetti_core::note::read(&note).is_ok_and(|text| !noforgetti_core::note::has_summary(&text)) {
+            let mut waiting = summary::waiting();
+            waiting.push((note, title));
+            summary::keep_waiting(&waiting);
+        }
+    }
+
+    pub fn summarise_waiting(&mut self) {
+        let waiting = summary::waiting();
+        summary::keep_waiting(&[]);
+        for (note, title) in waiting.into_iter().filter(|(note, _)| self.config.summary.auto && note.is_file()) {
+            self.pipeline.enqueue(noforgetti_core::pipeline::Source::Summary { note, title });
+        }
+    }
+
+    /// The built-in model is not wanted: no start fetches it again, and nothing waits for it any more.
+    fn without_llm(&mut self, cx: &mut Context<Self>) {
+        if summary::model_missing(&self.config) {
+            summary::keep_waiting(&[]);
+            self.set(cx, |c| c.summary.auto = false);
+        }
     }
 
     /// Every call is to be summarised by the built-in model and it is not there yet: fetches it, after the speech
@@ -399,6 +429,7 @@ impl Model {
         if let Some(j) = &self.settings.llm {
             j.cancel.store(true, Ordering::Relaxed);
         }
+        self.without_llm(cx);
         cx.notify();
     }
 
@@ -407,6 +438,7 @@ impl Model {
         if let Err(e) = local::uninstall(model) {
             self.say(Tone::Error, fail(&e));
         }
+        self.without_llm(cx);
         cx.notify();
     }
 

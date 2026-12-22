@@ -115,10 +115,12 @@ fn tile(node: &Node) -> Option<Person> {
     let fields: Vec<&str> = node.name.split(',').map(str::trim).collect();
     // Without that text the first part of a longer label ("Mia Schulz, muted, context menu is available").
     let raw = inner.or_else(|| (fields.len() >= 3).then(|| fields[0].to_string()))?;
-    let rest = node.name[raw.len().min(node.name.len())..].to_lowercase();
+    let rest = node.name.get(raw.len()..).unwrap_or_default().to_lowercase();
     let me = ["(sie)", "(du)", "(you)", "(ich)"].iter().any(|w| node.name.to_lowercase().contains(w))
         || rest.split(',').any(|f| matches!(f.trim(), "ich" | "me" | "you" | "sie" | "du"));
     let name = clean_name(&raw)?;
+    // Teams in other languages marks it with other words; the name from the settings needs none.
+    let me = me || crate::transcript::is_me(&name);
     let speaking = node.kids.last().is_some_and(|k| k.class.split_whitespace().any(|c| c == SPEAKING));
     Some(Person { name, speaking, me })
 }
@@ -144,6 +146,9 @@ pub struct Mark {
     pub others: Vec<String>,
     #[serde(default)]
     pub muted: bool,
+    /// When the window was last looked at before `at`, still showing what the mark before says.
+    #[serde(default)]
+    pub before: f32,
 }
 
 const FILE: &str = "window.jsonl";
@@ -152,11 +157,14 @@ const FILE: &str = "window.jsonl";
 pub struct Keeper {
     file: PathBuf,
     last: Option<Mark>,
+    looked: f32,
+    /// Whether being muted in this window silences the microphone of this recording.
+    heed_mute: bool,
 }
 
 impl Keeper {
-    pub fn new(dir: &Path) -> Self {
-        Self { file: dir.join(FILE), last: None }
+    pub fn new(dir: &Path, heed_mute: bool) -> Self {
+        Self { file: dir.join(FILE), last: None, looked: 0.0, heed_mute }
     }
 
     /// `look` is None when no call window could be read; then nobody speaks and nobody is muted.
@@ -167,8 +175,9 @@ impl Keeper {
             names.sort();
             names
         };
-        let mark = Mark { at, speaking: others(true), others: others(false), muted: look.and_then(|l| l.muted).unwrap_or(false) };
-        if self.last.as_ref().is_some_and(|l| Mark { at, ..l.clone() } == mark) || (self.last.is_none() && look.is_none()) {
+        let before = std::mem::replace(&mut self.looked, at);
+        let mark = Mark { at, speaking: others(true), others: others(false), muted: self.heed_mute && look.and_then(|l| l.muted).unwrap_or(false), before };
+        if self.last.as_ref().is_some_and(|l| Mark { at, before, ..l.clone() } == mark) || (self.last.is_none() && look.is_none()) {
             return;
         }
         let written = serde_json::to_string(&mark)
@@ -188,11 +197,11 @@ pub fn marks(dir: &Path) -> Vec<Mark> {
 
 // ---- Muted ---------------------------------------------------------------------------------------------------------
 
-/// How long before the reading a change may have happened: the time between two looks and what reading takes.
-const NOTICED_AFTER: f32 = 1.5;
+/// What a look may be late by, on top of the time between two looks.
+const LATE: f32 = 0.5;
 
-/// The stretches in which the user was muted in the call. The end lies a little before the reading: the first words
-/// after unmuting count more than a moment of silence.
+/// The stretches in which the user was muted in the call. A stretch ends with the last look that still saw it: the first
+/// words after unmuting count more than a moment of silence.
 pub fn muted_stretches(marks: &[Mark], length: f32) -> Vec<(f32, f32)> {
     let mut out = Vec::new();
     let mut since = None;
@@ -200,7 +209,7 @@ pub fn muted_stretches(marks: &[Mark], length: f32) -> Vec<(f32, f32)> {
         match (since, mark.muted) {
             (None, true) => since = Some(mark.at),
             (Some(start), false) => {
-                out.push((start, mark.at - NOTICED_AFTER));
+                out.push((start, mark.before - LATE));
                 since = None;
             }
             _ => {}
@@ -226,9 +235,16 @@ pub struct Said<'a> {
     pub speaker: &'a mut String,
 }
 
-/// Gives the voices the names the window showed while they spoke. Returns old label → new label for every voice that
-/// got one as a whole (for its saved voiceprint).
-pub fn name_voices(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String> {
+/// Whether the window showed one other person at most, all through the call, and at least once.
+pub fn one_other(marks: &[Mark]) -> bool {
+    let mut names = marks.iter().flat_map(|m| m.others.iter().chain(&m.speaking));
+    names.next().is_some_and(|first| names.all(|n| n == first))
+}
+
+/// Gives the voices the names the window showed while they spoke. `told_apart`: each label is one voice; without it the
+/// one label may be several people and only takes a name as a whole when no other was ever marked. Returns old label →
+/// new label for every voice that got one as a whole (for its saved voiceprint).
+pub fn name_voices(lines: &mut [Said], marks: &[Mark], told_apart: bool) -> HashMap<String, String> {
     // Only moments with exactly one marked person say who a voice is.
     let spans: Vec<(f32, f32, &str)> = marks
         .iter()
@@ -268,7 +284,7 @@ pub fn name_voices(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String
             let marked: f32 = ranked.iter().map(|r| r.1).sum();
             // Clear means: seen long enough (a voice that said little: most of it), and nearly always this one person.
             let long_enough = most >= 5.0 || (most >= 1.5 && most >= 0.6 * spoken);
-            (long_enough && most >= 0.6 * marked && second <= 0.2 * marked).then(|| (label, name.to_string()))
+            (long_enough && most >= 0.6 * marked && second <= if told_apart { 0.2 * marked } else { 0.0 }).then(|| (label, name.to_string()))
         })
         .collect();
 
@@ -346,13 +362,14 @@ mod tests {
     }
 
     fn mark(at: f32, speaking: &[&str], muted: bool) -> Mark {
-        Mark { at, speaking: speaking.iter().map(|s| s.to_string()).collect(), others: vec!["Ben Vogt".into(), "Mia Schulz".into()], muted }
+        Mark { at, before: at, speaking: speaking.iter().map(|s| s.to_string()).collect(), others: vec!["Ben Vogt".into(), "Mia Schulz".into()], muted }
     }
 
     fn named(lines: &[(f32, f32, &str)], marks: &[Mark]) -> (Vec<String>, HashMap<String, String>) {
+        let one_label = lines.iter().all(|l| l.2 == "Teilnehmer");
         let mut labels: Vec<String> = lines.iter().map(|l| l.2.to_string()).collect();
         let mut said: Vec<Said> = lines.iter().zip(&mut labels).map(|(l, speaker)| Said { start: l.0, end: l.1, speaker }).collect();
-        let voices = name_voices(&mut said, marks);
+        let voices = name_voices(&mut said, marks, !one_label);
         (labels, voices)
     }
 
@@ -376,18 +393,22 @@ mod tests {
         assert_eq!(named(&[(0.0, 2.0, "Teilnehmer"), (5.0, 6.0, "Teilnehmer")], &alone).0, ["Mia Schulz", "Mia Schulz"]);
         assert_eq!(named(&[(0.0, 2.0, "Teilnehmer 1"), (5.0, 6.0, "Teilnehmer 2")], &alone).0, ["Teilnehmer 1", "Teilnehmer 2"], "two voices, one name: not guessed");
         assert_eq!(named(&[(0.0, 2.0, "Teilnehmer 1")], &[]).0, ["Teilnehmer 1"]);
+        assert!(one_other(&alone) && !one_other(&[]) && !one_other(&[mark(1.0, &[], false)]));
     }
 
     #[test]
     fn muted_time_ends_before_the_first_words() {
-        let marks = [mark(0.0, &[], false), mark(10.0, &[], true), mark(12.0, &["Mia Schulz"], true), mark(30.0, &[], false), mark(40.0, &[], true), mark(41.0, &[], false), mark(50.0, &[], true)];
-        assert_eq!(muted_stretches(&marks, 60.0), [(10.0, 28.5), (50.0, 60.0)], "a second of muting is not cut out");
+        let marks = [mark(0.0, &[], false), mark(10.0, &[], true), mark(12.0, &["Mia Schulz"], true), mark(30.0, &[], false), mark(40.0, &[], true), Mark { before: 40.0, ..mark(41.0, &[], false) }, mark(50.0, &[], true)];
+        assert_eq!(muted_stretches(&marks, 60.0), [(10.0, 29.5), (50.0, 60.0)], "a second of muting is not cut out");
+        // The window was hidden for a while: when the button changed is not known, so only what was seen counts.
+        let hidden = [mark(10.0, &[], true), Mark { before: 14.0, ..mark(30.0, &[], false) }];
+        assert_eq!(muted_stretches(&hidden, 60.0), [(10.0, 13.5)]);
     }
 
     #[test]
     fn marks_survive_a_crash_and_only_changes_are_written() {
         let dir = tempfile::tempdir().unwrap();
-        let mut keeper = Keeper::new(dir.path());
+        let mut keeper = Keeper::new(dir.path(), true);
         let mia = |speaking| Look { people: vec![Person { name: "Mia".into(), speaking, me: false }, Person { name: "Paul".into(), speaking: true, me: true }], muted: Some(false) };
         keeper.see(0.5, None);
         keeper.see(1.0, Some(&mia(true)));

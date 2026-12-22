@@ -263,7 +263,7 @@ fn recording(m: &Model, cx: &App) -> Div {
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
             row_i(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
-                Some(t("Sees in the Teams window who is speaking and whether you are muted. That stays on this computer.", "Sieht im Teams-Fenster, wer gerade spricht und ob du stumm bist. Das bleibt auf diesem Rechner.").into()),
+                Some(t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.").into()),
                 switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx),
             row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
@@ -551,11 +551,11 @@ fn privacy(m: &Model, cx: &App) -> Div {
             h_flex().gap_3().items_center()
                 .child(if online && !offline { state(t("on", "an")) } else { off() })
                 .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
-        row_i(Lucide::CalendarDays, t("Look at your calendar", "In deinen Kalender sehen"),
+        row_i(Lucide::CalendarDays, t("Read your calendar", "Deinen Kalender lesen"),
             Some(if m.calendar.links.is_empty() {
                 t("Not set up.", "Nicht eingerichtet.").into()
             } else {
-                t("Every quarter of an hour, straight from your calendar. Nothing is sent.", "Jede Viertelstunde, direkt aus deinem Kalender. Gesendet wird nichts.").into()
+                t("Fetched from your calendar at start, with each recording and every quarter of an hour. Nothing from your conversations is sent.", "Wird beim Start, bei jeder Aufnahme und jede Viertelstunde von deinem Kalender geholt. Aus deinen Gesprächen wird nichts gesendet.").into()
             }),
             if m.calendar.links.is_empty() || offline { off() } else { state(t("on", "an")) }, cx),
         row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),

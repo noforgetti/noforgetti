@@ -56,7 +56,7 @@ pub static MODELS: [Model; 2] = [
     },
 ];
 
-/// Enough for a two-hour call; longer ones are summarised in parts.
+/// Enough for a good hour of talk; longer calls are summarised in parts.
 pub const CONTEXT_TOKENS: usize = 32768;
 
 const BUILD: &str = "b13335";
@@ -435,7 +435,8 @@ impl std::fmt::Display for TooLong {
 impl std::error::Error for TooLong {}
 
 /// One chat request; starts the server first if needed. A graphics driver can load the model and still fail or say
-/// nothing when it should answer: then the processor does it, now and until the app ends.
+/// nothing when it should answer: then the processor does it, now and until the app ends. Not while another answer is
+/// being written, which a restart would cut off.
 pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = Busy::new();
     let mut said = false;
@@ -447,7 +448,7 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
         Ok(answer) => answer.trim().is_empty(),
         Err(e) => !e.is::<Cancelled>() && !e.is::<TooLong>(),
     };
-    if !failed || said || cancel.load(Ordering::Relaxed) || CPU_ONLY.load(Ordering::Relaxed) || !is_installed(model) {
+    if !failed || said || cancel.load(Ordering::Relaxed) || CPU_ONLY.load(Ordering::Relaxed) || !is_installed(model) || BUSY.load(Ordering::SeqCst) > 1 {
         return first;
     }
     log::warn!("The local model gave no answer on the graphics chip; trying the processor only. {}", first.err().map(|e| format!("{e:#}")).unwrap_or_default());

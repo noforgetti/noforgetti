@@ -201,7 +201,7 @@ impl Model {
             Event::Status { id, text } => self.set_job(id, JobState::Status(text)),
             Event::Done { id, .. } | Event::Discarded { id } | Event::Summarised { id, .. } => {
                 if let Some((note, title)) = finished.filter(|_| self.config.summary.auto && noforgetti_core::summary::model_missing(&self.config)) {
-                    self.settings.waiting_for_llm.push((note, title));
+                    self.summarise_later(note, title);
                 }
                 self.watched_job_ended(id);
                 self.jobs.retain(|j| j.id != id);

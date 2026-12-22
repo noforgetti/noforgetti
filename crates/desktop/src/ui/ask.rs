@@ -298,6 +298,17 @@ fn failure_card(question: &str, message: &str, not_set_up: bool, cx: &App) -> Di
         }))
 }
 
+/// The sources an answer names: "[2]", "[1, 3]", "[1–3]".
+fn cited(text: &str) -> Vec<usize> {
+    let number = |n: &str| n.trim().parse::<usize>().ok();
+    let brackets = text.split('[').skip(1).filter_map(|part| part.split_once(']'));
+    brackets
+        .flat_map(|(inside, _)| inside.split([',', ';']))
+        .filter_map(|n| number(n).map(|n| n..=n).or_else(|| n.split_once(['-', '–']).and_then(|(a, b)| Some(number(a)?..=number(b)?.min(99)))))
+        .flatten()
+        .collect()
+}
+
 /// The question as heading, the answer under it (while it streams: with the status line), then the sources.
 fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option<String>, serial: u64, cx: &App) -> Div {
     let streaming = status.is_some();
@@ -311,8 +322,8 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
         card = card.child(TextView::markdown(SharedString::from(format!("ask-answer-{serial}")), SharedString::from(text.to_string())).selectable(true));
     }
     if let Some(reply) = reply {
-        // Only the notes the answer names ("[2]", "[1, 3]"); an answer that names none shows all it had.
-        let cited: Vec<usize> = reply.text.split('[').skip(1).filter_map(|part| part.split_once(']')).flat_map(|(n, _)| n.split(',')).filter_map(|n| n.trim().parse().ok()).collect();
+        // Only the notes the answer names; an answer that names none shows all it had.
+        let cited = cited(&reply.text);
         let any = (1..=reply.sources.len()).any(|n| cited.contains(&n));
         if !reply.sources.is_empty() {
             card = card.child(
@@ -352,4 +363,13 @@ fn source_row(i: usize, s: &ask::Source) -> impl IntoElement {
             let path = path.clone();
             app::model(cx).update(cx, |m, cx| m.open_note_at(path, Route::Ask, at, cx))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_answer_names_its_sources() {
+        assert_eq!(super::cited("Am Montag [2], sagt Mia [1, 3] [siehe unten] [5–7][4]."), [2, 1, 3, 5, 6, 7, 4]);
+        assert!(super::cited("Dazu steht nichts in den Notizen.").is_empty());
+    }
 }

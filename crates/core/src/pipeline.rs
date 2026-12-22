@@ -121,6 +121,13 @@ impl Pipeline {
         Some(self.0.submit(source))
     }
 
+    /// A recording that is not tried again by itself: it waits like a failed one, for "Erneut versuchen" or "Verwerfen".
+    pub fn set_aside(&self, source: Source) -> JobId {
+        let id = self.0.next.fetch_add(1, Ordering::Relaxed);
+        self.0.failed.lock().unwrap().insert(id, source);
+        id
+    }
+
     /// „Verwerfen“ on a failed line: a recording's audio goes for good.
     pub fn discard(&self, id: JobId) {
         if let Some(Source::Call { dir, .. }) = self.0.failed.lock().unwrap().remove(&id) {
@@ -194,6 +201,33 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
 /// Seconds up to which a call in which nobody spoke is a lobby or a ringing, not a conversation.
 const SILENT_CALL: f64 = 300.0;
 
+/// The recording being transcribed right now.
+static TAKEN_UP: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+fn count_try(dir: &Path, by: i32) {
+    if let Ok(mut s) = recorder::Session::load(dir) {
+        s.tries = s.tries.saturating_add_signed(by);
+        let _ = s.save(dir);
+    }
+}
+
+/// The recording being transcribed did not bring the app down: it is done with, or the user quits in the middle of it.
+pub fn let_go() {
+    if let Some(dir) = TAKEN_UP.lock().unwrap().take() {
+        count_try(&dir, -1);
+    }
+}
+
+/// Whether next to nothing can be heard in a track: less than two seconds above a whisper.
+fn quiet(track: &Path) -> bool {
+    !track.exists() || transcribe::read_wav(track).is_ok_and(|s| crate::echo::levels(&s).iter().filter(|l| **l > 0.01).count() < 100)
+}
+
+/// A call with one other person: it carries their name, or one was invited and the window showed nobody else.
+fn one_to_one(invited: &[String], title: &str, marks: &[callnames::Mark]) -> bool {
+    names::caller_name(title).is_some() || (invited.len() == 1 && callnames::one_other(marks))
+}
+
 enum Outcome {
     Note(Finished),
     Discarded,
@@ -263,31 +297,28 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             settings.vocabulary.extend(note::full_names(&invited));
             // Counted only while it is transcribed: a recording that brings the app down then must not do so at every
             // start, but one that waited for a model or a folder is no such case.
-            let taken_up = |by: i32| {
-                if let Ok(mut s) = recorder::Session::load(dir) {
-                    s.tries = s.tries.saturating_add_signed(by);
-                    let _ = s.save(dir);
-                }
-            };
-            taken_up(1);
+            count_try(dir, 1);
+            *TAKEN_UP.lock().unwrap() = Some(dir.clone());
+            let marks = callnames::marks(dir);
             let transcript = transcribe::transcribe_call(
                 Some(&mic).filter(|p| p.exists()).map(|p| p.as_path()),
                 Some(&system).filter(|p| p.exists()).map(|p| p.as_path()),
-                &callnames::marks(dir),
+                &marks,
                 &settings,
                 &mut progress,
                 &job.cancel,
             );
-            taken_up(-1);
+            let_go();
             let mut transcript = transcript?;
             let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
             // A call app that only waited in a lobby or rang: nobody said a word, nothing was typed, and it was short.
-            if transcript.lines.is_empty() && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL {
+            // Something in the microphone that did not become words keeps its note and its audio, though.
+            if transcript.lines.is_empty() && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL && quiet(&mic) {
                 log::info!("nobody spoke in these {seconds:.0} s, no note");
                 let _ = std::fs::remove_dir_all(dir);
                 return Ok(Outcome::Discarded);
             }
-            if invited.len() == 1 || names::caller_name(&meta.title).is_some() {
+            if one_to_one(&invited, &meta.title, &marks) {
                 one_voice_unless_clear(&mut transcript);
             }
             let keep = config.recording.keep_audio_days != 0;
@@ -396,7 +427,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
         let (system, seconds) = wav(system, "system.wav")?;
         let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &window, &settings, progress, cancel)?;
-        if config.transcription.people == 0 && mic.is_some() && (invited.len() == 1 || names::caller_name(&call_title).is_some()) {
+        if config.transcription.people == 0 && mic.is_some() && one_to_one(&invited, &call_title, &window) {
             one_voice_unless_clear(&mut transcript);
         }
         Ok::<_, anyhow::Error>((transcript, seconds))
@@ -529,10 +560,15 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
 /// window keeps its voices.
 fn one_voice_unless_clear(t: &mut Transcript) {
     let me = transcribe::me_label();
-    // Names from the call's own window say it better than the voices do.
-    if t.lines.iter().any(|l| matches!(speaker(&l.speaker), Speaker::Named(_))) {
-        return;
-    }
+    // Names from the call's own window say it better than the voices do: two of them stay, one takes the rest along.
+    let mut names: Vec<&String> = t.lines.iter().map(|l| &l.speaker).filter(|s| matches!(speaker(s), Speaker::Named(_))).collect();
+    names.sort();
+    names.dedup();
+    let other = match names[..] {
+        [] => transcribe::others_label().to_string(),
+        [one] => one.clone(),
+        _ => return,
+    };
     let mut talk: HashMap<String, f32> = HashMap::new();
     for l in t.lines.iter().filter(|l| l.speaker != me) {
         *talk.entry(l.speaker.clone()).or_default() += l.end - l.start;
@@ -544,9 +580,9 @@ fn one_voice_unless_clear(t: &mut Transcript) {
         return;
     }
     for l in t.lines.iter_mut().filter(|l| l.speaker != me) {
-        l.speaker = transcribe::others_label().to_string();
+        l.speaker = other.clone();
     }
-    t.voiceprints.clear();
+    t.voiceprints.retain(|label, _| *label == other);
 }
 
 /// The caller's name from the invitation or the window when the other side spoke with one voice. Speaker separation numbers
@@ -643,6 +679,29 @@ mod tests {
         let mut two = call(120.0);
         one_voice_unless_clear(&mut two);
         assert_eq!(two.lines[2].speaker, "Teilnehmer 2");
+        // The window named the voice: the phantom goes to that name, and only its voiceprint stays.
+        let mut named = call(8.0);
+        named.lines[1].speaker = "Mia Schulz".into();
+        named.voiceprints = [("Mia Schulz".to_string(), vec![1.0]), ("Teilnehmer 2".to_string(), vec![2.0])].into();
+        one_voice_unless_clear(&mut named);
+        assert_eq!(named.lines[2].speaker, "Mia Schulz");
+        assert_eq!(named.voiceprints.len(), 1);
+        let mut both = call(8.0);
+        (both.lines[1].speaker, both.lines[2].speaker) = ("Mia Schulz".into(), "Ben Vogt".into());
+        one_voice_unless_clear(&mut both);
+        assert_eq!(both.lines[2].speaker, "Ben Vogt");
+    }
+
+    #[test]
+    fn quitting_while_a_recording_is_transcribed_is_no_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        recorder::Session { tries: 1, ..Default::default() }.save(dir.path()).unwrap();
+        count_try(dir.path(), 1);
+        assert_eq!(recorder::Session::load(dir.path()).unwrap().tries, 2);
+        *TAKEN_UP.lock().unwrap() = Some(dir.path().to_path_buf());
+        let_go();
+        let_go();
+        assert_eq!(recorder::Session::load(dir.path()).unwrap().tries, 1, "taken back once");
     }
 
     /// "Neu transkribieren" from start to end with the installed models: a note whose transcript is wrong gets

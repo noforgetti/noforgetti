@@ -15,6 +15,7 @@ use gpui_kit::*;
 use noforgetti_core::calendar::{self, Appointment};
 use noforgetti_core::i18n::{german, t};
 use noforgetti_core::note;
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 const DAY: i64 = 86_400;
@@ -23,11 +24,15 @@ const EVERY: Duration = Duration::from_secs(15 * 60);
 #[derive(Default)]
 pub struct State {
     pub links: Vec<String>,
-    pub appointments: Vec<Appointment>,
+    /// Of all calendars together.
+    appointments: Vec<Appointment>,
+    /// What each link gave last, and why its latest reading failed.
+    read: HashMap<String, (Vec<Appointment>, Option<String>)>,
     read_at: Option<Instant>,
-    /// Being read right now; for a new link its "Connect" waits.
     reading: bool,
-    /// Why the last reading failed, for the settings.
+    /// A new link is being tried: its "Connect" waits.
+    pub connecting: bool,
+    /// Why the pasted link was not connected.
     problem: Option<String>,
     /// Start and title of the next conversation as last shown; the page is drawn again when it changes.
     shown: Option<(i64, String)>,
@@ -62,10 +67,21 @@ fn now() -> i64 {
     recording::unix_now() as i64
 }
 
+type Read = Vec<(String, Result<Vec<Appointment>, String>)>;
+
+fn read_links(links: &[String]) -> Read {
+    links.iter().map(|l| (l.clone(), calendar::fetch(l, now() - DAY, now() + 14 * DAY).map_err(|e| e.to_string()))).collect()
+}
+
 impl Model {
+    /// The appointments of all calendars. None in offline mode, which promises that no calendar is used.
+    pub fn appointments(&self) -> &[Appointment] {
+        if self.config.privacy.offline { &[] } else { &self.calendar.appointments }
+    }
+
     /// The next conversation in the calendar, today or tomorrow.
     pub fn next_appointment(&self) -> Option<&Appointment> {
-        calendar::next(&self.calendar.appointments, now()).filter(|a| days_until(a.start) <= 1)
+        calendar::next(self.appointments(), now()).filter(|a| days_until(a.start) <= 1)
     }
 
     /// Reads the calendars again. The old appointments stay until the new ones are there.
@@ -75,18 +91,31 @@ impl Model {
         }
         let links = self.calendar.links.clone();
         self.calendar.reading = true;
-        settings_state::run_job(cx, move |_: &dyn Fn(())| calendar::fetch_all(&links, now() - DAY, now() + 14 * DAY), |m, ev, cx| {
-            let settings_state::Ev::Done((appointments, problem)) = ev else { return };
+        settings_state::run_job(cx, move |_: &dyn Fn(())| read_links(&links), |m, ev, cx| {
+            let settings_state::Ev::Done(read) = ev else { return };
             m.calendar.reading = false;
             m.calendar.read_at = Some(Instant::now());
-            m.calendar.problem = problem.map(|e| format!("{e:#}"));
-            // Without a connection what was read earlier is still right.
-            if m.calendar.problem.is_none() || !appointments.is_empty() {
-                m.calendar.appointments = appointments;
-            }
-            cx.notify();
-            cx.defer(recording::name_after_appointment);
+            m.take_appointments(read, cx);
         });
+    }
+
+    /// What was read. A link disconnected meanwhile no longer counts; one that fails keeps what it gave last.
+    fn take_appointments(&mut self, read: Read, cx: &mut Context<Self>) {
+        let s = &mut self.calendar;
+        for (link, result) in read {
+            if s.links.contains(&link) {
+                let of_link = s.read.entry(link).or_default();
+                match result {
+                    Ok(appointments) => *of_link = (appointments, None),
+                    Err(e) => of_link.1 = Some(e),
+                }
+            }
+        }
+        s.read.retain(|link, _| s.links.contains(link));
+        s.appointments = s.read.values().flat_map(|(a, _)| a.clone()).collect();
+        calendar::in_order(&mut s.appointments);
+        cx.notify();
+        cx.defer(recording::name_after_appointment);
     }
 
     /// A call begins: a moved or new appointment should count, so a list older than two minutes is read again.
@@ -96,43 +125,61 @@ impl Model {
         }
     }
 
-    /// "Connect": the link is kept only once it has shown that it leads to a calendar.
-    fn connect_calendar(&mut self, pasted: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.calendar.problem = None;
-        let link = match calendar::clean_link(pasted) {
-            Ok(link) => link,
-            Err(e) => {
-                self.calendar.problem = Some(e.to_string());
-                return cx.notify();
-            }
-        };
-        if self.calendar.reading || self.calendar.links.contains(&link) {
+    /// The pasted link changed: what was wrong with the one before no longer matters.
+    pub fn calendar_link_typed(&mut self, cx: &mut Context<Self>) {
+        if self.calendar.problem.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Whether a link stands in the field that nobody has tried yet.
+    pub fn untried_calendar_link(&self, cx: &App) -> bool {
+        self.calendar.problem.is_none() && !settings_state::ui(cx).calendar.read(cx).value().trim().is_empty()
+    }
+
+    /// "Connect": the link in the field is kept only once it has shown that it leads to a calendar. `then` runs when it did.
+    pub fn connect_calendar(&mut self, then: Option<fn(&mut Self, &mut Context<Self>)>, cx: &mut Context<Self>) {
+        let field = settings_state::ui(cx).calendar.clone();
+        let pasted = field.read(cx).value().to_string();
+        if self.calendar.connecting || pasted.trim().is_empty() {
             return;
         }
-        self.calendar.reading = true;
+        let link = match calendar::clean_link(&pasted) {
+            Ok(link) if self.calendar.links.contains(&link) => Err(t("This calendar is already connected.", "Dieser Kalender ist schon verbunden.").to_string()),
+            Ok(_) if self.config.privacy.offline => Err(t("Offline mode is on: the calendar cannot be read.", "Der Offline-Modus ist an: Der Kalender lässt sich nicht lesen.").to_string()),
+            Ok(link) => Ok(link),
+            Err(e) => Err(e.to_string()),
+        };
         cx.notify();
-        let field = settings_state::ui(cx).calendar.clone();
-        let window = window.window_handle();
-        let tried = link.clone();
-        settings_state::run_job(cx, move |_: &dyn Fn(())| calendar::fetch_all(&[tried], now() - DAY, now() + 14 * DAY), move |m, ev, cx| {
-            let settings_state::Ev::Done((appointments, problem)) = ev else { return };
-            m.calendar.reading = false;
+        let link = match link {
+            Ok(link) => link,
+            Err(why) => return self.calendar.problem = Some(why),
+        };
+        self.calendar.problem = None;
+        self.calendar.connecting = true;
+        settings_state::run_job(cx, move |_: &dyn Fn(())| read_links(&[link]), move |m, ev, cx| {
+            let settings_state::Ev::Done(read) = ev else { return };
+            m.calendar.connecting = false;
+            cx.notify();
+            let Some((link, result)) = read.first() else { return };
             let mut links = m.calendar.links.clone();
             links.push(link.clone());
-            match problem.map_or_else(|| calendar::keep_links(&links), Err) {
-                Err(e) => m.calendar.problem = Some(format!("{e:#}")),
-                Ok(()) => {
-                    m.calendar.links = links;
-                    m.calendar.read_at = Some(Instant::now());
-                    m.calendar.appointments.extend(appointments);
-                    m.calendar.appointments.sort_by_key(|a| a.start);
-                    let field = field.clone();
-                    cx.defer(move |cx| {
-                        let _ = window.update(cx, |_, window, cx| field.update(cx, |f, cx| f.set_value("", window, cx)));
-                    });
-                }
+            let kept = result.as_ref().map_err(String::clone).and_then(|_| calendar::keep_links(&links).map_err(|e| format!("{e:#}")));
+            if let Err(why) = kept {
+                m.calendar.problem = Some(why);
+                return;
             }
-            cx.notify();
+            m.calendar.links = links;
+            m.take_appointments(read, cx);
+            let field = field.clone();
+            cx.defer(move |cx| {
+                if let Some(window) = crate::main_window(cx) {
+                    let _ = window.update(cx, |_, window, cx| field.update(cx, |f, cx| f.set_value("", window, cx)));
+                }
+            });
+            if let Some(then) = then {
+                then(m, cx);
+            }
         });
     }
 
@@ -142,9 +189,8 @@ impl Model {
             self.calendar.problem = Some(format!("{e:#}"));
             return cx.notify();
         }
-        self.calendar = State { links, reading: self.calendar.reading, ..State::default() };
-        self.read_calendar(cx);
-        cx.notify();
+        self.calendar.links = links;
+        self.take_appointments(Vec::new(), cx);
     }
 }
 
@@ -156,17 +202,21 @@ fn days_until(unix: i64) -> i64 {
     (local(unix).date() - note::local_now().date()).whole_days()
 }
 
-/// "14:00", "tomorrow 9:00", "Wed 9:00".
+/// "14:00", "tomorrow 9:00", "Wed 9:00", "Wed, Dec 30, 9:00".
 pub fn when(unix: i64) -> String {
     let at = local(unix);
     let clock = format!("{}:{:02}", at.hour(), at.minute());
     match days_until(unix) {
         0 => clock,
         1 => format!("{} {clock}", t("tomorrow", "morgen")),
-        _ => {
+        days => {
             let day = at.weekday().number_days_from_monday() as usize;
             let names = if german() { ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] } else { ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] };
-            format!("{} {clock}", names[day])
+            match days {
+                2..7 => format!("{} {clock}", names[day]),
+                _ if german() => format!("{}, {}.{}., {clock}", names[day], at.day(), u8::from(at.month())),
+                _ => format!("{}, {} {}, {clock}", names[day], &at.month().to_string()[..3], at.day()),
+            }
         }
     }
 }
@@ -179,12 +229,18 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
         .iter()
         .enumerate()
         .map(|(i, link)| {
+            let read = s.read.get(link);
+            let (of_link, failed) = read.map_or((&[][..], None), |(a, e)| (&a[..], e.as_ref()));
             let state = if m.config.privacy.offline {
                 t("Offline mode is on: the calendar is not read.", "Der Offline-Modus ist an: Der Kalender wird nicht gelesen.").to_string()
-            } else if s.links.len() == 1 && calendar::only_busy(&s.appointments) {
+            } else if read.is_none() {
+                t("Reading …", "Wird gelesen …").to_string()
+            } else if let Some(why) = failed {
+                if of_link.is_empty() { why.clone() } else { format!("{why} {}", t("Showing what was read last.", "Gezeigt wird, was zuletzt gelesen wurde.")) }
+            } else if calendar::only_busy(of_link) {
                 t("Connected, but this link only says when you are busy. When you create it, choose “Can view all details”.", "Verbunden, aber dieser Link verrät nur, wann du beschäftigt bist. Wähl beim Erstellen „Kann alle Details anzeigen“.").to_string()
             } else {
-                match calendar::next(&s.appointments, now()) {
+                match calendar::next(of_link, now()) {
                     Some(next) => format!("{} {}, {}", t("Connected. Next conversation:", "Verbunden. Nächstes Gespräch:"), next.title, when(next.start)),
                     None => t("Connected. No conversations in the next two weeks.", "Verbunden. Keine Gespräche in den nächsten zwei Wochen.").to_string(),
                 }
@@ -218,9 +274,8 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
                 h_flex()
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(Input::new(&field).aria_label(t("Calendar link", "Kalender-Link"))))
-                    .child(Button::new("calendar-on").outline().label(t("Connect", "Verbinden")).loading(s.reading && !empty).disabled(empty).on_click(move |_, window, cx| {
-                        let pasted = field.read(cx).value().to_string();
-                        app::model(cx).update(cx, |m, cx| m.connect_calendar(&pasted, window, cx))
+                    .child(Button::new("calendar-on").outline().label(t("Connect", "Verbinden")).loading(s.connecting).disabled(empty).on_click(|_, _, cx| {
+                        app::model(cx).update(cx, |m, cx| m.connect_calendar(None, cx))
                     })),
             )
             .when_some(s.problem.clone(), |el, why| el.child(Label::new(why).text_sm().text_color(cx.theme().danger)))
@@ -266,8 +321,8 @@ fn steps(cx: &App) -> Vec<Div> {
             "calendar-outlook",
             "Outlook, Microsoft 365",
             t(
-                "Settings → Calendar → Shared calendars → Publish a calendar, with “Can view all details” → copy the ICS link.",
-                "Einstellungen → Kalender → Freigegebene Kalender → Kalender veröffentlichen, mit „Kann alle Details anzeigen“ → ICS-Link kopieren.",
+                "Settings → Calendar → Shared calendars → Publish a calendar: choose “Can view all details”, click “Publish”, copy the ICS link. If “Publish a calendar” is missing, your IT has switched it off.",
+                "Einstellungen → Kalender → Freigegebene Kalender → Kalender veröffentlichen: „Kann alle Details anzeigen“ wählen, „Veröffentlichen“ klicken, ICS-Link kopieren. Fehlt „Kalender veröffentlichen“, hat deine IT es gesperrt.",
             ),
             "https://outlook.office.com/calendar/options/calendar/SharedCalendars",
         ),
@@ -275,8 +330,8 @@ fn steps(cx: &App) -> Vec<Div> {
             "calendar-apple",
             "iCloud",
             t(
-                "Share icon beside the calendar → Public calendar → copy the link.",
-                "Teilen-Symbol neben dem Kalender → Öffentlicher Kalender → Link kopieren.",
+                "Calendar information beside the calendar → turn on Public Calendar → Copy.",
+                "Kalenderinformationen neben dem Kalender → Öffentlicher Kalender einschalten → Kopieren.",
             ),
             "https://www.icloud.com/calendar/",
         ),

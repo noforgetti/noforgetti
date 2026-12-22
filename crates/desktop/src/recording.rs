@@ -27,7 +27,7 @@ pub struct Active {
     pub dir: PathBuf,
     pub title: String,
     /// The title it has without the calendar, and the call window's own, if that says something.
-    called: String,
+    pub called: String,
     window: Option<String>,
     /// "Teams", "3CX"; none for a recording started by hand.
     pub app: Option<String>,
@@ -201,6 +201,11 @@ pub fn init(cx: &mut App) {
     .detach();
     crate::overlay::init(cx);
     recover_unfinished(cx);
+    cx.on_app_quit(|_| {
+        noforgetti_core::pipeline::let_go();
+        async {}
+    })
+    .detach();
     #[cfg(debug_assertions)]
     fake_call(cx);
 }
@@ -300,7 +305,7 @@ fn on_detect(event: detect::Event, cx: &mut App) {
 /// The appointment this call belongs to names it and says who was invited; without a clear one the window's title
 /// counts. What the user typed always stays.
 fn retitle(cx: &mut App) {
-    let appointments = app::model(cx).read(cx).calendar.appointments.clone();
+    let appointments = app::model(cx).read(cx).appointments().to_vec();
     change(cx, |c| {
         let Some(a) = c.active.as_mut() else { return };
         let found = noforgetti_core::calendar::fitting(&appointments, a.began, a.window.as_deref());
@@ -549,7 +554,6 @@ pub fn set_title(cx: &mut App, title: &str) {
             if title.is_empty() {
                 return;
             }
-            a.stand_in = false;
             if let Some(r) = &a.rec {
                 r.set_title(&title);
             }
@@ -833,16 +837,6 @@ fn recover_unfinished(cx: &mut App) {
     noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
     let mut titles = Vec::new();
     for u in recorder::find_waiting(&recordings) {
-        // Three times the app ended while it was transcribed: it stays on disk, and the user hears once where.
-        if u.session.tries >= 3 {
-            log::warn!("the app ended {} times while a recording was transcribed; it stays in {}", u.session.tries, u.dir.display());
-            if u.session.tries == 3 {
-                let _ = recorder::Session { tries: 4, ..u.session.clone() }.save(&u.dir);
-                let body = format!("{}\n{}", t("It stays in the recordings folder:", "Sie bleibt im Aufnahmeordner:"), u.dir.display());
-                crate::notify::system(cx, "nf:history", t("A recording could not be transcribed", "Eine Aufnahme ließ sich nicht transkribieren"), &body);
-            }
-            continue;
-        }
         let crashed = u.session.state == recorder::State::Recording;
         let tracks = match recorder::recover(&u.dir) {
             Ok(tracks) => tracks,
@@ -863,6 +857,22 @@ fn recover_unfinished(cx: &mut App) {
             recovered: crashed,
             pauses: tracks.pauses.iter().map(|p| (local_from_unix(p.from), local_from_unix(p.to.unwrap_or(p.from)))).collect(),
         };
+        // Three times the app ended while it was transcribed: it waits in the history until the user tries again.
+        if s.tries >= 3 {
+            log::warn!("the app ended {} times while a recording was transcribed; it waits in {}", s.tries, u.dir.display());
+            let error = t("Noforgetti was closed several times while working on it.", "Noforgetti wurde dabei mehrmals beendet.").to_string();
+            let source = Source::Call { dir: u.dir.clone(), meta };
+            let id = app::model(cx).update(cx, |m, cx| {
+                let id = m.pipeline.set_aside(source);
+                m.jobs.insert(0, JobView { id, title, state: JobState::Failed(error) });
+                cx.notify();
+                id
+            });
+            change(cx, |c| {
+                c.jobs.insert(id, JobInfo { recovered: crashed });
+            });
+            continue;
+        }
         log::info!("a recording without a note is transcribed now (crashed: {crashed})");
         enqueue(cx, u.dir.clone(), meta, true);
         titles.push(title);

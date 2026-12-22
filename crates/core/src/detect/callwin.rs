@@ -25,13 +25,13 @@ const MOST_ELEMENTS: usize = 4000;
 const DEEPEST: usize = 40;
 
 /// Looks at the call window until `clock` returns None (the recording is over). `clock` gives the recording's own
-/// seconds, so the marks fit the audio with pauses left out.
-pub fn watch(dir: &Path, clock: impl Fn() -> Option<f64>) {
+/// seconds, so the marks fit the audio with pauses left out. `heed_mute` as in `Keeper`.
+pub fn watch(dir: &Path, heed_mute: bool, clock: impl Fn() -> Option<f64>) {
     unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         match Reader::new() {
-            Ok(reader) => reader.run(dir, &clock),
+            Ok(reader) => reader.run(Keeper::new(dir, heed_mute), &clock),
             Err(e) => log::warn!("the call window cannot be read: {e}"),
         }
         if com {
@@ -64,8 +64,7 @@ impl Reader {
         }
     }
 
-    fn run(&self, dir: &Path, clock: &impl Fn() -> Option<f64>) {
-        let mut keeper = Keeper::new(dir);
+    fn run(&self, mut keeper: Keeper, clock: &impl Fn() -> Option<f64>) {
         let mut call: Option<HWND> = None;
         let mut searched: Option<Instant> = None;
         let mut said = false;

@@ -61,7 +61,13 @@ pub fn init(cx: &mut App) {
     super::license::init(cx);
     app::model(cx).update(cx, |m, cx| {
         if m.config.onboarding.done {
-            m.fetch_llm_if_wanted(cx);
+            // Not over a connection that costs money without having asked again.
+            if !download::metered() {
+                m.fetch_llm_if_wanted(cx);
+            }
+            if !noforgetti_core::summary::model_missing(&m.config) {
+                m.summarise_waiting();
+            }
         } else {
             m.start.summarise = m.offers_summary() && local::easy_to_fetch();
             m.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
@@ -104,6 +110,10 @@ impl Model {
 
     pub fn onboarding_next(&mut self, cx: &mut Context<Self>) {
         let current = self.onboarding_step();
+        // A pasted calendar link counts without a click on "Connect". One that did not work does not hold anybody up.
+        if current == YOU && self.untried_calendar_link(cx) {
+            return self.connect_calendar(Some(Self::onboarding_next), cx);
+        }
         self.stop_check();
         self.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
         // The speech model that knows the user's language and fits this computer, before the first download starts.
@@ -320,6 +330,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
                 .px(px(28.))
                 .child(Label::new(label).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
                 .accessibility_label(label)
+                .loading(m.calendar.connecting)
                 .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.onboarding_next(cx))),
         );
     v_flex()
@@ -389,7 +400,7 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
                 .gap(px(6.))
                 .items_center()
                 .child(Icon::new(Lucide::Lock).size(px(13.)).text_color(cx.theme().muted_foreground))
-                .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Computer."), cx)),
+                .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Rechner."), cx)),
         )
 }
 

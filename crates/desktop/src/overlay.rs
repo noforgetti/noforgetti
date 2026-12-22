@@ -349,7 +349,7 @@ impl Render for Card {
         };
         let title: SharedString = a.title.clone().into();
         let reminder = app::model(cx).read(cx).config.privacy.consent_reminder;
-        let name = shorten(&a.title, 28);
+        let name = shorten(&a.called, 28);
         let remember_label = if noforgetti_core::i18n::german() { format!("Bei „{name}“ nicht mehr fragen") } else { format!("Don't ask again for “{name}”") };
         let copied = self.copied.is_some_and(|c| c.elapsed() < Duration::from_secs(2));
         outer

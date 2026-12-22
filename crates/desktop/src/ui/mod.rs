@@ -70,19 +70,13 @@ impl MainView {
         settings_state::init(window, cx);
         let live = cx.new(|cx| live::LiveView::new(window, cx));
         let call = rec::state(cx);
+        // Or the question was there first and opened this window.
+        cx.defer_in(window, |_, window, cx| ask_what_waits(window, cx));
         let _subs = vec![
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&call, |_, _, cx| cx.notify()),
             // The shortcut, the menu at the icon and the Live page ask in this window; it takes the focus.
-            cx.observe_in(&call, window, |_, call, window, cx| {
-                let (discard, quit) = call.update(cx, |c, _| (std::mem::take(&mut c.discard_dialog), std::mem::take(&mut c.quit_dialog)));
-                if discard {
-                    confirm_discard(window, cx);
-                }
-                if quit {
-                    confirm_quit(window, cx);
-                }
-            }),
+            cx.observe_in(&call, window, |_, _, window, cx| ask_what_waits(window, cx)),
             // Typing in the search switches to the history, where the results are. Enter moves on to the list.
             cx.subscribe_in(&search, window, |this, input, ev: &InputEvent, window, cx| match ev {
                 InputEvent::Change => {
@@ -437,6 +431,17 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
 }
 
 /// "Aufnahme verwerfen?": the answer that is easy to give by accident is the safe one.
+/// The questions that something outside this window wants asked.
+fn ask_what_waits(window: &mut Window, cx: &mut App) {
+    let (discard, quit) = rec::state(cx).update(cx, |c, _| (std::mem::take(&mut c.discard_dialog), std::mem::take(&mut c.quit_dialog)));
+    if discard {
+        confirm_discard(window, cx);
+    }
+    if quit {
+        confirm_quit(window, cx);
+    }
+}
+
 fn confirm_discard(window: &mut Window, cx: &mut App) {
     window.open_alert_dialog(cx, |dialog, _, _| {
         dialog
@@ -458,24 +463,32 @@ fn confirm_discard(window: &mut Window, cx: &mut App) {
 
 fn confirm_quit(window: &mut Window, cx: &mut App) {
     let recording = rec::read(cx, |c| c.active.is_some());
+    let kept = t(
+        "The recording is kept and turned into a note the next time Noforgetti starts.",
+        "Die Aufnahme bleibt erhalten und wird beim nächsten Start von Noforgetti zur Notiz.",
+    );
+    let left = t(
+        "Anything else not finished will not continue by itself. You would have to start it again later.",
+        "Was sonst noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal anstoßen.",
+    );
+    let text = match (recording, rec::unfinished_work(cx)) {
+        (true, false) => kept.to_string(),
+        (true, true) => format!("{kept} {left}"),
+        _ => t(
+            "What is not finished will not continue by itself. You would have to start it again later.",
+            "Was noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal anstoßen.",
+        )
+        .to_string(),
+    };
     window.open_alert_dialog(cx, move |dialog, _, _| {
-        let (title, text) = if recording {
-            (
-                t("Stop the recording and quit Noforgetti?", "Aufnahme beenden und Noforgetti schließen?"),
-                t(
-                    "The recording is kept and turned into a note the next time Noforgetti starts.",
-                    "Die Aufnahme bleibt erhalten und wird beim nächsten Start von Noforgetti zur Notiz.",
-                ),
-            )
+        let title = if recording {
+            t("Stop the recording and quit Noforgetti?", "Aufnahme beenden und Noforgetti schließen?")
         } else {
-            (
-                t("Noforgetti is still working. Quit anyway?", "Noforgetti arbeitet noch. Trotzdem beenden?"),
-                t("What is being processed right now is then left undone. You can start it again later.", "Was gerade verarbeitet wird, bleibt dann liegen. Du kannst es später neu starten."),
-            )
+            t("Noforgetti is still working. Quit anyway?", "Noforgetti arbeitet noch. Trotzdem beenden?")
         };
         dialog
             .title(title)
-            .description(text)
+            .description(text.clone())
             .show_cancel(true)
             .cancel_text(t("Cancel", "Abbrechen"))
             .ok_text(t("Quit", "Beenden"))
