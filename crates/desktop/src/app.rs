@@ -314,8 +314,8 @@ impl Model {
 
     /// "Neu transkribieren": the note's transcript is made again from its kept audio. Its line shows in the
     /// conversations like a new recording's, so that is where the user goes.
-    pub fn transcribe_again(&mut self, note: std::path::PathBuf, title: String, cx: &mut Context<Self>) {
-        let id = self.pipeline.enqueue(Source::Redo { note, title: title.clone() });
+    pub fn transcribe_again(&mut self, note: std::path::PathBuf, title: String, people: u8, cx: &mut Context<Self>) {
+        let id = self.pipeline.enqueue(Source::Redo { note, title: title.clone(), people });
         self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
         self.go(Route::History, cx);
         cx.notify();

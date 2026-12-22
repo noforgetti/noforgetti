@@ -37,6 +37,8 @@ Von oben nach unten enthält eine Notiz:
 
 Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenfassung kopieren“, daneben steht „Neu zusammenfassen“. Ohne Zusammenfassung heißt er „Zusammenfassen“. Wird die Notiz noch transkribiert, siehst du den Fortschritt und kannst das Fenster schließen. Eine Stunde Gespräch dauert etwa fünf Minuten.
 
+Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Chat.
+
 ![Eine Notiz mit Zusammenfassung und Transkript](/images/app/note.png)
 
 *Eine Notiz mit Zusammenfassungskarte, Redeanteilen und Transkript.*
@@ -44,6 +46,8 @@ Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenf
 ## Sprecher benennen
 
 Auf der Spur der anderen unterscheidet Noforgetti die Stimmen und nennt sie „Sprecher 1“, „Sprecher 2“ und so weiter. Klick auf einen Namen und gib „Name in dieser Notiz“ ein. Ist „Stimmen wiedererkennen“ unter Einstellungen → Transkription an, bietet ein Häkchen an, die Stimme in künftigen Gesprächen zu erkennen, aber nur, wenn die Person einverstanden ist. Der Stimmabdruck bleibt auf deinem Rechner und verschwindet mit „Vergessen“. Schlägt Noforgetti selbst einen Namen vor („‚Sprecher 1‘ ist laut Gespräch vermutlich Mia“), übernimmst du ihn mit einem Klick oder verwirfst ihn.
+
+Stimmen die Sprecher nicht, zum Beispiel weil zwei Personen als eine gelten, wähle „Neu transkribieren“ und gib an, wie viele gesprochen haben. Dafür braucht es die aufbewahrte Aufnahme.
 
 ## Bearbeiten, übersetzen und exportieren
 

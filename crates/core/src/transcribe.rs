@@ -418,7 +418,7 @@ pub fn transcribe_call(
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
     let separated = if settings.separate_speakers {
-        speakers::separate(&system, &others, others_label(), &|piece| transcriber.recognize(piece), voices.as_ref())
+        speakers::separate(&system, &others, others_label(), &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
     } else {
         speakers::Separated::single(&others, others_label())
     };

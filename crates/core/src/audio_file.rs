@@ -188,6 +188,9 @@ fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     log::warn!("could not decode a .{ext} file: {cause:#}");
     let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    if format!("{cause:#}").contains("no audio track") {
+        return anyhow!(t(&format!("“{file}” has no sound."), &format!("„{file}“ hat keinen Ton.")).to_owned());
+    }
     let message = t(
         &format!(
             "“{file}” could not be read. Noforgetti takes audio and video files with sound (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), as long as they are not damaged or copy-protected."

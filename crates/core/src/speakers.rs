@@ -94,11 +94,12 @@ pub fn separate(
     label: &str,
     recognize: &dyn Fn(&[f32]) -> String,
     voices: Option<&VoiceLibrary>,
+    people: u8,
 ) -> Separated {
-    if lines.len() < 2 || !installed() || samples.len() as f32 / RATE as f32 > MAX_SECONDS {
+    if people == 1 || lines.len() < 2 || !installed() || samples.len() as f32 / RATE as f32 > MAX_SECONDS {
         return Separated::single(lines, label);
     }
-    match try_separate(samples, lines, label, recognize, voices) {
+    match try_separate(samples, lines, label, recognize, voices, people) {
         Ok(Some(separated)) => separated,
         Ok(None) => Separated::single(lines, label),
         Err(e) => {
@@ -114,6 +115,7 @@ fn try_separate(
     label: &str,
     recognize: &dyn Fn(&[f32]) -> String,
     voices: Option<&VoiceLibrary>,
+    people: u8,
 ) -> Result<Option<Separated>> {
     let models = paths::models_dir();
     let model = |f: &ModelFile| Some(models.join(f.path).to_string_lossy().into_owned());
@@ -125,8 +127,8 @@ fn try_separate(
             ..Default::default()
         },
         embedding: embedding.clone(),
-        // The number of speakers is unknown: the threshold decides.
-        clustering: FastClusteringConfig { num_clusters: -1, threshold: CLUSTER_THRESHOLD, ..Default::default() },
+        // The threshold decides, unless the user said how many people spoke.
+        clustering: FastClusteringConfig { num_clusters: if people > 1 { i32::from(people) } else { -1 }, threshold: CLUSTER_THRESHOLD, ..Default::default() },
         min_duration_on: 0.3,
         min_duration_off: 0.5,
     };
@@ -147,8 +149,11 @@ fn try_separate(
     clusters.dedup();
     let mut prints: BTreeMap<i32, Vec<f32>> =
         clusters.iter().filter_map(|&c| voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c)).map(|p| (c, p))).collect();
-    join_alike(&mut turns, &mut prints);
-    drop_phantoms(&mut prints, &turns);
+    // Both guess at the true number of people: not when it is known.
+    if people == 0 {
+        join_alike(&mut turns, &mut prints);
+        drop_phantoms(&mut prints, &turns);
+    }
 
     // With no voice sure enough, a track in fragments, the others keep one label rather than a number per
     // snippet (a call with one person whose sound kept dropping out came out as nine voices, Dec 2026).
@@ -911,7 +916,7 @@ mod live {
         let t = Transcriber::new(&models::SPEECH[0], &config::Transcription::default()).unwrap();
         let lines = t.transcribe_samples(&samples, &mut |_| {}, &AtomicBool::new(false)).unwrap();
         let started = std::time::Instant::now();
-        let separated = separate(&samples, &lines, "Teilnehmer", &|piece| t.recognize(piece), None);
+        let separated = separate(&samples, &lines, "Teilnehmer", &|piece| t.recognize(piece), None, 0);
         println!("separation took {:.1} s", started.elapsed().as_secs_f32());
         for (line, who) in &separated.lines {
             println!("[{:5.1}-{:5.1}] {who}: {}", line.start, line.end, line.text);
@@ -921,5 +926,8 @@ mod live {
         assert_eq!(who("Rechnung vom"), who("oben rechts"));
         assert_eq!(who("tut mir leid"), who("korrigiere"));
         assert!(separated.voiceprints.is_empty(), "no prints leave without remember_voices");
+        // The user knows better: one person stays one, whatever the voices sound like.
+        let one = separate(&samples, &lines, "Teilnehmer", &|piece| t.recognize(piece), None, 1);
+        assert!(one.lines.iter().all(|(_, w)| w == "Teilnehmer"));
     }
 }

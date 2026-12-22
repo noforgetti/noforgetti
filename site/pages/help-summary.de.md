@@ -34,7 +34,7 @@ Der Text besteht aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkrip
 
 ## Vorlagen und automatische Zusammenfassungen
 
-Die Zusammenfassung folgt einer Vorlage. Unter Einstellungen → Zusammenfassung → Vorlagen findest du sechs eingebaute Vorlagen: Standard, Stand-up, Kundengespräch, Bewerbungsgespräch, Einzelgespräch und Workshop. „Standard“ ist voreingestellt und liefert Kurzfassung, Entscheidungen, Aufgaben und offene Fragen. Mit „Neue Vorlage“ baust du eigene, mit dem Feld „Verwenden, wenn der Titel enthält“, zum Beispiel „Kunde, Angebot“. Ein Gespräch bekommt die erste Vorlage, deren Wort im Titel vorkommt, deine eigenen zuerst, sonst die Standardvorlage. In einer Notiz lässt dich „Neu zusammenfassen“ eine andere wählen.
+Die Zusammenfassung folgt einer Vorlage. Unter Einstellungen → Zusammenfassung → Vorlagen findest du sieben eingebaute Vorlagen: Standard, Stand-up, Kundengespräch, Bewerbungsgespräch, Einzelgespräch, Workshop und Nachfass-Mail, einen Mailentwurf an die anderen. „Standard“ ist voreingestellt und liefert Kurzfassung, Entscheidungen, Aufgaben und offene Fragen. Mit „Neue Vorlage“ baust du eigene, mit dem Feld „Verwenden, wenn der Titel enthält“, zum Beispiel „Kunde, Angebot“. Ein Gespräch bekommt die erste Vorlage, deren Wort im Titel vorkommt, deine eigenen zuerst, sonst die Standardvorlage. In einer Notiz lässt dich „Neu zusammenfassen“ eine andere wählen.
 
 „Jedes Gespräch zusammenfassen“ ist standardmäßig aus. Dann drückst du in der Notiz „Zusammenfassen“. Schaltest du es ein, während ChatGPT oder ein API-Schlüssel gewählt ist, fragt ein Dialog einmal nach, denn jedes Gespräch geht dann im Hintergrund an diesen Anbieter. „Erlauben“ bestätigt das.
 

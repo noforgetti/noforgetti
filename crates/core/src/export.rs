@@ -99,6 +99,21 @@ fn quiet_stamp(mut runs: Vec<(Style, String)>) -> Vec<(Style, String)> {
     runs
 }
 
+/// Markdown as text to paste into a mail or a chat: headings, bold and code lose their signs, tasks become list items,
+/// lists stay lists.
+pub fn plain_text(markdown: &str) -> String {
+    let mut out = Vec::new();
+    for line in markdown.lines() {
+        let body = line.trim_start();
+        let indent = &line[..line.len() - body.len()];
+        let body = body.trim_start_matches('#').trim_start_matches("> ").trim_start();
+        let body = ["- [ ] ", "- [x] ", "- [X] ", "* "].iter().find_map(|p| body.strip_prefix(p)).map_or(body.to_string(), |rest| format!("- {rest}"));
+        let text = LINK.replace_all(&body, "$1").replace("**", "").replace('`', "");
+        out.push(format!("{indent}{text}").trim_end().to_string());
+    }
+    out.join("\n").trim().to_string()
+}
+
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").unwrap());
 
 /// Bold, italic and code as runs; a link keeps its text.
@@ -741,6 +756,12 @@ mod tests {
     use std::io::Read as _;
 
     const NOTE: &str = "# Weekly & Co <test>\n\n## Summary\n\n### Action items\n- [ ] **Mia:** send the offer\n- [x] Book the room\n\n_Written automatically._\n\n## Transcript\n\n> [!info] Recorded 2026-12-15 10:00 (1m)\n\n**[00:00:01] Mia:** Hello, see [the plan](https://example.com).\n\n**[00:00:05] Me:** One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.\n\n> [!info] Recorded 2026-12-15 10:30 (1m)\n\n**[00:00:02] Mia:** Back again.\n";
+
+    #[test]
+    fn plain_text_for_a_mail_has_no_markdown_signs() {
+        let md = "### Summary\n\n- **SOS:** call [Mia](https://x.y) back\n  - `now`\n- [ ] Jonas: send the offer\n\n**[00:12] Me:** 3 * 4 = 12\n";
+        assert_eq!(plain_text(md), "Summary\n\n- SOS: call Mia back\n  - now\n- Jonas: send the offer\n\n[00:12] Me: 3 * 4 = 12");
+    }
 
     #[test]
     fn writes_a_word_document_whose_parts_are_valid_xml() {

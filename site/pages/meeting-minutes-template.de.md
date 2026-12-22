@@ -56,7 +56,7 @@ Protokoll: <Name>
 4. Benenne die Sprecher in der Notiz, dann stehen in den Aufgaben echte Namen statt „Sprecher 1“.
 5. Lies den Entwurf, korrigier ihn und gib ihn weiter, als Word, PDF oder kopiert in eine E-Mail.
 
-Die Zusammenfassung folgt einer Vorlage. Sechs sind eingebaut: Standard, Stand-up, Kundengespräch, Bewerbungsgespräch, Einzelgespräch und Workshop. Unter *Einstellungen → Zusammenfassung → Vorlagen* baust du eigene, etwa mit den Überschriften deines Unternehmens, und legst fest, bei welchen Titeln sie greifen.
+Die Zusammenfassung folgt einer Vorlage. Sieben sind eingebaut: Standard, Stand-up, Kundengespräch, Bewerbungsgespräch, Einzelgespräch, Workshop und Nachfass-Mail. Unter *Einstellungen → Zusammenfassung → Vorlagen* baust du eigene, etwa mit den Überschriften deines Unternehmens, und legst fest, bei welchen Titeln sie greifen.
 
 Wer zusammenfasst, entscheidest du: das eingebaute Modell auf deinem Rechner, dein ChatGPT-Abo oder ein API-Schlüssel. Beim eingebauten Modell verlässt nichts den Rechner. Bei den anderen geht der Text der Notiz an den gewählten Anbieter, die Tonaufnahme nie.
 

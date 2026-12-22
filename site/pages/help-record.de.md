@@ -52,13 +52,15 @@ Die Erkennung schaut, wer das Mikrofon nutzt, nicht auf Fenster. Unter Automatik
 - Videokonferenzen: Teams, Zoom, Google Meet, Webex, GoTo.
 - Telefonie und Chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
 
-Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet gibt es nur im Browser, GoTo nur als App.
+Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet, Jitsi und Whereby gehen nur im Browser, GoTo nur als App.
 
 Den Titel liest Noforgetti aus dem Fenster. Nennt kein Fenster das Gespräch, heißt es zum Beispiel „Teams-Gespräch“ oder „3CX-Anruf“. Eine Zusammenfassung kann diesen Platzhalter später ersetzen.
 
 ## Geräte, Audio und kurze Aufnahmen
 
-Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen.
+Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen. Unter Windows nimmt Noforgetti außerdem die Geräte auf, die die Gesprächs-App selbst benutzt, und geht mit, wenn du sie im Gespräch wechselst, zum Beispiel vom Headset auf die Lautsprecher.
+
+**Wenn du dich in Teams, Zoom oder einer anderen App stumm schaltest, läuft die Aufnahme weiter.** Die anderen hören dich nicht, aber dein Mikrofon ist noch an, und was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder in Windows stumm, oder halte die Aufnahme an.
 
 - „In Bildschirmfreigaben verbergen“ (standardmäßig aus) hält Karte und Pille aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
 - „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.

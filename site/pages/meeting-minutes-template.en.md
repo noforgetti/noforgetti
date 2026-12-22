@@ -56,7 +56,7 @@ Minutes: <name>
 4. Name the speakers in the note so the action items show real names instead of "Speaker 1".
 5. Read the draft, correct it and pass it on as Word, PDF or pasted into an email.
 
-The summary follows a template. Six are built in: Standard, Stand-up, Customer call, Interview, One-on-one and Workshop. Under *Settings → Summary → Templates* you build your own, for example with your company's headings, and set which titles they apply to.
+The summary follows a template. Seven are built in: Standard, Stand-up, Customer call, Interview, One-on-one, Workshop and Follow-up email. Under *Settings → Summary → Templates* you build your own, for example with your company's headings, and set which titles they apply to.
 
 You decide who writes the summary: the built-in model on your computer, your ChatGPT subscription or an API key. With the built-in model nothing leaves the computer. With the others the text of the note goes to the provider you chose, never the recording.
 

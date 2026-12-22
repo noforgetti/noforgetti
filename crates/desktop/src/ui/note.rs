@@ -649,7 +649,8 @@ impl NoteView {
     // ---- Copy, export, folder, delete --------------------------------------------------------------------------
 
     fn copy(&mut self, what: &'static str, text: String, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        // Into a mail or a chat, where "###" and "**" are only noise. The note itself is there as Markdown.
+        cx.write_to_clipboard(ClipboardItem::new_string(export::plain_text(&text)));
         self.copied = Some(what);
         self.say(&t("Copied", "Kopiert"));
         toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());
@@ -704,9 +705,27 @@ impl NoteView {
     fn confirm_transcribe_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
         let title = self.entry.as_ref().map(|e| e.title.clone()).unwrap_or_default();
-        window.open_alert_dialog(cx, move |dialog, _, _| {
+        // A call has the user's own voice on a track of its own; a single file holds everybody.
+        let call = note::front_list(self.text.as_deref().unwrap_or_default(), "audio").len() > 1;
+        let people = Rc::new(Cell::new(0u8));
+        window.open_alert_dialog(cx, move |dialog, _, cx| {
             let (path, title) = (path.clone(), title.clone());
+            let choice = h_flex().gap_1().children((0..=6u8).map(|n| {
+                let (chosen, people) = (people.get() == n, people.clone());
+                let label = if n == 0 { t("Automatic", "Automatisch").to_string() } else { n.to_string() };
+                Button::new(("people", usize::from(n))).small().label(label).toggled(chosen).when(chosen, |b| b.primary()).when(!chosen, |b| b.ghost()).on_click(move |_, window, _| {
+                    people.set(n);
+                    window.refresh();
+                })
+            }));
+            let people = people.clone();
             dialog
+                .child(
+                    v_flex()
+                        .gap_2()
+                        .child(muted(if call { t("How many others spoke?", "Wie viele andere haben gesprochen?") } else { t("How many people spoke?", "Wie viele Personen haben gesprochen?") }, cx))
+                        .child(choice),
+                )
                 .title(t("Transcribe this conversation again?", "Dieses Gespräch neu transkribieren?"))
                 .description(t(
                     "Noforgetti writes the transcript again from the recording, with the current speech model. Title, summary and your notes stay. Names you gave the speakers have to be given again.",
@@ -719,7 +738,7 @@ impl NoteView {
                         .cancel_text(t("Cancel", "Abbrechen"))
                         .on_ok(move |_, _, cx| {
                             let (path, title) = (path.clone(), title.clone());
-                            app::model(cx).update(cx, |m, cx| m.transcribe_again(path, title, cx));
+                            app::model(cx).update(cx, |m, cx| m.transcribe_again(path, title, people.get(), cx));
                             true
                         }),
                 )

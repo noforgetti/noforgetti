@@ -42,7 +42,7 @@ Mögliche Ursachen:
 
 ### Von den anderen kommt kein Ton
 
-Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Wahrscheinlich spielt die Gesprächs-App auf einem anderen Gerät als dem unter „Lautsprecher oder Headset“. Wähle dieses Gerät oder stell die Ausgabe in der Gesprächs-App um, und prüf es mit „Ton prüfen“. Solange steht nur deine Seite in der Notiz.
+Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Windows findet Noforgetti das Gerät, auf dem die Gesprächs-App spielt, von selbst. Prüf also zuerst, ob du die anderen überhaupt hörst. Wenn ja, wähle unter „Lautsprecher oder Headset“ das Gerät, auf dem du sie hörst, und prüf es mit „Ton prüfen“. Solange steht nur deine Seite in der Notiz.
 
 ## Modelle und Zusammenfassungen
 

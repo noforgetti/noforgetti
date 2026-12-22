@@ -106,6 +106,15 @@ impl Conn {
     fn post(&self, path: &str, body: &Value) -> Result<Response> {
         let headers = self.headers();
         let borrowed: Vec<(&str, &str)> = headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        // Busy or stumbling for a moment (rate limit, overload): asked again twice before the user has to.
+        for wait in [4, 15] {
+            let response = http::post_json(&format!("{}{path}", self.base), &borrowed, body).map_err(|e| self.unreachable(e))?;
+            if !matches!(response.status, 429 | 500 | 502 | 503 | 504 | 529) {
+                return self.ok(response);
+            }
+            log::info!("{} is busy (HTTP {}); asking again in {wait} s", self.name, response.status);
+            std::thread::sleep(retry_pause(wait));
+        }
         let response = http::post_json(&format!("{}{path}", self.base), &borrowed, body).map_err(|e| self.unreachable(e))?;
         self.ok(response)
     }
@@ -369,6 +378,11 @@ fn list_with(conn: &Conn) -> Result<Vec<String>> {
     ids.sort_by_key(|id| id.to_ascii_lowercase());
     ids.dedup();
     Ok(ids)
+}
+
+fn retry_pause(seconds: u64) -> std::time::Duration {
+    // The tests answer at once.
+    if cfg!(test) { std::time::Duration::from_millis(5) } else { std::time::Duration::from_secs(seconds) }
 }
 
 /// The provider's own error text (`{"error":{"message":…}}`, also inside an array for Gemini), shortened.

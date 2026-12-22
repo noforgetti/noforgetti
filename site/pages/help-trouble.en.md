@@ -42,7 +42,7 @@ Possible causes:
 
 ### No sound from the others
 
-The same kind of hint appears when the other side is silent. The call app probably plays on another device than the one under "Speakers or headset". Select that device, or change the output in the call app, and check again with "Check sound". Meanwhile only your words end up in the note.
+The same kind of hint appears when the other side is silent. On Windows, Noforgetti finds the device the call app plays on by itself, so first check whether you can hear the others at all. If you can, select the device you hear them on under "Speakers or headset" and check it with "Check sound". Meanwhile only your words end up in the note.
 
 ## Models and summaries
 

@@ -30,7 +30,8 @@ pub enum Source {
     Summary { note: PathBuf, title: String },
     /// "Neu transkribieren": the transcript of an existing note made again from its kept audio, with the current
     /// model and speaker separation. Everything else in the note stays.
-    Redo { note: PathBuf, title: String },
+    /// `people`: how many of the others spoke, if the user knows; 0 = found out.
+    Redo { note: PathBuf, title: String, people: u8 },
 }
 
 #[derive(Clone, Debug)]
@@ -206,12 +207,40 @@ struct Finished {
     redone: bool,
 }
 
+/// While a note is written, the whole program steps back behind the others: the next call may be running already, and
+/// its picture and sound come first. (The recording itself has the system's audio priority either way.)
+struct Polite;
+
+impl Polite {
+    fn new() -> Self {
+        set_background(true);
+        Self
+    }
+}
+
+impl Drop for Polite {
+    fn drop(&mut self) {
+        set_background(false);
+    }
+}
+
+#[cfg(windows)]
+fn set_background(on: bool) {
+    use windows_sys::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, GetCurrentProcess, NORMAL_PRIORITY_CLASS, SetPriorityClass};
+    // Safety: plain calls on this process; a refusal changes nothing.
+    unsafe { SetPriorityClass(GetCurrentProcess(), if on { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS }) };
+}
+
+#[cfg(not(windows))]
+fn set_background(_on: bool) {}
+
 fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Outcome> {
     let id = job.id;
     let config = shared.lock().unwrap().clone();
     if let Source::Summary { note, .. } = &job.source {
         return summarise(id, note, &config, &job.cancel, events);
     }
+    let _polite = Polite::new();
     ensure_models(&config, &job.cancel, &mut |percent, text| events(Event::Model { id, percent, text }))?;
     let mut progress = |fraction: f32| events(Event::Progress { id, fraction });
     match &job.source {
@@ -282,7 +311,12 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             })?;
             Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date(), redone: false }))
         }
-        Source::Redo { note: path, title } => {
+        Source::Redo { note: path, title, people } => {
+            let mut config = config.clone();
+            if *people > 0 {
+                config.transcription.people = *people;
+                config.transcription.separate_speakers = true;
+            }
             let (seconds, day) = redo(path, &paths::recordings_dir().join(format!("redo-{id}")), &config, &mut progress, &job.cancel)?;
             Ok(Outcome::Note(Finished { note: path.clone(), title: title.clone(), seconds, day, redone: true }))
         }
@@ -332,7 +366,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
         let (system, seconds) = wav(system, "system.wav")?;
         let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &config.transcription, progress, cancel)?;
-        if mic.is_some() && names::caller_name(&call_title).is_some() {
+        if config.transcription.people == 0 && mic.is_some() && names::caller_name(&call_title).is_some() {
             one_voice_unless_clear(&mut transcript);
         }
         Ok::<_, anyhow::Error>((transcript, seconds))

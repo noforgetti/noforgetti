@@ -37,6 +37,8 @@ From top to bottom, a note holds:
 
 The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about five minutes.
 
+Copied text comes without Markdown signs, ready for a mail or a chat.
+
 ![A note with summary and transcript](/images/app/note-en.png)
 
 *A note with the summary card, speaking shares and transcript.*
@@ -44,6 +46,8 @@ The main button depends on the state. With a summary it is **Copy summary**, nex
 ## Naming speakers
 
 On the others' track, Noforgetti tells voices apart and calls them "Speaker 1", "Speaker 2" and so on. Click a name and enter "Name in this note". If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
+
+If the voices came out wrong, for example two people as one, choose **Transcribe again** and say how many people spoke. That needs the kept recording.
 
 ## Editing, translating and exporting
 

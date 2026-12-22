@@ -106,6 +106,9 @@ pub struct Transcription {
     pub separate_speakers: bool,
     pub remember_voices: bool,
     pub vocabulary: Vec<String>,
+    /// How many voices the others' track holds, when the user said so for this one note; 0 = found out. Never saved.
+    #[serde(skip)]
+    pub people: u8,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -201,7 +204,7 @@ impl Default for Recording {
 
 impl Default for Transcription {
     fn default() -> Self {
-        Self { model: "parakeet".into(), language: "auto".into(), separate_speakers: true, remember_voices: false, vocabulary: Vec::new() }
+        Self { model: "parakeet".into(), language: "auto".into(), separate_speakers: true, remember_voices: false, vocabulary: Vec::new(), people: 0 }
     }
 }
 

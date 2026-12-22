@@ -105,7 +105,7 @@ pub fn instructions(template: &Template, german: bool) -> String {
 
 fn built_in(german: bool) -> Vec<Template> {
     // (id, name en, name de, sections en, sections de, keywords)
-    let rows: [(&str, &str, &str, &str, &str, &str); 6] = [
+    let rows: [(&str, &str, &str, &str, &str, &str); 7] = [
         (
             STANDARD,
             "Standard",
@@ -153,6 +153,15 @@ fn built_in(german: bool) -> Vec<Template> {
             "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n### Action items\nAs a checklist \"- [ ] Who: What (by when, if mentioned)\".\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
             "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n### Aufgaben\nAls Checkliste \"- [ ] Wer: Was (bis wann, falls genannt)\".\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
             "workshop, brainstorming, retro, retrospektive, planning, kickoff, kick-off",
+        ),
+        // Never picked by a title: it is for "Summarise again" when a mail to the others is due.
+        (
+            "followup",
+            "Follow-up email",
+            "Nachfass-Mail",
+            "### Subject\nOne short line.\n### Email\nA short, friendly email from \"Me\" to the others, ready to send: thanks for the call, what was agreed, who does what by when, the next step. Leave out names, dates and promises that were not mentioned.",
+            "### Betreff\nEine kurze Zeile.\n### E-Mail\nEine kurze, freundliche E-Mail von \"Ich\" an die anderen, fertig zum Verschicken: Dank für das Gespräch, was vereinbart wurde, wer was bis wann macht, der nächste Schritt. Lass Namen, Termine und Zusagen weg, die nicht genannt wurden.",
+            "",
         ),
     ];
     rows.iter()
