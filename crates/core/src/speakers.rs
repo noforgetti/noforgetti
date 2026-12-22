@@ -70,6 +70,14 @@ const MIN_PIECE: f32 = 1.0;
 /// Resolution when looking for the turn change inside a line, in seconds.
 const STEP: f32 = 0.05;
 
+fn not_loaded() -> &'static str {
+    log::error!("could not load the speaker models");
+    t(
+        "The models that tell voices apart could not be loaded. Download the speech model again under Settings → Transcription.",
+        "Die Modelle für die Stimmentrennung lassen sich nicht laden. Lade das Sprachmodell unter Einstellungen → Transkription neu.",
+    )
+}
+
 /// Both speaker models are on disk (about 31 MB).
 pub fn installed() -> bool {
     let models = paths::models_dir();
@@ -133,7 +141,7 @@ fn model(file: &ModelFile) -> Option<String> {
 
 fn extractor(threads: i32) -> Result<SpeakerEmbeddingExtractor> {
     let config = SpeakerEmbeddingExtractorConfig { model: model(&EMBEDDING.file), num_threads: threads, ..Default::default() };
-    SpeakerEmbeddingExtractor::create(&config).ok_or_else(|| anyhow!("could not load the speaker embedding model"))
+    SpeakerEmbeddingExtractor::create(&config).ok_or_else(|| anyhow!(not_loaded()))
 }
 
 /// The voices in `samples`. The threshold decides how many there are, unless `people` says so.
@@ -149,7 +157,7 @@ fn who_speaks_when(samples: &[f32], threads: i32, people: u8) -> Result<Voices> 
         min_duration_on: 0.3,
         min_duration_off: 0.5,
     };
-    let diarization = OfflineSpeakerDiarization::create(&config).ok_or_else(|| anyhow!("could not load the speaker models"))?;
+    let diarization = OfflineSpeakerDiarization::create(&config).ok_or_else(|| anyhow!(not_loaded()))?;
     // No result: nobody speaks in this part.
     let found = diarization.process(samples).map(|result| result.sort_by_start_time()).unwrap_or_default();
     let turns: Vec<Turn> = found.into_iter().map(|s| Turn { start: s.start, end: s.end, speaker: s.speaker }).collect();

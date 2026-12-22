@@ -149,7 +149,10 @@ impl Transcriber {
         if let Some(file) = hotwords {
             let _ = std::fs::remove_file(file);
         }
-        let recognizer = recognizer.ok_or_else(|| anyhow!("could not load the speech model {}", model.id))?;
+        let recognizer = recognizer.ok_or_else(|| {
+            log::error!("could not load the speech model {}", model.id);
+            anyhow!(not_loaded())
+        })?;
         Ok(Self { model, recognizer, vad: vad_config(models), terms, language, ahead: None })
     }
 
@@ -210,7 +213,10 @@ impl Transcriber {
     }
 
     fn new_vad(&self) -> Result<VoiceActivityDetector> {
-        VoiceActivityDetector::create(&self.vad, 60.0).ok_or_else(|| anyhow!("could not load the voice detector"))
+        VoiceActivityDetector::create(&self.vad, 60.0).ok_or_else(|| {
+            log::error!("could not load the voice detector");
+            anyhow!(not_loaded())
+        })
     }
 
     /// Decodes every passage the detector has closed and `wanted` (its samples from, to) lets through. `audio` holds the
@@ -266,6 +272,10 @@ impl Transcriber {
             samples
         };
         let stream = self.recognizer.create_stream();
+        if self.model.takes_vocabulary() && !self.terms.is_empty() {
+            // The search that knows the word list prefers short answers and drops words, unless each one counts.
+            stream.set_option("length_reward", "0.5");
+        }
         stream.accept_waveform(RATE as i32, samples);
         self.recognizer.decode(&stream);
         let result = stream.get_result()?;
@@ -350,7 +360,36 @@ fn write_hotwords(tokens: &Path, terms: &[String]) -> Result<Option<PathBuf>> {
 
 /// Loudest 100 ms (RMS) of a passage.
 fn peak_rms(samples: &[f32]) -> f32 {
-    samples.chunks(SECOND / 10).map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt()).fold(0.0, f32::max)
+    loudness(samples).fold(0.0, f32::max)
+}
+
+fn not_loaded() -> &'static str {
+    t(
+        "The speech model could not be loaded. Download it again under Settings → Transcription.",
+        "Das Sprachmodell lässt sich nicht laden. Lade es unter Einstellungen → Transkription neu.",
+    )
+}
+
+/// The loudness of each tenth of a second.
+fn loudness(samples: &[f32]) -> impl Iterator<Item = f32> + '_ {
+    samples.chunks(SECOND / 10).map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
+}
+
+/// A microphone at the far end of the room, or a call app turned down low, gives a track so quiet that speech passes for
+/// silence. Such a track is made louder as a whole, so loud and quiet voices keep their distance. Any other one, and one
+/// with nothing in it, stays as it is, sample for sample. Returns whether it was raised.
+fn raise(samples: &mut [f32]) -> bool {
+    const NOTHING: f32 = 0.0003; // -70 dB
+    const QUIET: f32 = 0.018; // -35 dB; ordinary recordings reach -25 to -8 dB
+    const RAISED: f32 = 0.1; // -20 dB, with room for the peaks
+    // Pure zeros are a computer that played nothing. They say nothing about how loud people are.
+    let mut heard: Vec<f32> = loudness(samples).filter(|l| *l > 0.00001).collect();
+    heard.sort_unstable_by(f32::total_cmp);
+    let Some(&loud) = heard.get(heard.len() * 99 / 100).filter(|l| (NOTHING..QUIET).contains(*l)) else { return false };
+    let gain = RAISED / loud;
+    log::info!("a very quiet track is made {gain:.0} times louder");
+    samples.iter_mut().for_each(|s| *s = (*s * gain).clamp(-1.0, 1.0));
+    true
 }
 
 /// Whisper writes these for silence or noise; they are never speech.
@@ -470,6 +509,10 @@ pub fn transcribe_call(
     progress: &mut dyn FnMut(f32),
     cancel: &AtomicBool,
 ) -> Result<Transcript> {
+    // The preview of this very call puts its model away first: two at once are too much for a small computer.
+    if let Some(dir) = system.or(mic).and_then(Path::parent) {
+        ahead::wait_until_over(dir);
+    }
     let mut transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
     // What was transcribed while the call ran lies beside the recording.
     if let Some(dir) = system.or(mic).and_then(Path::parent).filter(|d| d.join(ahead::FILE).is_file()) {
@@ -483,14 +526,20 @@ pub fn transcribe_call(
         let (from, to) = (at(from), at(to));
         mic[from..to].fill(0.0);
     }
-    let system = system.map(read_wav).transpose()?.unwrap_or_default();
+    let mut system = system.map(read_wav).transpose()?.unwrap_or_default();
     let speakers_heard = echo::silence_speakers(&mut mic, &system);
+    raise(&mut system);
 
     // Progress follows the audio length; telling speakers apart gets the last tenth.
     let total = (mic.len() + system.len()).max(1) as f32;
     let (mic_share, system_share) = (0.9 * mic.len() as f32 / total, 0.9 * system.len() as f32 / total);
-    let (me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
+    let (mut me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
     let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
+    // Nobody on the computer's side: people around a table, perhaps far from the microphone. Beside a call, a quiet
+    // microphone is a user who only listens, and raising it would write down the room.
+    if hardly_spoke(&others, &me) && raise(&mut mic) {
+        (me, langs) = transcriber.run(&mic, &mut |_| progress(mic_share + system_share), cancel)?;
+    }
     langs.extend(heard);
     let me = echo::remove_echo(me, &others, speakers_heard);
     let known = transcriber.ahead.as_ref().map_or(0, |a| a.borrow().len());
@@ -507,6 +556,7 @@ pub fn transcribe_call(
     if settings.separate_speakers && hardly_spoke(&others, &me) {
         around_table = tell_apart(&mic, &me, me_label());
     }
+    drop(mic); // 230 MB for an hour, and the voices need room
     let room = around_table.lines.iter().any(|(_, speaker)| speaker != me_label());
     let mut separated = if settings.separate_speakers && !room {
         tell_apart(&system, &others, others_label())
@@ -640,6 +690,19 @@ mod tests {
         let mut loud = vec![0.0; SECOND];
         loud[8000..9000].fill(0.1);
         assert!(peak_rms(&loud) > SILENCE_RMS);
+    }
+
+    #[test]
+    fn only_a_very_quiet_track_is_made_louder() {
+        // Two seconds of a voice in eight seconds of a computer that plays nothing.
+        let track = |volume: f32| -> Vec<f32> { (0..10 * SECOND).map(|i| if i < 2 * SECOND { (i as f32 * 0.2).sin() * volume } else { 0.0 }).collect() };
+        let mut quiet = track(0.004);
+        assert!(raise(&mut quiet));
+        assert!((0.09..0.11).contains(&peak_rms(&quiet)) && quiet[3 * SECOND] == 0.0, "{}", peak_rms(&quiet));
+        for same in [track(0.05), track(0.0001), vec![0.0; SECOND], Vec::new()] {
+            let mut samples = same.clone();
+            assert!(!raise(&mut samples) && samples == same);
+        }
         assert_eq!(most_common(vec!["de".into(), "".into(), "en".into(), "de".into()]).as_deref(), Some("de"));
     }
 }

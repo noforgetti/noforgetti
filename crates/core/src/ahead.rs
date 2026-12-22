@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -77,6 +78,36 @@ pub fn worthwhile(settings: &config::Transcription) -> bool {
     let model = models::selected(&settings.model);
     let needed = SPARE_GB + 2.0 * model.size() as f64 / 1e9;
     hardware::machine().fit() == hardware::Fit::Good && hardware::on_mains() && hardware::free_ram_gb().is_some_and(|free| free >= needed)
+}
+
+/// The recordings whose preview still has a model in memory.
+static BUSY: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// The preview of the recording in this folder, for as long as it is kept.
+pub struct Preview(PathBuf);
+
+impl Preview {
+    pub fn of(dir: &Path) -> Self {
+        BUSY.lock().unwrap().push(dir.to_path_buf());
+        Self(dir.to_path_buf())
+    }
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        let mut busy = BUSY.lock().unwrap();
+        if let Some(i) = busy.iter().position(|dir| *dir == self.0) {
+            busy.swap_remove(i);
+        }
+    }
+}
+
+/// Waits until the preview of the recording in `dir` has ended, ten seconds at most. It has been told to stop.
+pub fn wait_until_over(dir: &Path) {
+    let began = std::time::Instant::now();
+    while BUSY.lock().unwrap().iter().any(|busy| busy == dir) && began.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 /// Transcribes the running recording in `dir` until `stop`; `said` gets each passage (`true`: from the microphone).
