@@ -395,7 +395,7 @@ pub fn hint_dialog(calls: u64, seconds: f64) -> Card {
         format!(
             "{} ",
             t("Since you started: {calls}, {time}.", "Seit dem Start: {calls}, {time}.")
-                .replace("{calls}", &count(calls, "meeting", "meetings", "Gespräch", "Gespräche"))
+                .replace("{calls}", &count(calls, "call", "calls", "Gespräch", "Gespräche"))
                 .replace("{time}", &time)
         )
     };

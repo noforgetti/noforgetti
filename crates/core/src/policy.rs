@@ -29,7 +29,12 @@ impl Policy {
 
     fn read() -> Self {
         let mut values = BTreeMap::new();
-        if let Ok(text) = paths::read_text(&paths::machine_dir().join("policy.json")) {
+        let file = paths::machine_dir().join("policy.json");
+        if !file.exists() {
+            // No rules from a file.
+        } else if !(placed_by_admin(&file) && placed_by_admin(&paths::machine_dir())) {
+            log::warn!("policy.json ignored: it and its folder must belong to the administrators or the system");
+        } else if let Ok(text) = paths::read_text(&file) {
             match serde_json::from_str::<Map<String, Value>>(&text) {
                 Ok(map) => values.extend(map),
                 Err(e) => log::warn!("policy.json unreadable: {e}"),
@@ -75,6 +80,34 @@ impl Policy {
             *config = fixed;
         }
     }
+}
+
+/// Whether an administrator or a deployment tool put this there. Every user may make folders in ProgramData, and rules
+/// name a program to start and a server to send transcripts to: one user must not set them for another.
+#[cfg(windows)]
+fn placed_by_admin(path: &std::path::Path) -> bool {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
+    use windows::Win32::Security::{IsWellKnownSid, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, WinBuiltinAdministratorsSid, WinLocalSystemSid};
+    // A folder named by the environment belongs to a test or to the user alone.
+    if std::env::var_os("NOFORGETTI_MACHINE_DIR").is_some_and(|d| !d.is_empty()) {
+        return true;
+    }
+    let (mut owner, mut descriptor) = (PSID::default(), PSECURITY_DESCRIPTOR::default());
+    unsafe {
+        let read = GetNamedSecurityInfoW(&windows::core::HSTRING::from(path), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, Some(&mut owner), None, None, None, &mut descriptor).is_ok();
+        let admin = read && [WinBuiltinAdministratorsSid, WinLocalSystemSid].iter().any(|kind| IsWellKnownSid(owner, *kind).as_bool());
+        if read {
+            LocalFree(Some(HLOCAL(descriptor.0)));
+        }
+        admin
+    }
+}
+
+/// Only an administrator can write to /Library and /etc.
+#[cfg(not(windows))]
+fn placed_by_admin(_: &std::path::Path) -> bool {
+    true
 }
 
 /// Sets `a.b` in the tree, keeping the type of the existing value (a DWORD 1 becomes `true` for a switch).

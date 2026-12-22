@@ -47,7 +47,7 @@ pub fn file() -> PathBuf {
 }
 
 /// Notes one connection. Tests write nowhere: they would fill the real log with their fake servers.
-pub(super) fn record(method: &str, host: &str, path: &str, outcome: &str) {
+pub(crate) fn record(method: &str, host: &str, path: &str, outcome: &str) {
     if cfg!(test) {
         return;
     }

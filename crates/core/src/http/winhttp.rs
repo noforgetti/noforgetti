@@ -55,6 +55,11 @@ pub(super) fn send(method: &str, target: &Target, headers: &[(&str, &str)], body
     let ms = |d: Duration| d.as_millis().min(i32::MAX as u128) as i32;
     // Name resolution keeps the system's own limit (0); the receive timeout is per read, so it bounds silence,
     // not the length of a download.
+    // Redirects are followed one level up, each with its line in the connection log.
+    let never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    if unsafe { WinHttpSetOption(request.0, WINHTTP_OPTION_REDIRECT_POLICY, (&raw const never).cast(), size_of::<u32>() as u32) } == 0 {
+        return Err(last_error().into());
+    }
     unsafe { WinHttpSetTimeouts(request.0, 0, ms(CONNECT_TIMEOUT), ms(CONNECT_TIMEOUT), ms(idle)) };
     if !headers.is_empty() {
         // Added once to the handle: headers passed to WinHttpSendRequest would be added again on every resend.
@@ -126,7 +131,7 @@ fn status(request: &Handle) -> io::Result<u16> {
     Ok(status as u16)
 }
 
-/// The final response's headers (after redirects), names as the server wrote them.
+/// The response's headers, names as the server wrote them.
 fn response_headers(request: &Handle) -> Vec<(String, String)> {
     let mut len = 0u32;
     // The first call only asks for the size in bytes.
@@ -175,12 +180,12 @@ fn last_error() -> io::Error {
         ERROR_WINHTTP_SECURE_FAILURE => (
             ErrorKind::Other,
             t(
-                "The secure connection failed (certificate or TLS); a company network may be checking it.",
-                "Die sichere Verbindung ist gescheitert (Zertifikat oder TLS); vielleicht prüft ein Firmennetz sie.",
+                "No secure connection possible. In a company, the IT department can help.",
+                "Keine sichere Verbindung möglich. In einer Firma hilft die IT.",
             ),
         ),
         ERROR_WINHTTP_RESEND_REQUEST => return io::Error::from_raw_os_error(code as i32),
-        _ => (ErrorKind::Other, t("Network error.", "Netzwerkfehler.")),
+        _ => (ErrorKind::Other, t("The connection failed. Check your network and try again.", "Die Verbindung hat nicht geklappt. Prüfe dein Netz und versuch es noch einmal.")),
     };
     io::Error::new(kind, format!("{text} (WinHTTP {code})"))
 }

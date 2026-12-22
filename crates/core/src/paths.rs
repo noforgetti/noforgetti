@@ -49,6 +49,12 @@ pub fn default_notes_dir() -> PathBuf {
     dirs::document_dir().unwrap_or_else(|| data_dir()).join("Noforgetti")
 }
 
+/// A program that belongs to Windows, by its full path: by its name alone, one of the same name beside this app would run.
+#[cfg(windows)]
+pub fn system32(program: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("System32").join(program)
+}
+
 /// Settings an organisation places for every user (Windows: ProgramData, macOS: /Library). Read only.
 pub fn machine_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("NOFORGETTI_MACHINE_DIR").filter(|d| !d.is_empty()) {

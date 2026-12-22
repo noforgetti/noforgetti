@@ -15,7 +15,7 @@ fn client(direct: bool) -> Result<&'static Client> {
     static DIRECT: OnceLock<Result<Client, String>> = OnceLock::new();
     let cell = if direct { &DIRECT } else { &PROXIED };
     let client = cell.get_or_init(|| {
-        let builder = Client::builder().user_agent(USER_AGENT).connect_timeout(CONNECT_TIMEOUT);
+        let builder = Client::builder().user_agent(USER_AGENT).connect_timeout(CONNECT_TIMEOUT).redirect(reqwest::redirect::Policy::none());
         let builder = if direct { builder.no_proxy() } else { builder };
         builder.build().map_err(|e| e.to_string())
     });

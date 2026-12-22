@@ -168,7 +168,29 @@ fn send(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idle: Du
     send_shown(method, url, headers, body, idle, None)
 }
 
+/// Follows redirects itself, so each server on the way stands in the connection log and offline mode holds for all of
+/// them. Only a GET is sent on; another server gets none of the caller's headers but the ones about the file.
 fn send_shown(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idle: Duration, shown: Option<&str>) -> Result<Response> {
+    let (mut url, mut headers) = (url.to_string(), headers.to_vec());
+    for _ in 0..10 {
+        let response = send_once(method, &url, &headers, body, idle, shown)?;
+        let Some(location) = response.header("Location").filter(|_| method == "GET" && matches!(response.status, 301 | 302 | 303 | 307 | 308)) else {
+            return Ok(response);
+        };
+        let (from, next) = (Target::parse(&url)?, Target::parse(&url)?.follow(location));
+        let to = Target::parse(&next)?;
+        if (from.https && !to.https) || from.loopback != to.loopback {
+            bail!("{} ({} → {})", t("The server sends on to an address that is not safe.", "Der Server leitet an eine Adresse weiter, die nicht sicher ist."), from.host, to.host);
+        }
+        if (from.host, from.port) != (to.host, to.port) {
+            headers.retain(|(name, _)| ["Range", "If-Range", "Accept"].iter().any(|n| n.eq_ignore_ascii_case(name)));
+        }
+        url = next;
+    }
+    bail!(t("The server sends on in circles.", "Der Server leitet im Kreis weiter."))
+}
+
+fn send_once(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idle: Duration, shown: Option<&str>) -> Result<Response> {
     let target = Target::parse(url)?;
     let path = shown.unwrap_or(&target.path);
     if target.loopback {
@@ -210,6 +232,18 @@ struct Target<'a> {
 }
 
 impl<'a> Target<'a> {
+    /// The address a `Location` header means, seen from here.
+    fn follow(&self, location: &str) -> String {
+        let scheme = if self.https { "https" } else { "http" };
+        let host = if self.host.contains(':') { format!("[{}]", self.host) } else { self.host.to_string() };
+        match location {
+            l if l.starts_with("//") => format!("{scheme}:{l}"),
+            l if l.starts_with('/') => format!("{scheme}://{host}:{}{l}", self.port),
+            l if l.split(['/', '?']).next().is_some_and(|start| start.ends_with(':')) => l.to_string(),
+            l => format!("{scheme}://{host}:{}{}/{l}", self.port, loggable(&self.path).rsplit_once('/').map_or("", |(dir, _)| dir)),
+        }
+    }
+
     fn parse(url: &'a str) -> Result<Self> {
         let invalid = || anyhow::anyhow!("{} {}", t("Not a web address:", "Keine Webadresse:"), loggable(url));
         let lower = url.get(..8).unwrap_or(url).to_ascii_lowercase();
@@ -394,6 +428,30 @@ mod tests {
             assert!(Target::parse(bad).is_err(), "{bad}");
         }
         assert_eq!(loggable("https://g.googleapis.com/v1/m?key=SECRET"), "https://g.googleapis.com/v1/m");
+    }
+
+    #[test]
+    fn redirects_are_followed_here_and_keep_secrets_at_home() {
+        let far = serve(|r| respond("200 OK", "", format!("{}|{}|{}", r.head.lines().next().unwrap(), r.header("Range").unwrap_or("-"), r.header("X-Key").unwrap_or("-")).as_bytes()));
+        let there = far.clone();
+        let near = serve(move |r| match r.head.split(' ').nth(1).unwrap() {
+            "/a/start" => respond("302 Found", "Location: next?x=1\r\n", b""),
+            "/a/next?x=1" => respond("301 Moved Permanently", &format!("Location: {there}/file\r\n"), r.header("X-Key").unwrap_or("-").as_bytes()),
+            "/out" => respond("302 Found", "Location: https://example.invalid/\r\n", b""),
+            _ => respond("307 Temporary Redirect", "Location: /loop\r\n", b""),
+        });
+        let headers = [("Range", "bytes=5-"), ("X-Key", "secret")];
+        assert_eq!(get(&format!("{near}/a/start"), &headers).unwrap().text().unwrap(), "GET /file HTTP/1.1|bytes=5-|-");
+        assert!(get(&format!("{near}/out"), &[]).is_err(), "from this computer to the internet");
+        assert!(get(&format!("{near}/loop"), &[]).is_err());
+        // What was posted goes to nobody else.
+        assert_eq!(post(&format!("{near}/loop"), &[], b"text").unwrap().status, 307);
+
+        let at = Target::parse("https://a.example/dir/file?q=1").unwrap();
+        assert_eq!(at.follow("//b.example/x"), "https://b.example/x");
+        assert_eq!(at.follow("/x?u=http://c/"), "https://a.example:443/x?u=http://c/");
+        assert_eq!(at.follow("x?u=http://c/"), "https://a.example:443/dir/x?u=http://c/");
+        assert_eq!(at.follow("HTTP://b.example/"), "HTTP://b.example/");
     }
 
     #[test]

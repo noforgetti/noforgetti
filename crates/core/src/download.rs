@@ -208,7 +208,7 @@ fn cancelled() -> anyhow::Error {
 }
 
 fn not_expected() -> &'static str {
-    t("The download is not the expected file. Nothing was installed.", "Der Download ist nicht die erwartete Datei. Es wurde nichts installiert.")
+    t("The download went wrong, nothing was installed. Please try again.", "Beim Laden ging etwas schief, nichts wurde installiert. Versuch es bitte noch einmal.")
 }
 
 /// One try: continues `part` where it ends if the server can, else starts it over.
@@ -549,7 +549,7 @@ mod tests {
         let (url, _) = file_server(body());
         let dest = scratch("sha").join("model.onnx");
         let error = run(&url, &dest, Some(&hex(b"another file")), None).0.unwrap_err().to_string();
-        assert!(says(&error, "not the expected file", "nicht die erwartete Datei") && error.contains("models"), "{error}");
+        assert!(says(&error, "download went wrong", "Beim Laden ging etwas schief") && error.contains("models"), "{error}");
         assert!(!dest.exists() && !part_path(&dest).exists());
     }
 
@@ -558,7 +558,7 @@ mod tests {
         let (url, ranges) = file_server(body());
         let dest = scratch("size").join("model.onnx");
         let error = run(&url, &dest, None, Some(12)).0.unwrap_err().to_string();
-        assert!(says(&error, "not the expected file", "nicht die erwartete Datei"), "{error}");
+        assert!(says(&error, "download went wrong", "Beim Laden ging etwas schief"), "{error}");
         assert_eq!(ranges.lock().unwrap().len(), 1);
 
         let requests = Arc::new(Mutex::new(0));
