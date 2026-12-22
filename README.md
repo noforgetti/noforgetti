@@ -30,7 +30,7 @@
 
 ## What it does
 
-- **Notices calls and records them**, asking first if you like. Your microphone and what the computer plays are two tracks, so every line says who spoke.
+- **Notices calls and records them** from the first second, and asks whether to keep the recording. Your microphone and what the computer plays are two tracks, and the voices on the other side are told apart, so every line says who spoke.
 - **Writes it down on your computer** with one of five speech models: Parakeet, Cohere Transcribe, Canary, Omnilingual (1,600+ languages) and Whisper. Works offline once the model is downloaded. Drag in audio or video files too.
 - **Plain Markdown notes** in a folder you choose, ready for Obsidian or any editor. History, search, playback, export to Word, PDF and subtitles.
 - **Optional summaries** with decisions, action items and open questions: by a built-in model on your computer, Ollama, your ChatGPT plan or an API key. Ask questions across all your calls, translate notes, and let an AI assistant read them through the built-in MCP server.

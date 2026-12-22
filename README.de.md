@@ -30,7 +30,7 @@
 
 ## Was es kann
 
-- **Bemerkt Gespräche und nimmt sie auf**, auf Wunsch erst nach Rückfrage. Dein Mikrofon und das, was der Rechner abspielt, sind zwei Spuren, so steht an jeder Zeile, wer gesprochen hat.
+- **Bemerkt Gespräche und nimmt sie auf**, ab der ersten Sekunde, und fragt, ob die Aufnahme bleiben soll. Dein Mikrofon und das, was der Rechner abspielt, sind zwei Spuren, und die Stimmen der Gegenseite werden getrennt, so steht an jeder Zeile, wer gesprochen hat.
 - **Schreibt auf deinem Rechner mit**, mit einem von fünf Sprachmodellen: Parakeet, Cohere Transcribe, Canary, Omnilingual (über 1.600 Sprachen) und Whisper. Läuft nach dem einmaligen Modell-Download auch ohne Internet. Audio- und Videodateien kannst du ebenfalls hineinziehen.
 - **Einfache Markdown-Notizen** in einem Ordner deiner Wahl, bereit für Obsidian oder jeden Editor. Verlauf, Suche, Wiedergabe, Export als Word, PDF und Untertitel.
 - **Zusammenfassungen auf Wunsch** mit Entscheidungen, Aufgaben und offenen Fragen: mit einem eingebauten Modell auf deinem Rechner, mit Ollama, deinem ChatGPT-Tarif oder einem API-Schlüssel. Du kannst alle Gespräche befragen, Notizen übersetzen und einen KI-Assistenten über den eingebauten MCP-Server mitlesen lassen.

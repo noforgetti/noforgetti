@@ -4,7 +4,7 @@ slug: local-ai-note-takers-windows
 title: Local AI note takers for Windows compared
 description: Meetily, Yogurt, anarlog, Hex, OpenWhispr, meetergo Log, Quill, Talat and Noforgetti: what they do locally, what they cost and when to pick which.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-22
 ---
 
 Call notes without a cloud now come from several directions: open-source projects on GitHub, programs by small companies, and features of larger tools. All of the ones here record without a bot and transcribe on your own computer. They differ in whether they notice calls by themselves, how they separate speakers, where notes end up and what they cost. This page compares them by the projects' own statements, as of 2026-12-19. Noforgetti is our own program, so we also say when another one fits better.
@@ -15,7 +15,7 @@ Call notes without a cloud now come from several directions: open-source project
 |---|---|---|---|---|---|---|
 | Noforgetti | GPL-3.0, free for everyone; organisation package €39/person/year | x64 and ARM64 | In 23 apps, starts by itself | Two tracks, other side separated, voices recognised if you like | Text files in your folder, Word, PDF, SRT | None |
 | Meetily | MIT, Pro $10/person/month [1] | x64 [1] | Pro only [1] | Speaker identification is sold as a Pro feature [1] | Stored locally, format not stated [1] | Not stated |
-| Yogurt | MIT, free [2] | x64 [2] | Offers to record in Zoom, Teams and Meet [2] | Not stated | App folder, Markdown export [2] | None [2] |
+| [Yogurt](@yogurt-alternative) | MIT, free [2] | x64 [2] | Offers to record in Zoom, Teams and Meet [2] | Names from Zoom, Teams and Meet, otherwise "Them" [2] | Own library, Markdown copies in a folder if you like [2] | None [2] |
 | anarlog (formerly Hyprnote) | MIT with commercial parts, Pro $14 a month [3] | x64, beta [3] | Not described for Windows [3] | Not stated | Local database, Markdown export [3] | For sync [3] |
 | Hex | MIT, free [4] | x64 and ARM64 [4] | Not described; the meetings feature is off by default [4] | Two tracks, "You" and "Them" [4] | Markdown in a folder of your choice [4] | None [4] |
 | OpenWhispr | MIT, free locally, plus cloud plans [5] | x64 [5] | Zoom, Teams, FaceTime [5] | Not stated | Not stated | None for local use [5] |
@@ -43,7 +43,7 @@ Today Noforgetti runs on Windows only; the Mac version is coming. There is no Li
 All pages opened and read on 2026-12-19.
 
 1. Meetily, website and README on GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meetily>.
-2. Yogurt, website and README on GitHub. <https://yogurt.so>, <https://github.com/FrigadeHQ/yogurt>.
+2. Yogurt, website, FAQ and README on GitHub, read again on 2026-12-22. <https://yogurt.so>, <https://yogurt.so/faq>, <https://github.com/FrigadeHQ/yogurt>.
 3. anarlog, pricing, download and docs. <https://anarlog.so/pricing>, <https://anarlog.so/download>, <https://docs.anarlog.so/desktop-installation>.
 4. Hex, README and releases on GitHub. <https://github.com/anomalyco/hex>.
 5. OpenWhispr, README on GitHub and website. <https://github.com/OpenWhispr/openwhispr>, <https://openwhispr.com>.
