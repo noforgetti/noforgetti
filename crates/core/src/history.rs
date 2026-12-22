@@ -279,6 +279,9 @@ fn parse_stamp(text: &str) -> Option<PrimitiveDateTime> {
 
 /// The list item for one note, or none when Noforgetti did not write it. Public for tests and tools.
 pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
+    if note::front_value(text, "yogurt-id").is_some() {
+        return from_yogurt(path, text);
+    }
     // Notes from earlier builds carry these sources too and stay in the history.
     let source = note::front_value(text, "source")?;
     if !matches!(source.as_str(), "noforgetti" | "meetingwave" | "meeting-scribe") {
@@ -324,6 +327,31 @@ pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
         has_summary: note::has_summary(text),
         recovered: note::front_value(text, "recovered").as_deref() == Some("true"),
         parts,
+    })
+}
+
+/// A note that Yogurt wrote into a folder: whoever comes from there keeps the old conversations, in the list and in the
+/// search. Its file is named "2026-12-14 1000 Title.md".
+fn from_yogurt(path: &Path, text: &str) -> Option<Entry> {
+    let stamp = |key: &str| parse_stamp(&note::front_value(text, key)?.replacen('T', " ", 1));
+    let start = stamp("date")?;
+    let duration = stamp("end").map_or(Duration::ZERO, |end| end - start).max(Duration::ZERO);
+    let body = note::body(text);
+    let heading = body.lines().find_map(|l| l.strip_prefix("# ")).map(|l| l.trim().to_string());
+    let title = heading.filter(|t| !t.is_empty()).unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
+    // The first paragraph names the day and the people; what was said or noted comes after it.
+    let said: Vec<String> = body.trim_start().split_once("\n\n").map_or("", |(_, rest)| rest).lines().filter(|l| !l.starts_with('#')).map(plain).filter(|l| !l.is_empty()).take(8).collect();
+    Some(Entry {
+        path: path.to_path_buf(),
+        title,
+        start,
+        duration,
+        app: None,
+        excerpt: shorten(said.join("  "), 260),
+        model: String::new(),
+        has_summary: false,
+        recovered: false,
+        parts: vec![Part { start, duration, audio: Vec::new() }],
     })
 }
 
@@ -528,6 +556,19 @@ mod tests {
 
     fn said(speaker: Speaker, text: &str) -> Line {
         Line { start: 1.0, end: 2.0, speaker, text: text.into() }
+    }
+
+    #[test]
+    fn notes_brought_along_from_yogurt_are_listed_and_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let note = "---\nyogurt-id: 7d1f\ndate: 2026-12-14T10:00\nend: 2026-12-14T10:45\nattendees:\n  - Mia Schulz\nfolders: []\n---\n# Budget 2027\nMonday, December 14 · Yogurt\nMia Schulz\n\n## Decisions\n\n- The **budget** stays.\n";
+        fs::create_dir(dir.path().join(MEETINGS_FOLDER)).unwrap();
+        fs::write(dir.path().join(MEETINGS_FOLDER).join("2026-12-14 1000 Budget 2027.md"), note).unwrap();
+        let mut history = History::new(dir.path(), &dir.path().join("rec"));
+        let [one] = &history.entries()[..] else { panic!("one note") };
+        assert_eq!((one.title.as_str(), one.start, one.duration), ("Budget 2027", datetime!(2026-12-14 10:00), Duration::minutes(45)));
+        assert_eq!(one.excerpt, "- The budget stays.");
+        assert_eq!(history.search("budget stays").len(), 1);
     }
 
     #[test]
