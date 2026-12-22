@@ -26,7 +26,7 @@ In the room Noforgetti records through your laptop's microphone. In a large hall
 
 ## Jargon and exam prep
 
-- **Technical terms:** add your subject's terms to the word list. It helps summaries and translations.
+- **Technical terms:** add your subject's terms to the word list. It helps get names and terms right, in the transcript and in the summary.
 - **Ask:** under **Ask** you put a question to all your notes and get an answer with sources. A click on a source jumps to that point in the transcript.
 - **Revision notes:** with your own template under *Settings → Summary → Templates* the summary comes the way you learn, for example with terms, definitions and likely exam questions.
 

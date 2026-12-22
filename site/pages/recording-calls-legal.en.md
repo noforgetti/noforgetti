@@ -42,10 +42,10 @@ The sentence about deletion is true if you set *Keep audio* to *Never*. With the
 
 - When a call is detected, a small card says *Meeting detected* and asks **Keep** or **Discard**. Its link **Copy the notice for the chat** puts the sentence above on the clipboard. *Copy the notice for the chat* in the icon's menu does the same.
 - You can reword the sentence under *Settings → Privacy*, for example to add a deletion period. The switch *Remind me when a recording starts* is there too (off by default); it puts the line "Does everyone know?" on the card.
-- With the mode **Always record** no card appears, only the pill. Tell everyone at the start and wait for a yes.
+- With the mode **Always record** no card appears, only the small display. Tell everyone at the start and wait for a yes.
 - If someone says no, **Discard** on the card deletes everything recorded so far. That also works late in the call: *Discard recording…* in the icon's menu, or `Ctrl + Alt + F10`, deletes the whole recording after a confirmation.
 
-One thing to know about the default: in the mode **Ask**, recording starts as soon as Noforgetti detects a call, that is, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards. If you do not answer, the recording goes on, and the note is written at the end. If that is not acceptable for you, choose **Only by hand** under *Auto-record → When a call starts*, and start the recording after the yes with **Record**, with *Start recording* in the icon's menu, or with `Ctrl + Alt + R`.
+One thing to know about the default: in the mode **Ask first**, recording starts as soon as Noforgetti detects a call, that is, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards. If you do not answer, the recording goes on, and the note is written at the end. If that is not acceptable for you, choose **Only by hand** under *Auto-record → When a call starts*, and start the recording after the yes with **Record**, with *Start recording* in the icon's menu, or with `Ctrl + Alt + R`.
 
 ## Customer calls and the GDPR
 

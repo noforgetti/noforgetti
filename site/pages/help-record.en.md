@@ -2,7 +2,7 @@
 id: help-record
 slug: help/recording
 title: Recording calls with Noforgetti
-description: What the card does when a call starts, the three modes, the pill, recording by hand, detected apps, devices and what is kept.
+description: What the card does when a call starts, the three modes, the small display, recording by hand, detected apps, devices and what is kept.
 kind: help
 order: 2
 updated: 2026-12-18
@@ -14,32 +14,32 @@ Noforgetti starts a recording when an app from its list uses your microphone for
 
 A call counts once an app has held the microphone for a few seconds, so a short voice message starts nothing. It ends when the microphone has been free for about twelve seconds.
 
-In the default mode **Ask**, the recording runs from the first second. A small card appears at the bottom right above the taskbar and does not take the focus from your call. It reads "Meeting detected · Teams" with a red dot and the running time, then the title and two buttons.
+In the default mode **Ask first**, the recording runs from the first second. A small card appears at the bottom right above the taskbar and does not take the focus from your call. It reads "Meeting detected · Teams" with a red dot and the running time, then the title and two buttons.
 
 ![The card when a call is detected](/images/app/card-en.png)
 
 *The card shows the app, the running time, **Keep** and **Discard**.*
 
-- **Keep** turns the card into the pill. With the tick "Don't ask again for …", the call is remembered as "always record".
+- **Keep** turns the card into the small display. With the tick "Don't ask again for …", the call is remembered as "always record".
 - **Discard** stops the recording and deletes everything. The card says "Discarded. Nothing was saved." With the tick, the call is remembered as "never record" and not even started next time.
-- Without an answer after 20 seconds, the card shrinks to the pill with "Keep?". The recording keeps running. While the mouse rests on the card, it stays.
+- Without an answer after 20 seconds, the card shrinks to the small display with "Keep?". The recording keeps running. While the mouse rests on the card, it stays.
 - If the call ends unanswered, the note is written. Deleting it later takes one click.
 
-The link "Copy the notice for the chat" copies a short sentence for the meeting chat. You can edit it under Settings → Privacy → Consent. Remembered calls are listed under Auto-record → Remembered conversations, with **Forget** for each. While you present, you get the pill right away instead of the card.
+The link "Copy the notice for the chat" copies a short sentence for the meeting chat. You can edit it under Settings → Privacy → Consent. Remembered calls are listed under Auto-record → Remembered conversations, with **Forget** for each. While you present, you get the small display right away instead of the card.
 
 ## The three modes
 
-- **Ask** (the default): the recording runs at once, before anyone has answered, a card asks whether to keep it, and "No" deletes everything. The part until then was still recorded without consent; choose **Only by hand** if that is not acceptable.
-- **Always record**: every detected call is recorded, the pill shows it.
+- **Ask first** (the default): the recording runs at once, before anyone has answered, a card asks whether to keep it, and "No" deletes everything. The part until then was still recorded without consent; choose **Only by hand** if that is not acceptable.
+- **Always record**: every detected call is recorded, the small display shows it.
 - **Only by hand**: nothing starts by itself.
 
 Your IT can fix the mode. **Pause auto-record** in the menu at the icon offers "For an hour", "Until tomorrow" and "Until I switch it on again". A running recording is left alone.
 
-## The pill
+## The small display
 
-The pill is a small bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a pencil for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
+The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a pencil for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
 
-"Discard" is not on the pill, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
+"Discard" is not on the small display, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
 
 ## Recording by hand
 
@@ -64,7 +64,7 @@ Under Settings → Recording you pick the **Microphone** (your voice) and the **
 
 **When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** In Zoom and other apps it does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in Windows, or pause the recording.
 
-- **Hide in screen shares** (off by default) keeps card and pill out of what others see when you share your screen.
+- **Hide in screen shares** (off by default) keeps card and small display out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.
 - **Discard short recordings** deletes recordings under 20 seconds, such as test calls.
 

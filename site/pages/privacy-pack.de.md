@@ -21,7 +21,7 @@ Es gibt keinen Server des Herstellers, der Gesprächsdaten annimmt, kein Benutze
 
 ### Datenfluss
 
-1. Eine App nutzt das Mikrofon, und Noforgetti erkennt das Gespräch. Was dann passiert, hängt vom Startmodus ab. Bei *Fragen* (Standard) beginnt die Aufnahme sofort, und eine Karte mit rotem Punkt und laufender Zeit fragt *Behalten* oder *Verwerfen*. Kommt 20 Sekunden lang keine Antwort, schrumpft die Karte zu einer kleinen Pille, die weiter fragt, und die Aufnahme läuft weiter; endet das Gespräch ohne Antwort, wird die Notiz geschrieben. Bei *Immer aufnehmen* nimmt Noforgetti ohne Frage auf, bei *Nur von Hand* erst nach einem Klick.
+1. Eine App nutzt das Mikrofon, und Noforgetti erkennt das Gespräch. Was dann passiert, hängt vom Startmodus ab. Bei *Erst fragen* (Standard) beginnt die Aufnahme sofort, und eine Karte mit rotem Punkt und laufender Zeit fragt *Behalten* oder *Verwerfen*. Kommt 20 Sekunden lang keine Antwort, schrumpft die Karte zu einer kleinen Anzeige, die weiter fragt, und die Aufnahme läuft weiter; endet das Gespräch ohne Antwort, wird die Notiz geschrieben. Bei *Immer aufnehmen* nimmt Noforgetti ohne Frage auf, bei *Nur von Hand* erst nach einem Klick.
 2. Während des Gesprächs schreibt Noforgetti zwei WAV-Dateien auf den Rechner.
 3. Nach dem Gespräch entsteht auf dem Rechner das Transkript. Noforgetti schreibt die Notiz in den Notizen-Ordner. Die WAV-Dateien bleiben so lange, wie *Audio aufbewahren* sagt: standardmäßig 30 Tage, bei *Nie* werden sie gelöscht, sobald die Notiz geschrieben ist.
 4. Ist eine Zusammenfassung eingestellt, geht die Notiz an das gewählte Modell: auf dem Rechner (eingebautes Modell, Ollama) oder an den gewählten Anbieter.
@@ -90,7 +90,7 @@ Außerhalb von Noforgetti liegen diese Wege, die deshalb in eure Regeln gehören
 - Feedback geht nur auf Klick raus. Absturzberichte gehen nur raus, wenn der Benutzer sie eingeschaltet hat; standardmäßig sind sie aus. Vor dem Senden entfernt Noforgetti Benutzerordner, Benutzer- und Rechnernamen, E-Mail-Adressen, alles in Anführungszeichen und die Dateinamen in Pfaden. Ein Bericht trägt eine feste lokale Adresse statt der des Absenders, und das Sentry-Projekt ist so eingestellt, dass es keine IP-Adressen speichert. Eine Nutzungsstatistik gibt es nicht.
 - Unter Windows verschlüsselt Noforgetti API-Schlüssel und die Tokens der ChatGPT-Anmeldung mit DPAPI für den angemeldeten Windows-Benutzer. Ein kopierter Datenordner oder ein Backup verrät sie nicht, und ins Protokoll kommen sie nie.
 - Audio bleibt nur begrenzt und wird dann gelöscht: standardmäßig 30 Tage nach dem Schreiben der Notiz. Bei *Nie* wird es gelöscht, sobald die Notiz geschrieben ist. Die Zahl der Tage lässt sich per Regel festlegen. Aufnahmen unter 20 Sekunden werden ohne Notiz gelöscht (auch das ist eine Einstellung), und eine Aufnahme endet nach sechs Stunden von selbst.
-- Im Standardmodus fragt beim Beginn eines Gesprächs eine Karte mit *Behalten* und *Verwerfen*. Während der Aufnahme zeigt eine kleine Pille die laufende Zeit, mit *Pause* und *Stopp*. *Verwerfen* löscht das ganze Gespräch, auch spät im Gespräch, im Menü am Symbol, in der Live-Ansicht und mit dem Kürzel Strg+Alt+F10, jeweils nach einer Rückfrage. Im Menü am Symbol gibt es *Automatik pausieren*. Wiederkehrende Termine lassen sich auf „nie aufnehmen“ setzen und einzelne Apps ganz abschalten.
+- Im Standardmodus fragt beim Beginn eines Gesprächs eine Karte mit *Behalten* und *Verwerfen*. Während der Aufnahme zeigt eine kleine Anzeige die laufende Zeit, mit *Pause* und *Stopp*. *Verwerfen* löscht das ganze Gespräch, auch spät im Gespräch, im Menü am Symbol, in der Live-Ansicht und mit dem Kürzel Strg+Alt+F10, jeweils nach einer Rückfrage. Im Menü am Symbol gibt es *Automatik pausieren*. Wiederkehrende Termine lassen sich auf „nie aufnehmen“ setzen und einzelne Apps ganz abschalten.
 - Der Hinweistext für den Chat ist einen Klick entfernt, auf der Karte und im Menü am Symbol unter *Hinweis für den Chat kopieren*. Auf Wunsch zeigt die Karte beim Aufnahmestart außerdem „Wissen alle Bescheid?“ (ab Werk aus, per Richtlinie `privacy.consent_reminder` = `1` für alle einschaltbar). Den Text passt ihr unter *Datenschutz* an.
 - *Stimmen wiedererkennen* ist standardmäßig aus. Gespeicherte Stimmen lassen sich einzeln mit *Vergessen* löschen.
 - Protokolle enthalten keinen Transkripttext, keine Schlüssel und keine Tokens. Titel von Gesprächen werden mit Absicht nicht protokolliert; einer kann trotzdem in einem Dateinamen innerhalb einer Fehlermeldung stehen.
@@ -107,7 +107,7 @@ Regeln legen Einstellungen fest, nicht, was mit den Dateien geschieht. Notizen u
 - Verschlüsselt die Laufwerke mit BitLocker.
 - Lasst den Notizen-Ordner im Benutzerprofil, mit Zugriff nur für den Benutzer. Bei einem synchronisierten oder freigegebenen Ordner haben auch der Sync-Dienst oder andere Personen Kopien.
 - Legt *Audio aufbewahren* auf *Nie* fest (`recording.keep_audio_days` auf `0`), wenn ihr das Audio nicht braucht. Meist reicht das Transkript.
-- Legt den Startmodus auf *Nur von Hand* fest (`recording.start_mode` auf `Manual`), wenn erst nach der Einwilligung aufgenommen werden soll. Im Standardmodus *Fragen* läuft die Aufnahme schon, während die Karte fragt, damit der Anfang nicht fehlt.
+- Legt den Startmodus auf *Nur von Hand* fest (`recording.start_mode` auf `Manual`), wenn erst nach der Einwilligung aufgenommen werden soll. Im Standardmodus *Erst fragen* läuft die Aufnahme schon, während die Karte fragt, damit der Anfang nicht fehlt.
 - Lasst Zusammenfassungen auf dem Rechner entstehen, mit dem eingebauten Modell oder mit Ollama darauf (`summary.provider` auf `local`). Sollen Cloud-Anbieter erlaubt sein, dann nur mit einem betrieblichen Konto, für das ein Auftragsverarbeitungsvertrag besteht und das Eingaben nicht zum Training nutzt. Die Datenschutzkonferenz rät in ihrer [Orientierungshilfe zu KI](https://www.datenschutz-bayern.de/dsbk-ent/DSK_OH_KI_und_Datenschutz.pdf) zu betrieblichen statt privaten Konten. Mit festgelegtem `summary.provider` können Benutzer keinen anderen wählen; sperrt unerwünschte Anbieter zusätzlich am Proxy.
 - Lasst *Stimmen wiedererkennen* aus, oder legt es auf aus fest (`transcription.remember_voices` auf `0`).
 - Legt eine Löschfrist für Notizen fest. Noforgetti löscht sie nicht selbst.
@@ -194,7 +194,7 @@ In vielen Betrieben treffen die Kriterien 4, 7 und 8 zu. Plant dann eine DSFA ei
 
 Wer das nichtöffentlich gesprochene Wort eines anderen unbefugt aufnimmt, macht sich nach [§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html) strafbar. Nach dem [GDD-Kurzpapier Nr. 4](https://www.gdd.de/wp-content/uploads/2026/01/GDD-Kurzpapier-4-Gespraechstranskription.pdf) gilt schon eine Zwischenspeicherung als Aufnahme. Strafrechtlich kann nach einem klaren Hinweis eine stillschweigende Zustimmung reichen, datenschutzrechtlich ist eine ausdrückliche Einwilligung der sichere Weg. Holt die Zustimmung aller deshalb vor der Aufnahme ein und nehmt nicht auf, wenn jemand widerspricht.
 
-Im Standardmodus *Fragen* beginnt Noforgetti sofort mit der Aufnahme und fragt dann. Sagt jemand Nein, löscht *Verwerfen* auf der Karte alles bisher Aufgenommene, ebenso *Aufnahme verwerfen* im Menü am Symbol oder in der Live-Ansicht. Wer erst nach dem Ja aufnehmen will, stellt *Nur von Hand* ein und startet die Aufnahme über das Menü am Symbol.
+Im Standardmodus *Erst fragen* beginnt Noforgetti sofort mit der Aufnahme und fragt dann. Sagt jemand Nein, löscht *Verwerfen* auf der Karte alles bisher Aufgenommene, ebenso *Aufnahme verwerfen* im Menü am Symbol oder in der Live-Ansicht. Wer erst nach dem Ja aufnehmen will, stellt *Nur von Hand* ein und startet die Aufnahme über das Menü am Symbol.
 
 Die Texte siezen. Wo ihr euch duzt, passt ihr sie an. Was in eckigen Klammern steht, ergänzt ihr.
 
@@ -258,7 +258,7 @@ Als Grundlage empfehlen wir das [Gesamtkonzept „KI-Protokoll“ der GDD](https
 | Fragen | Antworten aus allen eigenen Notizen | Nutzt nur die Notizen der nutzenden Person und denselben Anbieter wie Zusammenfassungen |
 | Übersetzen | Übersetzt die Zusammenfassung oder den ganzen Text einer Notiz in eine andere Sprache | Nutzt denselben Anbieter wie Zusammenfassungen; das Ergebnis wird angezeigt, nicht in die Notiz geschrieben |
 | MCP-Server | Ein KI-Assistent liest Notizen | Läuft nur, wenn die nutzende Person einen Assistenten dafür einrichtet. Liest nur |
-| Startmodus *Immer aufnehmen* | Jedes erkannte Gespräch wird aufgenommen | Standard ist *Fragen*. *Nur von Hand* nimmt nur auf Klick auf (`recording.start_mode`) |
+| Startmodus *Immer aufnehmen* | Jedes erkannte Gespräch wird aufgenommen | Standard ist *Erst fragen*. *Nur von Hand* nimmt nur auf Klick auf (`recording.start_mode`) |
 | Protokolle | App-, Geräte- und Fehlermeldungen, kein Transkripttext | Nur auf dem Rechner, ab 5 MB rotiert |
 | Live-Ansicht | Vorschau auf den Text des laufenden Gesprächs | Nur solange eine Aufnahme läuft |
 

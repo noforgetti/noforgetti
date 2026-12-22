@@ -22,7 +22,7 @@ In Webex, a participant does not decide whether notes are taken. Cisco's AI Assi
 
 Noforgetti notices when the Webex app or Webex in a browser uses your microphone and starts recording. In a browser a call counts only while a window title shows it. Your side and the other side land on two separate tracks: your words are *Me*, the others *Participant 1*, *Participant 2* and so on. Click a name in the note and enter who it is.
 
-In the default **Ask** mode, recording starts at once and a small card asks whether to keep it. **Discard** deletes everything recorded so far. If nothing may be recorded before a yes, choose **Only by hand**. When you hang up, the note with the full transcript is ready, with a summary, decisions and tasks if you like. The summary is written by the built-in model on your computer, or by ChatGPT or a provider of your choice if you set that up.
+In the default **Ask first** mode, recording starts at once and a small card asks whether to keep it. **Discard** deletes everything recorded so far. If nothing may be recorded before a yes, choose **Only by hand**. When you hang up, the note with the full transcript is ready, with a summary, decisions and tasks if you like. The summary is written by the built-in model on your computer, or by ChatGPT or a provider of your choice if you set that up.
 
 If you have a Webex recording as a file, drop it into the window. It becomes a note too, with the voices separated. More under [Transcribe audio files](@transcribe-audio-files).
 

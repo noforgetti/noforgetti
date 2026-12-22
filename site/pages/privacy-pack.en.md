@@ -21,7 +21,7 @@ There is no vendor server that receives call data, no user account and no teleme
 
 ### Data flow
 
-1. A call app uses the microphone, and Noforgetti detects the call. What happens next depends on the start mode. With *Ask* (the default) recording starts at once, and a card with the red dot and the running time asks *Keep* or *Discard*. Without an answer for 20 seconds the card shrinks to a small pill that keeps asking, and recording continues; if the call ends unanswered, the note is written. With *Always record* Noforgetti records without asking, with *Only when I start it* only after a click.
+1. A call app uses the microphone, and Noforgetti detects the call. What happens next depends on the start mode. With *Ask first* (the default) recording starts at once, and a card with the red dot and the running time asks *Keep* or *Discard*. Without an answer for 20 seconds the card shrinks to a small display that keeps asking, and recording continues; if the call ends unanswered, the note is written. With *Always record* Noforgetti records without asking, with *Only when I start it* only after a click.
 2. During the call, Noforgetti writes two WAV files to the computer.
 3. After the call the transcript is made on the computer. Noforgetti writes the note to the notes folder. The WAV files stay as long as *Keep audio* says: by default 30 days, with *Never* they are deleted as soon as the note is written.
 4. If summaries are set up, the note goes to the chosen model: on the computer (built-in model, Ollama) or to the chosen provider.
@@ -90,7 +90,7 @@ These paths lie outside Noforgetti and belong in your own rules:
 - Feedback goes out only on a click. Crash reports go out only if the user switched them on, which is off by default. Before sending, Noforgetti removes the user folder, user and computer name, email addresses, everything in quotes and the file names in paths. A report carries a fixed local address instead of the sender's, and Sentry's project is set not to store IP addresses. There are no usage statistics.
 - On Windows, Noforgetti encrypts API keys and the ChatGPT sign-in tokens with DPAPI for the signed-in Windows user. A copied data folder or backup does not reveal them, and they never appear in the log.
 - Audio is kept for a limited time and then deleted: by default 30 days after the note is written. With *Never* it is deleted as soon as the note is written. You can set the number of days by rule. Recordings under 20 seconds are deleted without a note (a setting too), and a recording stops by itself after six hours.
-- In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small pill shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause automation*. Recurring meetings can be set to "never record", and single apps switched off entirely.
+- In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small display shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause automation*. Recurring meetings can be set to "never record", and single apps switched off entirely.
 - The consent notice for the chat is one click away, on the card and in the menu at the icon under *Copy the notice for the chat*. If you like, the card also shows "Does everyone know?" when recording starts (off by default; policy `privacy.consent_reminder` = `1` switches it on for everyone). You can reword the notice under *Privacy*.
 - *Recognise voices* is off by default. Saved voices can be deleted one by one with *Forget*.
 - Logs contain no transcript text, no keys and no tokens. Call titles are not logged on purpose; one can still appear inside a file name in an error message.
@@ -107,7 +107,7 @@ Rules fix settings, not what happens to the files. Notes and kept audio are ordi
 - Encrypt drives with BitLocker.
 - Keep the notes folder in the user profile, accessible to that user only. With a synced or shared folder, the sync service or other people hold copies too.
 - Fix *Keep audio* to *Never* (`recording.keep_audio_days` set to `0`) unless you need the audio. A transcript is usually enough.
-- Fix the start mode to *Only when I start it* (`recording.start_mode` set to `Manual`) if recording should begin only after consent. In the default mode *Ask*, recording already runs while the card asks, so the beginning is not lost.
+- Fix the start mode to *Only when I start it* (`recording.start_mode` set to `Manual`) if recording should begin only after consent. In the default mode *Ask first*, recording already runs while the card asks, so the beginning is not lost.
 - Have summaries written on the computer, with the built-in model or with Ollama on it (`summary.provider` set to `local`). If cloud providers are allowed, use only a business account covered by a data processing agreement that does not use inputs for training. The German data protection authorities recommend business accounts over private ones in their [guidance on AI](https://www.datenschutz-bayern.de/dsbk-ent/DSK_OH_KI_und_Datenschutz.pdf) (German). Fixing `summary.provider` stops users from picking another one; block unwanted providers at your proxy as well.
 - Leave *Recognise voices* off, or fix it off (`transcription.remember_voices` set to `0`).
 - Set a retention period for notes. Noforgetti does not delete them.
@@ -194,7 +194,7 @@ In many organisations criteria 4, 7 and 8 apply. Then plan a DPIA, or record in 
 
 In Germany, recording the privately spoken word of another person without authorisation is a criminal offence under [§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html). According to the German association for data protection GDD ([short paper no. 4](https://www.gdd.de/wp-content/uploads/2026/01/GDD-Kurzpapier-4-Gespraechstranskription.pdf), German), even temporary storage counts as recording. Under criminal law, tacit agreement after a clear notice may be enough; under data protection law, explicit consent is the safe way. So ask everyone before recording, and do not record if anyone objects. Other countries have their own rules; some allow recording with one party's consent, others need everyone's.
 
-In the default mode *Ask*, Noforgetti starts recording at once and then asks. If someone says no, *Discard* on the card deletes everything recorded so far, and so does *Discard recording* in the menu at the icon or in the Live view. To record only after a yes, set *Only when I start it* and start the recording from the menu at the icon.
+In the default mode *Ask first*, Noforgetti starts recording at once and then asks. If someone says no, *Discard* on the card deletes everything recorded so far, and so does *Discard recording* in the menu at the icon or in the Live view. To record only after a yes, set *Only when I start it* and start the recording from the menu at the icon.
 
 Fill in what is in square brackets.
 
@@ -258,7 +258,7 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | Ask | Answers from all of the user's own notes | Uses only the user's notes and the same provider as summaries |
 | Translate | Translates a note's summary or whole text into another language | Uses the same provider as summaries; the result is shown, not saved into the note |
 | MCP server | An AI assistant reads notes | Runs only if the user sets up an assistant for it. Only reads |
-| Start mode *Always record* | Every detected call is recorded | The default is *Ask*. *Only when I start it* records only on a click (`recording.start_mode`) |
+| Start mode *Always record* | Every detected call is recorded | The default is *Ask first*. *Only when I start it* records only on a click (`recording.start_mode`) |
 | Logs | App, device and error messages, no transcript text | Only on the computer, rotated at 5 MB |
 | Live view | Preview of the text of the running call | Only while a recording runs |
 

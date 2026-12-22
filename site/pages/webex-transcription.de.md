@@ -22,7 +22,7 @@ In Webex entscheidest du als Teilnehmer nicht, ob mitgeschrieben wird. Den KI-As
 
 Noforgetti merkt, wenn die Webex-App oder Webex im Browser dein Mikrofon nutzt, und beginnt die Aufnahme. Im Browser zählt ein Gespräch nur, solange ein Fenstertitel es zeigt. Deine Seite und die Gegenseite landen auf zwei getrennten Spuren: deine Beiträge heißen *Ich*, die anderen *Teilnehmer 1*, *Teilnehmer 2* und so weiter. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
 
-Im Standardmodus **Fragen** läuft die Aufnahme sofort mit, und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles bisher Aufgenommene. Soll vor dem Ja gar nichts aufgenommen werden, wähl **Nur von Hand**. Nach dem Auflegen liegt die Notiz mit dem ganzen Transkript bereit, auf Wunsch mit Zusammenfassung, Entscheidungen und Aufgaben. Die Zusammenfassung schreibt das eingebaute Modell auf deinem Rechner, oder ChatGPT oder ein Anbieter deiner Wahl, wenn du das einstellst.
+Im Standardmodus **Erst fragen** läuft die Aufnahme sofort mit, und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles bisher Aufgenommene. Soll vor dem Ja gar nichts aufgenommen werden, wähl **Nur von Hand**. Nach dem Auflegen liegt die Notiz mit dem ganzen Transkript bereit, auf Wunsch mit Zusammenfassung, Entscheidungen und Aufgaben. Die Zusammenfassung schreibt das eingebaute Modell auf deinem Rechner, oder ChatGPT oder ein Anbieter deiner Wahl, wenn du das einstellst.
 
 Hast du eine Webex-Aufnahme als Datei, zieh sie ins Fenster. Daraus wird ebenfalls eine Notiz, die Stimmen getrennt. Mehr dazu unter [Audiodatei transkribieren](@transcribe-audio-files).
 

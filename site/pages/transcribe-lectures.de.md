@@ -26,7 +26,7 @@ Im Raum nimmt Noforgetti über das Mikrofon deines Laptops auf. In einem großen
 
 ## Fachbegriffe und Prüfungsvorbereitung
 
-- **Fachwörter:** Trag die Begriffe deines Fachs in die Wortliste ein. Sie hilft bei Zusammenfassungen und Übersetzungen.
+- **Fachwörter:** Trag die Begriffe deines Fachs in die Wortliste ein. Sie hilft, Namen und Fachwörter richtig zu schreiben, im Transkript und in der Zusammenfassung.
 - **Fragen:** Unter **Fragen** stellst du eine Frage an alle Notizen und bekommst eine Antwort mit Quellen. Ein Klick auf eine Quelle springt an die Stelle im Transkript.
 - **Lernzettel:** Mit einer eigenen Vorlage unter *Einstellungen → Zusammenfassung → Vorlagen* bekommst du die Zusammenfassung so, wie du lernst, etwa mit Begriffen, Definitionen und möglichen Prüfungsfragen.
 

@@ -48,6 +48,7 @@ Diese Kürzel gelten im Fenster:
 | Kürzel | Wirkung |
 |---|---|
 | `Strg + F` | Gespräche durchsuchen, in einer Notiz das Transkript |
+| `Strg + K` | Suchen, hingehen, erledigen: ein Feld für alles |
 | `Strg + 1`, `Strg + 2`, `Strg + 3` | Gespräche, Fragen, Automatik |
 | `Strg + ,` | Einstellungen |
 | `Esc` | Schließt Dialog oder Menü, sonst zurück aus Notiz oder Einstellungen |
@@ -56,7 +57,7 @@ Diese Kürzel gelten im Fenster:
 | `↑` `↓` `Pos1` `Ende` | In Listen und in der Seitenleiste |
 | `Enter` | Öffnet die Zeile |
 | `Leertaste` | In der Notiz: Abspielen und Pause. In Listen: wählt |
-| `←` `→` | In der Notiz, wenn der Player den Fokus hat: fünf Sekunden zurück oder vor |
+| `←` `→` | In der Notiz: fünf Sekunden zurück oder vor |
 | `F2` | Titel umbenennen |
 | `Entf` | Gespräch löschen, nach einer Rückfrage |
 | `Strg + E` | Zwischen Lesen und Bearbeiten wechseln |

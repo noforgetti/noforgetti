@@ -28,7 +28,7 @@ If it still does not start, record by hand with `Ctrl + Alt + R`.
 
 ### There is no sound, or the microphone is silent
 
-In Live you see a yellow hint: "Your microphone delivers no sound. For a minute now. Is it muted, or is the wrong device selected?" The "Me" level has a yellow outline, and the pill says "Microphone muted?". **Choose device** takes you to the setting.
+In Live you see a yellow hint: "Your microphone delivers no sound. For a minute now. Is it muted, or is the wrong device selected?" The "Me" level has a yellow outline, and the small display says "Microphone muted?". **Choose device** takes you to the setting.
 
 ![The Live page with the yellow microphone hint](/images/app/live-mic-muted-en.png)
 

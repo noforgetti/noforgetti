@@ -120,7 +120,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `recording.keep_audio_days` | `0`, number of days, `-1` | `30` | How long the audio stays after the note is written. `0` deletes it at once, `-1` keeps it for ever |
 | `recording.minimum_seconds` | seconds | `20` | Shorter recordings are discarded without a note. `0` keeps every recording |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
-| `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the pill from screen sharing |
+| `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |
 | `recording.read_call_window` | `0`, `1` | `1` | Reads in the Teams window who is there, who is speaking and whether the user is muted |
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |

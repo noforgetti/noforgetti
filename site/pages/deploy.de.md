@@ -120,7 +120,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `recording.keep_audio_days` | `0`, Zahl der Tage, `-1` | `30` | Wie lange das Audio nach dem Schreiben der Notiz bleibt. `0` löscht es sofort, `-1` behält es für immer |
 | `recording.minimum_seconds` | Sekunden | `20` | Kürzere Aufnahmen werden ohne Notiz verworfen. `0` behält jede Aufnahme |
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |
-| `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und Pille in Bildschirmfreigaben |
+| `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und kleine Anzeige in Bildschirmfreigaben |
 | `recording.read_call_window` | `0`, `1` | `1` | Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |

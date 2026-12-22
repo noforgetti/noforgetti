@@ -48,6 +48,7 @@ These work in the window:
 | Shortcut | What it does |
 |---|---|
 | `Ctrl + F` | Search the conversations, in a note its transcript |
+| `Ctrl + K` | Search, go somewhere, do something: one field for everything |
 | `Ctrl + 1`, `Ctrl + 2`, `Ctrl + 3` | Conversations, Ask, Auto-record |
 | `Ctrl + ,` | Settings |
 | `Esc` | Closes a dialog or menu, otherwise goes back from a note or from the settings |
@@ -56,7 +57,7 @@ These work in the window:
 | `↑` `↓` `Home` `End` | Move in lists and in the sidebar |
 | `Enter` | Opens the row |
 | `Space` | In a note: play and pause. In lists: select |
-| `←` `→` | In a note with the player focused: five seconds back or forward |
+| `←` `→` | In a note: five seconds back or forward |
 | `F2` | Rename the title |
 | `Del` | Delete the call, after a confirmation |
 | `Ctrl + E` | Switch between Read and Edit |
