@@ -50,8 +50,18 @@ pub(crate) fn chat_request(model: &str, context_tokens: usize, system: &str, use
     })
 }
 
+/// Whether a model of this name runs at ollama.com ("gpt-oss:120b-cloud", "glm-4.6:cloud") and not where Ollama runs.
+pub fn is_cloud(model: &str) -> bool {
+    let model = model.trim().to_ascii_lowercase();
+    model.ends_with("-cloud") || model.ends_with(":cloud")
+}
+
 pub fn chat(url: &str, model: &str, context_tokens: usize, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let endpoint = endpoint(url)?;
+    if is_cloud(model) {
+        // This app only talks to Ollama, but the text goes on from there.
+        http::journal::record("POST", "ollama.com", "/api/chat", "Ollama");
+    }
     let response = http::post_json(&format!("{endpoint}/api/chat"), &[], &chat_request(model, context_tokens, system, user)).map_err(|e| not_running(&endpoint, e))?;
     if !(200..300).contains(&response.status) {
         let status = response.status;
@@ -116,6 +126,19 @@ mod tests {
     use super::*;
     use crate::http::test_server::{respond, serve};
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn a_cloud_model_is_not_on_this_computer() {
+        let mut c = crate::config::Config::default();
+        c.summary.provider = "ollama".into();
+        c.summary.ollama_model = "qwen3.5:4b".into();
+        assert_eq!(super::super::destination(&c), super::super::Destination::Computer);
+        for model in ["gpt-oss:120b-cloud", "GLM-4.6:cloud "] {
+            c.summary.ollama_model = model.into();
+            assert!(matches!(super::super::destination(&c), super::super::Destination::Online(_)), "{model}");
+            assert!(!super::super::background_allowed(&c), "not without consent");
+        }
+    }
 
     #[test]
     fn request_and_ndjson_stream() {

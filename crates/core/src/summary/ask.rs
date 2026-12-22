@@ -9,6 +9,7 @@ use crate::config::Config;
 use crate::i18n::{self, t};
 use anyhow::{Result, bail};
 use std::path::{Path, PathBuf};
+use time::{Date, Duration};
 
 /// Room for the notes when the model is in the cloud and has a large context.
 const CLOUD_CONTEXT: usize = 120_000;
@@ -70,7 +71,8 @@ const STOP_WORDS: &str = "der die das den dem des ein eine einer einem einen und
     welcher welches ist sind war waren hat haben hatte wird werden wurde ich wir sie ihr mir mich uns nicht noch schon auch nur dass denn als wenn im in am an es zu so da gesagt \
     meeting meetings call calls gespräch gespräche the and or but with from for about what who how when where why which is are was were has have had will did does do my our your \
     their we they you not that this said say habe hab hast letzte letzten letzter woche monat heute gestern morgen diese dieser diesem alle alles mal bitte gibt gab sagte soll \
-    sollen muss müssen kann können last week month today yesterday tomorrow all any should must can could would please there";
+    sollen muss müssen kann können zugesagt zusage zusagen versprochen vereinbart beschlossen entschieden gestern vorgestern \
+    promise promised agreed decide decided last week month today yesterday tomorrow all any should must can could would please there";
 
 /// The words of a question that are worth searching for.
 pub fn terms(question: &str) -> Vec<String> {
@@ -164,15 +166,34 @@ pub fn turns(text: &str) -> Vec<Turn> {
     out
 }
 
+/// The days a question names ("this week", "gestern"), first and last. Only the common words; a model reads the rest.
+fn days(question: &str, today: Date) -> Option<(Date, Date)> {
+    let q = question.to_lowercase();
+    let says = |words: &[&str]| words.iter().any(|w| q.contains(w));
+    let back = |n: i64| today.saturating_sub(Duration::days(n));
+    let monday = back(today.weekday().number_days_from_monday() as i64);
+    if says(&["last week", "letzte woche", "letzter woche", "vorige woche", "voriger woche"]) {
+        Some((monday.saturating_sub(Duration::days(7)), monday.saturating_sub(Duration::days(1))))
+    } else if says(&["this week", "diese woche", "dieser woche"]) {
+        Some((monday, today))
+    } else if says(&["yesterday", "gestern"]) && !says(&["vorgestern"]) {
+        Some((back(1), back(1)))
+    } else if says(&["today", "heute"]) {
+        Some((today, today))
+    } else {
+        None
+    }
+}
+
 /// The best `limit` notes for `question`, newest first among equals. A question without useful words ("what did I
 /// promise this week?") gets the newest notes.
 pub fn find(docs: &[Doc], question: &str, limit: usize, passages_per_note: usize) -> Vec<Hit> {
     let terms = terms(question);
     let lower: Vec<String> = docs.iter().map(|d| d.text.to_lowercase()).collect();
     let mut scored: Vec<(usize, f64)> = vec![];
+    // Rare words weigh more: a name in 2 of 200 notes beats "Budget" in 150 of them.
+    let idf: Vec<f64> = terms.iter().map(|t| (1.0 + docs.len() as f64 / (1.0 + lower.iter().filter(|d| d.contains(t.as_str())).count() as f64)).ln()).collect();
     if !terms.is_empty() {
-        // Rare words weigh more: a name in 2 of 200 notes beats "Budget" in 150 of them.
-        let idf: Vec<f64> = terms.iter().map(|t| (1.0 + docs.len() as f64 / (1.0 + lower.iter().filter(|d| d.contains(t.as_str())).count() as f64)).ln()).collect();
         for (i, doc) in docs.iter().enumerate() {
             let title = doc.title.to_lowercase();
             let score: f64 = terms.iter().zip(&idf).map(|(t, idf)| idf * ((1.0 + lower[i].matches(t.as_str()).count() as f64).ln() + if title.contains(t.as_str()) { 2.0 } else { 0.0 })).sum();
@@ -190,25 +211,28 @@ pub fn find(docs: &[Doc], question: &str, limit: usize, passages_per_note: usize
         .take(limit)
         .map(|(i, score)| {
             let all = turns(&docs[i].text);
-            let matches = |t: &Turn| terms.iter().any(|w| t.text.to_lowercase().contains(w.as_str()));
-            let mut picked: Vec<usize> = vec![];
+            // The turns that say most of what was asked, wherever they stand in the call.
+            let weight = |t: &Turn| {
+                let said = t.text.to_lowercase();
+                terms.iter().zip(&idf).filter(|(w, _)| said.contains(w.as_str())).map(|(_, idf)| idf).sum::<f64>()
+            };
+            let mut best: Vec<(usize, f64)> = all.iter().map(weight).enumerate().filter(|(_, w)| *w > 0.0).collect();
+            best.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let mut picked = std::collections::BTreeSet::new();
             if terms.is_empty() {
-                picked.extend(0..all.len().min(passages_per_note));
-            } else {
-                for (k, turn) in all.iter().enumerate() {
-                    if picked.len() >= passages_per_note {
-                        break;
-                    }
-                    if matches(turn) {
-                        if k > 0 && !picked.contains(&(k - 1)) {
-                            picked.push(k - 1);
-                        }
-                        picked.push(k);
-                    }
-                }
-                picked.sort_unstable();
+                // No word to go by: how the call began, and its end, where people sum up and promise things.
+                let start = passages_per_note / 3;
+                picked.extend((0..all.len()).filter(|k| *k < start || k + passages_per_note >= all.len() + start));
             }
-            let at = all.iter().find(|t| !terms.is_empty() && matches(t) && !t.time.is_empty()).or_else(|| all.first()).map(|t| t.time.clone()).filter(|t| !t.is_empty());
+            for (k, _) in &best {
+                // With what was said before and after it: the answer mostly follows.
+                let around = k.saturating_sub(1)..(k + 2).min(all.len());
+                if picked.len() + around.clone().filter(|i| !picked.contains(i)).count() > passages_per_note {
+                    break;
+                }
+                picked.extend(around);
+            }
+            let at = best.first().map(|(k, _)| &all[*k]).filter(|t| !t.time.is_empty()).or_else(|| all.first()).map(|t| t.time.clone()).filter(|t| !t.is_empty());
             Hit { doc: i, score, summary: nt::summary_text(&docs[i].text).unwrap_or_default(), passages: picked.into_iter().map(|k| all[k].line()).collect(), at }
         })
         .collect()
@@ -241,10 +265,13 @@ pub fn context(docs: &[Doc], hits: &[Hit], max_len: usize) -> String {
 
 /// The system prompt: only the notes below may be used, every statement names its note, "I don't know" is allowed.
 pub(crate) fn system_prompt(context: &str, today: &str) -> String {
+    // With a name in the settings, the notes carry it instead of "Me".
+    let me = crate::transcript::my_name().map_or(String::new(), |name| format!(" and \"{name}\""));
     format!(
-        "You answer questions about the user's calls, using only the call notes below. \"Me\"/\"Ich\" in the notes is the user.\n\
-         Today is {today}.\n\
-         After each statement, name the note it comes from as [1], [2] and so on. If the notes do not contain the answer, say so plainly instead of guessing.\n\
+        "You answer questions about the user's calls, using only the call notes below. In the notes, \"Me\", \"Ich\"{me} are the user; every other label is someone else.\n\
+         Today is {today}. Each note carries its date; \"this week\" or \"yesterday\" refers to today.\n\
+         You only see summaries and excerpts, not whole calls. If the answer is not in them, say so plainly instead of guessing, and do not claim it was never discussed.\n\
+         Name a promise or a task with the person who said it. After each statement, name the note it comes from as [1], [2] and so on.\n\
          Answer briefly, in Markdown, in the language of the question.\n\n{context}"
     )
 }
@@ -260,9 +287,18 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
         return Err(super::not_set_up());
     }
     ctl.status(t("Searching your calls…", "Durchsuche deine Gespräche …"));
-    let docs = load_notes(dir);
+    let mut docs = load_notes(dir);
     if docs.is_empty() {
         bail!(t("There are no call notes yet.", "Es gibt noch keine Notizen von Gesprächen."));
+    }
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    if let Some((first, last)) = days(question, now.date()) {
+        let (first, last) = (first.to_string(), last.to_string());
+        let within = |d: &Doc| d.start.get(..10).is_some_and(|day| first.as_str() <= day && day <= last.as_str());
+        // None from those days: the model says so with the others before it.
+        if docs.iter().any(within) {
+            docs.retain(within);
+        }
     }
     let hits = find(&docs, question, 6, 12);
     if hits.is_empty() {
@@ -273,8 +309,7 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
     }
     ctl.check()?;
     let room = super::chunk_length(config).unwrap_or(CLOUD_CONTEXT).saturating_sub(question.chars().count() + 2000);
-    let today = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
-    let today = format!("{}, {}", today.weekday(), today.date());
+    let today = format!("{}, {}", now.weekday(), now.date());
     let system = system_prompt(&context(&docs, &hits, room), &today);
 
     ctl.status(&t("{} is answering…", "{} antwortet …").replace("{}", &super::name(config)));
@@ -327,7 +362,7 @@ mod tests {
     #[test]
     fn questions_are_reduced_to_their_useful_words() {
         assert_eq!(terms("Was hat Mia über den Preis von Falke gesagt?"), ["mia", "preis", "falke"]);
-        assert!(terms("What did I promise last week?").contains(&"promise".to_string()));
+        assert!(terms("What did I promise last week?").is_empty(), "nobody says \"promise\" when promising: the newest calls answer it");
         assert!(terms("was ist das").is_empty());
     }
 
@@ -351,7 +386,7 @@ mod tests {
         let docs = library();
         let hit = &find(&docs, "Mia Preis", 1, 12)[0];
         assert_eq!(docs[hit.doc].title, "Budget 2027");
-        assert_eq!(hit.passages, ["[00:00:05] Me: Wir brauchen Budget für das Projekt Falke.", "[00:01:10] Participant 1: Mia sagt, der Preis liegt bei 12000 Euro."]);
+        assert_eq!(hit.passages, ["[00:00:05] Me: Wir brauchen Budget für das Projekt Falke.", "[00:01:10] Participant 1: Mia sagt, der Preis liegt bei 12000 Euro.", "[00:02:00] Me: Okay."]);
         assert_eq!(hit.at.as_deref(), Some("00:01:10"));
 
         let other = find(&docs, "Müller", 1, 12);
@@ -359,6 +394,30 @@ mod tests {
         assert_eq!(other[0].passages[0], "[00:00] Ich: Guten Tag Herr Müller.");
         let t = turns(&docs[2].text);
         assert_eq!((t[1].who.as_str(), t[1].time.as_str(), t[1].text.as_str()), ("Andere", "00:12", "Der Preis für Falke ist zu hoch."));
+    }
+
+    #[test]
+    fn the_turn_that_answers_is_found_late_in_a_long_call() {
+        let mut body: String = (0..40).map(|i| format!("**[00:{i:02}:00] Me:** The budget again, number {i}.\n**[00:{i:02}:30] Lin:** Hm.\n")).collect();
+        body.push_str("**[00:55:00] Lin:** So the budget for Falcon is settled?\n**[00:55:10] Me:** Yes, 12,000 euros.\n");
+        let docs = [doc("Planning", "2026-12-10 09:00", &body)];
+        let hit = &find(&docs, "What about the budget for Falcon?", 1, 12)[0];
+        assert!(hit.passages.len() <= 12 && hit.passages.last().unwrap().contains("12,000 euros"), "{:?}", hit.passages);
+        assert_eq!(hit.at.as_deref(), Some("00:55:00"));
+        // Without a word to go by: the beginning and the end.
+        let hit = &find(&docs, "What did I promise?", 1, 12)[0];
+        assert!(hit.passages.len() == 12 && hit.passages[0].contains("number 0") && hit.passages[11].contains("12,000 euros"), "{:?}", hit.passages);
+    }
+
+    #[test]
+    fn days_named_in_a_question() {
+        let thursday = time::macros::date!(2026-12-24);
+        let on = |q: &str| days(q, thursday).map(|(a, b)| (a.to_string(), b.to_string()));
+        let range = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
+        assert_eq!(on("Was habe ich diese Woche zugesagt?"), range("2026-12-21", "2026-12-24"));
+        assert_eq!(on("What did Mia say last week?"), range("2026-12-14", "2026-12-20"));
+        assert_eq!(on("Worum ging es gestern?"), range("2026-12-23", "2026-12-23"));
+        assert_eq!(on("Was sagte Mia zum Budget?"), None);
     }
 
     #[test]

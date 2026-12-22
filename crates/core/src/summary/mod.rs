@@ -24,7 +24,7 @@ use crate::paths;
 use anyhow::{Result, bail};
 use std::path::PathBuf;
 
-pub use note_text::{NOTE_LOCK, has_summary, read_note, summary_text, write_note};
+pub use note_text::{NOTE_LOCK, extract_transcript, has_summary, has_transcript, put_summary, read_note, summary_section, summary_text, write_note};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The user pressed "Abbrechen". Not a failure: the UI shows nothing red for it.
@@ -74,7 +74,13 @@ impl<'a> Ctl<'a> {
     pub(crate) fn chat(&mut self, config: &Config, system: &str, user: &str, stream: bool) -> Result<Answer> {
         self.check()?;
         let cancel = self.cancel;
-        if stream { chat(config, system, user, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, system, user, cancel, &mut |_| {}) }
+        let mut answer = if stream { chat(config, system, user, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, system, user, cancel, &mut |_| {}) }?;
+        answer.text = note_text::bare(&answer.text);
+        // Half an hour of a call must not be missing from its summary without a word.
+        if answer.text.is_empty() {
+            bail!(t("The model gave an empty answer. Please try again.", "Das Modell hat nichts geantwortet. Versuch es bitte noch einmal."));
+        }
+        Ok(answer)
     }
 }
 
@@ -118,6 +124,8 @@ pub fn destination(config: &Config) -> Destination {
     match provider(config) {
         Provider::NotSet => Destination::NotSet,
         Provider::Local => Destination::Computer,
+        // The Ollama on this computer passes the text on for these.
+        Provider::Ollama if ollama::is_cloud(&config.summary.ollama_model) => Destination::Online("ollama.com".into()),
         Provider::Ollama if is_loopback(&config.summary.ollama_url) => Destination::Computer,
         Provider::Ollama => Destination::Online(t("the server at the Ollama address", "dem Server unter der Ollama-Adresse").into()),
         Provider::ChatGpt => Destination::Online("OpenAI".into()),

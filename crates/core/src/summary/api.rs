@@ -103,7 +103,7 @@ impl Conn {
         h
     }
 
-    fn post(&self, path: &str, body: &Value) -> Result<Response> {
+    fn post(&self, path: &str, body: &Value, cancel: &AtomicBool) -> Result<Response> {
         let headers = self.headers();
         let borrowed: Vec<(&str, &str)> = headers.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         // Busy or stumbling for a moment (rate limit, overload): asked again twice before the user has to.
@@ -113,7 +113,7 @@ impl Conn {
                 return self.ok(response);
             }
             log::info!("{} is busy (HTTP {}); asking again in {wait} s", self.name, response.status);
-            std::thread::sleep(retry_pause(wait));
+            super::chatgpt::pause(retry_pause(wait), cancel)?;
         }
         let response = http::post_json(&format!("{}{path}", self.base), &borrowed, body).map_err(|e| self.unreachable(e))?;
         self.ok(response)
@@ -207,7 +207,7 @@ pub(crate) fn chat_with(conn: &Conn, system: &str, user: &str, cancel: &AtomicBo
         Kind::OpenAi => {
             // Only model and messages: temperature or max_tokens are rejected by some reasoning models.
             let body = json!({"model": conn.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
-            let streamed = read_chat_stream(conn.post("/chat/completions", &body)?, &conn.name, cancel, on_text)?;
+            let streamed = read_chat_stream(conn.post("/chat/completions", &body, cancel)?, &conn.name, cancel, on_text)?;
             log::info!("{} answered with {}: finish {}, {} characters", conn.name, streamed.model.as_deref().unwrap_or(&conn.model), streamed.finish, streamed.text.chars().count());
             Ok((streamed.text, streamed.model.unwrap_or_else(|| conn.model.clone())))
         }
@@ -285,7 +285,7 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
 fn anthropic_chat(conn: &Conn, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<(String, String)> {
     // No extended thinking: a summary does not need it, and the answer starts streaming at once.
     let body = json!({"model": conn.model, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": user}], "stream": true});
-    let response = conn.post("/messages", &body)?;
+    let response = conn.post("/messages", &body, cancel)?;
     let (mut text, mut model, mut stop, mut finished) = (String::new(), conn.model.clone(), String::new(), false);
     for event in http::events(response) {
         if cancel.load(Ordering::Relaxed) {

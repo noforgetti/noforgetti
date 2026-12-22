@@ -49,8 +49,11 @@ pub(crate) struct Plan {
 /// The prompt for a note: template by title, the note's language, word list, and a hint when the note has the user's
 /// own points.
 pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Options) -> Result<Plan> {
-    let german = nt::is_german(note);
     let transcript = nt::extract_transcript(note);
+    // A German call gets the German prompts also in an English app: a small model told in English to write German leaves
+    // the headings in English.
+    let spoken = spoken(&transcript);
+    let german = nt::is_german(note) || spoken == Some("German");
     if !nt::has_transcript(&transcript) {
         bail!(t("The note contains no transcript to summarise.", "Die Notiz enthält kein Transkript, das sich zusammenfassen ließe."));
     }
@@ -74,7 +77,7 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
             "This transcript does not say which voice is the person who recorded it. Do not guess, and do not write \"Me\" anywhere."
         });
     }
-    let language = if german { None } else { spoken(&transcript) };
+    let language = if german { None } else { spoken };
     Ok(Plan { german, language, template, instructions: answer_in(&instructions, language), transcript })
 }
 
@@ -89,7 +92,7 @@ fn spoken(transcript: &str) -> Option<&'static str> {
 /// The English instructions with another language to answer in.
 fn answer_in(instructions: &str, language: Option<&str>) -> String {
     match language {
-        Some(language) => format!("{}\nWrite everything in {language}, the section headings too.", instructions.replace("Answer in English", &format!("Answer in {language}"))),
+        Some(language) => format!("{}\nWrite everything in {language}. Translate the section headings into {language} too; no English heading may remain.", instructions.replace("Answer in English", &format!("Answer in {language}"))),
         None => instructions.to_string(),
     }
 }
@@ -114,9 +117,9 @@ fn with_vocabulary(instructions: &str, vocabulary: &[String], german: bool) -> S
 fn part_instructions(german: bool, vocabulary: &[String]) -> String {
     with_vocabulary(
         if german {
-            "Fasse diesen Teil eines Gesprächs-Transkripts in Stichpunkten zusammen: Themen, Entscheidungen, Aufgaben mit Verantwortlichen, offene Fragen. Erfinde nichts. Antworte auf Deutsch."
+            "Das ist ein Teil eines längeren Transkripts aus automatischer Spracherkennung. Jede Zeile hat die Form „[Zeit] Sprecher: Text“. Notiere in Stichpunkten: Themen, Entscheidungen (nur klar Vereinbartes), Aufgaben (nur übernommene oder aufgetragene), offene Fragen. Nenne bei Entscheidungen und Aufgaben den Sprecher genau wie in der Zeile. Übernimm Namen, Zahlen und Termine wörtlich. Erfinde nichts. Keine Einleitung. Antworte auf Deutsch."
         } else {
-            "Summarise this part of a call transcript as bullet points: topics, decisions, action items with owners, open questions. Do not invent anything. Answer in English."
+            "This is one part of a longer transcript from automatic speech recognition. Each line reads \"[time] Speaker: text\". Note as bullets: topics, decisions (only what was clearly agreed), action items (only taken on or assigned), open questions. For decisions and action items name the speaker exactly as in the line. Copy names, numbers and dates word for word. Do not invent anything. No introduction. Answer in English."
         },
         vocabulary,
         german,
@@ -142,8 +145,19 @@ fn summarize_in_parts(config: &Config, plan: &Plan, vocabulary: &[String], ctl: 
         let answer = ctl.chat(config, &answer_in(&part_instructions(plan.german, vocabulary), plan.language), part, false)?;
         summaries.push(format!("{} {}:\n{}", if plan.german { "Teil" } else { "Part" }, i + 1, answer.text.trim()));
     }
+    // The user's own points stand before the transcript, so only the first part had them: word for word once more.
+    summaries.extend(nt::my_notes(&plan.transcript).map(str::to_string));
     ctl.status(t("Combining the parts…", "Teile werden zusammengeführt …"));
-    ctl.chat(config, &plan.instructions, &summaries.join("\n\n"), true)
+    let instructions = format!(
+        "{}\n{}",
+        plan.instructions,
+        if plan.german {
+            "Statt des Transkripts bekommst du Stichpunkte zu seinen Teilen, in zeitlicher Reihenfolge. Fasse Gleiches zusammen. Wurde etwas später geändert, gilt der spätere Stand."
+        } else {
+            "Instead of the transcript you get notes on its parts, in order of time. Merge what belongs together. Where something changed later, the later version counts."
+        }
+    );
+    ctl.chat(config, &instructions, &summaries.join("\n\n"), true)
 }
 
 /// A short title from the summary, or None when the model gives none that fits; never fails the summary.
@@ -193,6 +207,7 @@ fn suggest_names(config: &Config, transcript: &str, labels: &[String], ctl: &mut
 /// localised message for the window; cancelling is [`super::Cancelled`], offline mode is [`crate::http::Offline`].
 pub fn summarize_note(config: &Config, path: &Path, options: &Options, ctl: &mut Ctl) -> Result<Summarised> {
     let (text, _) = nt::read_note(path)?;
+    let text = crate::note::ours(path, &text);
     // Who was invited is spelled right too.
     let mut vocabulary = options.vocabulary.to_vec();
     vocabulary.extend(crate::note::full_names(&crate::note::front_list(&text, "invited")));
@@ -270,7 +285,7 @@ mod tests {
             let (system, user) = (body["messages"][0]["content"].as_str().unwrap().to_string(), body["messages"][1]["content"].as_str().unwrap().to_string());
             let answer = if system.contains("short, factual title") {
                 "\"Budget 2027\""
-            } else if system.contains("Summarise this part") {
+            } else if system.contains("This is one part") {
                 "- part point"
             } else if system.contains("only have a number") {
                 // Mia was introduced; "Eva" was never said, so that guess must not survive.
@@ -310,6 +325,10 @@ mod tests {
         assert!(plan.instructions.contains("Answer in French, in Markdown") && !plan.instructions.contains("Answer in English"));
         let german = call.replace("## Transcript", "## Transkript");
         assert_eq!(super::plan(&german, &c, &[], &Options::default()).unwrap().language, None);
+        // A German call in an app that speaks English is asked about in German.
+        let call = note(1).replace("Line number 0", "Guten Morgen zusammen, wir reden heute über das Angebot für die Kanzlei und über die Termine im Frühjahr. Ich glaube, der Preis ist ihnen noch zu hoch.");
+        let plan = super::plan(&call, &c, &[], &Options::default()).unwrap();
+        assert!(plan.german && plan.language.is_none() && plan.instructions.contains("### Kurzfassung"));
 
         let with_notes = note(2).replace("## Transcript", "## My notes\n\n- Preis\n\n## Transcript");
         assert!(super::plan(&with_notes, &c, &[], &Options::default()).unwrap().instructions.contains("take up every point"));
@@ -390,7 +409,7 @@ mod tests {
         drop(ctl);
 
         let calls = calls.lock().unwrap();
-        let parts = calls.iter().filter(|(s, _)| s.contains("Summarise this part")).count();
+        let parts = calls.iter().filter(|(s, _)| s.contains("This is one part")).count();
         assert!(parts >= 2, "{parts}");
         let (system, user) = calls.last().unwrap();
         // The i18n tests switch the app language while this runs, so either language counts.
@@ -421,7 +440,7 @@ mod tests {
         // An empty answer is not a summary.
         let empty = serve(|_| respond("200 OK", "", b"{\"message\":{\"content\":\"<think>x</think>\"},\"done\":true}\n"));
         let e = summarize_note(&config(&empty), &path, &Options::default(), &mut Ctl::new(&none)).unwrap_err();
-        assert!(e.to_string().contains("empty summary"), "{e}");
+        assert!(e.to_string().contains("empty answer") || e.to_string().contains("nichts geantwortet"), "{e}");
         assert_eq!(std::fs::read(&path).unwrap(), before);
     }
 

@@ -115,6 +115,16 @@ pub fn summary_text(text: &str) -> Option<String> {
     Some(lines(section).skip(1).filter(|(_, l)| !is_footer(l)).map(|(_, l)| l).collect::<Vec<_>>().join("\n").trim().to_string())
 }
 
+/// Our summary section as it stands in the note, heading and footer included.
+pub fn summary_section(text: &str) -> Option<&str> {
+    find_summary(text).map(|(start, end)| &text[start..end])
+}
+
+/// The note with `section` (from [`summary_section`]) in the place of the summary it has now.
+pub fn put_summary(note: &str, section: &str) -> String {
+    insert(note, section, newline(note))
+}
+
 pub fn has_summary(text: &str) -> bool {
     find_summary(text).is_some()
 }
@@ -166,9 +176,9 @@ pub fn split_transcript(text: &str, max: usize) -> Vec<String> {
     parts
 }
 
-/// What a model's answer needs before it goes into a note.
-pub fn clean(summary: &str) -> String {
-    let mut text = summary.to_string();
+/// A model's answer without what is not part of it: thinking, and a code fence around the whole of it.
+pub fn bare(answer: &str) -> String {
+    let mut text = answer.to_string();
     // A thinking block is not part of the summary; some servers leave one even when asked not to.
     while let (Some(open), Some(close)) = (text.find("<think>"), text.find("</think>")) {
         if close < open {
@@ -179,7 +189,17 @@ pub fn clean(summary: &str) -> String {
     if let Some(close) = text.find("</think>") {
         text.replace_range(..close + "</think>".len(), "");
     }
-    let fixed: Vec<String> = text
+    let text = text.trim();
+    let fenced = text.strip_prefix("```").and_then(|t| t.strip_suffix("```")).and_then(|t| t.split_once('\n'));
+    match fenced {
+        Some((language, inner)) if language.trim().chars().all(char::is_alphanumeric) && !inner.contains("```") => inner.trim().to_string(),
+        _ => text.to_string(),
+    }
+}
+
+/// What a summary needs before it goes into a note.
+pub fn clean(summary: &str) -> String {
+    let fixed: Vec<String> = bare(summary)
         .split('\n')
         .map(|line| {
             let line = line.trim_end_matches('\r');
@@ -199,6 +219,13 @@ pub fn clean(summary: &str) -> String {
         })
         .collect();
     fixed.join("\n").trim().to_string()
+}
+
+/// The user's own section, heading included, up to the next one.
+pub fn my_notes(text: &str) -> Option<&str> {
+    let rest = &text[my_notes_start(text)?..];
+    let end = rest.match_indices("\n## ").next().map_or(rest.len(), |(i, _)| i);
+    Some(rest[..end].trim())
 }
 
 /// Replaces Noforgetti's summary section, or inserts one on top of the user's own notes, else right before the
@@ -341,6 +368,16 @@ mod tests {
         let (summary, mine, transcript) = (out.find("## Summary").unwrap(), out.find("## My notes").unwrap(), out.find("## Transcript").unwrap());
         assert!(summary < mine && mine < transcript, "{out}");
         assert!(out.contains("- Preis klären"));
+    }
+
+    #[test]
+    fn an_earlier_summary_comes_back_as_it_was() {
+        let first = apply_summary(NOTE, "- [x] Mia: Angebot", "M", NOW, None);
+        let second = apply_summary(&first, "- [ ] Mia: Angebot\n- mehr", "N", NOW, None);
+        let back = put_summary(&second, summary_section(&first).unwrap());
+        assert_eq!(summary_text(&back).as_deref(), Some("- [x] Mia: Angebot"));
+        assert_eq!(put_summary(&back, summary_section(&second).unwrap()), second);
+        assert!(put_summary(NOTE, summary_section(&first).unwrap()).contains("- [x] Mia: Angebot"), "also when the summary was deleted meanwhile");
     }
 
     #[test]

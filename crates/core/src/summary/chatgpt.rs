@@ -219,7 +219,7 @@ impl Account {
                         return Err(problem("Sign-in timed out after 5 minutes.", "Die Anmeldung wurde nach 5 Minuten abgebrochen."));
                     }
                 }
-                Err(RecvTimeoutError::Disconnected) => bail!(t("No local port is free for the sign-in.", "Für die Anmeldung ist kein lokaler Port frei.")),
+                Err(RecvTimeoutError::Disconnected) => bail!(t("The sign-in could not start. Restart Noforgetti and try again.", "Die Anmeldung konnte nicht starten. Starte Noforgetti neu und versuch es noch einmal.")),
             }
         };
         let param = |name: &str| callback.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str()).filter(|v| !v.is_empty());
@@ -391,7 +391,7 @@ fn start_listener() -> Result<TcpListener> {
             return Ok(listener);
         }
     }
-    bail!(t("No local port is free for the sign-in.", "Für die Anmeldung ist kein lokaler Port frei."))
+    bail!(t("The sign-in could not start. Restart Noforgetti and try again.", "Die Anmeldung konnte nicht starten. Starte Noforgetti neu und versuch es noch einmal."))
 }
 
 /// Serves 127.0.0.1 until `stop` is set. Connections are handled side by side: browsers open idle pre-connections, and
@@ -481,7 +481,7 @@ fn uuid(b: &[u8]) -> String {
 pub fn open_browser(url: &str) -> Result<()> {
     #[cfg(windows)]
     let mut command = {
-        let mut c = std::process::Command::new("rundll32");
+        let mut c = std::process::Command::new(crate::paths::system32("rundll32.exe"));
         c.args(["url.dll,FileProtocolHandler", url]);
         std::os::windows::process::CommandExt::creation_flags(&mut c, 0x0800_0000);
         c
@@ -540,7 +540,7 @@ pub(crate) fn chat_with(account: &Account, base: &str, chosen_model: &str, syste
     unreachable!()
 }
 
-fn pause(total: Duration, cancel: &AtomicBool) -> Result<()> {
+pub(super) fn pause(total: Duration, cancel: &AtomicBool) -> Result<()> {
     let end = Instant::now() + total;
     while Instant::now() < end {
         if cancel.load(Ordering::Relaxed) {

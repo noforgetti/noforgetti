@@ -61,8 +61,11 @@ pub const CONTEXT_TOKENS: usize = 32768;
 
 const BUILD: &str = "b13335";
 
-/// How long an unused server keeps the model in memory, so follow-up questions answer quickly.
-const IDLE_FOR: Duration = Duration::from_secs(5 * 60);
+/// How long an unused server keeps the model in memory, so follow-up questions answer quickly. Shorter where the memory is
+/// needed for other things.
+fn idle_for() -> Duration {
+    Duration::from_secs(if ram_gb() < 16 { 60 } else { 5 * 60 })
+}
 
 /// Loading 3 GB takes a few seconds from an SSD, longer from a busy disk.
 const START_WITHIN: Duration = Duration::from_secs(3 * 60);
@@ -269,7 +272,7 @@ fn watch_idle() {
         std::thread::spawn(|| {
             loop {
                 std::thread::sleep(Duration::from_secs(15));
-                let idle = running().as_ref().is_some_and(|r| r.last_used.elapsed() > IDLE_FOR);
+                let idle = running().as_ref().is_some_and(|r| r.last_used.elapsed() > idle_for());
                 if idle && BUSY.load(Ordering::SeqCst) == 0 {
                     log::info!("Local model stopped after being idle.");
                     stop();
