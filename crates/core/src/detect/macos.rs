@@ -28,6 +28,11 @@ impl Probe {
     pub fn mic_users(&mut self) -> Vec<String> {
         Vec::new()
     }
+
+    /// Whether this app plays something that can be heard now (`kAudioProcessPropertyIsRunningOutput`, and a level).
+    pub fn is_heard(&mut self, _process: &str) -> bool {
+        false
+    }
 }
 
 pub fn window_titles(_process: &str) -> Vec<String> {

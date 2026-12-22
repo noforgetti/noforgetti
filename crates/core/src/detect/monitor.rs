@@ -1,6 +1,6 @@
 //! Turns "who uses the microphone" into call events: a call starts after two hits in a row and ends after six
 //! misses in a row (2 s apart), so a short gap in the audio neither ends a call nor does a voice message
-//! start one. The decision logic (`Detector`) is plain data in, events out, and is tested on every system;
+//! start one. While the call app still plays voices the call goes on, even without the microphone. The decision logic (`Detector`) is plain data in, events out, and is tested on every system;
 //! `Monitor` runs it on its own thread against the platform probe.
 
 use super::apps::{self, App};
@@ -13,6 +13,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const POLL: Duration = Duration::from_secs(2);
 const START_AFTER_HITS: u32 = 2;
 const STOP_AFTER_MISSES: u32 = 6;
+
+/// Some apps let go of the microphone while the user is muted. An app heard this many times without it is still in the
+/// call (the tone after hanging up is over sooner), and then a pause between two speakers may last longer.
+const LISTENING_AFTER: u32 = 3;
+const STOP_AFTER_MISSES_LISTENING: u32 = 30;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -58,7 +63,7 @@ impl Monitor {
                         Err(RecvTimeoutError::Disconnected) => break,
                         Err(RecvTimeoutError::Timeout) => {
                             next = Instant::now() + POLL;
-                            if let Some(event) = detector.poll(&rules, unix_now(), || probe.mic_users(), platform::window_titles) {
+                            if let Some(event) = detector.poll(&rules, unix_now(), &mut probe, platform::window_titles) {
                                 events(event);
                             }
                         }
@@ -118,10 +123,30 @@ struct Call {
     reported: bool,
 }
 
+/// What the system says about sound; the tests have their own.
+trait Sound {
+    /// The programs using a microphone now.
+    fn mic_users(&mut self) -> Vec<String>;
+    /// Whether this program plays something that can be heard now.
+    fn is_heard(&mut self, process: &str) -> bool;
+}
+
+impl Sound for platform::Probe {
+    fn mic_users(&mut self) -> Vec<String> {
+        platform::Probe::mic_users(self)
+    }
+
+    fn is_heard(&mut self, process: &str) -> bool {
+        platform::Probe::is_heard(self, process)
+    }
+}
+
 #[derive(Default)]
 struct Detector {
     hits: u32,
     misses: u32,
+    /// How often the call's app was heard since it let go of the microphone.
+    heard: u32,
     call: Option<Call>,
     by_hand: bool,
 }
@@ -134,13 +159,12 @@ impl Detector {
         }
     }
 
-    /// One poll. `users` lists the processes using a microphone now, `titles` gives the visible window titles
-    /// of a process; both are only asked when needed.
+    /// One poll. `titles` gives the visible window titles of a process, only asked when needed.
     fn poll(
         &mut self,
         rules: &Recording,
         now: u64,
-        users: impl FnOnce() -> Vec<String>,
+        sound: &mut impl Sound,
         titles: impl Fn(&str) -> Vec<String>,
     ) -> Option<Event> {
         // Paused: nothing new starts, but a call that is already running still ends.
@@ -150,16 +174,24 @@ impl Detector {
             return None;
         }
 
-        let Some(seen) = self.look(rules, &users(), &titles) else {
+        let Some(seen) = self.look(rules, &sound.mic_users(), &titles) else {
             self.hits = 0;
+            if self.call.as_ref().is_some_and(|call| still_heard(call, sound, &titles)) {
+                self.heard += 1;
+                self.misses = 0;
+                return None;
+            }
             self.misses += 1;
-            if self.misses >= STOP_AFTER_MISSES && let Some(call) = self.call.take() {
+            let patience = if self.heard >= LISTENING_AFTER { STOP_AFTER_MISSES_LISTENING } else { STOP_AFTER_MISSES };
+            if self.misses >= patience && let Some(call) = self.call.take() {
+                self.heard = 0;
                 log::info!("call ended ({})", call.seen.app.id);
                 return call.reported.then_some(Event::Ended);
             }
             return None;
         };
         self.misses = 0;
+        self.heard = 0;
         self.hits += 1;
 
         if let Some(call) = &mut self.call {
@@ -220,6 +252,13 @@ impl Detector {
     }
 }
 
+/// Whether the call goes on although its app has let go of the microphone: the app still plays sound. A browser plays
+/// anything, so there one of its windows must still show the meeting.
+fn still_heard(call: &Call, sound: &mut impl Sound, titles: &impl Fn(&str) -> Vec<String>) -> bool {
+    let shows_meeting = || titles(&call.seen.process).iter().any(|c| apps::for_browser_title(&title::strip_browser_suffix(c)).any(|app| app == call.seen.app));
+    (!call.seen.browser || shows_meeting()) && sound.is_heard(&call.seen.process)
+}
+
 /// The call's real title from its windows, `None` when no window names it. Only the process that holds the
 /// microphone counts, so a Teams window in the background never names a Zoom call. Only apps whose windows carry the
 /// call's name are asked (`App::names_calls`), and never their main window.
@@ -261,7 +300,18 @@ mod tests {
     #[derive(Default)]
     struct World {
         mic: Vec<&'static str>,
+        plays: Vec<&'static str>,
         windows: Vec<(&'static str, &'static str)>,
+    }
+
+    impl Sound for &World {
+        fn mic_users(&mut self) -> Vec<String> {
+            self.mic.iter().map(|s| s.to_string()).collect()
+        }
+
+        fn is_heard(&mut self, process: &str) -> bool {
+            self.plays.contains(&process)
+        }
     }
 
     impl World {
@@ -271,7 +321,7 @@ mod tests {
 
         fn poll_at(&self, d: &mut Detector, rules: &Recording, now: u64) -> Option<Event> {
             let titles = |p: &str| self.windows.iter().filter(|(proc, _)| proc.eq_ignore_ascii_case(p)).map(|(_, t)| t.to_string()).collect();
-            d.poll(rules, now, || self.mic.iter().map(|s| s.to_string()).collect(), titles)
+            d.poll(rules, now, &mut &*self, titles)
         }
 
         /// Polls `n` times and returns every event.
@@ -281,7 +331,7 @@ mod tests {
     }
 
     fn teams() -> World {
-        World { mic: vec!["ms-teams"], windows: vec![("ms-teams", "Chat | Microsoft Teams"), ("ms-teams", "Weekly sync | Microsoft Teams")] }
+        World { mic: vec!["ms-teams"], windows: vec![("ms-teams", "Chat | Microsoft Teams"), ("ms-teams", "Weekly sync | Microsoft Teams")], ..World::default() }
     }
 
     fn started(events: &[Event]) -> Option<(&'static str, bool, String, bool)> {
@@ -289,6 +339,38 @@ mod tests {
             Event::Started { app, browser, title, ask } => Some((app.id, *browser, title.clone(), *ask)),
             _ => None,
         })
+    }
+
+    #[test]
+    fn a_call_goes_on_while_its_app_still_plays_voices() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        teams().polls(&mut d, &rules, 3);
+        let muted = World { plays: vec!["ms-teams"], windows: teams().windows, ..World::default() };
+        assert_eq!(muted.polls(&mut d, &rules, 100), [], "muted, the others talk");
+        let pause = World { windows: teams().windows, ..World::default() };
+        assert_eq!(pause.polls(&mut d, &rules, 20), [], "nobody says anything for 40 seconds");
+        assert_eq!(muted.polls(&mut d, &rules, 1), []);
+        assert_eq!(teams().polls(&mut d, &rules, 5), [], "unmuted: still the same call");
+        assert_eq!(pause.polls(&mut d, &rules, 6), [Event::Ended], "hung up");
+    }
+
+    #[test]
+    fn the_tone_after_hanging_up_or_music_elsewhere_keeps_no_call_open() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        teams().polls(&mut d, &rules, 3);
+        let tone = World { plays: vec!["ms-teams", "Spotify"], ..World::default() };
+        assert_eq!(tone.polls(&mut d, &rules, 1), []);
+        let music = World { plays: vec!["Spotify"], ..World::default() };
+        assert_eq!(music.polls(&mut d, &rules, 6), [Event::Ended]);
+        // A browser plays anything: only the meeting's own window counts.
+        let meet = World { mic: vec!["chrome"], windows: vec![("chrome", "Meet - Weekly sync - Google Chrome")], ..World::default() };
+        assert!(started(&meet.polls(&mut d, &rules, 3)).is_some());
+        let muted = World { plays: vec!["chrome"], windows: vec![("chrome", "Meet - Weekly sync - Google Chrome")], ..World::default() };
+        assert_eq!(muted.polls(&mut d, &rules, 2), []);
+        let video = World { plays: vec!["chrome"], windows: vec![("chrome", "Cats - YouTube - Google Chrome")], ..World::default() };
+        assert_eq!(video.polls(&mut d, &rules, 6), [Event::Ended]);
     }
 
     #[test]
@@ -398,11 +480,11 @@ mod tests {
     fn browsers_count_only_with_a_meeting_window_and_then_by_microphone_alone() {
         let rules = Recording::default();
         let mut d = Detector::default();
-        let dictation = World { mic: vec!["msedge"], windows: vec![("msedge", "Inbox - Outlook - Persönlich - Microsoft Edge")] };
+        let dictation = World { mic: vec!["msedge"], windows: vec![("msedge", "Inbox - Outlook - Persönlich - Microsoft Edge")], ..World::default() };
         assert!(dictation.polls(&mut d, &rules, 5).is_empty());
-        let meet = World { mic: vec!["chrome"], windows: vec![("msedge", "Meet - abc - Microsoft Edge"), ("chrome", "Meet – Projekt - Phase 2 - Google Chrome")] };
+        let meet = World { mic: vec!["chrome"], windows: vec![("msedge", "Meet - abc - Microsoft Edge"), ("chrome", "Meet – Projekt - Phase 2 - Google Chrome")], ..World::default() };
         assert_eq!(started(&meet.polls(&mut d, &rules, 2)), Some(("GoogleMeet", true, "Projekt - Phase 2".into(), true)));
-        let other_tab = World { mic: vec!["chrome"], windows: vec![("chrome", "Gmail - Google Chrome")] };
+        let other_tab = World { mic: vec!["chrome"], windows: vec![("chrome", "Gmail - Google Chrome")], ..World::default() };
         assert!(other_tab.polls(&mut d, &rules, 10).is_empty(), "the meeting tab went to the background");
         assert_eq!(World::default().polls(&mut d, &rules, 6), vec![Event::Ended]);
 
@@ -414,12 +496,12 @@ mod tests {
     fn a_stand_in_title_gives_way_to_the_real_one_once() {
         let rules = Recording::default();
         let mut d = Detector::default();
-        let no_window = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Webex")] };
+        let no_window = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Webex")], ..World::default() };
         let (_, _, title, _) = started(&no_window.polls(&mut d, &rules, 2)).unwrap();
         assert!(title::is_stand_in(apps::by_id("Webex").unwrap(), &title), "{title}");
-        let named = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Kundentermin Müller")] };
+        let named = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Kundentermin Müller")], ..World::default() };
         assert_eq!(named.polls(&mut d, &rules, 3), vec![Event::TitleChanged { title: "Kundentermin Müller".into() }]);
-        let renamed = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Chat with Mia")] };
+        let renamed = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Chat with Mia")], ..World::default() };
         assert!(renamed.polls(&mut d, &rules, 3).is_empty(), "a real title stays");
     }
 
@@ -438,7 +520,7 @@ mod tests {
             ("PhoneExperienceHost", "Smartphone-Link"),
             ("3CXSoftphone", "3CX"),
         ] {
-            let world = World { mic: vec![process], windows: vec![(process, caption)] };
+            let world = World { mic: vec![process], windows: vec![(process, caption)], ..World::default() };
             let (id, _, title, _) = started(&world.polls(&mut Detector::default(), &rules, 2)).unwrap();
             assert!(title::is_stand_in(apps::by_id(id).unwrap(), &title), "{process}: {title}");
         }
@@ -448,7 +530,7 @@ mod tests {
             ("(3) WhatsApp - Google Chrome", "WhatsApp"),
             ("Zoom Meeting - Google Chrome", "Zoom"),
         ] {
-            let world = World { mic: vec!["chrome"], windows: vec![("chrome", caption)] };
+            let world = World { mic: vec!["chrome"], windows: vec![("chrome", caption)], ..World::default() };
             let (seen, browser, title, _) = started(&world.polls(&mut Detector::default(), &rules, 2)).unwrap();
             assert!(browser && seen == id && title::is_stand_in(apps::by_id(id).unwrap(), &title), "{caption}: {title}");
         }
@@ -456,7 +538,7 @@ mod tests {
 
     #[test]
     fn phone_apps_are_named_after_the_app() {
-        let world = World { mic: vec!["3CXSoftphone"], windows: vec![("3CXSoftphone", "3CX")] };
+        let world = World { mic: vec!["3CXSoftphone"], windows: vec![("3CXSoftphone", "3CX")], ..World::default() };
         let (id, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
         assert_eq!(id, "3CX");
         assert!(title::is_stand_in(apps::by_id("3CX").unwrap(), &title), "{title}");
@@ -464,7 +546,7 @@ mod tests {
 
     #[test]
     fn windows_of_other_apps_never_name_the_call() {
-        let world = World { mic: vec!["Zoom"], windows: vec![("ms-teams", "Weekly sync | Microsoft Teams")] };
+        let world = World { mic: vec!["Zoom"], windows: vec![("ms-teams", "Weekly sync | Microsoft Teams")], ..World::default() };
         let (_, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
         assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
     }
@@ -475,14 +557,14 @@ mod tests {
     fn the_main_window_never_names_the_call() {
         let main = ("ms-teams", "Chat | Lunch crew | Contoso | mia@contoso.com | Microsoft Teams");
         let rules = Recording { never_titles: vec!["Jonas Weber".into()], ..Recording::default() };
-        let call = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Jonas Weber | Contoso | mia@contoso.com | Microsoft Teams")] };
+        let call = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Jonas Weber | Contoso | mia@contoso.com | Microsoft Teams")], ..World::default() };
         assert!(call.polls(&mut Detector::default(), &rules, 3).is_empty(), "the call's own window decides");
 
-        let only_main = World { mic: vec!["ms-teams"], windows: vec![main] };
+        let only_main = World { mic: vec!["ms-teams"], windows: vec![main], ..World::default() };
         let mut d = Detector::default();
         let (_, _, title, _) = started(&only_main.polls(&mut d, &rules, 2)).unwrap();
         assert!(title::is_stand_in(apps::by_id("Teams").unwrap(), &title), "{title}");
-        let window = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Weekly sync | Microsoft Teams")] };
+        let window = World { mic: vec!["ms-teams"], windows: vec![main, ("ms-teams", "Weekly sync | Microsoft Teams")], ..World::default() };
         assert_eq!(window.polls(&mut d, &rules, 3), vec![Event::TitleChanged { title: "Weekly sync".into() }]);
     }
 }

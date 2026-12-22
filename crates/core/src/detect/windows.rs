@@ -11,8 +11,9 @@
 use super::{Attention, apps};
 use ::windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, TRUE};
 use ::windows::Win32::Media::Audio::{
-    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
+    AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
 };
+use ::windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
 use ::windows::Win32::UI::Shell::{
@@ -74,6 +75,32 @@ impl Probe {
         users
     }
 
+    /// Whether this program, or a helper it started, plays something that can be heard now. Several looks, because
+    /// between two words there is a moment of nothing.
+    pub fn is_heard(&mut self, process: &str) -> bool {
+        self.loudest(process) > AUDIBLE
+    }
+
+    /// The loudest moment of this program's sound within a quarter of a second; 0 when it plays nothing.
+    fn loudest(&mut self, process: &str) -> f32 {
+        let Some(devices) = self.devices.clone() else { return 0.0 };
+        let running = Processes::now();
+        let of_app = |pid: u32| running.call_app(pid).is_some_and(|name| name.eq_ignore_ascii_case(process));
+        let Ok(meters) = meters(&devices, of_app) else { return 0.0 };
+        let mut loudest = 0.0f32;
+        for look in 0..5 {
+            if look > 0 && !meters.is_empty() {
+                std::thread::sleep(std::time::Duration::from_millis(60));
+            }
+            // SAFETY: a plain call on an interface that lives in `meters`.
+            loudest = meters.iter().filter_map(|m| unsafe { m.GetPeakValue() }.ok()).fold(loudest, f32::max);
+            if loudest > AUDIBLE {
+                break;
+            }
+        }
+        loudest
+    }
+
     /// Processes with an active session on any active capture endpoint. Each poll asks for fresh session
     /// lists: an enumerator kept from before does not see sessions opened since.
     fn capture_pids(&mut self) -> ::windows::core::Result<Vec<u32>> {
@@ -86,9 +113,38 @@ impl Probe {
     }
 }
 
+/// Louder than this (-74 dB) counts as heard. Quiet speech was measured around 0.001; a program that plays nothing
+/// gives exactly 0.
+const AUDIBLE: f32 = 0.0002;
+
+/// The level meters of the playback sessions running now whose process `wanted` picks.
+fn meters(devices: &IMMDeviceEnumerator, wanted: impl Fn(u32) -> bool) -> ::windows::core::Result<Vec<IAudioMeterInformation>> {
+    let mut out = Vec::new();
+    each_session(devices, false, |_, session, pid| {
+        if wanted(pid) && let Ok(meter) = session.cast() {
+            out.push(meter);
+        }
+    })?;
+    Ok(out)
+}
+
 /// Every active device and the processes (Noforgetti left out) whose sound runs on it now.
 fn sessions_on(devices: &IMMDeviceEnumerator, capture: bool) -> ::windows::core::Result<Vec<(IMMDevice, Vec<u32>)>> {
-    let mut out = Vec::new();
+    let mut out: Vec<(IMMDevice, Vec<u32>)> = Vec::new();
+    let mut last = None;
+    each_session(devices, capture, |device, _, pid| {
+        if last != Some(device.0) {
+            last = Some(device.0);
+            out.push((device.1.clone(), Vec::new()));
+        }
+        out.last_mut().expect("just added").1.push(pid);
+    })?;
+    Ok(out)
+}
+
+/// Calls `found` for every session with sound running now, Noforgetti's own left out: the device (its place in the
+/// list and itself), the session, the process.
+fn each_session(devices: &IMMDeviceEnumerator, capture: bool, mut found: impl FnMut((u32, &IMMDevice), &IAudioSessionControl, u32)) -> ::windows::core::Result<()> {
     // SAFETY: plain COM calls on interfaces that live until the end of this function.
     unsafe {
         let endpoints = devices.EnumAudioEndpoints(if capture { eCapture } else { eRender }, DEVICE_STATE_ACTIVE)?;
@@ -96,7 +152,6 @@ fn sessions_on(devices: &IMMDeviceEnumerator, capture: bool) -> ::windows::core:
             // A device can vanish between listing and opening (headset unplugged): skip it.
             let Ok(device) = endpoints.Item(i) else { continue };
             let Ok(sessions) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None).and_then(|m| m.GetSessionEnumerator()) else { continue };
-            let mut pids = Vec::new();
             for j in 0..sessions.GetCount().unwrap_or(0) {
                 let Ok(session) = sessions.GetSession(j) else { continue };
                 if session.GetState().is_ok_and(|s| s == AudioSessionStateActive)
@@ -104,13 +159,12 @@ fn sessions_on(devices: &IMMDeviceEnumerator, capture: bool) -> ::windows::core:
                     && pid != 0
                     && pid != std::process::id()
                 {
-                    pids.push(pid);
+                    found((i, &device), &session, pid);
                 }
             }
-            out.push((device, pids));
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The same for the recorder, which has COM running on its thread or gets it here.
@@ -327,6 +381,9 @@ mod tests {
         println!("microphone users: {users:?}");
         for user in &users {
             println!("  {user}: app {:?}, browser {}, windows {:?}", apps::for_process(user).map(|a| a.id), apps::is_browser(user), window_titles(user).len());
+        }
+        for name in ["ms-teams", "Zoom", "chrome", "msedge"] {
+            println!("  {name} is heard: {}, level {:.5}", probe.is_heard(name), probe.loudest(name));
         }
         println!("microphone blocked: {}, attention: {:?}", microphone_blocked(), attention());
     }
