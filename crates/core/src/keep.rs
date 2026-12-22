@@ -68,7 +68,9 @@ fn pack(wav: &Path, out: &Path) -> Result<f64> {
     }
     let seconds = reader.duration() as f64 / spec.sample_rate as f64;
     let config = flacenc::config::Encoder::default().into_verified().map_err(|e| anyhow::anyhow!("{e:?}"))?;
-    let stream = flacenc::encode_with_fixed_block_size(&config, Wav { reader, spec }, config.block_size).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let mut stream = flacenc::encode_with_fixed_block_size(&config, Wav { reader, spec }, config.block_size).map_err(|e| anyhow::anyhow!("{e}"))?;
+    // The encoder counts the short last block in, and then players that follow the format's rules read nothing at all.
+    stream.stream_info_mut().set_block_sizes(config.block_size, config.block_size).map_err(|e| anyhow::anyhow!("{e:?}"))?;
     let mut sink = flacenc::bitsink::ByteSink::new();
     stream.write(&mut sink).map_err(|e| anyhow::anyhow!("{e:?}"))?;
     std::fs::write(out, sink.as_slice()).with_context(|| format!("write {}", out.display()))?;
@@ -132,6 +134,9 @@ mod tests {
         let flac = compress(&wav).unwrap();
         assert!(std::fs::metadata(&flac).unwrap().len() < std::fs::metadata(&wav).unwrap().len() * 3 / 4, "smaller than the WAV");
         assert!(!dir.path().join("mic.part.flac").exists());
+        // Smallest and largest block in the header are the same, or a decoder that goes by the format gives up.
+        let head = std::fs::read(&flac).unwrap();
+        assert_eq!(head[8..10], head[10..12]);
         // The app's own decoder (what the player uses) reads it back unchanged.
         let back = audio_file::decode(&flac).unwrap();
         assert_eq!(back.len(), samples.len());

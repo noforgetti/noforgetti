@@ -128,9 +128,12 @@ impl Pipeline {
         id
     }
 
-    /// „Verwerfen“ on a failed line: a recording's audio goes for good.
+    /// „Verwerfen“ on a failed line: the recording goes to the recycle bin, as a note does. Nothing else holds this call.
     pub fn discard(&self, id: JobId) {
-        if let Some(Source::Call { dir, .. }) = self.0.failed.lock().unwrap().remove(&id) {
+        if let Some(Source::Call { dir, .. }) = self.0.failed.lock().unwrap().remove(&id)
+            // The tests leave the user's bin alone. A folder that has no bin (a network drive) is deleted.
+            && (cfg!(test) || trash::delete(&dir).is_err())
+        {
             let _ = std::fs::remove_dir_all(dir);
         }
     }
@@ -150,7 +153,7 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
         // A panic in a decoder or a model must cost this job, not the queue: every later call would wait for ever.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&job, &config, &events))).unwrap_or_else(|panic| {
             let what = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_default();
-            Err(anyhow::anyhow!("{} ({what})", crate::i18n::t("Noforgetti ran into an internal error with this file.", "Noforgetti ist bei dieser Datei auf einen internen Fehler gestoßen.")))
+            Err(anyhow::anyhow!("{} ({what})", crate::i18n::t("Something went wrong with this file. Try again, or send us feedback.", "Bei dieser Datei ist etwas schiefgegangen. Versuch es noch einmal, oder schick uns Feedback.")))
         });
         inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
         let summary_job = matches!(job.source, Source::Summary { .. });
@@ -165,7 +168,9 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
                     continue;
                 }
                 note::run_after_note_command(&config.general.after_note_command, &done.note, &done.title, done.day);
-                if config.summary.auto && summary::background_allowed(&config) && !summary::model_missing(&config) {
+                // Nothing was said: nothing to summarise, and no failure to report.
+                let spoken = note::read(&done.note).is_ok_and(|text| summary::has_transcript(&summary::extract_transcript(&text)));
+                if spoken && config.summary.auto && summary::background_allowed(&config) && !summary::model_missing(&config) {
                     inner.submit(Source::Summary { note: done.note, title: done.title });
                 }
             }
@@ -343,9 +348,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
             // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
-            if !typed.trim().is_empty() {
-                add_typed_notes(&path, &typed);
-            }
+            let typed_kept = typed.trim().is_empty() || add_typed_notes(&path, &typed);
             if !invited.is_empty() && let Err(e) = note::update(&path, |text| note::with_invited(text, &invited)) {
                 log::warn!("the invited people were not added to the note: {e:#}");
             }
@@ -359,8 +362,13 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             }
             // From here the recording is finished business: never transcribed again, even if the app dies now.
             recorder::mark_done(dir);
-            if keep {
-                let _ = std::fs::remove_file(dir.join("notes.txt"));
+            if !typed_kept {
+                log::warn!("the user's notes stay in {}", dir.join("notes.txt").display());
+            }
+            if keep || !typed_kept {
+                if typed_kept {
+                    let _ = std::fs::remove_file(dir.join("notes.txt"));
+                }
                 let _ = std::fs::remove_file(dir.join(ahead::FILE));
                 keep::compress_call(dir, &path);
             } else {
@@ -407,7 +415,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         note::retranscribed(&text, &[], model).is_some(),
         t("This note cannot be transcribed again: it was recorded in several parts or has no transcript.", "Diese Notiz lässt sich nicht neu transkribieren: Sie wurde in mehreren Teilen aufgenommen oder hat kein Transkript.")
     );
-    let files: Vec<PathBuf> = note::front_list(&text, "audio").into_iter().map(PathBuf::from).filter(|p| p.is_file()).collect();
+    let files: Vec<PathBuf> = crate::history::listed_audio(path, &text, &paths::recordings_dir()).into_iter().filter(|p| p.is_file()).collect();
     anyhow::ensure!(!files.is_empty(), t("The audio of this conversation is no longer there.", "Das Audio dieses Gesprächs ist nicht mehr da."));
     // "mic.flac" in a recording folder; "<date>_<title>_mic.m4a" from the first version.
     let track = |name: &str| {
@@ -508,11 +516,11 @@ fn keep_voices(path: &Path, transcript: &Transcript, config: &Config) {
 
 /// The notes typed during the call, into the note. A note that was just created can be held for a moment by a
 /// virus scanner or a sync client, so it is tried a few times; if the note still cannot be replaced, the notes
-/// go into a text file next to it. They are never lost with the recording folder.
-fn add_typed_notes(path: &Path, typed: &str) {
+/// go into a text file next to it. Returns whether they are safe in one of the two.
+fn add_typed_notes(path: &Path, typed: &str) -> bool {
     for attempt in 0..5 {
         match note::update(path, |text| note::apply_my_notes(text, typed)) {
-            Ok(_) => return,
+            Ok(_) => return true,
             Err(e) => {
                 log::warn!("the user's notes were not added to the note (try {}): {e:#}", attempt + 1);
                 std::thread::sleep(Duration::from_millis(500));
@@ -520,9 +528,7 @@ fn add_typed_notes(path: &Path, typed: &str) {
         }
     }
     let beside = path.with_extension(crate::i18n::t("my notes.txt", "Meine Notizen.txt"));
-    if let Err(e) = std::fs::write(&beside, typed) {
-        log::warn!("the user's notes could not be kept beside the note either: {e:#}");
-    }
+    std::fs::write(&beside, typed).inspect_err(|e| log::warn!("the user's notes could not be kept beside the note either: {e:#}")).is_ok()
 }
 
 fn write_when_reachable(folder: impl Fn() -> PathBuf, meeting: &note::Meeting, lines: &[Line], cancel: &AtomicBool, every: Duration, mut waiting: impl FnMut()) -> Result<PathBuf> {

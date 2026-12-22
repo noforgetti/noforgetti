@@ -92,7 +92,11 @@ impl Session {
     pub fn save(&self, dir: &Path) -> Result<()> {
         let path = dir.join(FILE);
         let tmp = dir.join("session.json.tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(self)?)?;
+        let mut file = std::fs::File::create(&tmp)?;
+        std::io::Write::write_all(&mut file, serde_json::to_string_pretty(self)?.as_bytes())?;
+        // On the disk before it takes the old one's place: after a power cut it would be there, but empty.
+        file.sync_all()?;
+        drop(file);
         std::fs::rename(&tmp, &path).with_context(|| format!("replace {}", path.display()))
     }
 }
@@ -108,6 +112,18 @@ pub struct Unfinished {
     pub session: Session,
 }
 
+/// The session in `dir`. One that cannot be read, with audio beside it, is a recording that something went wrong with: it
+/// must not stay unseen.
+fn load_or_guess(dir: &Path) -> Option<Session> {
+    if let Ok(session) = Session::load(dir) {
+        return Some(session);
+    }
+    let audio = ["mic.wav", "system.wav"].iter().find_map(|name| std::fs::metadata(dir.join(name)).ok())?;
+    let began = audio.created().or_else(|_| audio.modified()).ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    log::warn!("{} has audio but no readable session file", dir.display());
+    Some(Session::new("", None, Decision::Kept, began))
+}
+
 /// Folders under `recordings_dir` whose session says "still recording". Call it at start-up, before a new
 /// recording begins: only then can nothing in there be live. Oldest first.
 pub fn find_unfinished(recordings_dir: &Path) -> Vec<Unfinished> {
@@ -116,7 +132,7 @@ pub fn find_unfinished(recordings_dir: &Path) -> Vec<Unfinished> {
         .flatten()
         .flatten()
         .filter(|e| e.path().is_dir())
-        .filter_map(|e| Some(Unfinished { session: Session::load(&e.path()).ok()?, dir: e.path() }))
+        .filter_map(|e| Some(Unfinished { session: load_or_guess(&e.path())?, dir: e.path() }))
         .filter(|u| u.session.state == State::Recording)
         .collect();
     found.sort_by_key(|u| u.session.started);
@@ -132,18 +148,19 @@ pub fn find_waiting(recordings_dir: &Path) -> Vec<Unfinished> {
         .flatten()
         .flatten()
         .filter(|e| e.path().is_dir())
-        .filter_map(|e| Some(Unfinished { session: Session::load(&e.path()).ok()?, dir: e.path() }))
+        .filter_map(|e| Some(Unfinished { session: load_or_guess(&e.path())?, dir: e.path() }))
         .filter(|u| !u.session.done)
         .collect();
     found.sort_by_key(|u| u.session.started);
     found
 }
 
-/// The note is written: this folder is only kept audio from now on.
+/// The note is written: this folder is only kept audio from now on, and the days it is kept count from here.
 pub fn mark_done(dir: &Path) {
     match Session::load(dir) {
         Ok(mut s) => {
             s.done = true;
+            s.updated = unix_now();
             if let Err(e) = s.save(dir) {
                 log::warn!("could not mark a recording as finished: {e:#}");
             }

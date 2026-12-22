@@ -95,15 +95,16 @@ pub fn safe_file_name(value: &str, max: usize) -> String {
     if name.is_empty() { t("Untitled", "Unbenannt").into() } else { name }
 }
 
-fn unique(path: PathBuf) -> PathBuf {
+pub fn unique(path: PathBuf) -> PathBuf {
     if !path.exists() {
         return path;
     }
     let stem = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let end = path.extension().unwrap_or_default().to_string_lossy().into_owned();
     (2..1000)
-        .map(|i| path.with_file_name(format!("{stem} ({i}).md")))
+        .map(|i| path.with_file_name(format!("{stem} ({i}).{end}")))
         .find(|p| !p.exists())
-        .unwrap_or_else(|| path.with_file_name(format!("{stem} ({}).md", std::process::id())))
+        .unwrap_or_else(|| path.with_file_name(format!("{stem} ({}).{end}", std::process::id())))
 }
 
 pub(crate) fn new_note(m: &Meeting, lines: &[Line]) -> String {
@@ -477,7 +478,11 @@ pub fn front_list(text: &str, key: &str) -> Vec<String> {
 fn unquote(value: &str) -> String {
     match value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
         Some(inner) => inner.replace("\\\"", "\"").replace("\\\\", "\\"),
-        None => value.to_string(),
+        // Other editors write 'text', where a quote inside is doubled and a backslash is only a backslash.
+        None => match value.strip_prefix('\'').and_then(|v| v.strip_suffix('\'')) {
+            Some(inner) => inner.replace("''", "'"),
+            None => value.to_string(),
+        },
     }
 }
 

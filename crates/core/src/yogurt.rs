@@ -54,7 +54,8 @@ pub fn as_note(path: &Path, text: &str) -> Option<String> {
         rest = rest.trim_start();
         let (paragraph, after) = rest.split_once("\n\n").unwrap_or((rest, ""));
         let head = if i == 0 {
-            !paragraph.starts_with('#')
+            // Not a paragraph the user put there.
+            !paragraph.starts_with('#') && (paragraph.contains(&start.year().to_string()) || paragraph.contains("yogurt.so"))
         } else {
             !people.is_empty() && paragraph.ends_with(&people.join(", ")) || ["me.", "them."].iter().any(|side| paragraph.contains(&format!("%20-%20{side}")))
         };
@@ -68,6 +69,8 @@ pub fn as_note(path: &Path, text: &str) -> Option<String> {
         Some(c) => (&rest[..c.get(0)?.start()], &rest[c.get(1)?.start()..]),
         None => (rest, ""),
     };
+    // Sections the user added below the transcript are nobody's words.
+    let (said, added) = said.split_at(HEADING.find(said).map_or(said.len(), |m| m.start()));
     let own = notes.match_indices("## ").filter(|(at, _)| *at == 0 || notes[..*at].ends_with('\n')).find_map(|(at, _)| {
         let (heading, after) = notes[at + 3..].split_once('\n').unwrap_or((&notes[at + 3..], ""));
         one_of(MY_NOTES, heading.trim()).then_some((&notes[..at], after))
@@ -115,7 +118,10 @@ pub fn as_note(path: &Path, text: &str) -> Option<String> {
         // A "## " in it would end the section early.
         out = note::apply_summary(&out, &HEADING.replace_all(summary.trim(), "### "), "Yogurt", end, None);
     }
-    // What else stands in the frontmatter stays, the user's own lines too.
+    if !added.trim().is_empty() {
+        out = format!("{}\n\n{}\n", out.trim_end(), added.trim());
+    }
+    // What else stands in the frontmatter stays, the user's own lines and tags too.
     let (mut kept, mut keep) = (String::new(), false);
     for line in note::frontmatter(text).lines().filter(|l| *l != "---") {
         if let Some((key, _)) = line.split_once(':').filter(|_| !line.starts_with([' ', '\t', '-', '#'])) {
@@ -126,7 +132,8 @@ pub fn as_note(path: &Path, text: &str) -> Option<String> {
             kept.push('\n');
         }
     }
-    Some(out.replacen("\ntags:\n", &format!("\n{kept}tags:\n"), 1))
+    let tags: String = note::front_list(text, "tags").iter().filter(|tag| *tag != "meeting").map(|tag| format!("  - {}\n", note::yaml(tag))).collect();
+    Some(out.replacen("\ntags:\n", &format!("\n{kept}tags:\n{tags}"), 1))
 }
 
 fn plain(text: &str) -> String {
@@ -172,6 +179,17 @@ mod tests {
         let changed = std::fs::read_to_string(&path).unwrap();
         assert!(changed.contains("**[01:02:03] Lin:** Bye.") && changed.contains("yogurt-id: m1"));
         assert_eq!(note::read(&path).unwrap(), changed);
+    }
+
+    #[test]
+    fn what_the_user_added_to_a_yogurt_file_stays() {
+        let file = FILE.replace("project: Atlas\n", "project: Atlas\ntags:\n  - work\n").replace("Lin\n\n## Decisions", "Lin\n\nRead this first.\n\n## Decisions")
+            + "\n## To do\n\n- [ ] Call Lin\n- [x] Pay\n";
+        let text = as_note(Path::new("x.md"), &file).unwrap();
+        assert!(text.contains("**[01:02:03] Participants:** Bye.\n") && text.ends_with("\n\n## To do\n\n- [ ] Call Lin\n- [x] Pay\n"), "{text}");
+        assert!(note::front_list(&text, "tags").contains(&"work".to_string()) && text.contains("Read this first."), "{text}");
+        let above = FILE.replace("March 7, 2026", "Mine, above.\n\nMarch 7, 2026");
+        assert!(as_note(Path::new("x.md"), &above).unwrap().contains("Mine, above."));
     }
 
     #[test]

@@ -202,7 +202,7 @@ impl History {
 
     /// Whether deleting the call also deletes audio (only what Noforgetti recorded, never a transcribed file).
     pub fn deletes_audio(&self, entry: &Entry) -> bool {
-        entry.parts.iter().flat_map(|p| &p.audio).any(|f| inside(f, &self.recordings) && f.is_file())
+        self.trash_list(entry).len() > 1
     }
 
     /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
@@ -216,7 +216,10 @@ impl History {
     }
 
     fn trash_list(&self, entry: &Entry) -> Vec<PathBuf> {
-        let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, &self.recordings));
+        // A copy of the note (OneDrive makes one on a conflict) names the same audio: it stays for the other one.
+        let others: Vec<&Entry> = self.cache.values().filter_map(|(_, e)| e.as_ref()).filter(|e| !same_path(&e.path, &entry.path) && e.path.is_file()).collect();
+        let needed = |f: &Path| others.iter().flat_map(|e| &e.parts).flat_map(|p| &p.audio).any(|a| same_path(a, f));
+        let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, &self.recordings) && !needed(f));
         std::iter::once(&entry.path).chain(own).filter(|f| f.is_file()).cloned().collect()
     }
 }
@@ -277,6 +280,17 @@ fn parse_stamp(text: &str) -> Option<PrimitiveDateTime> {
     PrimitiveDateTime::parse(text, time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]")).ok()
 }
 
+/// The audio files a note names. One on a network share only counts below the note's or the recordings' own folder:
+/// merely looking for a file signs in at its server, and a note can come from anyone.
+pub fn listed_audio(path: &Path, text: &str, recordings: &Path) -> Vec<PathBuf> {
+    let remote = |f: &Path| {
+        let f = f.to_string_lossy().replace('/', "\\");
+        cfg!(windows) && f.starts_with(r"\\") && !f.strip_prefix(r"\\?\").is_some_and(|rest| rest.as_bytes().get(1) == Some(&b':'))
+    };
+    let own = |f: &Path| inside(f, recordings) || path.parent().is_some_and(|dir| inside(f, dir));
+    note::front_list(text, "audio").into_iter().map(PathBuf::from).filter(|f| !remote(f) || own(f)).collect()
+}
+
 /// The list item for one note, or none when Noforgetti did not write it. Public for tests and tools.
 pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
     let text = &*note::ours(path, text);
@@ -286,7 +300,7 @@ pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
         return None;
     }
     let title = note::front_value(text, "title").unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());
-    let front_audio: Vec<PathBuf> = note::front_list(text, "audio").into_iter().map(PathBuf::from).collect();
+    let front_audio = listed_audio(path, text, recordings);
     // Recordings keep the name the call had when it was recorded, before a summary renamed it.
     let recorded_as = note::front_value(text, "recorded-as").unwrap_or_else(|| title.clone());
 
@@ -588,6 +602,14 @@ mod tests {
         assert_eq!(transcript_text(&renamed), "Ich: Hallo.\nIch: Weiter.\n");
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn a_note_cannot_send_the_app_to_a_strangers_server() {
+        let text = "---\naudio:\n  - '\\\\stranger\\share\\a.m4a'\n  - '//stranger/share/b.m4a'\n  - '\\\\?\\UNC\\stranger\\share\\c.m4a'\n  - '\\\\nas\\notes\\d.m4a'\n  - '\\\\?\\C:\\rec\\e.m4a'\n  - 'C:\\rec\\f.m4a'\n---\n";
+        let names: Vec<_> = listed_audio(Path::new(r"\\nas\notes\call.md"), text, Path::new(r"C:\rec")).iter().map(|f| f.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        assert_eq!(names, ["d.m4a", "e.m4a", "f.m4a"]);
+    }
+
     #[test]
     fn deleting_keeps_a_transcribed_file_and_takes_only_own_recordings() {
         let dir = tempfile::tempdir().unwrap();
@@ -602,8 +624,15 @@ mod tests {
 
         let mut history = History::new(dir.path(), &rec);
         let entry = history.entry(&path).unwrap();
-        assert_eq!(history.trash_list(&entry), [path, own]);
+        assert_eq!(history.trash_list(&entry), [path.clone(), own]);
         assert!(history.deletes_audio(&entry));
+
+        // A second note with the same audio keeps it.
+        let copy = path.with_file_name("copy.md");
+        fs::copy(&path, &copy).unwrap();
+        history.entry(&copy).unwrap();
+        assert_eq!(history.trash_list(&entry), [path]);
+        assert!(!history.deletes_audio(&entry));
     }
 
     #[test]
