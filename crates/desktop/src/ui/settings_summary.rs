@@ -1,6 +1,7 @@
 //! The Summary page: who writes the summary (this computer, the ChatGPT plan, an API
 //! key, Ollama), what each way needs, the templates, and the one-time consent for summaries in the background.
 
+use super::widgets::OwnMenu as _;
 use super::settings::{Pick, choice, confirm, menu, select};
 use super::settings_state::{Test, ui};
 use super::widgets::{group, muted, page, row, wide_row, row_i};
@@ -54,12 +55,33 @@ fn after_change(before: Option<String>, window: &mut Window, cx: &mut App) {
     }
 }
 
+/// Some of Ollama's models run at ollama.com: such a one is a new recipient, another one on this computer is not.
+pub fn set_ollama_model(name: String, cx: &mut App) {
+    app::model(cx).update(cx, |m, cx| {
+        m.set(cx, |c| {
+            let before = summary::destination(c);
+            c.summary.ollama_model = name;
+            c.summary.background_consent &= summary::destination(c) == before;
+        })
+    });
+}
+
+/// Every call is to be summarised, but where it would go now nobody agreed to: asked, instead of silently doing nothing.
+pub fn check_consent(window: &mut Window, cx: &mut App) {
+    let m = app::model(cx).read(cx);
+    let c = &m.config;
+    if c.summary.auto && !c.summary.background_consent && recipient(c).is_some() && !m.policy.locked("summary.auto") {
+        app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.auto = false));
+        ask_consent(window, cx);
+    }
+}
+
 /// "Nach jedem Gespräch sendet Noforgetti das Transkript im Hintergrund an …": Erlauben switches it on.
 fn ask_consent(window: &mut Window, cx: &mut App) {
     let to = recipient(&app::model(cx).read(cx).config).unwrap_or_default();
     confirm(window, cx,
         t("Summarise every call automatically?", "Jedes Gespräch automatisch zusammenfassen?").to_string(),
-        t("After every meeting Noforgetti sends the transcript to {} in the background and has it summarised there. You can switch it off here at any time.",
+        t("After every call Noforgetti sends the transcript to {} in the background and has it summarised there. You can switch it off here at any time.",
           "Nach jedem Gespräch sendet Noforgetti das Transkript im Hintergrund an {} und lässt es dort zusammenfassen. Du kannst das hier jederzeit wieder ausschalten.").replace("{}", &to),
         t("Allow", "Erlauben"), false,
         |_, cx| {
@@ -115,7 +137,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // The built-in model needs a llama.cpp build that exists for this system.
     if local::supported() || c.provider == "local" {
         who_rows.push(who("sum-local", t("On this computer", "Auf diesem Rechner"),
-            t("Nothing goes online. With a graphics chip, an hour of meeting takes a few minutes.", "Nichts geht ins Internet. Mit Grafikchip dauert eine Stunde Gespräch wenige Minuten."),
+            t("Nothing goes online. With a graphics chip, an hour of conversation takes a few minutes.", "Nichts geht ins Internet. Mit Grafikchip dauert eine Stunde Gespräch wenige Minuten."),
             Some(t("Private", "Privat")), "local"));
     }
     who_rows.push(who("sum-chatgpt", t("Your ChatGPT plan", "Dein ChatGPT-Abo"),
@@ -138,7 +160,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         Some(t("At the top of every note: a short version, decisions, action items. Marked as AI-generated.",
                "Oben in jeder Notiz: Kurzfassung, Entscheidungen, Aufgaben. Als KI-erstellt gekennzeichnet.")), cx)
         .child(group(None, m.policy.locked("summary.auto"), vec![
-            row_i(Lucide::Sparkles, t("Summarise every call", "Jedes Gespräch zusammenfassen"),
+            super::settings::switch_row(Lucide::Sparkles, t("Summarise every call", "Jedes Gespräch zusammenfassen"),
                 Some(t("Otherwise with “Summarise” in the note.", "Sonst über „Zusammenfassen“ in der Notiz.").into()),
                 super::settings::Calm::new("summary.auto").checked(c.auto).disabled(m.policy.locked("summary.auto")).on_click(move |on: &bool, window, cx| {
                     let on = *on;
@@ -282,7 +304,7 @@ fn chatgpt_group(m: &Model, cx: &App) -> Div {
 fn name_field(id: &'static str, field: &Entity<InputState>, names: Vec<String>, current: String, locked: bool, apply: fn(&mut Window, &mut App, String, &'static str)) -> impl IntoElement {
     let _ = locked;
     h_flex().gap_2().items_center()
-        .child(div().w(px(200.)).child(Input::new(field)))
+        .child(div().w(px(200.)).child(Input::new(field).own_menu().aria_label(t("Model", "Modell"))))
         .when(!names.is_empty(), |el| {
             let field = field.clone();
             el.child(menu(id, t("List", "Liste"), false, move || {
@@ -329,7 +351,7 @@ fn api_group(m: &Model, cx: &App) -> Div {
         } else {
             div().into_any_element()
         })
-        .child(div().w(px(200.)).child(Input::new(&ui(cx).api_key).mask_toggle()));
+        .child(div().w(px(200.)).child(Input::new(&ui(cx).api_key).own_menu().aria_label(t("API key", "API-Schlüssel")).mask_toggle()));
     let model_desc = if s.api_models.is_empty() {
         t("The list appears once the key is saved; you can also type the name.", "Die Liste erscheint, sobald der Schlüssel gespeichert ist; du kannst den Namen auch eintippen.")
     } else {
@@ -347,7 +369,7 @@ fn api_group(m: &Model, cx: &App) -> Div {
     ];
     if custom {
         rows.push(row(t("Address", "Adresse"), Some(t("LM Studio, vLLM or any server with an OpenAI interface.", "LM Studio, vLLM oder ein anderer Server mit OpenAI-Schnittstelle.").into()),
-            div().w(px(220.)).child(Input::new(&ui(cx).custom_endpoint)), cx));
+            div().w(px(220.)).child(Input::new(&ui(cx).custom_endpoint).own_menu().aria_label(t("Address", "Adresse"))), cx));
     }
     rows.push(row(t("API key", "API-Schlüssel"), Some(key_desc.into()), key_control, cx));
     rows.push(row(t("Model", "Modell"), Some(model_desc.into()),
@@ -363,10 +385,11 @@ fn ollama_group(m: &Model, cx: &App) -> Div {
     let c = &m.config.summary;
     group(Some("Ollama"), false, vec![
         row(t("Address", "Adresse"), Some(t("Where Ollama runs, usually on this computer.", "Wo Ollama läuft, meist auf diesem Rechner.").into()),
-            div().w(px(220.)).child(Input::new(&ui(cx).ollama_url)), cx),
+            div().w(px(220.)).child(Input::new(&ui(cx).ollama_url).own_menu().aria_label(t("Address", "Adresse"))), cx),
         row(t("Model", "Modell"), Some(t("Download it once with: ollama pull <model>", "Einmalig laden mit: ollama pull <Modell>").into()),
-            name_field("ollama-models", &ui(cx).ollama_model, m.settings.ollama_models.clone(), c.ollama_model.clone(), false, |_, cx, n, _| {
-                app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.ollama_model = n));
+            name_field("ollama-models", &ui(cx).ollama_model, m.settings.ollama_models.clone(), c.ollama_model.clone(), false, |window, cx, n, _| {
+                set_ollama_model(n, cx);
+                check_consent(window, cx);
             }), cx),
     ], cx)
 }
@@ -470,9 +493,9 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
             .w(px(448.))
             .child(
                 v_flex().gap_3()
-                    .child(field(t("Name", "Name"), Input::new(&name).into_any_element(), cx))
-                    .child(field(t("Use when the title contains", "Verwenden, wenn der Titel enthält"), Input::new(&words).into_any_element(), cx))
-                    .child(field(t("What the summary should contain", "Was die Zusammenfassung enthalten soll"), Textarea::new(&text).into_any_element(), cx))
+                    .child(field(t("Name", "Name"), Input::new(&name).own_menu().aria_label(t("Name", "Name")).into_any_element(), cx))
+                    .child(field(t("Use when the title contains", "Verwenden, wenn der Titel enthält"), Input::new(&words).own_menu().aria_label(t("Use when the title contains", "Verwenden, wenn der Titel enthält")).into_any_element(), cx))
+                    .child(field(t("What the summary should contain", "Was die Zusammenfassung enthalten soll"), Textarea::new(&text).own_menu().aria_label(t("What the summary should contain", "Was die Zusammenfassung enthalten soll")).into_any_element(), cx))
                     .child(muted(t("Write the sections as “### Heading”, each with a line on what belongs there. The language follows the note.",
                         "Schreib die Abschnitte als „### Überschrift“, jeweils mit einer Zeile, was hineingehört. Die Sprache richtet sich nach der Notiz."), cx))
                     .children(delete),

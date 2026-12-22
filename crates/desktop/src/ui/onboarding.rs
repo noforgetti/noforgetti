@@ -3,6 +3,7 @@
 //! user did is saved after every step (`onboarding.step` = the last step finished), so a restart continues
 //! at the same step. Rules from the organisation skip the steps they already answer.
 
+use super::widgets::OwnMenu as _;
 use super::widgets::{group, muted, row, wide_row};
 use crate::app::{self, Model, Route, Tone};
 use crate::theme::Brand;
@@ -10,6 +11,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
+use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::progress::Progress as Bar;
 use gpui_kit::component::radio::Radio;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -51,7 +53,7 @@ pub struct Start {
     /// "Check sound" is listening; the two bars follow `levels` (microphone, others).
     checking: bool,
     levels: (f32, f32),
-    /// "Kurzfassung zu jedem Gespräch" on the last step: on where the built-in model fits and may simply be fetched.
+    /// "Zusammenfassung zu jedem Gespräch" on the last step: on where the built-in model fits and may simply be fetched.
     summarise: bool,
 }
 
@@ -221,7 +223,7 @@ impl Model {
         if self.start.checking {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("noforgetti-sound-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("{}{}", crate::recording::SOUND_CHECK, std::process::id()));
         let options = recorder::Options::from_config(&self.config.recording);
         let recording = match Recording::start_with(&dir, options) {
             Ok(r) => r,
@@ -346,13 +348,17 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
                 .items_center()
                 .child(div().flex_1())
                 .child(
-                    v_flex()
-                        .id("onboarding-body")
-                        .w_full()
-                        .min_h_0()
-                        .items_center()
-                        .overflow_y_scroll()
-                        .child(v_flex().flex_none().w_full().max_w(px(CARDS + 64.)).px(px(32.)).items_center().child(body)),
+                    super::follows_focus(
+                        &m.shell.scroll,
+                        v_flex()
+                            .id("onboarding-body")
+                            .w_full()
+                            .min_h_0()
+                            .items_center()
+                            .track_scroll(&m.shell.scroll)
+                            .overflow_y_scroll()
+                            .child(v_flex().flex_none().w_full().max_w(px(CARDS + 64.)).px(px(32.)).items_center().child(body)),
+                    ),
                 )
                 .child(div().flex_none().w_full().flex().justify_center().px(px(32.)).pt(px(if height < px(640.) { 16. } else { 32. })).pb(px(8.)).child(buttons))
                 .child(div().flex_1())
@@ -383,6 +389,11 @@ fn head(title: &str, lead: &str, cx: &App) -> impl IntoElement {
 fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
     let number = steps.iter().position(|s| *s == step).map_or(1, |i| i + 1);
     let label = t("Step {n} of {total}", "Schritt {n} von {total}").replace("{n}", &number.to_string()).replace("{total}", &steps.len().to_string());
+    // Said aloud: the new step, and a download that failed.
+    let said = match &m.start.download {
+        Download::Failed(why) => format!("{label}. {}. {why}", t("The speech model could not be downloaded", "Das Sprachmodell ließ sich nicht laden")),
+        _ => label.clone(),
+    };
     let dots = h_flex().id("onboarding-steps").gap(px(8.)).items_center().role(Role::Status).aria_label(label).children(steps.iter().map(|s| {
         let here = *s == step;
         div().h(px(6.)).w(px(if here { 18. } else { 6. })).rounded_full().bg(if *s <= step { cx.theme().primary } else { cx.theme().border })
@@ -394,6 +405,7 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
         .pb(px(20.))
         .pt(px(8.))
         .child(dots)
+        .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("onboarding-live", said)))
         .when(step != WELCOME, |el| el.child(download_line(m, cx)))
         .child(
             h_flex()
@@ -442,7 +454,7 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
             .gap_2()
             .items_center()
             .child(Label::new(t("The speech model could not be downloaded", "Das Sprachmodell ließ sich nicht laden")).text_sm().text_color(cx.theme().danger))
-            .child(Button::new("onboarding-retry").ghost().small().label(t("Try again", "Erneut laden")).on_click(|_, _, cx| {
+            .child(Button::new("onboarding-retry").ghost().small().label(t("Try again", "Erneut versuchen")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.start_download(cx))
             })))
             .child(div().max_w(px(560.)).text_center().child(muted(why.clone(), cx).text_xs().line_clamp(3)))
@@ -486,7 +498,7 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
                 .children(
                     [
                         t("Noforgetti records your calls and writes the notes by itself.", "Noforgetti nimmt deine Gespräche auf und schreibt die Notizen von selbst."),
-                        t("No bot in the call, no account.", "Ohne Bot im Gespräch, ohne Konto."),
+                        t("No extra guest in the call, no account needed.", "Kein zusätzlicher Teilnehmer im Gespräch, kein Konto nötig."),
                     ]
                     .map(|line| Label::new(line).id(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
                 ),
@@ -509,7 +521,7 @@ fn updates_pill(m: &Model, cx: &App) -> Option<AnyElement> {
             .border_color(cx.theme().border)
             .bg(cx.theme().group_box)
             .child(Label::new(t("Check for updates daily", "Täglich nach Updates suchen")).text_sm().font_medium())
-            .child(super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v))
+            .child(super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).label(t("Check for updates daily", "Täglich nach Updates suchen")))
             .into_any_element()
     })
 }
@@ -519,7 +531,7 @@ fn you(m: &Model, cx: &App) -> AnyElement {
     let mut rows = vec![row(
         t("Your name", "Dein Name"),
         Some(t("Appears in the note instead of “Me”.", "Steht in der Notiz statt „Ich“.").into()),
-        div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).aria_label(t("Your name", "Dein Name"))),
+        div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))),
         cx,
     )];
     rows.extend(crate::calendar::rows(m, cx));
@@ -588,7 +600,7 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
                 .child(mode(
                     "mode-ask",
                     t("Ask first", "Erst fragen"),
-                    t("Records at once and asks whether you want to keep it. If not, it is gone.", "Nimmt sofort auf und fragt dich, ob du es behalten willst. Bei Nein ist alles weg."),
+                    t("Records at once and asks: keep or discard? If you discard it, it is gone.", "Nimmt sofort auf und fragt dich: Behalten oder verwerfen? Beim Verwerfen ist alles weg."),
                     None,
                     "Ask",
                 ))
@@ -621,13 +633,13 @@ fn done(m: &Model, cx: &App) -> AnyElement {
         .child(head(t("All set.", "Alles bereit."), t("Noforgetti now waits in the background and speaks up when a call starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx))
         .child(group(None, false, [
             m.offers_summary().then(|| row(
-                t("A short version of every call", "Kurzfassung zu jedem Gespräch"),
+                t("A summary of every call", "Zusammenfassung zu jedem Gespräch"),
                 Some(match local::download_size(local::recommended()) {
                     0 => t("The essentials, decisions and to-dos, at the top of the note. Written on this computer.", "Das Wichtigste, Entscheidungen und Aufgaben, oben in der Notiz. Entsteht auf diesem Rechner.").into(),
                     size => t("The essentials, decisions and to-dos, at the top of the note. Written on this computer; downloads {} once.", "Das Wichtigste, Entscheidungen und Aufgaben, oben in der Notiz. Entsteht auf diesem Rechner, lädt dafür einmal {}.")
                         .replace("{}", &i18n::size(size)).into(),
                 }),
-                super::settings::Calm::new("onboarding-summary").label(t("A short version of every call", "Kurzfassung zu jedem Gespräch")).checked(m.start.summarise).on_click(|on: &bool, _, cx| {
+                super::settings::Calm::new("onboarding-summary").label(t("A summary of every call", "Zusammenfassung zu jedem Gespräch")).checked(m.start.summarise).on_click(|on: &bool, _, cx| {
                     let on = *on;
                     app::model(cx).update(cx, |m, cx| {
                         m.start.summarise = on;

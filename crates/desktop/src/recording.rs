@@ -41,6 +41,8 @@ pub struct Active {
     began: i64,
     /// "Fragen" mode: not yet answered with Keep or Discard.
     pub asking: bool,
+    /// The question was answered with Keep: nothing throws this recording away any more.
+    kept: bool,
     /// While asking: the card is open (else the question sits in the pill).
     pub card: bool,
     pub paused: bool,
@@ -51,6 +53,8 @@ pub struct Active {
     pub write_failed: Option<String>,
     /// "Aufnahme läuft auf ‚…‘ weiter." for the Live page.
     pub notice: Option<String>,
+    /// The second the clocks show.
+    shown: u64,
 }
 
 impl Active {
@@ -292,6 +296,15 @@ fn on_detect(event: detect::Event, cx: &mut App) {
             });
             retitle(cx);
         }
+        // On the never list, but its name came late. What the user has kept, named or started stays theirs.
+        detect::Event::Unwanted { title } => {
+            if read(cx, |c| c.active.as_ref().is_some_and(|a| a.kept || a.named || a.by_hand)) {
+                on_detect(detect::Event::TitleChanged { title }, cx);
+            } else if read(cx, |c| c.active.is_some()) {
+                log::info!("this call is never recorded, the recording is thrown away");
+                discard(cx, true);
+            }
+        }
         detect::Event::Ended => {
             // The call is over; a recording the user started by hand is theirs to end.
             if read(cx, |c| c.active.as_ref().is_some_and(|a| !a.by_hand)) {
@@ -359,6 +372,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
                     by_hand,
                     call_start: note::local_now(),
                     asking: ask,
+                    kept: false,
                     card,
                     paused: false,
                     receiving: false,
@@ -366,6 +380,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
                     warnings: Vec::new(),
                     write_failed: None,
                     notice: None,
+                    shown: 0,
                 });
                 if by_hand && let Some(m) = &c.monitor {
                     m.recording_by_hand(true);
@@ -436,7 +451,8 @@ enum Follow {
     Ended,
 }
 
-/// One pass over the events; false when nothing records any more.
+/// One pass over the events; false when nothing records any more. The views hear of what they show, the levels aside: the
+/// Live page looks at those by itself.
 fn tick(cx: &mut App) -> bool {
     let mut follow = Vec::new();
     let mut alive = true;
@@ -449,9 +465,13 @@ fn tick(cx: &mut App) -> bool {
             alive = false;
             return;
         };
+        let before = (a.paused, a.receiving, a.shown);
         a.paused = rec.is_paused();
         a.receiving = rec.is_receiving();
+        a.shown = rec.elapsed() as u64;
+        let mut news = false;
         while let Ok(event) = rec.events.try_recv() {
+            news |= !matches!(event, Event::Levels { .. });
             match event {
                 Event::Receiving => a.receiving = true,
                 Event::Levels { mic, system } => a.levels = (mic, system),
@@ -479,7 +499,9 @@ fn tick(cx: &mut App) -> bool {
             log::warn!("the recorder ended by itself");
             follow.push(Follow::Ended);
         }
-        cx.notify();
+        if news || before != (a.paused, a.receiving, a.shown) {
+            cx.notify();
+        }
     });
     for f in follow {
         match f {
@@ -518,7 +540,7 @@ fn tick(cx: &mut App) -> bool {
                 alive = false;
             }
             Follow::WriteFailed(e) => {
-                let text = format!("{} {e}", t("The recording could not be saved. Is the disk full?", "Die Aufnahme ließ sich nicht speichern. Ist die Platte voll?"));
+                let text = format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz."));
                 change(cx, |c| c.problem = Some(text.clone()));
                 crate::notify::system(cx, "nf:live", t("Recording problem", "Problem bei der Aufnahme"), &text);
             }
@@ -569,6 +591,7 @@ pub fn keep(cx: &mut App, remember: bool) {
     change(cx, |c| {
         if let Some(a) = &mut c.active {
             a.asking = false;
+            a.kept = true;
             a.card = false;
             if let Some(r) = &a.rec {
                 r.set_decision(Decision::Kept);
@@ -684,7 +707,12 @@ pub fn stop(cx: &mut App) {
     let Some(mut a) = taken else { return };
     let Some(rec) = a.rec.take() else { return };
     let title = if a.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { a.title.clone() };
-    match rec.stop() {
+    // What a recorder that broke has written is there all the same.
+    let tracks = rec.stop().or_else(|e| {
+        log::warn!("recording did not finish cleanly: {e:#}");
+        recorder::recover(&a.dir).map_err(|_| e)
+    });
+    match tracks {
         Ok(tracks) => {
             // The end from the start and what was recorded, not from the clock: a call across the autumn clock
             // change would otherwise last minus an hour and be thrown away as too short.
@@ -702,8 +730,7 @@ pub fn stop(cx: &mut App) {
             enqueue(cx, a.dir.clone(), meta, false);
         }
         Err(e) => {
-            // The files stay as they are; the next start finds and rescues them.
-            log::warn!("recording did not finish cleanly: {e:#}");
+            // The files stay as they are; the next start tries again.
             let error = format!("{e:#}");
             set_after(cx, After::Failed { title, error: error.clone() });
             crate::notify::system(cx, "nf:history", t("Recording problem", "Problem bei der Aufnahme"), &error);
@@ -776,7 +803,12 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
                         c.after_gen += 1;
                     }
                 });
-                crate::notify::system(cx, "nf:history", t("Transcription failed", "Transkription fehlgeschlagen"), &format!("{}: {error}", t("Transcription failed", "Transkription fehlgeschlagen")));
+                crate::notify::system(
+                    cx,
+                    "nf:history",
+                    t("No note yet", "Noch keine Notiz"),
+                    &format!("{error} {}", t("Your recording is still there. Open Noforgetti and press “Try again”.", "Die Aufnahme ist noch da. Öffne Noforgetti und drück „Erneut versuchen“.")),
+                );
             }
         }
         JobEvent::Summarised { note, title, .. } => crate::notify::summary_ready(cx, &note, &title),
@@ -806,7 +838,7 @@ pub fn job_retried(old: JobId, new: JobId, cx: &mut App) {
 /// taken up again at the next start.)
 pub fn unfinished_work(cx: &App) -> bool {
     let m = app::model(cx).read(cx);
-    read(cx, |c| m.jobs.iter().any(|j| !matches!(j.state, JobState::Failed(_)) && !c.jobs.contains_key(&j.id)))
+    m.note_work.iter().any(|(_, work)| work.strong_count() > 0) || read(cx, |c| m.jobs.iter().any(|j| !matches!(j.state, JobState::Failed(_)) && !c.jobs.contains_key(&j.id)))
 }
 
 /// "Beenden" in the menu at the icon: while recording or with work that would be lost, a dialog asks first.
@@ -831,12 +863,21 @@ pub fn quit_now(cx: &mut App) {
     cx.quit();
 }
 
+/// What the folders of a sound check are called in the temporary folder.
+pub const SOUND_CHECK: &str = "noforgetti-soundcheck-";
+
 /// Every recording that has no note yet becomes one: calls the app did not finish (crash, power loss, quit while
 /// recording), and finished calls whose transcription failed or was cut off by the app ending, or whose notes
 /// folder could not be reached. Nothing a person recorded stays in the recordings folder without a note.
 fn recover_unfinished(cx: &mut App) {
     let recordings = noforgetti_core::paths::recordings_dir();
     noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
+    // A sound check that the app did not live to finish leaves its few seconds behind.
+    for old in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        if old.file_name().to_string_lossy().starts_with(SOUND_CHECK) {
+            let _ = std::fs::remove_dir_all(old.path());
+        }
+    }
     let mut titles = Vec::new();
     for u in recorder::find_waiting(&recordings) {
         let crashed = u.session.state == recorder::State::Recording;
@@ -862,7 +903,10 @@ fn recover_unfinished(cx: &mut App) {
         // Three times the app ended while it was transcribed: it waits in the history until the user tries again.
         if s.tries >= 3 {
             log::warn!("the app ended {} times while a recording was transcribed; it waits in {}", s.tries, u.dir.display());
-            let error = t("Noforgetti was closed several times while working on it.", "Noforgetti wurde dabei mehrmals beendet.").to_string();
+            let error = t(
+                "Noforgetti was closed several times while working on it. Your recording is still there: press “Try again”.",
+                "Noforgetti wurde dabei mehrmals beendet. Die Aufnahme ist noch da: Drück „Erneut versuchen“.",
+            ).to_string();
             let source = Source::Call { dir: u.dir.clone(), meta };
             let id = app::model(cx).update(cx, |m, cx| {
                 let id = m.pipeline.set_aside(source);
@@ -956,6 +1000,7 @@ fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, s
         let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
         return;
     }
+    let _preview = ahead::Preview::of(&dir);
     if settings.separate_speakers && noforgetti_core::speakers::installed() && ahead::worthwhile(&settings) {
         let (dir, stop) = (dir.clone(), stop.clone());
         std::thread::Builder::new().name("voices-ahead".into()).spawn(move || ahead::voices(&dir, &stop)).ok();

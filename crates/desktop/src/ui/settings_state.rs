@@ -184,29 +184,48 @@ pub fn init(window: &mut Window, cx: &mut App) {
         }
     })
     .detach();
-    window.subscribe(&ui.custom_endpoint, cx, |field, ev: &InputEvent, _, cx| match ev {
+    // The consent to send every call was given for one server, not for the one typed now.
+    window.subscribe(&ui.custom_endpoint, cx, |field, ev: &InputEvent, window, cx| match ev {
         InputEvent::Change => {
             let v = field.read(cx).value().trim().to_string();
-            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.custom_endpoint = v));
+            app::model(cx).update(cx, |m, cx| {
+                m.set(cx, |c| {
+                    c.summary.background_consent &= c.summary.custom_endpoint == v;
+                    c.summary.custom_endpoint = v;
+                })
+            });
         }
-        InputEvent::Blur => app::model(cx).update(cx, |m, cx| m.refresh_models(cx)),
+        InputEvent::Blur => {
+            app::model(cx).update(cx, |m, cx| m.refresh_models(cx));
+            super::settings_summary::check_consent(window, cx);
+        }
         _ => {}
     })
     .detach();
-    window.subscribe(&ui.ollama_url, cx, |field, ev: &InputEvent, _, cx| match ev {
+    window.subscribe(&ui.ollama_url, cx, |field, ev: &InputEvent, window, cx| match ev {
         InputEvent::Change => {
             let v = field.read(cx).value().trim().to_string();
-            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.ollama_url = v));
+            app::model(cx).update(cx, |m, cx| {
+                m.set(cx, |c| {
+                    c.summary.background_consent &= c.summary.ollama_url == v;
+                    c.summary.ollama_url = v;
+                })
+            });
         }
-        InputEvent::Blur => app::model(cx).update(cx, |m, cx| m.refresh_models(cx)),
+        InputEvent::Blur => {
+            app::model(cx).update(cx, |m, cx| m.refresh_models(cx));
+            super::settings_summary::check_consent(window, cx);
+        }
         _ => {}
     })
     .detach();
-    window.subscribe(&ui.ollama_model, cx, |field, ev: &InputEvent, _, cx| {
-        if matches!(ev, InputEvent::Change) {
+    window.subscribe(&ui.ollama_model, cx, |field, ev: &InputEvent, window, cx| match ev {
+        InputEvent::Change => {
             let v = field.read(cx).value().trim().to_string();
-            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.ollama_model = v));
+            super::settings_summary::set_ollama_model(v, cx);
         }
+        InputEvent::Blur => super::settings_summary::check_consent(window, cx),
+        _ => {}
     })
     .detach();
 
@@ -403,7 +422,9 @@ impl Model {
     pub fn summarise_waiting(&mut self) {
         let waiting = summary::waiting();
         summary::keep_waiting(&[]);
-        for (note, title) in waiting.into_iter().filter(|(note, _)| self.config.summary.auto && note.is_file()) {
+        // One the user has summarised by hand meanwhile keeps that summary.
+        let open = |note: &PathBuf| noforgetti_core::note::read(note).is_ok_and(|text| !noforgetti_core::note::has_summary(&text));
+        for (note, title) in waiting.into_iter().filter(|(note, _)| self.config.summary.auto && open(note)) {
             self.pipeline.enqueue(noforgetti_core::pipeline::Source::Summary { note, title });
         }
     }
@@ -622,7 +643,7 @@ impl Model {
         run_job(
             cx,
             move |report: &dyn Fn((f32, f32))| -> Result<(), String> {
-                let dir = std::env::temp_dir().join(format!("noforgetti-soundcheck-{}", std::process::id()));
+                let dir = std::env::temp_dir().join(format!("{}{}", crate::recording::SOUND_CHECK, std::process::id()));
                 let rec = recorder::Recording::start_with(&dir, options).map_err(|e| fail(&e))?;
                 while !stop.load(Ordering::Relaxed) {
                     match rec.events.recv_timeout(Duration::from_millis(100)) {

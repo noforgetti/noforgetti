@@ -2,6 +2,7 @@
 //! the controls, the title, two level meters, the live transcript on the left and the user's own notes on the
 //! right. After the stop it says that the note is being written, then opens it.
 
+use super::widgets::OwnMenu as _;
 use super::widgets::muted;
 use crate::app::{self, JobState, Route};
 use crate::recording::{self as rec, After, Call, LiveStatus};
@@ -71,6 +72,20 @@ impl LiveView {
             self.notes.update(cx, |s, cx| s.set_value(typed, window, cx));
             self.bound = dir;
             cx.defer(rec::start_live);
+            // Moves the two waveforms for as long as this recording runs.
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(WAVE_STEP).await;
+                    let runs = this.update(cx, |this, cx| {
+                        cx.notify();
+                        rec::read(cx, |c| c.active.as_ref().is_some_and(|a| Some(&a.dir) == this.bound.as_ref()))
+                    });
+                    if !runs.unwrap_or(false) {
+                        break;
+                    }
+                }
+            })
+            .detach();
         } else if dir.is_some() && self.title.read(cx).value().trim() != title && rec::read(cx, |c| c.active.as_ref().is_some_and(|a| !a.named)) {
             // The call's real name turned up later.
             self.title.update(cx, |s, cx| s.set_value(title, window, cx));
@@ -170,6 +185,10 @@ impl Render for LiveView {
             .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
             .child(Label::new(state_text).text_size(px(22.)).line_height(px(30.)).font_semibold())
             .child(div().flex_1())
+            // The card's question can be answered here too: the card itself is out of reach for the keyboard.
+            .when(a.asking, |el| {
+                el.child(Button::new("live-keep").rounded_full().px(px(16.)).label(t("Keep", "Behalten")).on_click(|_, _, cx| rec::keep(cx, false)))
+            })
             // "Verwerfen" is one step away in a menu, not a neighbour of Pause and Stop that a hurried click can hit.
             .child(
                 Button::new("live-more")
@@ -207,7 +226,7 @@ impl Render for LiveView {
                 notice(w.text().to_string(), Some((if i == 0 { "device-a" } else { "device-b" }, t("Choose device", "Gerät wählen"), rec::choose_device)), cx).into_any_element()
             }))
             .when_some(a.write_failed.clone(), |el, e| {
-                el.child(notice(format!("{} {e}", t("The recording could not be saved. Is the disk full?", "Die Aufnahme ließ sich nicht speichern. Ist die Platte voll?")), None, cx))
+                el.child(notice(format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz.")), None, cx))
             });
         let device_notice = a.notice.clone().map(|text| {
             h_flex().gap_2().items_center().child(Icon::new(IconName::Info).small().text_color(Brand::accent(cx))).child(Label::new(text).text_sm()).into_any_element()
@@ -215,10 +234,14 @@ impl Render for LiveView {
 
         // ---- the two columns ----
         let (me, others) = (t("Me", "Ich"), t("Participants", "Teilnehmer"));
-        let lines = call.live.lines.clone();
+        // The last ten minutes or so: a whole day of lines would be laid out again for every step of the waveforms.
+        const SHOWN: usize = 150;
+        let count = call.live.lines.len();
+        let first = count.saturating_sub(SHOWN);
+        let lines = call.live.lines[first..].to_vec();
         // Follow the newest line, like a chat, but not away from someone who has scrolled up to read.
-        if lines.len() != self.shown_lines {
-            self.shown_lines = lines.len();
+        if count != self.shown_lines {
+            self.shown_lines = count;
             if -self.lines.offset().y >= self.lines.max_offset().y - px(60.) {
                 self.lines.scroll_to_bottom();
             }
@@ -255,7 +278,7 @@ impl Render for LiveView {
                         // An id per line: two lines with the same speaker or words must not look like one element
                         // to the screen reader tree.
                         v_flex()
-                            .id(("live-line", i))
+                            .id(("live-line", first + i))
                             .gap_0p5()
                             .child(Label::new(who.to_string()).text_xs().font_semibold().text_color(if l.side == Side::Mic { Brand::accent(cx) } else { cx.theme().muted_foreground }))
                             .child(Label::new(l.text))
@@ -271,7 +294,7 @@ impl Render for LiveView {
             // As tall as the transcript beside it but quieter: no filled box, only a fine edge, so the transcript reads
             // as the main thing and this as a sheet to write on. The hint is the placeholder, so both columns end level.
             .child(
-                Textarea::new(&self.notes)
+                Textarea::new(&self.notes).own_menu()
                     .aria_label(t("Your notes", "Deine Notizen"))
                     .h(px(330.))
                     .bg(transparent_black())
@@ -281,7 +304,7 @@ impl Render for LiveView {
 
         page.child(header)
             // A pencil says the title can be changed; otherwise the field reads like fixed text.
-            .child(Input::new(&self.title).prefix(Icon::new(gpui_kit::assets::IconName::Pencil).small().text_color(cx.theme().muted_foreground)))
+            .child(Input::new(&self.title).own_menu().aria_label(t("Title", "Titel")).prefix(Icon::new(gpui_kit::assets::IconName::Pencil).small().text_color(cx.theme().muted_foreground)))
             .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, cx)))
             .child(warnings)
             .children(device_notice)
@@ -314,11 +337,16 @@ impl LiveView {
             }
             After::Done { note, .. } => {
                 let note = note.clone();
+                let said = if call.live.notes.trim().is_empty() {
+                    t("You can read it now.", "Du kannst sie jetzt lesen.")
+                } else {
+                    t("What you wrote during the call is in it.", "Was du im Gespräch notiert hast, steht darin.")
+                };
                 card(
                     v_flex()
                         .gap_3()
                         .child(Label::new(t("The note is ready", "Die Notiz ist fertig")).text_lg().font_semibold())
-                        .child(muted(t("Your notes from the meeting are in it.", "Deine Notizen aus dem Gespräch stehen darin."), cx))
+                        .child(muted(said, cx))
                         .child(h_flex().child(Button::new("open-note").primary().label(t("Open note", "Notiz öffnen")).on_click(move |_, _, cx| {
                             let note = note.clone();
                             app::model(cx).update(cx, |m, cx| m.open_note(note, Route::Live, cx));

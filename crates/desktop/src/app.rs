@@ -155,6 +155,8 @@ pub struct Model {
     pub note_opened: u64,
     /// The second to show first in the note that was just opened (a source in "Fragen").
     pub note_seek: Option<f64>,
+    /// Summaries started from a note, by the note: the flag lives as long as the work does, whatever note is open by then.
+    pub note_work: Vec<(std::path::PathBuf, std::sync::Weak<std::sync::atomic::AtomicBool>)>,
     pub ask: crate::ui::ask::AskState,
     /// The connected calendars and their appointments (`calendar.rs`).
     pub calendar: crate::calendar::State,
@@ -168,7 +170,7 @@ impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
         let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Reads the notes folder again (cheap: unchanged notes come from the cache).
@@ -186,6 +188,13 @@ impl Model {
     }
 
     pub fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
+        // Up to twenty of these come a second, and only the whole percent is shown.
+        if let Event::Progress { id, fraction } = &event {
+            let percent = |f: f32| (f * 100.0) as u32;
+            if self.jobs.iter().any(|j| j.id == *id && matches!(j.state, JobState::Transcribing(f) if percent(f) == percent(*fraction))) {
+                return;
+            }
+        }
         // The call's story goes on (Live page, pill, notification); after this update, so it may read the model.
         let for_call = event.clone();
         cx.defer(move |cx| crate::recording::on_job(for_call, cx));

@@ -5,6 +5,7 @@
 //! The view lives as long as the window; `show` points it at a note. The jobs (summary, translation) run on their
 //! own threads and report back through `job`.
 
+use super::widgets::OwnMenu as _;
 use super::job::{self, Progress};
 use super::note_doc::{self, Doc, Item};
 use super::widgets::muted;
@@ -20,7 +21,6 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
-use gpui_kit::component::text::TextView;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -96,8 +96,10 @@ pub struct NoteView {
     list: ListState,
     mode: Mode,
     editor: Entity<EditorState>,
-    /// The text last read from or written to the file; a save only goes through while the file still has it.
+    /// The file as the editor got it, plus what was saved from the editor since: what others changed is told by it.
     base: String,
+    /// Where typed text lies that could not go into the note.
+    beside: Option<PathBuf>,
     saved: bool,
     save_gen: u64,
     title_input: Entity<InputState>,
@@ -117,6 +119,8 @@ pub struct NoteView {
     hits: Vec<usize>,
     hit: usize,
     summary: SummaryJob,
+    /// The summary that "Summarise again" replaced, with its ticked boxes: one click brings it back.
+    other_summary: Option<String>,
     translation: Translation,
     copied: Option<&'static str>,
     announce: SharedString,
@@ -136,8 +140,12 @@ impl NoteView {
                     this.edited(cx);
                 }
             }),
-            cx.subscribe(&title_input, |this, _, ev: &InputEvent, cx| match ev {
-                InputEvent::PressEnter { .. } => this.commit_title(cx),
+            cx.subscribe_in(&title_input, window, |this, _, ev: &InputEvent, window, cx| match ev {
+                InputEvent::PressEnter { .. } => {
+                    this.commit_title(cx);
+                    // Back to the note, so its keys work again.
+                    this.focus.focus(window, cx);
+                }
                 InputEvent::Blur => this.commit_title(cx),
                 _ => {}
             }),
@@ -174,6 +182,7 @@ impl NoteView {
             mode: Mode::Read,
             editor,
             base: String::new(),
+            beside: None,
             saved: true,
             save_gen: 0,
             title_input,
@@ -189,6 +198,7 @@ impl NoteView {
             hits: Vec::new(),
             hit: 0,
             summary: SummaryJob::Idle,
+            other_summary: None,
             translation: Translation::None,
             copied: None,
             announce: SharedString::default(),
@@ -211,6 +221,11 @@ impl NoteView {
             self.opened = opened;
             if *path != self.path {
                 self.summary = SummaryJob::Idle;
+                self.other_summary = None;
+                // A translation is only shown, never kept: nobody waits for it any more.
+                if let Translation::Running { cancel, .. } = &self.translation {
+                    cancel.store(true, Ordering::Relaxed);
+                }
                 self.translation = Translation::None;
             }
             self.player = None;
@@ -256,7 +271,6 @@ impl NoteView {
                 self.doc = note_doc::parse(&text, &starts);
                 self.suggestions = names::suggested_names(&text);
                 self.audio = self.audio_of(&text, cx);
-                self.base = text.clone();
                 self.text = Some(text);
             }
             Err(_) => {
@@ -505,7 +519,7 @@ impl NoteView {
                 .gap_1()
                 .pb_2()
                 .items_center()
-                .child(div().flex_1().child(Input::new(&self.find_input).small().prefix(Icon::new(IconName::Search).small()).aria_label(t("Search the transcript", "Transkript durchsuchen"))))
+                .child(div().flex_1().child(Input::new(&self.find_input).own_menu().small().prefix(Icon::new(IconName::Search).small()).aria_label(t("Search the transcript", "Transkript durchsuchen"))))
                 .child(div().px_2().child(muted(self.find_count(cx), cx)))
                 .child(
                     Button::new("find-previous")
@@ -543,7 +557,10 @@ impl NoteView {
             return;
         }
         let title = self.title.clone();
-        self.title_input.update(cx, |i, cx| i.set_value(title, window, cx));
+        self.title_input.update(cx, |i, cx| {
+            i.set_value(title, window, cx);
+            i.select_all(window, cx);
+        });
         self.renaming = true;
         self.title_input.focus_handle(cx).focus(window, cx);
         cx.notify();
@@ -591,12 +608,23 @@ impl NoteView {
         let remember = Rc::new(Cell::new(false));
         let view = cx.entity();
         let focus_once = Cell::new(true);
+        // Enter in the field does what the button does.
+        {
+            let (who, remember) = (who.clone(), remember.clone());
+            cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, window, cx| {
+                if matches!(ev, InputEvent::PressEnter { .. }) && let Some(to) = note::clean_speaker_name(&input.read(cx).value()) {
+                    this.rename_speaker(&who, &to, remember.get(), cx);
+                    window.close_dialog(cx);
+                }
+            })
+            .detach();
+        }
         window.open_alert_dialog(cx, move |dialog, window, cx| {
             if focus_once.replace(false) {
                 input.focus_handle(cx).focus(window, cx);
             }
             let name_now = input.read(cx).value().trim().to_string();
-            let mut body = v_flex().gap_3().w_full().child(muted(t("Name in this note", "Name in dieser Notiz"), cx)).child(Input::new(&input));
+            let mut body = v_flex().gap_3().w_full().child(muted(t("Name in this note", "Name in dieser Notiz"), cx)).child(Input::new(&input).own_menu().aria_label(t("Name in this note", "Name in dieser Notiz")));
             if !invited.is_empty() {
                 body = body.child(h_flex().flex_wrap().gap_2().children(invited.iter().enumerate().map(|(i, name)| {
                     let (input, person) = (input.clone(), name.clone());
@@ -690,6 +718,9 @@ impl NoteView {
         if matches!(self.summary, SummaryJob::Running { .. }) {
             return;
         }
+        if app::model(cx).read(cx).note_work.iter().any(|(note, work)| *note == self.path && work.strong_count() > 0) {
+            return toast(cx, Tone::Info, t("This conversation is already being summarised.", "Dieses Gespräch wird gerade zusammengefasst.").to_string());
+        }
         let mut config = app::model(cx).read(cx).config.clone();
         if on_this_computer {
             config.summary.provider = "local".into();
@@ -699,13 +730,41 @@ impl NoteView {
         self.say(&t("Summarising …", "Fasse zusammen …"));
         self.rebuild();
         let path = self.path.clone();
+        let (note, flag) = (path.clone(), cancel.clone());
+        app::model(cx).update(cx, |m, _| {
+            m.note_work.retain(|(_, work)| work.strong_count() > 0);
+            m.note_work.push((path.clone(), Arc::downgrade(&cancel)));
+        });
         let words = config.transcription.vocabulary.clone();
         let rx = job::spawn(cancel, move |ctl| {
             let app_names: Vec<&str> = noforgetti_core::detect::APPS.iter().map(|a| a.name).collect();
             let options = service::Options { template: template.as_deref(), vocabulary: &words, app_names: &app_names };
             service::summarize_note(&config, &path, &options, ctl)
         });
-        job::pump(rx, cx, |this: &mut Self, p, cx| this.on_summary(p, cx));
+        job::pump(rx, cx, move |this: &mut Self, p, cx| {
+            let running = match &this.summary {
+                SummaryJob::Running { cancel, .. } => Some(Arc::ptr_eq(cancel, &flag)),
+                _ => None,
+            };
+            if running == Some(true) || (running.is_none() && this.path == note) {
+                // Back at the note while its summary is still being written.
+                if running.is_none() && !matches!(p, Progress::Done(_)) {
+                    this.summary = SummaryJob::Running { status: t("Summarising …", "Fasse zusammen …").into(), text: String::new(), cancel: flag.clone() };
+                    this.rebuild();
+                }
+                return this.on_summary(p, cx);
+            }
+            // Another note is open by now: the summary goes into its own one, and this one shows nothing of it.
+            match p {
+                Progress::Done(Ok(_)) => app::model(cx).update(cx, |m, cx| m.refresh_history(cx)),
+                Progress::Done(Err(e)) => {
+                    if let Some(message) = job::failure(&e) {
+                        toast(cx, Tone::Error, message);
+                    }
+                }
+                _ => {}
+            }
+        });
         cx.notify();
     }
 
@@ -727,6 +786,7 @@ impl NoteView {
                 match result {
                     Ok(_) => {
                         self.say(&t("Summary ready", "Zusammenfassung fertig"));
+                        self.other_summary = self.text.as_deref().and_then(summary::summary_section).map(str::to_string);
                         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
                         // The title may have changed with it: the file is renamed by the summary only inside, not on disk.
                         self.load(cx);
@@ -745,6 +805,24 @@ impl NoteView {
         cx.notify();
     }
 
+    /// Changes the summary for the one it replaced, and back again.
+    fn swap_summary(&mut self, cx: &mut Context<Self>) {
+        let Some(other) = self.other_summary.take() else { return };
+        let mut replaced = None;
+        let result = note::update(&self.path.clone(), |text| {
+            replaced = summary::summary_section(text).map(str::to_string);
+            summary::put_summary(text, &other)
+        });
+        if let Err(e) = result {
+            self.other_summary = Some(other);
+            return toast(cx, Tone::Error, format!("{e:#}"));
+        }
+        self.other_summary = replaced;
+        self.say(&t("Other version shown", "Andere Fassung wird gezeigt"));
+        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+        self.reload_keeping_place(cx);
+    }
+
     fn cancel_summary(&mut self, cx: &mut Context<Self>) {
         if let SummaryJob::Running { cancel, .. } = &self.summary {
             cancel.store(true, Ordering::Relaxed);
@@ -758,10 +836,15 @@ impl NoteView {
         let cancel = Arc::new(AtomicBool::new(false));
         self.translation = Translation::Running { status: t("Translating …", "Übersetze …").into(), cancel: cancel.clone() };
         self.rebuild();
+        let flag = cancel.clone();
         // The summary when there is one, else the whole note.
         let whole = self.doc.summary.is_none();
         let rx = job::spawn(cancel, move |ctl| translate::translate(&config, &text, code, whole, ctl));
         job::pump(rx, cx, move |this: &mut Self, p, cx| {
+            // Another note is open by now: this text must not stand there as if it were that note's.
+            if !matches!(&this.translation, Translation::Running { cancel, .. } if Arc::ptr_eq(cancel, &flag)) {
+                return;
+            }
             match p {
                 Progress::Status(s) => {
                     if let Translation::Running { status, .. } = &mut this.translation {
@@ -896,7 +979,7 @@ impl NoteView {
         } else if entry.app.is_some() {
             t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else {
-            t("The note goes to the bin. The transcribed file stays where it is.", "Die Notiz kommt in den Papierkorb. Die transkribierte Datei bleibt, wo sie ist.")
+            t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
         };
         let view = cx.entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
@@ -944,6 +1027,7 @@ impl NoteView {
         if mode == Mode::Edit {
             let Ok(text) = note::read(&self.path) else { return };
             self.base = text.clone();
+            self.beside = None;
             self.saved = true;
             self.editor.update(cx, |e, cx| e.set_value(text, window, cx));
             self.editor.focus_handle(cx).focus(window, cx);
@@ -1003,21 +1087,44 @@ impl NoteView {
             Ok(_) if merged => {
                 self.base = new;
                 self.saved = true;
+                if let Some(file) = self.beside.take() {
+                    let _ = std::fs::remove_file(file);
+                }
                 self.say(&t("Saved", "Gespeichert"));
             }
             Ok(_) => {
                 // Typed at the very place that changed: the text is kept beside the note, never dropped.
-                let beside = self.path.with_extension(t("unsaved.txt", "nicht gespeichert.txt"));
-                let kept = std::fs::write(&beside, &new).is_ok();
-                let text = if kept {
-                    format!("{} {}", t("The note changed at the same place meanwhile. Your text is in", "Die Notiz hat sich an derselben Stelle geändert. Dein Text liegt in"), beside.display())
-                } else {
-                    t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string()
+                let text = match self.keep_beside(&new) {
+                    Some(file) => format!("{} {}", t("The note changed at the same place meanwhile. Your text is in", "Die Notiz hat sich an derselben Stelle geändert. Dein Text liegt in"), file.display()),
+                    None => t("The note changed in the meantime. Your text was not saved.", "Die Notiz hat sich inzwischen geändert. Dein Text wurde nicht gespeichert.").to_string(),
                 };
                 toast(cx, Tone::Warning, text);
             }
-            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
+            // Open in Word, the disk full, the folder gone: the text must survive leaving the note.
+            Err(e) => {
+                let text = match self.keep_beside(&new) {
+                    Some(file) => format!("{e:#} {} {}", t("Your text is in", "Dein Text liegt in"), file.display()),
+                    None => format!("{e:#}"),
+                };
+                toast(cx, Tone::Error, text);
+            }
         }
+    }
+
+    /// Keeps typed text that cannot go into the note: beside it, or in the data folder when its own folder takes nothing.
+    /// One file per editing, never over one from before.
+    fn keep_beside(&mut self, text: &str) -> Option<PathBuf> {
+        let name = self.path.with_extension(t("unsaved.txt", "nicht gespeichert.txt"));
+        let fallback = noforgetti_core::paths::data_dir().join("unsaved").join(name.file_name()?);
+        let new = |file: PathBuf| note::unique(file);
+        for file in self.beside.take().into_iter().chain([new(name), new(fallback)]) {
+            let _ = file.parent().map(std::fs::create_dir_all);
+            if std::fs::write(&file, text).is_ok() {
+                self.beside = Some(file.clone());
+                return Some(file);
+            }
+        }
+        None
     }
 }
 
@@ -1120,7 +1227,7 @@ impl Render for NoteView {
                 .gap_2()
                 .child(self.title_block(window, cx))
                 .child(muted(if self.saved { t("Saved", "Gespeichert") } else { t("Not saved", "Nicht gespeichert") }, cx))
-                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
+                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).own_menu().h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
                 .into_any_element()
         } else {
             let rows_view = view.clone();
@@ -1151,6 +1258,10 @@ impl NoteView {
     fn key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         let plain = !k.modifiers.control && !k.modifiers.alt && !k.modifiers.platform;
+        // Space on a focused button presses the button, it does not start the player as well.
+        let on_control = window.focused(cx).is_some_and(|f| f != self.focus && f.tab_stop);
+        // A page is what one sees, less a line or two to keep the place.
+        let page = (f32::from(self.list.viewport_bounds().size.height) - 60.).max(60.);
         match k.key.as_str() {
             "escape" if self.renaming => {
                 self.renaming = false;
@@ -1161,9 +1272,18 @@ impl NoteView {
             "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
             _ if self.finding && self.find_input.focus_handle(cx).is_focused(window) => {}
             _ if self.renaming || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
-            "space" if plain => self.toggle_play(cx),
-            "left" if plain => self.nudge(-5.0, cx),
-            "right" if plain => self.nudge(5.0, cx),
+            "space" if plain && !on_control => self.toggle_play(cx),
+            "left" if plain && !on_control => self.nudge(-5.0, cx),
+            "right" if plain && !on_control => self.nudge(5.0, cx),
+            "up" if plain => self.scroll(-60., cx),
+            "down" if plain => self.scroll(60., cx),
+            "pageup" if plain => self.scroll(-page, cx),
+            "pagedown" if plain => self.scroll(page, cx),
+            "home" if plain => self.scroll(-f32::MAX / 4., cx),
+            "end" if plain => {
+                self.list.scroll_to_end();
+                cx.notify();
+            }
             "f2" => self.start_rename(window, cx),
             "delete" => self.confirm_delete(window, cx),
             "e" if k.modifiers.control || k.modifiers.platform => {
@@ -1198,6 +1318,11 @@ impl NoteView {
         }
     }
 
+    fn scroll(&mut self, by: f32, cx: &mut Context<Self>) {
+        self.list.scroll_by(px(by));
+        cx.notify();
+    }
+
     fn row(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let Some(row) = self.rows.get(ix).copied() else { return div().into_any_element() };
         match row {
@@ -1222,7 +1347,7 @@ impl NoteView {
         let entry = self.entry.clone();
         let meta = entry.as_ref().map(|e| meta_line(e)).unwrap_or_default();
         let title = if self.renaming {
-            Input::new(&self.title_input).into_any_element()
+            Input::new(&self.title_input).own_menu().aria_label(t("Title", "Titel")).into_any_element()
         } else if self.text.is_some() {
             div()
                 .id("note-title")
@@ -1294,6 +1419,15 @@ impl NoteView {
                         .on_click(cx.listener(move |this, _, _, cx| this.copy("summary", text.clone(), cx))),
                 )
                 .child(self.again_menu(view.clone(), cx))
+                .when(self.other_summary.is_some(), |el| {
+                    el.child(
+                        Button::new("other-summary")
+                            .ghost()
+                            .label(t("Other version", "Andere Fassung"))
+                            .tooltip(t("Switch between the summary before and after", "Zwischen der Zusammenfassung davor und danach wechseln"))
+                            .on_click(cx.listener(|this, _, _, cx| this.swap_summary(cx))),
+                    )
+                })
                 .into_any_element()
         } else {
             Button::new("summarise")
@@ -1304,7 +1438,6 @@ impl NoteView {
         };
 
         let transcript_copied = self.copied == Some("transcript");
-        let transcript = self.text.as_deref().map(noforgetti_core::history::transcript_text).unwrap_or_default();
         let icons = h_flex()
             .gap_1()
             .child(
@@ -1313,7 +1446,10 @@ impl NoteView {
                     .icon(if transcript_copied { IconName::Check } else { IconName::Copy })
                     .accessibility_label(t("Copy transcript", "Transkript kopieren"))
                     .tooltip(t("Copy transcript", "Transkript kopieren"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.copy("transcript", transcript.clone(), cx))),
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let transcript = this.text.as_deref().map(noforgetti_core::history::transcript_text).unwrap_or_default();
+                        this.copy("transcript", transcript, cx)
+                    })),
             )
             .child({
                 let view = view.clone();
@@ -1374,7 +1510,7 @@ impl NoteView {
                         } else {
                             menu
                         };
-                        menu.item(PopupMenuItem::new(t("Open as a file", "Als Datei öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
+                        menu.item(PopupMenuItem::new(t("Open in another app", "In anderem Programm öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
                             .item(PopupMenuItem::new(t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
                             .item(PopupMenuItem::separator())
                             .item(PopupMenuItem::new(t("Delete", "Löschen")).danger().on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))
@@ -1449,7 +1585,7 @@ impl NoteView {
             .items_center()
             .flex_wrap()
             .child(Icon::new(IconName::Info).small().text_color(cx.theme().muted_foreground))
-            .child(Label::new(t("“{0}” is probably {1}, going by the conversation", "„{0}“ ist laut Gespräch vermutlich {1}").replace("{0}", &label).replace("{1}", &name)))
+            .child(Label::new(t("Is “{0}” perhaps {1}? It sounds like it from the call.", "Ist „{0}“ vielleicht {1}? Das klingt im Gespräch so.").replace("{0}", &label).replace("{1}", &name)))
             .child(
                 Button::new(("take-name", i))
                     .small()
@@ -1457,7 +1593,7 @@ impl NoteView {
                     .label(t("Use {}", "{} übernehmen").replace("{}", &name))
                     .on_click(cx.listener(move |this, _, _, cx| this.take_suggestion(i, cx))),
             )
-            .child(Button::new(("drop-name", i)).small().ghost().label(t("Dismiss", "Verwerfen")).on_click(cx.listener(move |this, _, _, cx| this.dismiss_suggestion(i, cx))))
+            .child(Button::new(("drop-name", i)).small().ghost().label(t("No", "Nein")).on_click(cx.listener(move |this, _, _, cx| this.dismiss_suggestion(i, cx))))
     }
 
     /// A card with a heading and Markdown below it.
@@ -1480,7 +1616,7 @@ impl NoteView {
                     .child(Label::new(heading.to_string()).font_semibold())
                     .when_some(mark, |el, m| el.child(super::badge(&m, cx))),
             )
-            .child(TextView::markdown(SharedString::from(format!("{id}-{}", self.path.display())), SharedString::from(markdown)).selectable(true))
+            .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true))
     }
 
     fn summary_card(&mut self, cx: &mut Context<Self>) -> Div {
@@ -1506,7 +1642,7 @@ impl NoteView {
                     )
                     .child(muted(status, cx))
                     .when(text.is_empty(), |el| el.child(placeholder_lines(cx)))
-                    .when(!text.is_empty(), |el| el.child(TextView::markdown(SharedString::from(format!("stream-{}", self.path.display())), SharedString::from(text))))
+                    .when(!text.is_empty(), |el| el.child(super::markdown(format!("stream-{}", self.path.display()), text)))
             }
             _ => {
                 let model = self.doc.ai_model.clone();
@@ -1629,6 +1765,10 @@ impl NoteView {
                     .mx(px(-8.))
                     .rounded_md()
                     .items_start()
+                    // A bar as well as the tint: in the light theme the tint alone is easy to miss.
+                    .border_l_2()
+                    .pl(px(6.))
+                    .border_color(if current || hit { Brand::accent(cx) } else { transparent_black() })
                     .when(current || hit, |el| el.bg(Brand::accent_soft(cx)))
                     .child(div().w(px(72.)).flex_none().child(time))
                     .child({

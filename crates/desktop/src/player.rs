@@ -323,9 +323,17 @@ fn play_stream(
         }
         f => return Err(anyhow!("unsupported sample format {f:?}")),
     };
-    stream.play()?;
+    // The stream runs only while something plays: Windows does not go to sleep over a running one, however silent.
+    let mut runs = false;
     while !shared.stop.load(Relaxed) {
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        let plays = shared.playing.load(Relaxed);
+        if plays && !runs {
+            stream.play()?;
+        } else if runs && !plays {
+            let _ = stream.pause();
+        }
+        runs = plays;
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
     drop(stream);
     Ok(())

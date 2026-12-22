@@ -214,6 +214,7 @@ pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {
             .bg(if dark { rgb(0x262626) } else { rgb(0xFFFFFF) })
             .cursor_pointer()
             .tab_index(0)
+            .focus_visible(|s| s.border_color(cx.theme().ring))
             .role(Role::Button)
             .aria_label(text.clone())
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))

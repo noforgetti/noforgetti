@@ -58,7 +58,7 @@ impl Model {
 
     /// Whether a recording runs or a call is being transcribed: nothing is installed then.
     pub fn busy(&self, cx: &App) -> bool {
-        crate::recording::state(cx).read(cx).active.is_some() || self.jobs.iter().any(|j| !matches!(j.state, app::JobState::Failed(_)))
+        crate::recording::state(cx).read(cx).active.is_some() || self.note_work.iter().any(|(_, work)| work.strong_count() > 0) || self.jobs.iter().any(|j| !matches!(j.state, app::JobState::Failed(_)))
     }
 
     /// "Check now": looks for a newer version in the background.

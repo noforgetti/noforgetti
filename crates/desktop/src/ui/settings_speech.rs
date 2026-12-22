@@ -1,9 +1,10 @@
 //! The Transcription page: language, the model list with download, delete and the
 //! "selected" radio, speaker separation, the word list and what the models take on the disk.
 
-use super::settings::{confirm, opener, select, switch};
+use super::widgets::OwnMenu as _;
+use super::settings::{confirm, opener, select, switch, switch_row};
 use super::settings_state::ui;
-use super::widgets::{group, muted, page, row, wide_row, row_i};
+use super::widgets::{group, muted, page, row, row_i, wide_row};
 use crate::app::{self, Model};
 use crate::theme::Brand;
 use gpui_kit::component::button::Button;
@@ -104,7 +105,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // The language: models that hear it themselves have nothing to choose.
     let language_row = if active.languages_mode == Languages::Detects {
         row_i(Lucide::Languages, t("Language of your calls", "Sprache der Gespräche"),
-            Some(t("{} detects the language anew for every meeting.", "{} erkennt die Sprache bei jedem Gespräch neu.").replace("{}", active.name).into()), div(), cx)
+            Some(t("{} detects the language anew for every call.", "{} erkennt die Sprache bei jedem Gespräch neu.").replace("{}", active.name).into()), div(), cx)
     } else {
         let mut codes = vec!["auto"];
         codes.extend(languages_of(active));
@@ -115,7 +116,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
               "{} erkennt die Sprache nicht selbst: Automatisch nimmt die Sprache der App. Für Gespräche in einer anderen Sprache hier die Sprache wählen.")
                 .replace("{}", active.name)
         } else {
-            t("Automatic detects the language anew for every meeting.", "Automatisch erkennt die Sprache bei jedem Gespräch neu.").to_string()
+            t("Automatic detects the language anew for every call.", "Automatisch erkennt die Sprache bei jedem Gespräch neu.").to_string()
         };
         row_i(Lucide::Languages, t("Language of your calls", "Sprache der Gespräche"),
             Some(hint.into()),
@@ -177,7 +178,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
             v_flex().gap_1()
                 .child(h_flex().gap_3().items_center()
                     .child(Label::new(t("Download failed", "Download fehlgeschlagen")).text_sm().text_color(cx.theme().danger))
-                    .child(Button::new(SharedString::from(format!("speech-retry-{id}"))).label(t("Load again", "Erneut laden")).small().outline()
+                    .child(Button::new(SharedString::from(format!("speech-retry-{id}"))).label(t("Try again", "Erneut versuchen")).small().outline()
                         .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.pick_speech(id, cx)))))
                 .child(muted(why.clone(), cx))
                 .into_any_element()
@@ -203,12 +204,12 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // Speakers.
     let voices_open = c.remember_voices && c.separate_speakers && s.is_open("voices");
     let mut speaker_rows = vec![
-        row_i(Lucide::Users, t("Tell speakers apart", "Sprecher unterscheiden"),
-            Some(t("Splits the others into “Speaker 1”, “Speaker 2”. One click in the note names them.", "Teilt die anderen in „Sprecher 1“, „Sprecher 2“ auf. Ein Klick in der Notiz gibt ihnen Namen.").into()),
+        switch_row(Lucide::Users, t("Tell speakers apart", "Sprecher unterscheiden"),
+            Some(t("Splits the others into “Participant 1”, “Participant 2”. One click in the note names them.", "Teilt die anderen in „Teilnehmer 1“, „Teilnehmer 2“ auf. Ein Klick in der Notiz gibt ihnen Namen.").into()),
             switch(m, "transcription.separate_speakers", c.separate_speakers, |c, v| c.transcription.separate_speakers = v), cx),
     ];
     if c.separate_speakers {
-        speaker_rows.push(row_i(Lucide::AudioLines, t("Recognise voices", "Stimmen wiedererkennen"),
+        speaker_rows.push(switch_row(Lucide::AudioLines, t("Recognise voices", "Stimmen wiedererkennen"),
             Some(t("Stores a voiceprint on this computer. Only for people who agree.", "Speichert einen Stimmabdruck auf diesem Rechner. Nur bei Menschen, die einverstanden sind.").into()),
             switch(m, "transcription.remember_voices", c.remember_voices, |c, v| c.transcription.remember_voices = v), cx));
     }
@@ -254,7 +255,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(group(Some(t("Speakers", "Sprecher")), false, speaker_rows, cx))
         .child(group(Some(t("Word list", "Wortliste")), m.policy.locked("transcription.vocabulary"), vec![
             row_i(Lucide::Tags, t("Names and technical terms", "Namen und Fachbegriffe"), Some(t("Whatever often comes out wrong, one term per line.", "Was oft falsch ankommt, ein Begriff pro Zeile.").into()), div(), cx),
-            wide_row(Textarea::new(&ui(cx).vocabulary).aria_label(t("Names and technical terms", "Namen und Fachbegriffe")).disabled(m.policy.locked("transcription.vocabulary"))),
+            wide_row(Textarea::new(&ui(cx).vocabulary).own_menu().aria_label(t("Names and technical terms", "Namen und Fachbegriffe")).disabled(m.policy.locked("transcription.vocabulary"))),
             wide_row(muted(if active.takes_vocabulary() {
                 t("{} listens out for these words, and the summary spells them this way.", "{} achtet gezielt auf diese Wörter, und die Zusammenfassung schreibt sie so.")
             } else {

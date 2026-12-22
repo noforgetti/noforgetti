@@ -57,9 +57,9 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.popover = hex(0x363635);
         c.popover_foreground = hex(0xF6F6F2);
         c.muted = hex(0x3E3E3D);
-        c.muted_foreground = hex(0xA3A39D);
+        c.muted_foreground = hex(0xB4B4AE);
         c.border = hex(0x424242);
-        c.input = hex(0x4A4A48);
+        c.input = hex(0x858580);
         // Buttons are light pills on the dark surface; lime is kept for accents (switches, marks, highlights).
         c.primary = hex(0xEAEBE5);
         c.primary_hover = hex(0xF6F6F2);
@@ -72,7 +72,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.blue = hex(0xDEF889); // words found by a search
         c.link_hover = hex(0xE8FBA8);
         c.selection = hex(0x4B5A25);
-        c.danger = hex(0xFF615A);
+        c.danger = hex(0xFF8A84);
         c.success = hex(0x7EDB94);
         c.warning = hex(0xFFC94D);
         c.info = hex(0x8DB4E8);
@@ -87,7 +87,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.title_bar_border = hex(0x292929);
         c.list_active = hex(0x3C3C3B);
         c.list_active_border = hex(0xD7F477);
-        c.switch = hex(0x5A5A57);
+        c.switch = hex(0x858580);
         c.switch_thumb = hex(0xF6F6F2);
         c.progress_bar = hex(0xD7F477);
         c.slider_bar = hex(0xD7F477);
@@ -114,9 +114,9 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.popover = hex(0xFFFFFF);
         c.popover_foreground = hex(0x1F1F1C);
         c.muted = hex(0xEFEFE9);
-        c.muted_foreground = hex(0x6E6E68);
+        c.muted_foreground = hex(0x63635E);
         c.border = hex(0xE3E3DB);
-        c.input = hex(0xD3D3CB);
+        c.input = hex(0x8C8C84);
         // Buttons are dark pills on the light surface; lime is kept for accents.
         c.primary = hex(0x292929);
         c.primary_hover = hex(0x3A3A39);
@@ -131,7 +131,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.selection = hex(0xE3F2A3);
         c.danger = hex(0xCE0927);
         c.success = hex(0x1E7A3A);
-        c.warning = hex(0xA86500);
+        c.warning = hex(0x8F5600);
         c.info = hex(0x2F64A8);
         c.sidebar = hex(0xF4F4EF);
         c.sidebar_foreground = hex(0x34342F);
@@ -144,7 +144,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.title_bar_border = hex(0xFCFCF8);
         c.list_active = hex(0xEAEAE3);
         c.list_active_border = hex(0x362344);
-        c.switch = hex(0xCFCFC7);
+        c.switch = hex(0x8C8C84);
         c.switch_thumb = hex(0xFFFFFF);
         // Aubergine: a lime bar on white is all but invisible.
         c.progress_bar = hex(0x362344);
@@ -157,6 +157,11 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.button_primary_active = hex(0x1F1F1C);
         c.button_primary_foreground = hex(0xFCFCF8);
     }
+    // "Delete": the kit's own red is too pale to read on its tint.
+    c.button_danger_foreground = c.danger;
+    c.button_danger = c.danger.opacity(0.1);
+    c.button_danger_hover = c.danger.opacity(0.18);
+    c.button_danger_active = c.danger.opacity(0.26);
 }
 
 /// Colours the kit has no token for.

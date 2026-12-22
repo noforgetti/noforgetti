@@ -25,7 +25,10 @@ mod stub {
         false
     }
     pub fn spawn_installer(_file: &Path) -> anyhow::Result<()> {
-        anyhow::bail!("Installing updates is not available on this system yet.")
+        anyhow::bail!(noforgetti_core::i18n::t(
+            "Updates cannot be installed on this system yet. Get the new version from noforgetti.com.",
+            "Updates lassen sich auf diesem System noch nicht installieren. Lade die neue Version von noforgetti.com."
+        ))
     }
     pub fn staged_update() -> Option<PathBuf> {
         None
@@ -210,13 +213,13 @@ mod imp {
         let update = installed_exe().is_file();
         let question = if update {
             t(
-                "Update Noforgetti on this computer?\n\nYes: install this version (your settings and notes stay).\nNo: just run this copy.",
-                "Noforgetti auf diesem Rechner aktualisieren?\n\nJa: Diese Version installieren (Einstellungen und Notizen bleiben).\nNein: Nur diese Kopie starten.",
+                "Update Noforgetti on this computer?\n\nYes: install this version (your settings and notes stay).\nNo: just try it, without installing.",
+                "Noforgetti auf diesem Rechner aktualisieren?\n\nJa: Diese Version installieren (Einstellungen und Notizen bleiben).\nNein: Nur ausprobieren, ohne zu installieren.",
             )
         } else {
             t(
-                "Install Noforgetti on this computer?\n\nIt goes into your user folder, no admin rights needed.\nYes: install and start.\nNo: just run this copy.",
-                "Noforgetti auf diesem Rechner installieren?\n\nEs kommt in deinen Benutzerordner, Administratorrechte sind nicht nötig.\nJa: Installieren und starten.\nNein: Nur diese Kopie starten.",
+                "Install Noforgetti on this computer?\n\nIt goes into your user folder, no admin rights needed.\nYes: install and start.\nNo: just try it, without installing.",
+                "Noforgetti auf diesem Rechner installieren?\n\nEs kommt in deinen Benutzerordner, Administratorrechte sind nicht nötig.\nJa: Installieren und starten.\nNein: Nur ausprobieren, ohne zu installieren.",
             )
         };
         match message_box(question, MB_YESNOCANCEL | MB_ICONINFORMATION) {
@@ -311,7 +314,7 @@ mod imp {
             noforgetti_core::update::clean_downloads(None);
         }
         // A running exe cannot delete itself: cmd removes the folder once this process is gone.
-        let _ = Command::new("cmd.exe")
+        let _ = Command::new(paths::system32("cmd.exe"))
             // raw_arg: the usual argument quoting would escape the quotes and cmd would not understand them.
             .raw_arg(format!("/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"", install_dir().display()))
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW

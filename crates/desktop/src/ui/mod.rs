@@ -27,6 +27,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::sidebar::SidebarMenuItem;
+use gpui_kit::component::text::TextView;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -52,6 +53,8 @@ pub struct MainView {
     focus: FocusHandle,
     /// The window title last set (taskbar, screen readers): "Noforgetti", or the open note's.
     title: SharedString,
+    /// The last in-window message, for screen readers.
+    toast_said: String,
     /// The language the fields' hints were made in.
     german: bool,
     _subs: Vec<Subscription>,
@@ -65,6 +68,12 @@ impl MainView {
         let focus = cx.focus_handle();
         // The history list is one Tab stop; the arrow keys move inside it.
         let list_focus = cx.focus_handle().tab_stop(true);
+        let first_row = cx.on_focus(&list_focus, window, |this, window, cx| {
+            // Reached with Tab: a row is chosen at once, so it is clear where one is.
+            if window.last_input_was_keyboard() && this.model.read(cx).selected_note().is_none() {
+                this.model.update(cx, |m, cx| m.select_step(shell::Step::First, cx));
+            }
+        });
         model.update(cx, |m, _| m.shell.list_focus = Some(list_focus));
         window.focus(&focus, cx);
         settings_state::init(window, cx);
@@ -73,6 +82,7 @@ impl MainView {
         // Or the question was there first and opened this window.
         cx.defer_in(window, |_, window, cx| ask_what_waits(window, cx));
         let _subs = vec![
+            first_row,
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&call, |_, _, cx| cx.notify()),
             // The shortcut, the menu at the icon and the Live page ask in this window; it takes the focus.
@@ -125,8 +135,9 @@ impl MainView {
             }),
             // In-window messages ("Lizenz geladen. Danke!") appear top right for five seconds. The same message
             // again replaces the one shown instead of stacking up.
-            cx.observe_in(&model, window, |_, model, window, cx| {
+            cx.observe_in(&model, window, |this, model, window, cx| {
                 if let Some((tone, text)) = model.update(cx, |m, _| m.toast.take()) {
+                    this.toast_said = text.to_string();
                     let note = toast(tone, text, cx);
                     window.push_notification(note, cx);
                 }
@@ -141,7 +152,7 @@ impl MainView {
         // Windows may have switched between light and dark while only the icon was there.
         let appearance = app::model(cx).read(cx).config.general.appearance.clone();
         crate::theme::apply(&appearance, Some(window), cx);
-        Self { german: noforgetti_core::i18n::german(), model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), _subs }
+        Self { german: noforgetti_core::i18n::german(), model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), toast_said: String::new(), _subs }
     }
 
     /// "Aufnehmen" with the red dot, a quietly red-tinted pill at the top of the sidebar: the one action that stands
@@ -212,11 +223,11 @@ impl Render for MainView {
             }
             Route::Ask => self.ask.get_or_insert_with(|| cx.new(|cx| ask::AskView::new(window, cx))).clone().into_any_element(),
             Route::History => {
-                let (body, focus) = (history::render(model.read(cx), &self.search, cx), model.read(cx).shell.list_focus.clone());
-                if let Some(f) = focus.as_ref().filter(|_| model.read(cx).shell.focus_list.take()) {
-                    window.focus(f, cx);
+                let body = history::render(model.read(cx), &self.search, cx);
+                if let Some(f) = model.read(cx).shell.list_focus.clone().filter(|_| model.read(cx).shell.focus_list.take()) {
+                    window.focus(&f, cx);
                 }
-                self.history_list(body, focus, cx)
+                self.history_page(body, cx)
             }
             _ => self.content(model.read(cx), cx),
         };
@@ -306,7 +317,8 @@ impl Render for MainView {
                     .min_h_0()
                     .w_full()
                     .children(sidebar)
-                    .child(
+                    .child(follows_focus(
+                        &scroll,
                         div()
                             .id("content")
                             .flex_1()
@@ -316,22 +328,27 @@ impl Render for MainView {
                             .when(own_scroll, |d| d.overflow_hidden())
                             .when(!own_scroll, |d| d.overflow_y_scroll())
                             .child(content),
-                    ),
+                    )),
             )
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-live", said)))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("main-alert", alert).assertive()))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("download-live", loading)))
+            .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("toast-live", self.toast_said.clone())))
             .into_any_element()
     }
 }
 
 impl MainView {
-    /// The history, a list with options: one Tab stop, the arrow keys move inside it.
-    fn history_list(&self, body: AnyElement, focus: Option<FocusHandle>, cx: &mut Context<Self>) -> AnyElement {
-        let Some(focus) = focus else { return body };
-        let list = div().id("history-list").key_context(shell::LIST).track_focus(&focus).role(Role::ListBox).aria_label(t("Conversations", "Gespräche")).child(body);
-        self.with_list_actions(list, cx).into_any_element()
+    /// What the arrow keys, Enter, F2 and Del do in the list of conversations and in the search above it.
+    fn history_page(&self, body: AnyElement, cx: &mut Context<Self>) -> AnyElement {
+        self.with_list_actions(div().id("history-page").child(body), cx).into_any_element()
     }
+}
+
+/// A scroll area that brings the control the Tab key moves to into view.
+fn follows_focus(scroll: &ScrollHandle, area: Stateful<Div>) -> impl IntoElement {
+    // Only for that: the area keeps scrolling itself, and without a bounce.
+    gpui_kit::base::ScrollBounce::new("follows-focus", scroll, area).enabled(false).scroll_wheel(false)
 }
 
 /// An in-window message: the icon of its kind and a faint wash of the kind's colour over the usual surface, so
@@ -355,8 +372,10 @@ fn toast(tone: app::Tone, text: SharedString, cx: &App) -> Notification {
 /// A sidebar entry: icon and label, marked when it is the current place, 32 px high with room around the text.
 /// Every entry leads somewhere else (no entry that leads to the page one is already on does nothing visible).
 fn menu_item(id: &'static str, label: &str, icon: impl Into<Icon>, active: bool, go: impl Fn(&mut App) + 'static) -> SidebarMenuItem {
-    SidebarMenuItem::new(label.to_string())
-        .id(id)
+    let mut item = SidebarMenuItem::new(label.to_string());
+    // The kit clips the row at its edges and with it the ring that shows where the keyboard is.
+    item.style().overflow.x = Some(Overflow::Visible);
+    item.id(id)
         .icon(icon)
         .active(active)
         .min_h(px(32.))
@@ -391,6 +410,18 @@ pub fn logo(size: f32) -> impl IntoElement {
 
 /// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.
 #[track_caller]
+/// Markdown from a note or a model. Its links open pages and mails and nothing else: what somebody wrote or said must
+/// not start a program here or sign in at a stranger's file server.
+pub fn markdown(id: String, text: String) -> TextView {
+    TextView::markdown(SharedString::from(id), SharedString::from(text)).on_link_click(|url, event, _, cx| {
+        let right = matches!(event, ClickEvent::Mouse(click) if click.up.button == MouseButton::Right);
+        let start = url.to_ascii_lowercase();
+        if !right && ["https://", "http://", "mailto:"].iter().any(|kind| start.starts_with(kind)) {
+            cx.open_url(url);
+        }
+    })
+}
+
 pub fn badge(text: &str, cx: &App) -> impl IntoElement {
     div().px(px(7.)).py(px(1.)).rounded_full().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium().text_color(Brand::accent(cx)))
 }
@@ -469,14 +500,14 @@ fn confirm_quit(window: &mut Window, cx: &mut App) {
     );
     let left = t(
         "Anything else not finished will not continue by itself. You would have to start it again later.",
-        "Was sonst noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal anstoßen.",
+        "Was sonst noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal starten.",
     );
     let text = match (recording, rec::unfinished_work(cx)) {
         (true, false) => kept.to_string(),
         (true, true) => format!("{kept} {left}"),
         _ => t(
             "What is not finished will not continue by itself. You would have to start it again later.",
-            "Was noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal anstoßen.",
+            "Was noch nicht fertig ist, geht nicht von selbst weiter. Du musst es später noch einmal starten.",
         )
         .to_string(),
     };

@@ -9,6 +9,10 @@ fn main() {
             .set("FileDescription", "Noforgetti")
             .set("OriginalFilename", "noforgetti.exe")
             .set("LegalCopyright", "© 2026 Noforgetti");
+        // DLLs come from System32 only: the app is started from the downloads folder, where anything may lie beside it.
+        if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+            println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        }
         res.compile().expect("the Windows resource (icon, version) could not be compiled");
     }
 }

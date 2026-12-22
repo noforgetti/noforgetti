@@ -2,6 +2,7 @@
 //! a source opens that note at the time, and "‹ Fragen" brings one back to the same answer. The state lives in
 //! the model, so it survives a visit to a note or the settings, and a running question goes on meanwhile.
 
+use super::widgets::OwnMenu as _;
 use super::job::{self, Progress};
 use super::widgets::muted;
 use crate::app::{self, Model, Route, Section, Tone};
@@ -9,7 +10,6 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
-use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -194,7 +194,7 @@ impl Render for AskView {
             .border_1()
             .border_color(cx.theme().border)
             .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
-            .child(div().flex_1().min_w_0().child(Input::new(&self.input).appearance(false).aria_label(t("Your question", "Deine Frage"))))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.input).own_menu().appearance(false).aria_label(t("Your question", "Deine Frage"))))
             .child(if busy {
                 Button::new("ask-cancel").ghost().rounded_full().h(px(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
             } else {
@@ -319,7 +319,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
     if text.is_empty() && streaming {
         card = card.child(v_flex().gap_2().children([0.95, 0.85, 0.6].map(|w| div().h(px(10.)).w(relative(w)).rounded_full().bg(cx.theme().muted))));
     } else if !text.is_empty() {
-        card = card.child(TextView::markdown(SharedString::from(format!("ask-answer-{serial}")), SharedString::from(text.to_string())).selectable(true));
+        card = card.child(super::markdown(format!("ask-answer-{serial}"), text.to_string()).selectable(true));
     }
     if let Some(reply) = reply {
         // Only the notes the answer names; an answer that names none shows all it had.
@@ -339,7 +339,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
                 .gap_3()
                 .items_center()
                 .justify_between()
-                .child(muted(t("AI answer. Please check it against the notes.", "KI-Antwort. Bitte an den Notizen prüfen."), cx))
+                .child(muted(t("AI answer. Please check in the notes that it is right.", "Antwort von der KI. Sieh bitte in den Notizen nach, ob sie stimmt."), cx))
                 .child(Button::new("ask-copy").small().outline().icon(IconName::Copy).label(t("Copy", "Kopieren")).on_click(move |_, _, cx| {
                     crate::clipboard::copy_markdown(&copy, cx);
                     super::note::toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());

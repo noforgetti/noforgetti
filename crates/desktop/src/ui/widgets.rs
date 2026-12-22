@@ -3,7 +3,9 @@
 //! high). Descriptions are always visible under the title, never only in a tooltip.
 
 use crate::theme::Brand;
+use gpui_kit::component::input::{Copy, Cut, Editor, Input, Paste, SelectAll, Textarea};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -25,6 +27,26 @@ pub fn page(title: impl Into<SharedString>, lead: Option<&str>, cx: &App) -> Div
                 .when_some(lead, |el, lead| el.child(Label::new(lead.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground))),
         )
 }
+
+/// The right-click menu of a text field in the language of the app: the kit has no German one.
+pub trait OwnMenu {
+    fn own_menu(self) -> Self;
+}
+
+fn edit_menu(menu: NativeMenu, _: &mut Window, _: &mut App) -> NativeMenu {
+    menu.menu("Ausschneiden", Box::new(Cut)).menu("Kopieren", Box::new(Copy)).menu("Einfügen", Box::new(Paste)).separator().menu("Alles auswählen", Box::new(SelectAll))
+}
+
+macro_rules! own_menu {
+    ($($field:ty),*) => {
+        $(impl OwnMenu for $field {
+            fn own_menu(self) -> Self {
+                if noforgetti_core::i18n::german() { self.context_menu(edit_menu) } else { self }
+            }
+        })*
+    };
+}
+own_menu!(Input, Textarea, Editor);
 
 /// The column of the settings and the other pages; the history and "Fragen" are a little wider.
 pub const PAGE_WIDTH: f32 = 704.;

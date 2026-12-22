@@ -3,6 +3,7 @@
 //! card, the window shortcuts and the control for the global shortcuts.
 //! `mod.rs` keeps the window itself; this file is what is drawn at its edges.
 
+use super::widgets::OwnMenu as _;
 use super::{MainView, logo, menu_item};
 use crate::app::{self, Model, Route, Section, Tone};
 use crate::hotkeys::Which;
@@ -224,7 +225,7 @@ impl MainView {
                     .children(running.is_some().then(|| self.record_button(cx)))
                     .child(
                         div().rounded_full().child(
-                            Input::new(&self.settings_search)
+                            Input::new(&self.settings_search).own_menu()
                                 .prefix(Icon::new(IconName::Search).small())
                                 .cleanable(true)
                                 .rounded_full()
@@ -522,7 +523,7 @@ impl MainView {
         } else if entry.app.is_some() {
             t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else {
-            t("The note goes to the bin. The transcribed file stays where it is.", "Die Notiz kommt in den Papierkorb. Die transkribierte Datei bleibt, wo sie ist.")
+            t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
         };
         super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
             let entry = entry.clone();

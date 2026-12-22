@@ -126,12 +126,16 @@ pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
                 .name("instance".into())
                 .spawn(move || {
                     for conn in listener.incoming().flatten() {
-                        let mut line = String::new();
-                        if BufReader::new(conn).read_line(&mut line).is_ok() {
-                            if let Some(request) = Request::decode(&line) {
+                        // Each on its own: one that connects and says nothing must not keep the others waiting.
+                        let tx = tx.clone();
+                        std::thread::spawn(move || {
+                            let mut line = String::new();
+                            if BufReader::new(conn).read_line(&mut line).is_ok()
+                                && let Some(request) = Request::decode(&line)
+                            {
                                 let _ = tx.send_blocking(request);
                             }
-                        }
+                        });
                     }
                 })
                 .ok();

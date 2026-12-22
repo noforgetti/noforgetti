@@ -123,7 +123,7 @@ pub struct SpeechDownload {
 
 impl SpeechDownload {
     pub fn title(&self) -> &'static str {
-        if self.source == Source::Summary { t("Downloading the AI for summaries", "KI für Kurzfassungen wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
+        if self.source == Source::Summary { t("Downloading the AI for summaries", "KI für die Zusammenfassung wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
     }
 
     /// The settings page that shows more about it.
@@ -164,7 +164,7 @@ impl Model {
             Some(Source::Job(id)) => self.cancel_job(id, cx),
             Some(Source::Summary) => {
                 self.cancel_llm(cx);
-                self.say(crate::app::Tone::Info, t("Download cancelled. You can set up summaries under Settings → Summary.", "Download abgebrochen. Kurzfassungen kannst du unter Einstellungen → Zusammenfassung einrichten."));
+                self.say(crate::app::Tone::Info, t("Download cancelled. You can set up summaries under Settings → Summary.", "Download abgebrochen. Zusammenfassungen kannst du unter Einstellungen → Zusammenfassung einrichten."));
             }
             None => {}
         }
@@ -339,7 +339,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::About), "Check for updates automatically", "Automatisch nach Updates suchen", "version"),
     (Page(Section::About), "Receive beta versions", "Beta-Versionen erhalten", "preview vorabversion"),
     (Page(Section::About), "Send feedback", "Feedback senden", "bug problem idea idee"),
-    (Page(Section::About), "Log", "Protokoll", "logfile fehler"),
+    (Page(Section::About), "Error log", "Fehlerprotokoll", "log logfile protokoll"),
     (Page(Section::About), "Licences", "Lizenzen", "open source libraries bibliotheken"),
 ];
 
@@ -429,6 +429,7 @@ pub fn announcement(cx: &App) -> String {
     use crate::recording::{After, read};
     read(cx, |c| match (&c.active, &c.after) {
         (Some(a), _) if a.paused => t("Recording paused", "Aufnahme pausiert").to_string(),
+        (Some(a), _) if a.asking => t("Recording started. Keep it or discard it?", "Aufnahme gestartet. Behalten oder verwerfen?").to_string(),
         (Some(_), _) => t("Recording started", "Aufnahme gestartet").to_string(),
         (None, After::Writing { .. }) => t("Recording ended, writing the note", "Aufnahme beendet, Notiz wird geschrieben").to_string(),
         (None, After::Done { .. }) => t("Note ready", "Notiz fertig").to_string(),

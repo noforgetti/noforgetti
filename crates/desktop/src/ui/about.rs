@@ -1,6 +1,7 @@
 //! Settings → Info: the card with the version and the update state, then Updates, Help and
 //! About. The state is one of eight, and "not checked yet" and "failed" are never shown as "up to date".
 
+use super::settings::switch_row;
 use super::widgets::{group, muted, page, wide_row, row_i};
 use crate::app::{self, Model};
 use crate::theme::Brand;
@@ -46,10 +47,10 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(card(m, cx))
         .child(this_computer(cx))
         .child(group(Some(t("Updates", "Updates")), m.policy.locked("updates.auto") || m.policy.locked("updates.beta"), vec![
-            row_i(Lucide::RefreshCw, t("Check for updates automatically", "Automatisch nach Updates suchen"),
+            switch_row(Lucide::RefreshCw, t("Check for updates automatically", "Automatisch nach Updates suchen"),
                 Some(t("At the start, then once a day. Nothing is ever installed during a recording.", "Beim Start und dann einmal am Tag. Installiert wird nie während einer Aufnahme.").into()),
                 switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v, false), cx),
-            row_i(Lucide::FlaskConical, t("Receive beta versions", "Beta-Versionen erhalten"),
+            switch_row(Lucide::FlaskConical, t("Receive beta versions", "Beta-Versionen erhalten"),
                 Some(t("Earlier, less tested.", "Früher dran, weniger erprobt.").into()),
                 // Switching it on looks at once, so the answer to the click is on the card.
                 switch(m, "updates.beta", m.config.updates.beta, |c, v| c.updates.beta = v, true), cx),
@@ -59,7 +60,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 link_button("guide", t("Open", "Öffnen"), lang("https://noforgetti.com/help/", "https://noforgetti.com/de/hilfe/")), cx),
             row_i(Lucide::MessageSquare, t("Send feedback", "Feedback senden"), Some(t("Something is stuck, or you like something?", "Etwas klemmt, oder etwas gefällt dir?").into()),
                 Button::new("feedback").label(t("Write…", "Schreiben…")).small().on_click(|_, window, cx| super::feedback::show(window, cx)), cx),
-            row_i(Lucide::ScrollText, t("Log", "Protokoll"), Some(t("Helps when something doesn't work.", "Hilft, wenn etwas nicht funktioniert.").into()),
+            row_i(Lucide::ScrollText, t("Error log", "Fehlerprotokoll"), Some(t("Helps when something doesn't work.", "Hilft, wenn etwas nicht funktioniert.").into()),
                 Button::new("open-log").label(t("Open", "Öffnen")).small().on_click(|_, _, cx| {
                     let dir = noforgetti_core::paths::logs_dir();
                     let _ = std::fs::create_dir_all(&dir);

@@ -2,6 +2,7 @@
 //! on top. Jobs that are still being transcribed sit on top with their progress; a failed one says why and offers to
 //! try again. One calm column in the middle of the window, rows without boxes, the time on the right.
 
+use super::widgets::OwnMenu as _;
 use super::widgets::muted;
 use crate::app::{self, JobState, JobView, Model, Route};
 use crate::theme::Brand;
@@ -58,8 +59,9 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
         .child(Icon::new(IconName::Search).small().text_color(cx.theme().muted_foreground))
         .child(
-            div().flex_1().min_w_0().child(
-                Input::new(search)
+            // The arrow keys and Enter reach the list from here too.
+            div().flex_1().min_w_0().key_context(crate::shell::LIST).child(
+                Input::new(search).own_menu()
                     .appearance(false)
                     .cleanable(true)
                     .accessibility_id("search")
@@ -113,7 +115,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         }
         Some(hits) => {
             let entries: Vec<(Entry, String)> = hits.iter().map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
-            body = body.child(section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx));
+            body = body.child(rows(vec![section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx).into_any_element()], m));
         }
         // A folder the user chose that is gone (a network drive away, a USB stick out) says so instead of looking empty.
         None if m.entries.is_empty() && m.jobs.is_empty() && !m.config.general.notes_folder.trim().is_empty() && !m.config.notes_dir().is_dir() => {
@@ -121,9 +123,11 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         }
         None if m.entries.is_empty() && m.jobs.is_empty() => body = body.child(empty(cx)),
         None => {
-            for (label, items) in history::groups(&m.entries, today, |e| e.start.date()) {
-                body = body.child(section(Some(&label), items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx));
-            }
+            let days = history::groups(&m.entries, today, |e| e.start.date())
+                .into_iter()
+                .map(|(label, items)| section(Some(&label), items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx).into_any_element())
+                .collect();
+            body = body.child(rows(days, m));
         }
     }
     v_flex()
@@ -138,6 +142,20 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .when(!nothing_yet, |el| el.child(field))
         .child(body)
         .into_any_element()
+}
+
+/// The conversations as a list with options: one Tab stop, the arrow keys move inside it. Only the rows, so that Enter on a
+/// button beside them presses the button.
+fn rows(days: Vec<AnyElement>, m: &Model) -> impl IntoElement {
+    v_flex()
+        .id("history-list")
+        .w_full()
+        .gap(px(28.))
+        .key_context(crate::shell::LIST)
+        .when_some(m.shell.list_focus.as_ref(), |el, focus| el.track_focus(focus))
+        .role(Role::ListBox)
+        .aria_label(t("Conversations", "Gespräche"))
+        .children(days)
 }
 
 /// The column of the conversations; a little wider than the settings.
@@ -169,7 +187,7 @@ fn empty(cx: &App) -> impl IntoElement {
             h_flex()
                 .pt(px(8.))
                 .gap_2()
-                .child(Button::new("empty-record").primary().rounded_full().h(px(36.)).px(px(16.)).label(t("Start a test recording", "Probeaufnahme starten")).on_click(|_, _, cx| crate::recording::toggle(cx)))
+                .child(Button::new("empty-record").primary().rounded_full().h(px(36.)).px(px(16.)).label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
                 .child(Button::new("empty-file").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
         )
 }
@@ -270,8 +288,10 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
         .w_full()
         .cursor_pointer()
         .role(Role::ListBoxOption)
-        .aria_label(e.title.clone())
+        // The title alone is often the same ("Weekly"): when it was and how long it took tell the rows apart.
+        .aria_label([e.title.clone(), when(e.start, today), meta.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))
         .aria_selected(selected)
+        .when(selected, |el| el.aria_active_descendant())
         .aria_position_in_set(position)
         .aria_size_of_set(list.total)
         .rounded(px(10.))
@@ -305,7 +325,7 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
                                 .min_w_0()
                                 .items_center()
                                 .child(Label::new(e.title.clone()).text_sm().line_height(px(20.)).font_semibold().truncate())
-                                .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Kurzfassung"), cx)))
+                                .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Zusammenfassung"), cx)))
                                 .when(e.recovered, |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
                         )
                         .child(muted(meta, cx).text_size(px(13.)).line_height(px(18.)))

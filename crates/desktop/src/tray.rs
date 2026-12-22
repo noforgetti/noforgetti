@@ -286,12 +286,12 @@ fn status_text(look: Look, running: Option<(u64, bool)>, until: Option<u64>) -> 
     match (look, running) {
         (Look::Recording | Look::Problem, Some((s, false))) => format!("● {} · {}", t("Recording", "Aufnahme läuft"), clock(s)),
         (_, Some((s, true))) => format!("{} · {}", t("Paused", "Pausiert"), clock(s)),
-        (Look::Problem, None) => t("Something needs a look", "Etwas braucht einen Blick").to_string(),
+        (Look::Problem, None) => t("Please have a look", "Bitte kurz nachsehen").to_string(),
         (Look::Working, None) => t("Writing the note …", "Notiz wird geschrieben …").to_string(),
         (Look::AutomaticPaused, None) => match until {
-            Some(u64::MAX) => t("Automatic paused", "Automatik pausiert").to_string(),
-            Some(until) => format!("{} {}", t("Automatic paused until", "Automatik pausiert bis"), until_text(until)),
-            None => t("Automatic paused", "Automatik pausiert").to_string(),
+            Some(u64::MAX) => t("Auto-record paused", "Automatik pausiert").to_string(),
+            Some(until) => format!("{} {}", t("Auto-record paused until", "Automatik pausiert bis"), until_text(until)),
+            None => t("Auto-record paused", "Automatik pausiert").to_string(),
         },
         _ => t("Ready", "Bereit").to_string(),
     }
@@ -349,9 +349,9 @@ fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, unt
     }
     items.push(Box::new(sep()));
     if until.is_some() {
-        items.push(Box::new(item("auto-on", t("Switch automatic back on", "Automatik wieder einschalten").to_string())));
+        items.push(Box::new(item("auto-on", t("Switch auto-record back on", "Automatik wieder einschalten").to_string())));
     } else if let Ok(sub) = Submenu::with_items(
-        t("Pause automatic", "Automatik pausieren"),
+        t("Pause auto-record", "Automatik pausieren"),
         true,
         &[
             &item("auto-hour", t("For an hour", "Für eine Stunde").to_string()) as &dyn IsMenuItem,
@@ -368,7 +368,7 @@ fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, unt
         true,
         &[
             &item("feedback", t("Send feedback…", "Feedback senden…").to_string()) as &dyn IsMenuItem,
-            &item("logs", t("Open the log folder", "Log-Ordner öffnen").to_string()),
+            &item("logs", t("Open the error log", "Fehlerprotokoll öffnen").to_string()),
         ],
     ) {
         items.push(Box::new(sub));
@@ -455,12 +455,16 @@ fn animate(id: u64, cx: &mut App) {
                 if !cx.has_global::<Tray>() {
                     return false;
                 }
+                let still = cx.reduce_motion();
                 let tray = cx.global_mut::<Tray>();
                 if tray.anim != Some(id) || tray.frames.is_empty() {
                     return false;
                 }
-                tray.frame = tray.frame.wrapping_add(1);
-                let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % tray.frames.len()].clone()));
+                // Whoever switched animations off in the system gets the recording icon standing still.
+                if n == 1 || !still {
+                    tray.frame = tray.frame.wrapping_add(1);
+                    let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % tray.frames.len()].clone()));
+                }
                 // About once a second: the running time in the tooltip.
                 if n % 9 == 0 {
                     refresh(cx);

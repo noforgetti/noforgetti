@@ -64,6 +64,9 @@ fn main() {
 
     gpui_kit::application().with_assets(AppAssets).run(move |cx: &mut App| {
         gpui_kit::init(cx);
+        // Enter in a dialog presses the button that has the focus. The kit's own rule confirms whatever is focused, so
+        // Enter on "Cancel" deleted.
+        cx.bind_keys([KeyBinding::new("enter", NoAction, Some("Dialog"))]);
         // Tooltips name icon buttons ("Kopieren", "Mehr"): they show the moment the pointer is on one, not half a
         // second later.
         gpui_kit::base::TooltipDefaults::default().with_show_delay(std::time::Duration::ZERO).install(cx);
@@ -262,7 +265,7 @@ pub fn open_main(cx: &mut App) {
     // The window draws its own title bar (the sidebar and the page reach to the top, the caption buttons sit on them).
     let options = WindowOptions {
         window_bounds: Some(bounds(place, cx)),
-        window_min_size: Some(size(px(640.), px(520.))),
+        window_min_size: Some(size(px(640.), px(440.))),
         ..gpui_kit::component::TitleBar::window_options()
     };
     let task = gpui_kit::open_window(options, cx, |window, cx| {

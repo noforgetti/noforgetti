@@ -2,6 +2,7 @@
 //! an idea, praise. Everything goes straight to the project (core `feedback`), no account needed; an idea
 //! can also go to GitHub Discussions instead, where others vote. What goes along is listed before sending.
 
+use super::widgets::OwnMenu as _;
 use crate::app;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -135,11 +136,11 @@ impl Render for FeedbackForm {
             .gap_3()
             .child(tabs)
             .when(self.choice == Choice::Problem, |el| el.child(Label::new(t("What happened?", "Was ist passiert?")).font_medium()))
-            .child(Textarea::new(&self.text).h(px(140.)))
+            .child(Textarea::new(&self.text).own_menu().aria_label(t("Your message", "Deine Nachricht")).h(px(140.)))
             .when(self.choice == Choice::Problem, |el| {
                 el.child(
                     Checkbox::new("feedback-log")
-                        .label(t("Attach the last 300 lines of the log. May contain meeting titles.", "Die letzten 300 Zeilen des Protokolls anhängen. Kann Titel von Gesprächen enthalten."))
+                        .label(t("Attach the last 300 lines of the error log. May contain call titles.", "Die letzten 300 Zeilen des Fehlerprotokolls anhängen. Kann Titel von Gesprächen enthalten."))
                         .checked(self.with_log)
                         .on_click(cx.listener(|this, checked: &bool, _, cx| {
                             this.with_log = *checked;

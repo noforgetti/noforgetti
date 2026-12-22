@@ -4,8 +4,9 @@
 //! (what happens when a call starts; it is a place of its own, not a settings page) and the dispatch;
 //! Transcription and Summary live in `settings_speech.rs` and `settings_summary.rs`.
 
+use super::widgets::OwnMenu as _;
 use super::settings_state::ui;
-use super::widgets::{group, muted, page, row, wide_row, row_i};
+use super::widgets::{group, muted, page, row, row_i, wide_row};
 use crate::app::{self, Model, Section, Tone};
 use crate::hotkeys::Which;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
@@ -126,6 +127,11 @@ impl RenderOnce for Calm {
                     .child(SwitchThumb::new(self.checked).rounded(knob).size(knob).inset_s(x, cx).bg(thumb)),
             )
     }
+}
+
+/// A row whose control is a switch: a screen reader calls the switch by the row's title.
+pub(super) fn switch_row(icon: Lucide, title: &str, description: Option<SharedString>, switch: Calm, cx: &App) -> AnyElement {
+    row_i(icon, title.to_string(), description, switch.label(title.to_string()), cx)
 }
 
 /// One radio row with its explanation underneath, for choices with consequences.
@@ -256,26 +262,26 @@ fn middle_cut(path: &str, max: usize) -> String {
 fn recording(m: &Model, cx: &App) -> Div {
     let c = &m.config.recording;
     page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, vec![
-            row_i(Lucide::Eye, t("Show the small display", "Kleine Anzeige zeigen"),
+            switch_row(Lucide::Eye, t("Show the small display", "Kleine Anzeige zeigen"),
                 Some(t("At the edge of the screen, with time, pause and stop.", "Am Bildschirmrand, mit Zeit, Pause und Stopp.").into()),
                 switch(m, "recording.show_pill", c.show_pill, |c, v| c.recording.show_pill = v), cx),
-            row_i(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
+            switch_row(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
-            row_i(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
+            switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
                 Some(t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.").into()),
                 switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx),
             row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
                 super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx),
             row_i(Lucide::Keyboard, t("Discard recording", "Aufnahme verwerfen"),
-                Some(super::chrome::hotkey_note(Which::Discard, t("Asks first, in a dialog.", "Fragt vorher in einem Dialog nach."), m)),
+                Some(super::chrome::hotkey_note(Which::Discard, t("Asks first.", "Fragt vorher nach."), m)),
                 super::chrome::hotkey_control(Which::Discard, &c.hotkey_discard, m, cx), cx),
         ], cx))
         .child(devices_group(m, cx))
         .child(group(Some(t("Recordings", "Aufnahmen")), false, vec![
             row_i(Lucide::HardDrive, t("Keep audio", "Audio aufbewahren"),
-                Some(t("For listening again, packed without loss: about 100 MB per hour. The note always stays.", "Zum Nachhören, verlustfrei verpackt: etwa 100 MB pro Stunde. Die Notiz bleibt immer.").into()),
+                Some(t("For listening again. One hour takes about 100 MB. The note always stays.", "Zum Nachhören. Eine Stunde braucht etwa 100 MB. Die Notiz bleibt immer.").into()),
                 select("keep-audio",
                     match c.keep_audio_days {
                         0 => t("Never", "Nie").to_string(),
@@ -325,7 +331,7 @@ pub fn auto_page(m: &Model, cx: &App) -> AnyElement {
         .child(
             group(Some(t("When a call starts", "Wenn ein Gespräch beginnt")), mode_locked, vec![
                 mode("mode-ask", t("Ask first", "Erst fragen"),
-                    t("Records at once and asks whether you want to keep it. If not, it is gone.", "Nimmt sofort auf und fragt dich, ob du es behalten willst. Bei Nein ist alles weg."),
+                    t("Records at once and asks: keep or discard? If you discard it, it is gone.", "Nimmt sofort auf und fragt dich: Behalten oder verwerfen? Beim Verwerfen ist alles weg."),
                     Some(t("Recommended", "Empfohlen")), "Ask"),
                 mode("mode-always", t("Always record", "Immer aufnehmen"),
                     t("Every detected call is recorded.", "Jedes erkannte Gespräch wird aufgenommen."),
@@ -366,7 +372,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
                 };
                 let id = app.id;
                 rows.push(row(app.name, place.map(Into::into),
-                    Calm::new(SharedString::from(format!("app-{id}"))).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
+                    Calm::new(SharedString::from(format!("app-{id}"))).label(app.name).checked(app.is_on(&c.disabled_apps)).disabled(locked).on_click(move |on: &bool, _, cx| {
                         let on = *on;
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| {
                             c.recording.disabled_apps.retain(|d| !d.eq_ignore_ascii_case(id));
@@ -465,7 +471,7 @@ fn general(m: &Model, cx: &App) -> Div {
                 };
                 row_i(Lucide::FolderInput, t("Watched folder", "Beobachteter Ordner"), Some(detail.into()),
                     h_flex().gap_2()
-                        .when(!watched.is_empty(), |el| el.child(Button::new("watch-off").label(t("Stop", "Beenden")).small().outline().disabled(locked)
+                        .when(!watched.is_empty(), |el| el.child(Button::new("watch-off").label(t("Stop watching", "Nicht mehr beobachten")).small().outline().disabled(locked)
                             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.watch_folder = String::new()))))
                         )
                         .child(Button::new("watch-pick").label(if watched.is_empty() { t("Choose…", "Wählen…") } else { t("Change…", "Ändern…") }).small().outline().disabled(locked)
@@ -474,8 +480,8 @@ fn general(m: &Model, cx: &App) -> Div {
             },
         ], cx))
         .child(group(Some(t("You", "Du")), false, vec![
-            row_i(Lucide::UserRound, t("Your name", "Dein Name"), Some(t("Appears in new notes and summaries instead of “Me”.", "Steht in neuen Notizen und Kurzfassungen statt „Ich“.").into()),
-                div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).aria_label(t("Your name", "Dein Name"))), cx),
+            row_i(Lucide::UserRound, t("Your name", "Dein Name"), Some(t("Appears in new notes and summaries instead of “Me”.", "Steht in neuen Notizen und Zusammenfassungen statt „Ich“.").into()),
+                div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))), cx),
         ], cx))
         .child(group(Some(t("Calendar", "Kalender")), false, crate::calendar::rows(m, cx), cx))
         .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
@@ -489,10 +495,10 @@ fn general(m: &Model, cx: &App) -> Div {
                     c.appearance.clone(), m.policy.locked("general.appearance"), |c, v| c.general.appearance = v, cx), cx),
         ], cx))
         .child(group(Some(t("Start and notices", "Start und Hinweise")), false, vec![
-            row_i(Lucide::Power, t("Start at login", "Beim Anmelden starten"),
-                Some(t("Noforgetti waits next to the clock for meetings.", "Noforgetti wartet neben der Uhr auf Gespräche.").into()),
+            switch_row(Lucide::Power, t("Start at login", "Beim Anmelden starten"),
+                Some(t("Noforgetti is then ready for your calls.", "Noforgetti ist dann gleich bereit für deine Gespräche.").into()),
                 switch(m, "general.autostart", c.autostart, |c, v| c.general.autostart = v), cx),
-            row_i(Lucide::Bell, t("Notifications", "Benachrichtigungen"),
+            switch_row(Lucide::Bell, t("Notifications", "Benachrichtigungen"),
                 Some(t("Only when there is something you can do: note ready, problem, update.", "Nur, wenn du etwas tun kannst: fertige Notiz, Problem, Update.").into()),
                 switch(m, "general.notifications", c.notifications, |c, v| c.general.notifications = v), cx),
         ], cx))
@@ -533,7 +539,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
     let speech_done = noforgetti_core::models::missing(speech, m.config.transcription.separate_speakers).is_empty();
     let online = matches!(m.config.summary.provider.as_str(), "chatgpt" | "api") && noforgetti_core::summary::destination(&m.config) != noforgetti_core::summary::Destination::Computer;
     let mut rows: Vec<AnyElement> = vec![
-        row_i(Lucide::WifiOff, t("Offline mode", "Offline-Modus"),
+        switch_row(Lucide::WifiOff, t("Offline mode", "Offline-Modus"),
             Some(t("Noforgetti then opens no connection at all.", "Noforgetti öffnet dann keine einzige Verbindung.").into()),
             switch(m, "privacy.offline", offline, |c, v| c.privacy.offline = v), cx),
         row_i(Lucide::ArrowDown, t("Download speech models", "Sprachmodelle laden"),
@@ -541,7 +547,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             if speech_done { state(t("done", "erledigt")) } else if offline { off() } else { state(t("on", "an")) }, cx),
         row_i(Lucide::RefreshCw, t("Check for updates", "Nach Updates suchen"),
             Some(t("At the start and once a day at GitHub, without personal data.", "Beim Start und einmal am Tag bei GitHub, ohne persönliche Daten.").into()),
-            if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).into_any_element() }, cx),
+            if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).label(t("Check for updates", "Nach Updates suchen")).into_any_element() }, cx),
         row_i(Lucide::Cloud, t("Summary through an online service", "Zusammenfassung über einen Online-Dienst"),
             Some(match (m.config.summary.provider.as_str(), online) {
                 ("chatgpt", _) => t("The transcript goes to OpenAI.", "Das Transkript geht an OpenAI.").into(),
@@ -560,7 +566,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             if m.calendar.links.is_empty() || offline { off() } else { state(t("on", "an")) }, cx),
         row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),
             Some(t("Without names, recordings or transcripts.", "Ohne Namen, Aufnahmen oder Transkripte.").into()),
-            if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).into_any_element() }, cx),
+            if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).label(t("Send crash reports", "Absturzberichte senden")).into_any_element() }, cx),
     ];
     if noforgetti_core::license::current(noforgetti_core::license::today()).is_some() {
         rows.push(row_i(Lucide::KeyRound, t("Renew licence", "Lizenz verlängern"),
@@ -607,7 +613,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
         .child(group(Some(t("What goes online", "Was ins Internet geht")), false, rows, cx))
         .child(group(Some(t("Latest connections", "Letzte Verbindungen")), false, connections, cx))
         .child(group(Some(t("Consent", "Einverständnis")), false, vec![
-            row_i(Lucide::BellRing, t("Remind me when a recording starts", "Beim Start einer Aufnahme erinnern"),
+            switch_row(Lucide::BellRing, t("Remind me when a recording starts", "Beim Start einer Aufnahme erinnern"),
                 Some(t("One line on the card: “Does everyone know?”", "Ein Satz auf der Karte: „Wissen alle Bescheid?“").into()),
                 switch(m, "privacy.consent_reminder", p.consent_reminder, |c, v| c.privacy.consent_reminder = v), cx),
             row_i(Lucide::MessageSquare, t("Notice for the chat", "Hinweis für den Chat"),
@@ -620,6 +626,6 @@ fn privacy(m: &Model, cx: &App) -> Div {
                         ui(cx).notice.clone().update(cx, |f, cx| f.set_value(text, window, cx));
                         app::model(cx).update(cx, |m, _| m.say(Tone::Success, t("Default text restored", "Standardtext wiederhergestellt")));
                     })), cx),
-            wide_row(Textarea::new(&ui(cx).notice).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
+            wide_row(Textarea::new(&ui(cx).notice).own_menu().aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
         ], cx))
 }

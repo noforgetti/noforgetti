@@ -277,8 +277,8 @@ impl Render for Root {
 /// "Gespräch erkannt · Teams": the title line of the card.
 fn detected_line(call: &Call) -> String {
     match call.active.as_ref().and_then(|a| a.app.clone()) {
-        Some(app) => format!("{} · {app}", t("Meeting detected", "Gespräch erkannt")),
-        None => t("Meeting detected", "Gespräch erkannt").to_string(),
+        Some(app) => format!("{} · {app}", t("Call detected", "Gespräch erkannt")),
+        None => t("Call detected", "Gespräch erkannt").to_string(),
     }
 }
 
@@ -502,7 +502,7 @@ impl Render for Pill {
                 .child(group(vec![pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
                 .into_any_element(),
             Mode::Running | Mode::Warning => {
-                let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Speicher voll?").to_string())));
+                let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Festplatte voll?").to_string())));
                 let label: SharedString = warn.clone().map_or(title, Into::into);
                 shell
                     .child(dot(if warn.is_some() { amber } else { red }))
@@ -545,6 +545,8 @@ impl Render for Pill {
                 let _ = title;
                 shell
                     .id("done")
+                    .role(Role::Button)
+                    .aria_label(t("Note ready. Open", "Notiz fertig. Öffnen"))
                     .cursor_pointer()
                     .child(Icon::new(IconName::Check).small().text_color(lime))
                     .child(text(t("Note ready", "Notiz fertig").into(), white))
