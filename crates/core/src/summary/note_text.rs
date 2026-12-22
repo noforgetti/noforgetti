@@ -138,6 +138,12 @@ pub fn has_transcript(transcript: &str) -> bool {
     lines(transcript).any(|(_, l)| is_turn_line(l))
 }
 
+/// Whether one of the turns is the user's own ("Me", "Ich" or their name from the settings).
+pub fn has_own_lines(transcript: &str) -> bool {
+    let who = |l: &str| l[2..].split("**").next().and_then(|head| head.rsplit("] ").next()).map(|who| who.trim_end_matches(':').to_string());
+    lines(transcript).any(|(_, l)| is_turn_line(l) && who(l).is_some_and(|who| crate::transcript::is_me(&who)))
+}
+
 /// Splits at line breaks into parts of at most `max` characters (a single longer line stays whole).
 pub fn split_transcript(text: &str, max: usize) -> Vec<String> {
     if text.chars().count() <= max {

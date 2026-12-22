@@ -65,6 +65,15 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
             "Under \"My notes\" are points the person wrote down during the call. They show what matters to them: take up every point in the summary and add the details from the transcript."
         });
     }
+    // A meeting in one room: every voice has a number, and none of them is known to be the user's.
+    if !nt::has_own_lines(&transcript) {
+        instructions.push('\n');
+        instructions.push_str(if german {
+            "In diesem Transkript steht nicht, welche Stimme die Person ist, die aufgenommen hat. Rate es nicht und schreib nirgends „Ich“."
+        } else {
+            "This transcript does not say which voice is the person who recorded it. Do not guess, and do not write \"Me\" anywhere."
+        });
+    }
     let language = if german { None } else { spoken(&transcript) };
     Ok(Plan { german, language, template, instructions: answer_in(&instructions, language), transcript })
 }
@@ -74,7 +83,7 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
 fn spoken(transcript: &str) -> Option<&'static str> {
     let start: String = transcript.chars().take(20_000).collect();
     let found = whatlang::detect(&start).filter(|l| l.is_reliable() && l.lang() != whatlang::Lang::Eng)?;
-    Some(found.lang().eng_name())
+    Some(if found.lang() == whatlang::Lang::Nob { "Norwegian" } else { found.lang().eng_name() })
 }
 
 /// The English instructions with another language to answer in.
@@ -286,6 +295,11 @@ mod tests {
         assert!(plan.instructions.contains("### Short summary") && plan.instructions.contains("Katio, Noforgetti"));
         assert!(plan.transcript.starts_with("# Teams Meeting") && plan.transcript.contains("Line number 2"));
         assert_eq!(plan.language, None);
+
+        // A meeting in one room: nobody in it is known to be the user.
+        assert!(!plan.instructions.contains("which voice is the person"));
+        let room = super::plan(&note(3).replace("] Me:", "] Participant 1:"), &c, &[], &Options::default()).unwrap();
+        assert!(room.instructions.contains("which voice is the person"));
 
         // A French call in an app that speaks English: a French summary. In a German note it stays German.
         let french = "Bonjour à tous, nous allons parler de l'offre pour le cabinet et des dates du printemps. Je pense que le prix est encore trop élevé pour eux.";

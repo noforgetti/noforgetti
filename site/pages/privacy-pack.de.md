@@ -34,6 +34,7 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | Daten | Ort | Aufbewahrung |
 |---|---|---|
 | Laufende Aufnahme und behaltenes Audio: zwei WAV-Dateien (`mic.wav`, `system.wav`) pro Gespräch | Datenordner, `recordings\<Nummer>\` | Nach dem Schreiben der Notiz so viele Tage, wie unter *Audio aufbewahren* steht (Standard 30; *Nie*, 7, 30, 90 Tage, *Immer*). *Verwerfen* löscht sofort, ebenso Aufnahmen unter 20 Sekunden |
+| Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\audio.wav` | Gelöscht nach der Transkription. Die Originaldatei bleibt, wo sie ist |
 | Wortlisten-Zeichen beim Transkribieren, nur mit Wortliste | `%TEMP%\noforgetti-hotwords-*.txt` | Gelöscht gleich nach der Nutzung |
 | Notizen mit Titel, Datum, Uhrzeiten, Transkript mit Sprechern und Zeitstempeln, gegebenenfalls Zusammenfassung, eigenen Notizen und den laut Kalender Eingeladenen | Notizen-Ordner | Noforgetti löscht Notizen nie von selbst. Löscht ein Benutzer eine Notiz, kommt sie samt dem von Noforgetti aufgenommenen Audio in den Papierkorb. Die Frist legt ihr fest |

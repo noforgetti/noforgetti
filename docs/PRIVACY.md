@@ -22,6 +22,7 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\` | Deleted after transcription; the original is not touched |
 | Settings, including the titles of calls you chose to always or never record, your word list and the notes folder's path | `settings.json` | Until the data folder is deleted |
 | API keys and the private links of connected calendars, encrypted for your Windows user (DPAPI) | `secrets.json` | Until you remove the key or disconnect the calendar |
+| Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | From a Teams window while a call is recorded, if *Take names from Teams* is on: the names of the people shown, who is speaking and whether you are muted | `window.jsonl` next to the recording | As long as the recording |
 | ChatGPT sign-in, only if used: tokens and account email, encrypted (DPAPI) | `chatgpt.json` | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` | Until *Forget*; those of speakers not yet named for 90 days |
@@ -94,6 +95,7 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\` | Nach dem Transkribieren gelöscht; das Original bleibt unberührt |
 | Einstellungen, auch die Titel von Gesprächen, die du immer oder nie aufnehmen willst, deine Wortliste und der Pfad des Notizordners | `settings.json` | Bis der Datenordner gelöscht wird |
 | API-Schlüssel und die privaten Links verbundener Kalender, für deinen Windows-Benutzer verschlüsselt (DPAPI) | `secrets.json` | Bis du den Schlüssel entfernst oder den Kalender trennst |
+| Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
 | Aus einem Teams-Fenster, während ein Gespräch aufgenommen wird, wenn *Namen aus Teams übernehmen* an ist: die Namen der gezeigten Personen, wer gerade spricht und ob du stumm bist | `window.jsonl` neben der Aufnahme | So lange wie die Aufnahme |
 | ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, verschlüsselt (DPAPI) | `chatgpt.json` | Bis *Abmelden* |
 | Stimmprofile, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` | Bis *Vergessen*; die noch unbenannter Sprecher 90 Tage |

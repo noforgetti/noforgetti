@@ -36,8 +36,8 @@ impl Ahead {
     /// The passages kept in `dir`; new ones are added there. A line cut off by a crash is skipped.
     pub fn open(dir: &Path) -> Self {
         let path = dir.join(FILE);
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        let known = text.lines().filter_map(|l| serde_json::from_str::<(u64, Heard)>(l).ok()).collect();
+        let bytes = std::fs::read(&path).unwrap_or_default();
+        let known = bytes.split(|b| *b == b'\n').filter_map(|l| serde_json::from_slice::<(u64, Heard)>(l).ok()).collect();
         // A new line first: the last one may have been cut off.
         let file = File::options().create(true).append(true).open(path).and_then(|mut f| writeln!(f).map(|_| f)).ok();
         Self { known, file }
@@ -129,7 +129,8 @@ impl Track {
     /// The next seconds, a few at a time: both tracks stay in step, and a stop is not waited for.
     fn advance(&mut self, transcriber: &Transcriber, wanted: impl Fn(&[f32], usize, usize) -> bool) -> Result<Vec<Segment>> {
         const STEP: usize = 5 * RATE as usize;
-        let samples = self.tail.read_new(STEP)?;
+        // A file that cannot be read right now (a virus scanner holds it) is read the next time.
+        let samples = self.tail.read_new(STEP).unwrap_or_default();
         self.idle = samples.len() < STEP;
         self.rest.extend_from_slice(&samples);
         let whole = self.rest.len() / echo::FRAME * echo::FRAME;
@@ -155,8 +156,8 @@ mod tests {
         ahead.keep(hello, &Some(("Hallo \"Mia\"".into(), "de".into())));
         ahead.keep(noise, &None);
         drop(ahead);
-        // The app died in the middle of a line.
-        File::options().append(true).open(dir.join(FILE)).unwrap().write_all(b"[12,[\"Ha").unwrap();
+        // The app died in the middle of a line, and of an "ü".
+        File::options().append(true).open(dir.join(FILE)).unwrap().write_all(b"[12,[\"H\xc3").unwrap();
         let mut ahead = Ahead::open(&dir);
         assert_eq!(ahead.len(), 2);
         assert_eq!(ahead.get(hello), Some(&Some(("Hallo \"Mia\"".into(), "de".into()))));

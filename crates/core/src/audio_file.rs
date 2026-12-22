@@ -178,8 +178,12 @@ pub fn duration(path: &Path) -> Result<f64> {
     }
 }
 
-/// Length in seconds when the file's header tells it; never decodes, so it is quick enough for a window.
+/// Length in seconds when the file's header tells it; never decodes, so it is quick enough for a window. (An AMR file has
+/// no length in its header.)
 pub fn stated_duration(path: &Path) -> Option<f64> {
+    if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("amr")) {
+        return None;
+    }
     open(path).ok()?.duration().filter(|&s| s > 0.0)
 }
 

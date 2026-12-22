@@ -186,13 +186,13 @@ impl Transcriber {
                 return Err(Cancelled.into());
             }
             vad.accept_waveform(chunk);
-            self.drain(&vad, samples, 0, &|_, _| true, &mut out, &mut langs);
+            self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
             if i % 32 == 0 {
                 progress((i * WINDOW) as f32 / samples.len() as f32);
             }
         }
         vad.flush();
-        self.drain(&vad, samples, 0, &|_, _| true, &mut out, &mut langs);
+        self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
@@ -214,11 +214,16 @@ impl Transcriber {
     }
 
     /// Decodes every passage the detector has closed and `wanted` (its samples from, to) lets through. `audio` holds the
-    /// track from sample `base` on.
-    fn drain(&self, vad: &VoiceActivityDetector, audio: &[f32], base: usize, wanted: &dyn Fn(usize, usize) -> bool, out: &mut Vec<Segment>, langs: &mut Vec<String>) {
+    /// track from sample `base` on; with `growing`, a passage waits until the sound after it is there too, so that it is
+    /// cut exactly as in the finished track.
+    #[allow(clippy::too_many_arguments)]
+    fn drain(&self, vad: &VoiceActivityDetector, audio: &[f32], base: usize, growing: bool, wanted: &dyn Fn(usize, usize) -> bool, out: &mut Vec<Segment>, langs: &mut Vec<String>) {
         while let Some(speech) = vad.front() {
             let start = speech.start().max(0) as usize;
             let end = start + speech.samples().len();
+            if growing && end + SECOND / 5 > base + audio.len() {
+                break;
+            }
             vad.pop();
             // Cohere makes up stock phrases for sub-second noise (this also drops a lone short "ja").
             if self.model.engine == Engine::Cohere && end - start < SECOND * 8 / 10 {
@@ -295,7 +300,7 @@ impl Live {
         for chunk in self.pending[..whole].chunks(WINDOW) {
             self.recent.extend_from_slice(chunk);
             self.vad.accept_waveform(chunk);
-            transcriber.drain(&self.vad, &self.recent, self.kept_from, wanted, &mut out, &mut langs);
+            transcriber.drain(&self.vad, &self.recent, self.kept_from, true, wanted, &mut out, &mut langs);
         }
         self.pending.drain(..whole);
         // 30 s is more than the longest passage (15 s) plus lead-in, so memory stays flat over hours.
@@ -495,18 +500,19 @@ pub fn transcribe_call(
     let tell_apart = |track: &[f32], lines: &[Segment], label: &str| {
         speakers::separate(track, lines, label, &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
     };
-    let mut separated = if settings.separate_speakers {
+    // (Almost) nobody spoke on the computer's side: a meeting around one table, everyone at this microphone, perhaps with
+    // a short video in between. Which of the voices is the user's cannot be heard, so all get a number; with one voice it
+    // stays "Me".
+    let mut around_table = speakers::Separated::default();
+    if settings.separate_speakers && hardly_spoke(&others, &me) {
+        around_table = tell_apart(&mic, &me, me_label());
+    }
+    let room = around_table.lines.iter().any(|(_, speaker)| speaker != me_label());
+    let mut separated = if settings.separate_speakers && !room {
         tell_apart(&system, &others, others_label())
     } else {
         speakers::Separated::single(&others, others_label())
     };
-    // Nobody spoke on the computer's side: a meeting around one table, everyone at this microphone. Which of the voices
-    // is the user's cannot be heard, so all get a number; with one voice it stays "Me".
-    let mut around_table = speakers::Separated::default();
-    if others.is_empty() && settings.separate_speakers {
-        around_table = tell_apart(&mic, &me, me_label());
-    }
-    let room = around_table.lines.iter().any(|(_, speaker)| speaker != me_label());
     log::info!("voices after {:.0} s", began.elapsed().as_secs_f32());
     if cancel.load(Ordering::Relaxed) {
         return Err(Cancelled.into());
@@ -532,6 +538,12 @@ pub fn transcribe_call(
         voiceprints: separated.voiceprints,
         room,
     })
+}
+
+/// Whether the computer's side was as good as silent: under ten seconds of speech, and little beside the microphone's.
+fn hardly_spoke(others: &[Segment], me: &[Segment]) -> bool {
+    let spoke = |lines: &[Segment]| lines.iter().map(|s| s.end - s.start).sum::<f32>();
+    spoke(others) < 10.0f32.min(spoke(me) / 10.0) || others.is_empty()
 }
 
 /// An imported file: one track, so it counts as "the others" and goes through speaker separation like a
@@ -572,6 +584,13 @@ mod tests {
 
     fn line(start: f32, end: f32, speaker: &str, text: &str) -> Line {
         Line { start, end, speaker: speaker.into(), text: text.into() }
+    }
+
+    #[test]
+    fn a_short_video_does_not_make_a_meeting_in_one_room_a_call() {
+        let said = |seconds: f32| vec![Segment { start: 0.0, end: seconds, text: String::new() }];
+        assert!(hardly_spoke(&[], &said(5.0)) && hardly_spoke(&said(8.0), &said(600.0)));
+        assert!(!hardly_spoke(&said(8.0), &said(20.0)) && !hardly_spoke(&said(30.0), &said(3600.0)));
     }
 
     #[test]
@@ -744,7 +763,9 @@ pub(crate) mod live {
         let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
         let ask = "Guten Morgen, wir besprechen heute das Angebot für die Kanzlei Müller und danach die Termine.";
         say(&mic, &[("Hedda", ask)]);
-        say(&system, &[("Stefan", "Ich habe die Zahlen gestern noch einmal geprüft, der Preis liegt bei neunundfünfzig Euro."), ("Stefan", "Dann machen wir das so.")]);
+        // The first one talks on for longer than one passage may last.
+        let talk = "Ich habe die Zahlen gestern noch einmal geprüft und der Preis liegt bei neunundfünfzig Euro und dazu kommen die Kosten für die Einrichtung und für die Schulung der Leute vor Ort und für die Fahrten und ".repeat(3);
+        say(&system, &[("Stefan", &talk), ("Stefan", "Dann machen wir das so.")]);
         // As the recorder writes them: the header of a file from the Windows voices is longer.
         for wav in [&mic, &system] {
             let samples: Vec<i16> = hound::WavReader::open(wav).unwrap().samples::<i16>().map(Result::unwrap).collect();
@@ -769,7 +790,7 @@ pub(crate) mod live {
         let known = Ahead::open(&dir).len();
         assert!(said.get() > 0 && known >= said.get(), "{known} known, {} said", said.get());
         assert_eq!(run(), plain);
-        // Only passages still open when the recording stopped are new.
+        // Only the passage still open at the end of each track is new.
         assert!(Ahead::open(&dir).len() <= known + 2, "{} instead of {known}", Ahead::open(&dir).len());
     }
 

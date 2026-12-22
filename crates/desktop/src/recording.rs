@@ -905,6 +905,7 @@ pub fn start_live(cx: &mut App) {
         c.live.stop = Some(stop.clone());
     });
     let (tx, rx) = async_channel::unbounded::<LiveMsg>();
+    let this = stop.clone();
     std::thread::Builder::new()
         .name("live-transcript".into())
         .spawn(move || live_worker(dir, settings, stop, tx))
@@ -913,6 +914,8 @@ pub fn start_live(cx: &mut App) {
         while let Ok(msg) = rx.recv().await {
             cx.update(|cx| {
                 change(cx, |c| match msg {
+                    // Still busy with a passage of the call before: it is not part of this one.
+                    _ if !c.live.stop.as_ref().is_some_and(|s| std::sync::Arc::ptr_eq(s, &this)) => {}
                     LiveMsg::Status(s) => c.live.status = s,
                     LiveMsg::Line(side, s) => {
                         let at = c.live.lines.iter().position(|l| l.start > s.start).unwrap_or(c.live.lines.len());

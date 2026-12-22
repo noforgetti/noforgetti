@@ -34,6 +34,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Data | Location | Retention |
 |---|---|---|
 | Recording in progress and kept audio: two WAV files (`mic.wav`, `system.wav`) per call | Data folder, `recordings\<number>\` | After the note is written: for the number of days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Always*). *Discard* deletes at once, and so do recordings under 20 seconds |
+| Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\audio.wav` | Deleted after transcription. The original file stays where it is |
 | Word-list tokens during transcription, only with a word list | `%TEMP%\noforgetti-hotwords-*.txt` | Deleted right after use |
 | Notes with title, date, times, transcript with speakers and timestamps, and if present the summary, the user's own notes and who the calendar says was invited | Notes folder | Noforgetti never deletes notes by itself. If a user deletes a note, it goes to the recycle bin with the audio Noforgetti recorded. You set the retention period |
