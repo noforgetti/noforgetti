@@ -12,6 +12,7 @@ mod install;
 mod instance;
 mod notify;
 mod overlay;
+mod clipboard;
 mod player;
 mod recording;
 mod shell;

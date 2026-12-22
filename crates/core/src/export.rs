@@ -114,6 +114,41 @@ pub fn plain_text(markdown: &str) -> String {
     out.join("\n").trim().to_string()
 }
 
+/// Markdown as HTML to paste into a mail or a document: headings, lists, boxes to tick and bold names, no colours or
+/// fonts of our own, so that it takes on the look of where it lands.
+pub fn html(markdown: &str) -> String {
+    let line = |text: &str| -> String {
+        let run = |(style, text): (Style, String)| {
+            let text = xml(&text);
+            match style {
+                Style::Plain | Style::Muted => text,
+                Style::Bold => format!("<b>{text}</b>"),
+                Style::Italic => format!("<i>{text}</i>"),
+                Style::Code => format!("<code>{text}</code>"),
+            }
+        };
+        runs(text).into_iter().map(run).collect()
+    };
+    let (mut out, mut depth) = (String::new(), 0);
+    for block in blocks(markdown) {
+        let wanted = if let Kind::Item { indent, .. } = block.kind { (indent + 1).min(depth + 1) } else { 0 };
+        while depth != wanted {
+            out.push_str(if depth < wanted { "<ul>" } else { "</ul>" });
+            depth = if depth < wanted { depth + 1 } else { depth - 1 };
+        }
+        let text = line(&block.text);
+        let _ = match block.kind {
+            Kind::Title => write!(out, "<h2>{text}</h2>"),
+            Kind::Heading(_) => write!(out, "<h3>{text}</h3>"),
+            Kind::Quote => write!(out, "<p><i>{text}</i></p>"),
+            Kind::Item { checked, .. } => write!(out, "<li>{}{text}</li>", checked.map_or("", |c| bullet(Some(c)))),
+            Kind::Paragraph => write!(out, "<p>{text}</p>"),
+        };
+    }
+    out.push_str(&"</ul>".repeat(depth));
+    out
+}
+
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\]]+)\]\([^)]+\)").unwrap());
 
 /// Bold, italic and code as runs; a link keeps its text.
@@ -761,6 +796,15 @@ mod tests {
     fn plain_text_for_a_mail_has_no_markdown_signs() {
         let md = "### Summary\n\n- **SOS:** call [Mia](https://x.y) back\n  - `now`\n- [ ] Jonas: send the offer\n\n**[00:12] Me:** 3 * 4 = 12\n";
         assert_eq!(plain_text(md), "Summary\n\n- SOS: call Mia back\n  - now\n- Jonas: send the offer\n\n[00:12] Me: 3 * 4 = 12");
+    }
+
+    #[test]
+    fn html_for_a_mail_keeps_headings_lists_and_bold() {
+        let md = "### Aufgaben\n\n- [ ] **Mia:** 5 < 6 & mehr\n  - `jetzt`\n- [x] fertig\n\n**[00:00:12] Ich:** Hallo\n";
+        assert_eq!(
+            html(md),
+            "<h3>Aufgaben</h3><ul><li>☐ <b>Mia:</b> 5 &lt; 6 &amp; mehr</li><ul><li><code>jetzt</code></li></ul><li>☑ fertig</li></ul><p><b>[00:00:12] Ich:</b> Hallo</p>"
+        );
     }
 
     #[test]

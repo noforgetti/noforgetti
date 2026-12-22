@@ -661,8 +661,7 @@ impl NoteView {
     // ---- Copy, export, folder, delete --------------------------------------------------------------------------
 
     fn copy(&mut self, what: &'static str, text: String, cx: &mut Context<Self>) {
-        // Into a mail or a chat, where "###" and "**" are only noise. The note itself is there as Markdown.
-        cx.write_to_clipboard(ClipboardItem::new_string(export::plain_text(&text)));
+        crate::clipboard::copy_markdown(&text, cx);
         self.copied = Some(what);
         self.say(&t("Copied", "Kopiert"));
         toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());

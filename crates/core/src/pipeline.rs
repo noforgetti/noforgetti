@@ -191,6 +191,9 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
     }
 }
 
+/// Seconds up to which a call in which nobody spoke is a lobby or a ringing, not a conversation.
+const SILENT_CALL: f64 = 300.0;
+
 enum Outcome {
     Note(Finished),
     Discarded,

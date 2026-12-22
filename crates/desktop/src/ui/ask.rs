@@ -330,7 +330,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
                 .justify_between()
                 .child(muted(t("AI answer. Please check it against the notes.", "KI-Antwort. Bitte an den Notizen prüfen."), cx))
                 .child(Button::new("ask-copy").small().outline().icon(IconName::Copy).label(t("Copy", "Kopieren")).on_click(move |_, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                    crate::clipboard::copy_markdown(&copy, cx);
                     super::note::toast(cx, Tone::Success, t("Copied", "Kopiert").to_string());
                 })),
         );
