@@ -20,9 +20,14 @@ static UNREAD: LazyLock<Regex> = LazyLock::new(|| regex(r"^\(\d+\)\s*"));
 // Shell tabs and join stages of the meeting apps, in English and German: never the meeting's name.
 static BOILERPLATE: LazyLock<Regex> = LazyLock::new(|| {
     regex(
-        r"(?i)^(?:Meeting join|Meeting|Meeting now|Join meeting|Pre-join|Calling|Microsoft Teams|Teams|Teams classic|Chat|Calendar|Activity|Calls|Files|Apps|Home|Communities|Notifications|Search|More|Zoom|Zoom Meeting|Zoom Workplace|Webex|Webex Meetings|Google Meet|Meet|Besprechung beitreten|Besprechung|Jetzt besprechen|An Besprechung teilnehmen|Anruf|Anrufe|Kalender|Aktivität|Dateien|Start|Benachrichtigungen|Suchen|Mehr|Teams \(klassisch\)|Meeting compact view|Sharing control bar|Pinned window|Microsoft Teams meeting)$",
+        r"(?i)^(?:Meeting join|Meeting|Meeting now|Join meeting|Pre-join|Calling|Microsoft Teams|Teams|Teams classic|Chat|Calendar|Activity|Calls|Files|Apps|Home|Communities|Notifications|Search|More|Zoom|Zoom Meeting|Zoom Workplace|Webex|Webex Meetings|Google Meet|Meet|Besprechung beitreten|Besprechung|Jetzt besprechen|An Besprechung teilnehmen|Anruf|Anrufe|Kalender|Aktivität|Dateien|Start|Benachrichtigungen|Suchen|Mehr|Teams \(klassisch\)|Meeting compact view|Sharing control bar|Pinned window|Microsoft Teams meeting|Webex Meeting|Cisco Webex Meetings|Cisco Webex|Personal Room|Persönlicher Raum|Waiting Room|Warteraum)$",
     )
 });
+
+// Google Meet's room code ("abc-defg-hij"): a name for the computer, not for a note.
+static ROOM_CODE: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)^[a-z]{3}-[a-z]{4}-[a-z]{3}$"));
+// Teams names a call started from a chat after the person: "Meeting with Jonas Weber".
+static MEETING_WITH: LazyLock<Regex> = LazyLock::new(|| regex(r"(?i)^(?:Meeting with|Call with|Besprechung mit|Anruf mit)\s+"));
 
 // The sections of Teams' main window, the first part of its caption.
 static SECTION: LazyLock<Regex> = LazyLock::new(|| {
@@ -51,7 +56,8 @@ pub fn is_main_window(caption: &str) -> bool {
 /// most specific first, and gain a stage prefix while joining ("Meeting join | Weekly sync | Microsoft Teams"),
 /// so the title is the first part that is not boilerplate, not simply the first part.
 pub fn clean(caption: &str) -> Option<String> {
-    parts(caption).into_iter().find(|name| !name.is_empty() && !BOILERPLATE.is_match(name))
+    let name = parts(caption).into_iter().find(|name| !name.is_empty() && !BOILERPLATE.is_match(name))?;
+    Some(MEETING_WITH.replace(&name, "").into_owned())
 }
 
 /// A browser caption without the browser's name, Edge's profile and "and 2 more pages".
@@ -61,10 +67,14 @@ pub fn strip_browser_suffix(caption: &str) -> String {
 }
 
 /// "Weekly sync | Microsoft Teams und 2 weitere Seiten - Persönlich - Microsoft Edge" becomes "Weekly sync";
-/// Google Meet's "Meet - abc-defg-hij" becomes "abc-defg-hij".
+/// Google Meet's "Meet - Weekly sync" too; a bare room code ("Meet - abc-defg-hij") names nothing. Teams in the browser
+/// shows the open chat in the same place as the desktop app's main window, and that is not the call either.
 pub fn clean_browser(caption: &str) -> Option<String> {
     let page = strip_browser_suffix(caption);
-    clean(MEET_PREFIX.replace(&page, "").trim())
+    if is_main_window(&page) {
+        return None;
+    }
+    clean(MEET_PREFIX.replace(&page, "").trim()).filter(|name| !ROOM_CODE.is_match(name))
 }
 
 /// The title when no window names the call: "Teams meeting" / "Teams-Gespräch", "3CX call" / "3CX-Anruf".
@@ -107,6 +117,9 @@ mod tests {
             ("Aktivität | Microsoft Teams", None),
             ("Microsoft Teams", None),
             ("Zoom Workplace", None),
+            ("Webex Meeting", None),
+            ("Meeting with Jonas Weber | Microsoft Teams", Some("Jonas Weber")),
+            ("Besprechung mit Mia Huber | Contoso | mia@contoso.com | Microsoft Teams", Some("Mia Huber")),
             (" | ", None),
             ("", None),
         ] {
@@ -147,7 +160,9 @@ mod tests {
         for (caption, title) in [
             ("Weekly sync | Microsoft Teams - Google Chrome", Some("Weekly sync")),
             ("(2) Kundentermin Müller | Microsoft Teams und 2 weitere Seiten - Persönlich - Microsoft\u{200b} Edge", Some("Kundentermin Müller")),
-            ("Meet - abc-defg-hij - Google Chrome", Some("abc-defg-hij")),
+            ("Meet - abc-defg-hij - Google Chrome", None),
+            ("Chat | Lunch crew | Microsoft Teams - Persönlich - Microsoft Edge", None),
+            ("Jonas Weber | Microsoft Teams - Google Chrome", Some("Jonas Weber")),
             ("Meet – Projekt - Phase 2 - Google Chrome", Some("Projekt - Phase 2")),
             ("Weekly sync | Microsoft Teams and 3 more pages - Work - Microsoft Edge", Some("Weekly sync")),
             ("Zoom - Mozilla Firefox", None),

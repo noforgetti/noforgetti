@@ -12,7 +12,7 @@ Want something moved up? Suggest it or vote for it in [Ideas](https://github.com
 ## Next
 
 - **WinGet**: `winget install Noforgetti.Noforgetti`.
-- **More apps in the browser**: Jitsi, Whereby and the web versions of Slack, RingCentral and GoTo.
+- **More apps in the browser**: the web versions of Slack, RingCentral and GoTo.
 
 ## Later
 

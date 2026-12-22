@@ -13,7 +13,7 @@ Noforgetti runs on {{os}}. It records calls on the user's computer, turns them i
 
 ### What Noforgetti does
 
-Noforgetti sits in the notification area and notices when a call app uses the microphone. It knows 21 apps: Teams, Zoom, Google Meet, Webex and GoTo, phone systems and messengers such as 3CX, Phone Link, WhatsApp or Slack, and Teams, Google Meet, Zoom, Webex, 3CX and WhatsApp in a browser. Each app can be switched off on its own. To name the note, Noforgetti reads the window title of the meeting app or of the browser tab. It does not read chats, participant lists, calendars or anything else inside the meeting app.
+Noforgetti sits in the notification area and notices when a call app uses the microphone. It knows 23 apps: Teams, Zoom, Google Meet, Webex, GoTo, Jitsi and Whereby, phone systems and messengers such as 3CX, Phone Link, WhatsApp or Slack, and Teams, Google Meet, Zoom, Webex, 3CX and WhatsApp in a browser. Each app can be switched off on its own. To name the note, Noforgetti reads the window title of the meeting app or of the browser tab. It does not read chats, participant lists, calendars or anything else inside the meeting app.
 
 It records two separate tracks: the user's own microphone ("Me") and the sound the computer plays ("Participants"). After the call a speech model on the computer turns both tracks into text and tells the voices on the participants track apart (Participant 1, Participant 2 and so on). The result is a text file in a notes folder the user chooses. A summary can be added on request. It is written on the computer or by a provider the user picks and uses with their own account.
 

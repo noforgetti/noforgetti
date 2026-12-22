@@ -56,6 +56,9 @@ pub static APPS: &[App] = &[
     meeting("Zoom", "Zoom", "Zoom", "Z", &["Zoom"], &["us.zoom.xos"], Some(r"\bZoom\b")),
     meeting("Webex", "Webex", "Webex", "W", &["CiscoCollabHost", "webexmta", "atmgr"], &["Cisco-Systems.Spark"], Some(r"\bWebex\b")),
     meeting("GoTo", "GoTo", "GoTo", "G", &["GoTo"], &[], None),
+    meeting("Jitsi", "Jitsi Meet", "Jitsi", "JM", &[], &[], Some(r"\bJitsi Meet\b")),
+    // Only as the name at the end: "whereby" is also an English word.
+    meeting("Whereby", "Whereby", "Whereby", "WB", &[], &[], Some(r"(^|\|\s*)Whereby$")),
     phone("3CX", "3CX", "3CX", "3CX", &["3CXSoftphone", "3CXDMCC.3CX"], &[], Some(r"\b3CX\b")),
     phone("PhoneLink", "Phone Link", "Phone Link", "PL", &["PhoneExperienceHost", "Microsoft.YourPhone"], &[], None),
     phone("WhatsApp", "WhatsApp", "WhatsApp", "WA", &["WhatsApp.Root", "WhatsApp"], &["net.whatsapp.WhatsApp"], Some(r"\bWhatsApp\b")),
@@ -83,6 +86,13 @@ pub static BROWSERS: &[&str] = &[
 ];
 
 impl App {
+    /// Whether a window of the app ever carries the call's name. Only Teams, Webex and Google Meet do. Zoom and GoTo show
+    /// themselves ("Zoom Meeting 40-Minutes", "Zoom Workplace – Licensed account"), phone and chat apps the chat that
+    /// happens to be open: taking either would give the note a wrong name, and "Zoom meeting" is better than that.
+    pub fn names_calls(&self) -> bool {
+        matches!(self.id, "Teams" | "Webex" | "GoogleMeet")
+    }
+
     pub fn is_on(&self, disabled_apps: &[String]) -> bool {
         !disabled_apps.iter().any(|id| id.eq_ignore_ascii_case(self.id))
     }
@@ -168,6 +178,9 @@ mod tests {
             ("Zoom", Some("Zoom")),
             ("Webex", Some("Webex")),
             ("WhatsApp", Some("WhatsApp")),
+            ("Projekt Alpha | Jitsi Meet", Some("Jitsi")),
+            ("Mia's room | Whereby", Some("Whereby")),
+            ("A process whereby teams decide - Wikipedia", None),
             ("Gmail - Inbox", None),
             ("Meeting notes for Monday - Google Docs", None),
             ("Zoomed photos", None),
@@ -187,7 +200,7 @@ mod tests {
         assert_eq!(ids.len(), APPS.len());
         assert_eq!(badges.len(), APPS.len());
         assert!(APPS.iter().all(|a| !a.windows.is_empty() || a.browser_title.is_some()));
-        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 5);
+        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 7);
         assert_eq!(by_id("teams").map(|a| a.name), Some("Microsoft Teams"));
     }
 

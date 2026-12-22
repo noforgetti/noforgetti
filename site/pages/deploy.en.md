@@ -116,7 +116,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | Setting | Values | Default | Effect |
 |---|---|---|---|
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` records only when the user starts it. `Always` records every detected conversation without asking |
-| `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
+| `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
 | `recording.keep_audio_days` | `0`, number of days, `-1` | `30` | How long the audio stays after the note is written. `0` deletes it at once, `-1` keeps it for ever |
 | `recording.minimum_seconds` | seconds | `20` | Shorter recordings are discarded without a note. `0` keeps every recording |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |

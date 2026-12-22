@@ -221,17 +221,17 @@ impl Detector {
 }
 
 /// The call's real title from its windows, `None` when no window names it. Only the process that holds the
-/// microphone counts, so a Teams window in the background never names a Zoom call. A phone or chat app's
-/// window shows the app, not the call, so it never names one; neither does the app's main window.
+/// microphone counts, so a Teams window in the background never names a Zoom call. Only apps whose windows carry the
+/// call's name are asked (`App::names_calls`), and never their main window.
 fn resolve(seen: &Seen, titles: &impl Fn(&str) -> Vec<String>) -> Option<String> {
+    if !seen.app.names_calls() {
+        return None;
+    }
     if seen.browser {
         return titles(&seen.process)
             .iter()
             .filter(|caption| apps::for_browser_title(&title::strip_browser_suffix(caption)).any(|app| app == seen.app))
             .find_map(|caption| title::clean_browser(caption));
-    }
-    if seen.app.group == apps::Group::Phone {
-        return None;
     }
     titles(&seen.process).iter().filter(|caption| !title::is_main_window(caption)).find_map(|caption| title::clean(caption))
 }
@@ -414,13 +414,44 @@ mod tests {
     fn a_stand_in_title_gives_way_to_the_real_one_once() {
         let rules = Recording::default();
         let mut d = Detector::default();
-        let no_window = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Zoom Workplace")] };
+        let no_window = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Webex")] };
         let (_, _, title, _) = started(&no_window.polls(&mut d, &rules, 2)).unwrap();
-        assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
-        let named = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Kundentermin Müller")] };
+        assert!(title::is_stand_in(apps::by_id("Webex").unwrap(), &title), "{title}");
+        let named = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Kundentermin Müller")] };
         assert_eq!(named.polls(&mut d, &rules, 3), vec![Event::TitleChanged { title: "Kundentermin Müller".into() }]);
-        let renamed = World { mic: vec!["Zoom"], windows: vec![("Zoom", "Chat with Mia")] };
+        let renamed = World { mic: vec!["CiscoCollabHost"], windows: vec![("CiscoCollabHost", "Chat with Mia")] };
         assert!(renamed.polls(&mut d, &rules, 3).is_empty(), "a real title stays");
+    }
+
+    #[test]
+    fn an_app_whose_windows_name_no_call_gets_a_plain_title() {
+        let rules = Recording::default();
+        // What these apps really show; none of it is the call.
+        for (process, caption) in [
+            ("Zoom", "Zoom Meeting 40-Minutes"),
+            ("Zoom", "Zoom Workplace - Licensed account"),
+            ("GoTo", "GoTo Meeting"),
+            ("WhatsApp.Root", "Voice call"),
+            ("slack", "Jonas Weber (DM) - Contoso - Slack"),
+            ("Discord", "#general | Discord"),
+            ("Telegram", "Lunch crew"),
+            ("PhoneExperienceHost", "Smartphone-Link"),
+            ("3CXSoftphone", "3CX"),
+        ] {
+            let world = World { mic: vec![process], windows: vec![(process, caption)] };
+            let (id, _, title, _) = started(&world.polls(&mut Detector::default(), &rules, 2)).unwrap();
+            assert!(title::is_stand_in(apps::by_id(id).unwrap(), &title), "{process}: {title}");
+        }
+        for (caption, id) in [
+            ("Chat | Lunch crew | Microsoft Teams - Google Chrome", "Teams"),
+            ("Meet - abc-defg-hij - Google Chrome", "GoogleMeet"),
+            ("(3) WhatsApp - Google Chrome", "WhatsApp"),
+            ("Zoom Meeting - Google Chrome", "Zoom"),
+        ] {
+            let world = World { mic: vec!["chrome"], windows: vec![("chrome", caption)] };
+            let (seen, browser, title, _) = started(&world.polls(&mut Detector::default(), &rules, 2)).unwrap();
+            assert!(browser && seen == id && title::is_stand_in(apps::by_id(id).unwrap(), &title), "{caption}: {title}");
+        }
     }
 
     #[test]

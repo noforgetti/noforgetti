@@ -116,7 +116,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | Einstellung | Werte | Standard | Wirkung |
 |---|---|---|---|
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` nimmt nur auf, wenn der Benutzer die Aufnahme startet. `Always` nimmt jedes erkannte Gespräch ohne Frage auf |
-| `recording.disabled_apps` | Liste von App-IDs | keine | Apps, deren Gespräche nicht erkannt werden: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
+| `recording.disabled_apps` | Liste von App-IDs | keine | Apps, deren Gespräche nicht erkannt werden: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
 | `recording.keep_audio_days` | `0`, Zahl der Tage, `-1` | `30` | Wie lange das Audio nach dem Schreiben der Notiz bleibt. `0` löscht es sofort, `-1` behält es für immer |
 | `recording.minimum_seconds` | Sekunden | `20` | Kürzere Aufnahmen werden ohne Notiz verworfen. `0` behält jede Aufnahme |
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |

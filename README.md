@@ -39,7 +39,7 @@
 
 ## Works with
 
-Microsoft Teams, Zoom, Google Meet, Webex, GoTo, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram and Discord. Also in the browser for the big ones.
+Microsoft Teams, Zoom, Google Meet, Webex, GoTo, Jitsi, Whereby, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram and Discord. Also in the browser for the big ones.
 
 **And everything else with one click:** start a recording by hand, from the icon next to the clock or with a shortcut.
 
