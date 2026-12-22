@@ -71,6 +71,10 @@ In Germany, introducing a tool that can monitor employees' behaviour or performa
 
 No. Noforgetti uses none of Teams' recording, transcription or AI features. It records the sound on your computer.
 
+### Does it work with a personal Teams account?
+
+Yes. Teams itself records with a personal account only if you have a Microsoft 365 subscription, and the recording [expires after 30 days](https://support.microsoft.com/en-us/teams/free/meetings/manage-meeting-and-call-recordings-in-microsoft-teams-free). Noforgetti needs no subscription, and your note stays until you delete it.
+
 ### Does the organiser have to allow it?
 
 No setting in Teams is involved. You still need everyone's consent to record.

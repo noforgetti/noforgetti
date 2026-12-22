@@ -59,6 +59,8 @@ Notes are plain files, by default in Documents\Noforgetti. You change the folder
 
 The header (frontmatter) holds `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (the kept recording, or the file you transcribed) and `recovered: true` for a rescued recording. A summary adds `ai-generated: summary` and `ai-model`. Then follow the headings Summary, My notes and Transcript. Each transcript line starts with its time, such as `**[00:01:02] Mia:**`.
 
+You can bring your notes from Yogurt: put them into the `Meetings` folder and they are in your list. The steps are under [Switching from Yogurt](@yogurt-alternative).
+
 ## Dropping in audio and video files
 
 Drag a file or a folder onto the window, or use **Transcribe a file…** (`Ctrl + O`). A folder gives its audio files, without subfolders. Noforgetti reads MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV and more. WMA, WMV, ASF and AVI also work on Windows. The original stays where it is, and the note points to it. [Transcribe audio files](/transcribe-audio-files/) goes into detail.

@@ -59,6 +59,8 @@ Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den O
 
 Der Kopf (Frontmatter) enthält `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (die aufbewahrte Aufnahme oder die transkribierte Datei) und `recovered: true` bei einer geretteten Aufnahme. Eine Zusammenfassung ergänzt `ai-generated: summary` und `ai-model`. Danach folgen die Überschriften Zusammenfassung, Meine Notizen und Transkript. Jede Zeile des Transkripts beginnt mit ihrer Zeit, etwa `**[00:01:02] Mia:**`.
 
+Notizen aus Yogurt kannst du mitnehmen: Leg sie in den Ordner `Meetings`, dann stehen sie in deiner Liste. Wie das geht, steht unter [Wechseln von Yogurt](@yogurt-alternative).
+
 ## Audio- und Videodateien hineinziehen
 
 Zieh eine Datei oder einen Ordner ins Fenster, oder nutze „Datei transkribieren…“ (`Strg + O`). Aus einem Ordner nimmt Noforgetti die Audiodateien, ohne Unterordner. Es liest MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV und weitere. WMA, WMV, ASF und AVI gehen zusätzlich unter Windows. Das Original bleibt, wo es ist, die Notiz verweist darauf. Mehr dazu steht unter [Audiodatei transkribieren](/de/audiodatei-transkribieren/).

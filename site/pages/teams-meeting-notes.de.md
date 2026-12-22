@@ -71,6 +71,10 @@ Die Einführung eines Werkzeugs, das Verhalten oder Leistung von Beschäftigten 
 
 Nein. Noforgetti nutzt keine Aufzeichnungs-, Transkriptions- oder KI-Funktion von Teams. Es nimmt den Ton auf deinem Rechner auf.
 
+### Geht das auch mit einem privaten Teams-Konto?
+
+Ja. Teams selbst nimmt mit einem privaten Konto nur auf, wenn du ein Microsoft-365-Abo hast, und die Aufzeichnung läuft [nach 30 Tagen ab](https://support.microsoft.com/en-us/teams/free/meetings/manage-meeting-and-call-recordings-in-microsoft-teams-free). Noforgetti braucht kein Abo, und deine Notiz bleibt, bis du sie löschst.
+
 ### Muss das jemand in Teams erlauben?
 
 In Teams ist dafür keine Einstellung nötig. Die Einwilligung aller, die du aufnimmst, brauchst du trotzdem.
