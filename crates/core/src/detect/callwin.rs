@@ -16,7 +16,7 @@ use ::windows::core::BOOL;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// Time between two looks; longer when a look itself takes long, so reading never takes more than a third of a core.
+/// Time between two looks; longer when a look itself takes long, so reading never takes more than a tenth of a core.
 const EVERY: Duration = Duration::from_millis(500);
 /// How often the call window is searched for while there is none.
 const SEARCH: Duration = Duration::from_secs(5);
@@ -87,7 +87,7 @@ impl Reader {
                 log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
             }
             keeper.see(at as f32, look.as_ref());
-            std::thread::sleep(EVERY.max(began.elapsed() * 2));
+            std::thread::sleep(EVERY.max(began.elapsed() * 9));
         }
     }
 

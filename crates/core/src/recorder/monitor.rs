@@ -23,8 +23,8 @@ impl Warning {
     pub fn text(self) -> &'static str {
         match self {
             Warning::MicSilent => t(
-                "Your microphone delivers no sound. For a minute now. Is it muted, or is the wrong device selected?",
-                "Dein Mikrofon liefert keinen Ton. Seit einer Minute. Ist es stumm geschaltet oder das falsche Gerät gewählt?",
+                "Nothing has come from your microphone for a minute. Is it muted, or is the wrong device selected?",
+                "Seit einer Minute kommt von deinem Mikrofon nichts. Ist es stumm geschaltet oder das falsche Gerät gewählt?",
             ),
             Warning::SystemSilent => t(
                 "No sound comes from the others. If they have spoken already, the call may be playing on a different device.",

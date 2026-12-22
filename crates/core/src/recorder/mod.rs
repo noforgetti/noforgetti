@@ -210,7 +210,7 @@ impl Recording {
                 "The microphone or the speakers did not respond. Unplug the headset and plug it in again, or choose another device.",
                 "Mikrofon oder Lautsprecher antworten nicht. Headset ab- und wieder anstecken oder ein anderes Gerät wählen."
             )),
-            Err(RecvTimeoutError::Disconnected) => bail!("the recorder thread died"),
+            Err(RecvTimeoutError::Disconnected) => bail!(went_wrong()),
         };
         if let Err(e) = ready {
             let _ = thread.join();
@@ -287,7 +287,7 @@ impl Recording {
         let _ = self.ctl.send(Cmd::Stop);
         match self.join()? {
             Some(tracks) => Ok(tracks),
-            None => bail!("the recording was not finished"),
+            None => bail!(went_wrong()),
         }
     }
 
@@ -307,7 +307,7 @@ impl Recording {
 
     fn join(&mut self) -> Result<Option<Tracks>> {
         match self.thread.take() {
-            Some(t) => t.join().map_err(|_| anyhow!("the recorder thread crashed; the audio on disk can be recovered"))?,
+            Some(t) => t.join().map_err(|_| anyhow!(went_wrong()))?,
             None => Ok(None),
         }
     }
@@ -320,6 +320,14 @@ impl Drop for Recording {
             let _ = self.join();
         }
     }
+}
+
+/// The recorder broke. What it had written is on the disk and becomes a note when the app starts.
+fn went_wrong() -> &'static str {
+    crate::i18n::t(
+        "Something went wrong while recording. Restart Noforgetti, and what was recorded becomes a note.",
+        "Bei der Aufnahme ist etwas schiefgegangen. Starte Noforgetti neu, dann wird aus dem Aufgenommenen eine Notiz.",
+    )
 }
 
 /// Everything that lives on the recorder thread.
@@ -376,7 +384,10 @@ impl Engine {
             // Like the first version: a recording without any device is an error now, not an hour of silence.
             // A device that shows up later is still taken (see `tick`).
             if !slots.iter().any(|s| s.is_open()) {
-                bail!(crate::i18n::t("No audio device could be opened for recording.", "Kein Audiogerät ließ sich für die Aufnahme öffnen."));
+                bail!(crate::i18n::t(
+                    "No microphone and no speaker found. Plug one in and start the recording again.",
+                    "Kein Mikrofon und kein Lautsprecher gefunden. Schließ eins an und starte die Aufnahme noch einmal."
+                ));
             }
             host = Some(h);
             clock.restart();

@@ -107,10 +107,10 @@ impl Slot {
         self.errored.load(Ordering::Relaxed) || (self.open.is_none() && self.ever_opened && now >= self.retry_at)
     }
 
-    /// The driver panicked in `refresh`: whatever was open is not to be trusted.
+    /// A driver panicked in `refresh`. It may have been that of another device that was only looked at, so what runs goes
+    /// on; a stream that died with it reports that itself.
     pub fn crashed(&mut self, now: f64) -> Option<Switched> {
-        log::warn!("the audio driver crashed ({:?})", self.side);
-        self.open = None;
+        log::warn!("an audio driver crashed ({:?})", self.side);
         self.retry_at = now + 2.0;
         None
     }
@@ -312,7 +312,14 @@ fn follow(used: &[String], defaults: &[Option<&str>], held: Option<&str>) -> Opt
 }
 
 fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, String)> {
-    let by_default = |d: Option<cpal::Device>| d.and_then(|d| name_of(&d).map(|n| (d, n)));
+    // The device that is the default now, not "the default, whichever that is": Windows ends a stream of the latter the
+    // moment another device becomes it, and the old one could not go on until the new one runs.
+    let by_default = |d: Option<cpal::Device>| {
+        let d = d?;
+        let itself = d.id().ok().filter(|_| cfg!(windows)).and_then(|id| host.device_by_id(&id));
+        let d = itself.unwrap_or(d);
+        name_of(&d).map(|n| (d, n))
+    };
     match want {
         Want::Mic(name) | Want::Output(name) => {
             let input = matches!(want, Want::Mic(_));
