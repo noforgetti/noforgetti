@@ -42,6 +42,8 @@ subsetter = { version = "0.2", default-features = false }
 ttf-parser = "0.25"
 # Deleting a note moves it to the recycle bin (Windows) or the Trash (macOS).
 trash = "5"
+# The language a call was held in, for its summary: small word lists, no model to download.
+whatlang = "0.18"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"

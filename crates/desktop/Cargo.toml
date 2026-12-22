@@ -7,7 +7,9 @@ license.workspace = true
 [dependencies]
 anyhow.workspace = true
 noforgetti-core.workspace = true
-gpui-kit = "1"
+# GPUI Fast draws only when something changed; the default backend wakes at every refresh of the screen, also with the
+# window closed.
+gpui-kit = { version = "1", default-features = false, features = ["gpui-fast", "component", "assets", "x11"] }
 tray-icon = "0.28"
 async-channel = "2"
 log = "0.4"

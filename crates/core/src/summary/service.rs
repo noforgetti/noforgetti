@@ -39,6 +39,8 @@ pub struct Summarised {
 #[derive(Debug)]
 pub(crate) struct Plan {
     pub german: bool,
+    /// The language to answer in, by its English name, when it is neither of the two the prompts are written in.
+    pub language: Option<&'static str>,
     pub template: Template,
     pub instructions: String,
     pub transcript: String,
@@ -63,7 +65,24 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
             "Under \"My notes\" are points the person wrote down during the call. They show what matters to them: take up every point in the summary and add the details from the transcript."
         });
     }
-    Ok(Plan { german, template, instructions, transcript })
+    let language = if german { None } else { spoken(&transcript) };
+    Ok(Plan { german, language, template, instructions: answer_in(&instructions, language), transcript })
+}
+
+/// The language of the call when it is not English. The app speaks German and English, and a note in English may well
+/// be of a call in French: its summary is in French. In a German note it stays German, the language of its reader.
+fn spoken(transcript: &str) -> Option<&'static str> {
+    let start: String = transcript.chars().take(20_000).collect();
+    let found = whatlang::detect(&start).filter(|l| l.is_reliable() && l.lang() != whatlang::Lang::Eng)?;
+    Some(found.lang().eng_name())
+}
+
+/// The English instructions with another language to answer in.
+fn answer_in(instructions: &str, language: Option<&str>) -> String {
+    match language {
+        Some(language) => format!("{}\nWrite everything in {language}, the section headings too.", instructions.replace("Answer in English", &format!("Answer in {language}"))),
+        None => instructions.to_string(),
+    }
 }
 
 fn with_vocabulary(instructions: &str, vocabulary: &[String], german: bool) -> String {
@@ -111,7 +130,7 @@ fn summarize_in_parts(config: &Config, plan: &Plan, vocabulary: &[String], ctl: 
     let mut summaries = Vec::new();
     for (i, part) in parts.iter().enumerate() {
         ctl.status(&t("Summarising part {} of {}…", "Teil {} von {} wird zusammengefasst …").replacen("{}", &(i + 1).to_string(), 1).replacen("{}", &parts.len().to_string(), 1));
-        let answer = ctl.chat(config, &part_instructions(plan.german, vocabulary), part, false)?;
+        let answer = ctl.chat(config, &answer_in(&part_instructions(plan.german, vocabulary), plan.language), part, false)?;
         summaries.push(format!("{} {}:\n{}", if plan.german { "Teil" } else { "Part" }, i + 1, answer.text.trim()));
     }
     ctl.status(t("Combining the parts…", "Teile werden zusammengeführt …"));
@@ -119,12 +138,13 @@ fn summarize_in_parts(config: &Config, plan: &Plan, vocabulary: &[String], ctl: 
 }
 
 /// A short title from the summary, or None when the model gives none that fits; never fails the summary.
-fn suggest_title(config: &Config, summary: &str, german: bool, app_names: &[&str], ctl: &mut Ctl) -> Result<Option<String>> {
-    let system = if german {
+fn suggest_title(config: &Config, summary: &str, plan: &Plan, app_names: &[&str], ctl: &mut Ctl) -> Result<Option<String>> {
+    let system = if plan.german {
         "Du gibst Gesprächen einen kurzen, sachlichen Titel. Antworte nur mit dem Titel: höchstens sechs Wörter, ohne Anführungszeichen, ohne Datum, auf Deutsch."
     } else {
-        "You give calls a short, factual title. Reply with the title only: at most six words, no quotes, no date, in English."
+        "You give calls a short, factual title. Reply with the title only: at most six words, no quotes, no date. Answer in English."
     };
+    let system = &answer_in(system, plan.language);
     let excerpt: String = summary.chars().take(3000).collect();
     match ctl.chat(config, system, &excerpt, false) {
         Ok(answer) => {
@@ -174,7 +194,7 @@ pub fn summarize_note(config: &Config, path: &Path, options: &Options, ctl: &mut
 
 fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Options, ctl: &mut Ctl, now: &str) -> Result<Summarised> {
     let watch = Instant::now();
-    log::info!("Summarising {} characters ({}) with {:?} using template {}", plan.transcript.chars().count(), if plan.german { "de" } else { "en" }, super::provider(config), plan.template.id);
+    log::info!("Summarising {} characters ({}) with {:?} using template {}", plan.transcript.chars().count(), if plan.german { "de" } else { plan.language.unwrap_or("en") }, super::provider(config), plan.template.id);
     let Answer { text: raw, source } = summarize_in_parts(config, &plan, options.vocabulary, ctl)?;
     let summary = nt::clean(&raw);
     if summary.is_empty() {
@@ -182,7 +202,7 @@ fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Opt
     }
 
     let old_title = nt::title(text);
-    let new_title = if titles::is_generic(&old_title, options.app_names) { suggest_title(config, &summary, plan.german, options.app_names, ctl)? } else { None };
+    let new_title = if titles::is_generic(&old_title, options.app_names) { suggest_title(config, &summary, &plan, options.app_names, ctl)? } else { None };
     let labels = names::unnamed_speakers(text);
     let found_names = if labels.is_empty() { BTreeMap::new() } else { suggest_names(config, &plan.transcript, &labels, ctl)? };
 
@@ -265,6 +285,17 @@ mod tests {
         assert!(!plan.german && plan.template.id == "standard");
         assert!(plan.instructions.contains("### Short summary") && plan.instructions.contains("Katio, Noforgetti"));
         assert!(plan.transcript.starts_with("# Teams Meeting") && plan.transcript.contains("Line number 2"));
+        assert_eq!(plan.language, None);
+
+        // A French call in an app that speaks English: a French summary. In a German note it stays German.
+        let french = "Bonjour à tous, nous allons parler de l'offre pour le cabinet et des dates du printemps. Je pense que le prix est encore trop élevé pour eux.";
+        let call = note(1).replace("Line number 0", french);
+        assert!(call.contains(french));
+        let plan = super::plan(&call, &c, &[], &Options::default()).unwrap();
+        assert_eq!(plan.language, Some("French"));
+        assert!(plan.instructions.contains("Answer in French, in Markdown") && !plan.instructions.contains("Answer in English"));
+        let german = call.replace("## Transcript", "## Transkript");
+        assert_eq!(super::plan(&german, &c, &[], &Options::default()).unwrap().language, None);
 
         let with_notes = note(2).replace("## Transcript", "## My notes\n\n- Preis\n\n## Transcript");
         assert!(super::plan(&with_notes, &c, &[], &Options::default()).unwrap().instructions.contains("take up every point"));
