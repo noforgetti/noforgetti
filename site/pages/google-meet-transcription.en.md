@@ -23,7 +23,7 @@ If you have the feature and you are the organiser, that is the easiest route: th
 2. Open the meeting in your browser: Edge, Chrome, Firefox, Brave, Opera or Vivaldi.
 3. Tell the others that you are taking notes, and wait for a yes. Noforgetti gives you a sentence for the chat.
 4. Noforgetti notices the call from the window title and asks with a small card whether to keep the recording. Keep the Meet tab in front in its window. If you switch tabs a lot, start recording by hand with `Ctrl + Alt + R`.
-5. After you hang up the note is in Conversations: the transcript with timestamps, your voice as "Me", the others as Speaker 1, 2 and so on, with a summary if you like.
+5. After you hang up the note is in Conversations: the transcript with timestamps, your voice as "Me", the others as Participant 1, 2 and so on, with a summary if you like.
 
 Noforgetti records sound only, no video and no shared slides.
 

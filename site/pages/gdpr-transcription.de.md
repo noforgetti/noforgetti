@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-18
 ---
 
-Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Modelle, für die tägliche Frage nach einer neuen Version und, mit einem Organisationspaket, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Dazu kommt der Kalender, wenn jemand seinen verbindet. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
+Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Modelle, für die tägliche Frage nach einer neuen Version und, mit einer Lizenz mit Enddatum, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Dazu kommt der Kalender, wenn jemand seinen verbindet. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
 
 ## Was auf dem Rechner bleibt
 
@@ -29,7 +29,7 @@ Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt n
 |---|---|---|
 | Beim ersten Start, bei einem anderen Modell oder wenn der Benutzer das eingebaute Zusammenfassungs-Modell lädt | `huggingface.co`, `github.com` | Nichts über den Benutzer, die Modelldateien werden heruntergeladen |
 | Einmal täglich, abschaltbar | `github.com` | Nichts über den Benutzer, gelesen wird eine kleine Versionsangabe |
-| Kurz bevor ein Organisationspaket abläuft | `license.noforgetti.com` | Die Lizenz-ID |
+| Kurz bevor eine Lizenz mit Enddatum abläuft | `license.noforgetti.com` | Die Lizenz-ID |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Server im Kalender-Link | Der Abruf des Links, sonst nichts |
 | Nur bei einer Zusammenfassung mit ChatGPT oder einem Anbieter per API-Schlüssel | OpenAI oder der gewählte Anbieter | Die Notiz ohne Metadaten und ohne frühere Zusammenfassung: Titel, Uhrzeiten, eigene Notizen und Transkript |
 | Nur wenn der Benutzer im Feedback-Fenster auf **Senden** klickt | Sentry, gehostet in der EU | Die Nachricht und die Angaben, die vor dem Senden angezeigt werden |
@@ -39,7 +39,7 @@ Wie bei jeder Anfrage im Netz sehen diese Server die IP-Adresse des Rechners. An
 
 Unter *Einstellungen → Datenschutz → Was ins Internet geht* steht die Liste dieser Verbindungen mit ihrem Zustand. Der **Offline-Modus** dort schaltet alle ab: keine Update-Prüfung, keine Modell-Downloads, keine Lizenzverlängerung, kein Feedback und keine Online-Zusammenfassung. Anfragen an den eigenen Rechner, etwa an Ollama, bleiben erlaubt.
 
-Zusammenfassungen sind freiwillig und standardmäßig aus. Das eingebaute Modell und Ollama schreiben sie auf dem Rechner, mit einem OpenAI-kompatiblen Server des Unternehmens bleiben sie im Haus. Zusammenfassungen sind in der Notiz als KI-erstellt gekennzeichnet.
+Zusammenfassungen sind freiwillig: Beim ersten Start entscheidet jeder selbst, auf starken Rechnern ist der Schalter dort schon an. Die IT kann ihn per Regel festlegen. Das eingebaute Modell und Ollama schreiben sie auf dem Rechner, mit einem OpenAI-kompatiblen Server des Unternehmens bleiben sie im Haus. Zusammenfassungen sind in der Notiz als KI-erstellt gekennzeichnet.
 
 ## Warum lokale Verarbeitung für die DSGVO zählt
 

@@ -47,7 +47,7 @@ Command line:
 
 Autostart is the per-user value `Noforgetti` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, with the program's path and `--tray`. The app sets it when **Start when signing in** (`general.autostart`) is on, which it is by default, and removes it when the setting is off. You can fix the setting by rule.
 
-To remove Noforgetti, delete the program, the value in the `Run` key and, if the user's data should go too, `%APPDATA%\Noforgetti`. That folder holds settings, keys, logs, models, kept audio and voiceprints. The notes in the notes folder stay. If a user was signed in with ChatGPT, deleting the folder leaves Noforgetti's access at OpenAI in place. Only **Sign out** in the app revokes it.
+To remove Noforgetti, start it with `--uninstall --silent`; with `--remove-data`, `%APPDATA%\Noforgetti` goes too. That folder holds settings, keys, logs, models, kept audio and voiceprints. The notes in the notes folder stay. If a user was signed in with ChatGPT, deleting the folder leaves Noforgetti's access at OpenAI in place. Only **Sign out** in the app revokes it.
 
 ## Intune and other tools
 
@@ -86,7 +86,7 @@ Where the rules come from:
 
 - Registry `HKLM\SOFTWARE\Policies\Noforgetti` for everyone on the computer. Group Policy preferences, Intune scripts or any other tool can write it.
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` for single users.
-- `policy.json` in the machine folder, `C:\ProgramData\Noforgetti\policy.json`, for tools that find files easier than registry values. Users must only be able to read the folder, otherwise they could change the rules.
+- `policy.json` in the machine folder, `C:\ProgramData\Noforgetti\policy.json`, for tools that find files easier than registry values. The folder and the file must belong to the administrators or the system, and users may only read there; otherwise Noforgetti ignores the file and says so in the error log.
 
 If the same setting is in several places, `HKLM` beats `HKCU`, and the registry beats `policy.json`. Rules are read once at start, so a changed rule applies the next time Noforgetti starts.
 
@@ -180,8 +180,8 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 |---|---|---|---|
 | `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after switching the speech model, for the two speaker models, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | Copy the models folder (below) |
 | `github.com` and GitHub's download servers | `silero_vad.onnx` (speech detection) with every speech model, and the runtime of the built-in AI model along with it | Download requests | Copy the models folder |
-| `github.com` and GitHub's download servers | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
-| `license.noforgetti.com` | Only with the organisation package's licence file, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
+| `github.com` and GitHub's download servers, with `updates.beta` also `api.github.com` | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
+| `license.noforgetti.com` | Only with a licence that has an end date, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
 | `ingest.de.sentry.io` (Sentry, EU) | When a user clicks **Send** in the feedback window for a problem or praise. A crash report goes at the next start, only if `privacy.crash_reports` is on | The message, then version, system (Windows version and build), architecture, speech model and app language. For a problem, optionally the last 300 log lines, cleaned. A crash report: the cleaned error, the same facts and the cleaned last 300 log lines | Offline mode, or block it; crash reports are off by default |
 | `api.openai.com`, `auth.openai.com` | Only if a user picks ChatGPT for summaries: summarising, *Ask*, translating, sign-in, loading models | The note's text when summarising: title, date, times, the user's own notes and the transcript, plus the word list | Fix `summary.provider`, or block at the proxy |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if a user picks that provider with an API key | As above, plus the user's API key | Fix `summary.provider`, or block at the proxy |

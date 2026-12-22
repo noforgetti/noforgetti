@@ -47,7 +47,7 @@ Kommandozeile:
 
 Der Autostart ist der Wert `Noforgetti` des Benutzers unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, mit dem Pfad des Programms und `--tray`. Die App setzt ihn, wenn **Beim Anmelden starten** (`general.autostart`) an ist, was standardmäßig der Fall ist, und entfernt ihn, wenn die Einstellung aus ist. Du kannst die Einstellung per Regel festlegen.
 
-Um Noforgetti zu entfernen, löschst du das Programm, den Wert im `Run`-Schlüssel und, wenn auch die Daten des Benutzers weg sollen, `%APPDATA%\Noforgetti`. In dem Ordner liegen Einstellungen, Schlüssel, Protokolle, Modelle, behaltenes Audio und Stimmabdrücke. Die Notizen im Notizen-Ordner bleiben. War ein Benutzer mit ChatGPT angemeldet, bleibt der Zugriff von Noforgetti bei OpenAI nach dem Löschen des Ordners bestehen. Widerrufen wird er nur mit **Abmelden** in der App.
+Um Noforgetti zu entfernen, startest du es mit `--uninstall --silent`; mit `--remove-data` geht auch `%APPDATA%\Noforgetti`. In dem Ordner liegen Einstellungen, Schlüssel, Protokolle, Modelle, behaltenes Audio und Stimmabdrücke. Die Notizen im Notizen-Ordner bleiben. War ein Benutzer mit ChatGPT angemeldet, bleibt der Zugriff von Noforgetti bei OpenAI nach dem Löschen des Ordners bestehen. Widerrufen wird er nur mit **Abmelden** in der App.
 
 ## Intune und andere Werkzeuge
 
@@ -86,7 +86,7 @@ Woher die Regeln kommen:
 
 - Registry `HKLM\SOFTWARE\Policies\Noforgetti` für alle auf dem Rechner. Gruppenrichtlinien-Einstellungen, Intune-Skripte oder jedes andere Werkzeug können sie schreiben.
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` für einzelne Benutzer.
-- `policy.json` im Rechner-Ordner, `C:\ProgramData\Noforgetti\policy.json`, für Werkzeuge, die Dateien leichter ausrollen als Registry-Werte. Benutzer dürfen den Ordner nur lesen können, sonst könnten sie die Regeln ändern.
+- `policy.json` im Rechner-Ordner, `C:\ProgramData\Noforgetti\policy.json`, für Werkzeuge, die Dateien leichter ausrollen als Registry-Werte. Der Ordner und die Datei müssen den Administratoren oder dem System gehören, und Benutzer dürfen dort nur lesen; sonst beachtet Noforgetti die Datei nicht und schreibt das ins Fehlerprotokoll.
 
 Steht dieselbe Einstellung an mehreren Stellen, gilt `HKLM` vor `HKCU`, und die Registry geht vor `policy.json`. Die Regeln werden einmal beim Start gelesen, eine geänderte Regel gilt also beim nächsten Start von Noforgetti.
 
@@ -180,8 +180,8 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 |---|---|---|---|
 | `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für die zwei Sprechermodelle und für das eingebaute KI-Modell, sobald ein Benutzer Zusammenfassungen damit einschaltet | Abruf von Modelldateien | Modellordner kopieren (unten) |
 | `github.com` und die Download-Server von GitHub | `silero_vad.onnx` (Spracherkennung) zu jedem Sprachmodell und mit dem eingebauten KI-Modell dessen Laufzeit | Abruf von Dateien | Modellordner kopieren |
-| `github.com` und die Download-Server von GitHub | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
-| `license.noforgetti.com` | Nur mit der Lizenzdatei des Organisationspakets, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
+| `github.com` und die Download-Server von GitHub, mit `updates.beta` auch `api.github.com` | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
+| `license.noforgetti.com` | Nur mit einer Lizenz mit Enddatum, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
 | `ingest.de.sentry.io` (Sentry, EU) | Wenn ein Benutzer im Feedback bei einem Problem oder Lob auf **Senden** klickt. Ein Absturzbericht geht beim nächsten Start raus, nur wenn `privacy.crash_reports` an ist | Die Nachricht, dazu Version, System (Windows-Version und Build), Architektur, Sprachmodell und App-Sprache. Bei einem Problem auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehler, dieselben Angaben und die bereinigten letzten 300 Protokollzeilen | Offline-Modus oder sperren; Absturzberichte sind standardmäßig aus |
 | `api.openai.com`, `auth.openai.com` | Nur wenn ein Benutzer ChatGPT für Zusammenfassungen wählt: Zusammenfassen, *Fragen*, Übersetzen, Anmelden, Laden der Modelle | Beim Zusammenfassen der Text der Notiz: Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript, dazu die Wortliste | `summary.provider` festlegen oder am Proxy sperren |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur wenn ein Benutzer diesen Anbieter mit einem API-Schlüssel wählt | Wie oben, dazu der API-Schlüssel des Benutzers | `summary.provider` festlegen oder am Proxy sperren |

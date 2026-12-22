@@ -8,7 +8,7 @@ order: 4
 updated: 2026-12-18
 ---
 
-Die Transkription läuft immer auf deinem Rechner. Eine Zusammenfassung, eine Übersetzung und eine Antwort bei „Fragen“ sind anders: Sie brauchen ein Sprachmodell, und du entscheidest, wo es läuft. Ohne deine Wahl schreibt Noforgetti keine Zusammenfassung und schickt nichts irgendwohin.
+Die Transkription läuft immer auf deinem Rechner. Eine Zusammenfassung, eine Übersetzung und eine Antwort bei „Fragen“ sind anders: Sie brauchen ein Sprachmodell, und du entscheidest, wo es läuft. Ohne deine Wahl geht nichts davon ins Internet.
 
 ## Wer die Zusammenfassung schreibt
 
@@ -36,7 +36,7 @@ Der Text besteht aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkrip
 
 Die Zusammenfassung folgt einer Vorlage. Unter Einstellungen → Zusammenfassung → Vorlagen findest du sieben eingebaute Vorlagen: Standard, Stand-up, Kundengespräch, Bewerbungsgespräch, Einzelgespräch, Workshop und Nachfass-Mail, einen Mailentwurf an die anderen. „Standard“ ist voreingestellt und liefert Kurzfassung, Entscheidungen, Aufgaben und offene Fragen. Mit „Neue Vorlage“ baust du eigene, mit dem Feld „Verwenden, wenn der Titel enthält“, zum Beispiel „Kunde, Angebot“. Ein Gespräch bekommt die erste Vorlage, deren Wort im Titel vorkommt, deine eigenen zuerst, sonst die Standardvorlage. In einer Notiz lässt dich „Neu zusammenfassen“ eine andere wählen.
 
-„Jedes Gespräch zusammenfassen“ ist standardmäßig aus. Dann drückst du in der Notiz „Zusammenfassen“. Schaltest du es ein, während ChatGPT oder ein API-Schlüssel gewählt ist, fragt ein Dialog einmal nach, denn jedes Gespräch geht dann im Hintergrund an diesen Anbieter. „Erlauben“ bestätigt das.
+Ob „Jedes Gespräch zusammenfassen“ an ist, entscheidest du beim ersten Start; auf einem Rechner, der stark genug ist, ist der Schalter dort schon an, und die Zusammenfassung entsteht auf dem Rechner. Ist er aus, drückst du in der Notiz „Zusammenfassen“. Schaltest du es ein, während ChatGPT oder ein API-Schlüssel gewählt ist, fragt ein Dialog einmal nach, denn jedes Gespräch geht dann im Hintergrund an diesen Anbieter. „Erlauben“ bestätigt das.
 
 ## So sieht die Zusammenfassung in der Notiz aus
 

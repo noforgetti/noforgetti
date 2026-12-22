@@ -12,7 +12,7 @@ export const PROFESSIONS = [
       note: "Free and open source. Organisation package with invoice and support: €39 per person per year plus VAT.",
       big: ["No provider listens in.", "Speech recognition runs on the practice computer. As long as the summary is made there too, there is no service you would have to entrust with patient data.", "In flight mode too."],
       tiles: [
-        ["Consent comes first.", "A notice for patients is included. A card asks Keep or Discard; say no and one click deletes everything recorded so far. For no recording before the yes, use “Only by hand”."],
+        ["Consent comes first.", "A ready sentence to tell them is included. A card asks Keep or Discard; say no and one click deletes everything recorded so far. For no recording before the yes, use “Only by hand”."],
         ["Audio for a while.", "You decide how long recordings stay. The note remains."],
         ["In the room too.", "For a conversation on site, the computer's microphone is enough. You start the recording by hand."],
         ["The summary stays too.", "With the built-in model, the summary is written on your computer as well."]],
@@ -35,7 +35,7 @@ export const PROFESSIONS = [
       note: "Kostenlos und Open Source. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr zuzüglich Umsatzsteuer.",
       big: ["Kein Anbieter hört mit.", "Die Spracherkennung läuft auf dem Praxisrechner. Solange auch die Zusammenfassung dort entsteht, gibt es keinen Dienst, dem du Patientendaten anvertrauen müsstest.", "Auch im Flugmodus."],
       tiles: [
-        ["Die Einwilligung gehört dazu.", "Ein Hinweistext für Patientinnen und Patienten liegt bei. Eine Karte fragt Behalten oder Verwerfen; bei Nein löscht ein Klick alles bisher Aufgenommene. Soll vor dem Ja nichts aufgenommen werden, nimm „Nur von Hand“."],
+        ["Die Einwilligung gehört dazu.", "Ein fertiger Satz zum Bescheidsagen liegt bei. Eine Karte fragt Behalten oder Verwerfen; bei Nein löscht ein Klick alles bisher Aufgenommene. Soll vor dem Ja nichts aufgenommen werden, nimm „Nur von Hand“."],
         ["Audio auf Zeit.", "Du legst fest, wie lange Aufnahmen bleiben. Die Notiz bleibt."],
         ["Auch im Raum.", "Für ein Gespräch vor Ort reicht das Mikrofon des Rechners. Die Aufnahme startest du von Hand."],
         ["Auch die Kurzfassung bleibt.", "Mit dem eingebauten Modell entsteht auch die Zusammenfassung auf deinem Rechner."]],
@@ -55,7 +55,7 @@ export const PROFESSIONS = [
     id: "law-firm", slug: { en: "law-firm", de: "kanzlei" },
     en: {
       title: "Transcribe client meetings locally, for law firms", crumb: "Law firm", eyebrow: "Law firm",
-      description: "For law firms: transcribe client conversations on your own computer. The audio goes to no provider. No bot, no account. Free to try for 30 days.",
+      description: "For law firms: transcribe client conversations on your own computer. The audio goes to no provider. No bot, no account. Free and open source.",
       h1: "Keep a record of client conversations. Nothing goes to a provider.",
       sub: "Noforgetti writes the note for a client call or a meeting in the office. Recording and transcript stay on your computer.",
       note: "Free and open source. Organisation package with invoice and support: €39 per person per year plus VAT.",
@@ -75,7 +75,7 @@ export const PROFESSIONS = [
     },
     de: {
       title: "Mandantengespräche lokal transkribieren", crumb: "Kanzlei", eyebrow: "Kanzlei",
-      description: "Für Kanzleien: Mandantengespräche auf dem eigenen Rechner transkribieren, das Audio geht an keinen Dienstleister. 30 Tage kostenlos testen.",
+      description: "Für Kanzleien: Mandantengespräche auf dem eigenen Rechner transkribieren, das Audio geht an keinen Dienstleister. Kostenlos und Open Source.",
       h1: "Mandantengespräche festhalten. Nichts geht an einen Anbieter.",
       sub: "Noforgetti schreibt die Notiz zum Mandantentelefonat oder zum Termin in der Kanzlei. Aufnahme und Transkript bleiben auf deinem Rechner.",
       note: "Kostenlos und Open Source. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr zuzüglich Umsatzsteuer.",
@@ -98,7 +98,7 @@ export const PROFESSIONS = [
     id: "tax-advice", slug: { en: "tax-advice", de: "steuerberatung" },
     en: {
       title: "Tax advisers: transcribe client meetings locally", crumb: "Tax advice", eyebrow: "Tax advice",
-      description: "For tax advisers: transcribe conversations with clients on your own computer, without an upload. No bot, no account. 30 days free to try.",
+      description: "For tax advisers: transcribe conversations with clients on your own computer, without an upload. No bot, no account. Free and open source.",
       h1: "Meetings with clients that stay in-house.",
       sub: "Noforgetti writes the note for the client call or the year-end meeting. Recording and transcript stay on your computer.",
       note: "Free and open source. Organisation package with invoice and support: €39 per person per year plus VAT.",
@@ -118,7 +118,7 @@ export const PROFESSIONS = [
     },
     de: {
       title: "Steuerkanzlei: Gespräche lokal mitschreiben", crumb: "Steuerberatung", eyebrow: "Steuerberatung",
-      description: "Für die Steuerberatung: Gespräche mit Mandanten auf dem eigenen Rechner transkribieren, ohne Upload. Kein Bot, kein Konto. 30 Tage kostenlos.",
+      description: "Für die Steuerberatung: Gespräche mit Mandanten auf dem eigenen Rechner transkribieren, ohne Upload. Kein Bot, kein Konto. Kostenlos und Open Source.",
       h1: "Besprechungen mit Mandanten, die im Haus bleiben.",
       sub: "Noforgetti schreibt die Notiz zum Mandantentelefonat oder zur Jahresbesprechung. Aufnahme und Transkript bleiben auf deinem Rechner.",
       note: "Kostenlos und Open Source. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr zuzüglich Umsatzsteuer.",
@@ -141,7 +141,7 @@ export const PROFESSIONS = [
     id: "consulting", slug: { en: "consulting", de: "beratung" },
     en: {
       title: "Client meeting notes without taking notes", crumb: "Consulting", eyebrow: "Consulting",
-      description: "For consultants: Noforgetti writes the notes of client meetings, with decisions and action items, on your own computer. Free to try for 30 days.",
+      description: "For consultants: Noforgetti writes the notes of client meetings, with decisions and action items, on your own computer. Free and open source.",
       h1: "Follow up on client meetings without taking notes.",
       sub: "Be in the conversation instead of in your notebook. Noforgetti writes it down, on your computer, with no bot in the call.",
       note: "Free and open source. Organisation package with invoice and support: €39 per person per year plus VAT.",
@@ -160,7 +160,7 @@ export const PROFESSIONS = [
     },
     de: {
       title: "Kundengespräche protokollieren, ohne mitzuschreiben", crumb: "Beratung", eyebrow: "Beratung",
-      description: "Für Beratung: Noforgetti schreibt die Notizen deiner Kundentermine mit Entscheidungen und Aufgaben, auf dem eigenen Rechner. 30 Tage kostenlos.",
+      description: "Für Beratung: Noforgetti schreibt die Notizen deiner Kundentermine mit Entscheidungen und Aufgaben, auf dem eigenen Rechner. Kostenlos und Open Source.",
       h1: "Kundentermine nachbereiten, ohne mitzuschreiben.",
       sub: "Sei im Gespräch statt im Notizbuch. Noforgetti schreibt mit, auf deinem Rechner, ohne Bot im Gespräch.",
       note: "Kostenlos und Open Source. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr zuzüglich Umsatzsteuer.",
@@ -182,7 +182,7 @@ export const PROFESSIONS = [
     id: "sales", slug: { en: "sales", de: "vertrieb" },
     en: {
       title: "Sales call notes: promises and action items", crumb: "Sales and support", eyebrow: "Sales and support",
-      description: "For sales and support: Noforgetti notes every customer call, with promises and action items, on your own computer. No bot. 30 days free to try.",
+      description: "For sales and support: Noforgetti notes every customer call, with promises and action items, on your own computer. No bot. Free and open source.",
       h1: "Promises and action items from every customer call.",
       sub: "Noforgetti notices the call, writes it down and lists what was promised. Nobody joins the call, nothing is uploaded.",
       note: "Free and open source. Organisation package with invoice and support: €39 per person per year plus VAT.",
@@ -201,7 +201,7 @@ export const PROFESSIONS = [
     },
     de: {
       title: "Kundengespräche protokollieren: Aufgaben und Zusagen", crumb: "Vertrieb und Support", eyebrow: "Vertrieb und Support",
-      description: "Für Vertrieb und Support: Noforgetti notiert jedes Kundengespräch mit Zusagen und Aufgaben, auf dem eigenen Rechner. Kein Bot. 30 Tage kostenlos.",
+      description: "Für Vertrieb und Support: Noforgetti notiert jedes Kundengespräch mit Zusagen und Aufgaben, auf dem eigenen Rechner. Kein Bot. Kostenlos und Open Source.",
       h1: "Zusagen und Aufgaben aus jedem Kundengespräch.",
       sub: "Noforgetti erkennt das Gespräch, schreibt es mit und listet auf, was zugesagt wurde. Niemand tritt dem Gespräch bei, nichts wird hochgeladen.",
       note: "Kostenlos und Open Source. Organisationspaket mit Rechnung und Support: 39 € pro Person und Jahr zuzüglich Umsatzsteuer.",
@@ -223,7 +223,7 @@ export const PROFESSIONS = [
     id: "club", slug: { en: "club-minutes", de: "verein" },
     en: {
       title: "Minutes for club and association meetings, on your own laptop", crumb: "Clubs and associations", eyebrow: "Clubs and associations",
-      description: "For club boards: Noforgetti drafts the minutes from the meeting, on your own laptop. Free for most clubs, because volunteers and members don't count.",
+      description: "For club boards: Noforgetti drafts the minutes from the meeting, on your own laptop. Free for every club.",
       h1: "The minutes are drafted when the meeting ends.",
       sub: "Noforgetti takes notes at the board meeting, in the room or online, and drafts decisions and tasks. The secretary checks and signs.",
       note: "Free for clubs, whatever their size, and open source.",
@@ -242,7 +242,7 @@ export const PROFESSIONS = [
     },
     de: {
       title: "Protokoll für Vorstandssitzung und Verein, auf dem eigenen Laptop", crumb: "Vereine", eyebrow: "Vereine",
-      description: "Für Vorstände und Schriftführer: Noforgetti schreibt den Protokollentwurf aus der Sitzung, auf dem eigenen Laptop. Für die meisten Vereine kostenlos.",
+      description: "Für Vorstände und Schriftführer: Noforgetti schreibt den Protokollentwurf aus der Sitzung, auf dem eigenen Laptop. Für jeden Verein kostenlos.",
       h1: "Das Protokoll steht, wenn die Sitzung endet.",
       sub: "Noforgetti schreibt die Vorstandssitzung mit, im Raum oder online, und entwirft Beschlüsse und Aufgaben. Die Schriftführung prüft und unterschreibt.",
       note: "Kostenlos für Vereine, egal wie groß, und Open Source.",
@@ -353,7 +353,7 @@ export const PROFESSIONS = [
       big: ["Client details stay with you.", "Recording, transcript and summary are made on your computer. No cloud service hears about your clients' networks, incidents or access details.", "No account either."],
       tiles: [
         ["Into the ticket in one click.", "Copy the summary with its tasks and paste it into the ticket, the CRM or the wiki. The note stays as a text file in your folder."],
-        ["Teams, Zoom and more.", "Calls in Teams, Zoom, Google Meet, Webex and 17 more apps are noticed by themselves. Anything else you start by hand or with a shortcut."],
+        ["Teams, Zoom and more.", "Calls in Teams, Zoom, Google Meet, Webex and 19 more apps are noticed by themselves. Anything else you start by hand or with a shortcut."],
         ["Rolled out like any tool.", "Silent install with Intune or your RMM tool, settings fixed by registry rule, no admin rights for users. Everything is on the deployment page."],
         ["Your AI assistant reads along.", "The built-in MCP server lets an assistant such as Claude Desktop search and read your call notes. It only reads, it changes nothing."]],
       remains: ["What remains your call.", "What you write down about clients, how you tell them and how long you keep it. Passwords said aloud in a call end up in the transcript: delete or redact them."],
@@ -372,7 +372,7 @@ export const PROFESSIONS = [
       big: ["Kundendaten bleiben bei dir.", "Aufnahme, Transkript und Zusammenfassung entstehen auf deinem Rechner. Kein Cloud-Dienst erfährt etwas über Netze, Störungen oder Zugänge deiner Kunden.", "Auch kein Konto."],
       tiles: [
         ["Mit einem Klick ins Ticket.", "Kopier die Zusammenfassung mit ihren Aufgaben und füg sie ins Ticket, ins CRM oder ins Wiki ein. Die Notiz bleibt als Textdatei in deinem Ordner."],
-        ["Teams, Zoom und mehr.", "Gespräche in Teams, Zoom, Google Meet, Webex und 17 weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel."],
+        ["Teams, Zoom und mehr.", "Gespräche in Teams, Zoom, Google Meet, Webex und 19 weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel."],
         ["Verteilt wie jedes Werkzeug.", "Stille Installation per Intune oder RMM, Einstellungen per Registry-Regel festgelegt, keine Adminrechte für Benutzer. Alles steht auf der Seite zum Verteilen."],
         ["Dein KI-Assistent liest mit.", "Der eingebaute MCP-Server lässt einen Assistenten wie Claude Desktop deine Gesprächsnotizen durchsuchen und lesen. Er liest nur, er ändert nichts."]],
       remains: ["Was deine Sache bleibt.", "Was du über Kunden festhältst, wie du sie informierst und wie lange du aufbewahrst. Im Gespräch genannte Passwörter landen im Transkript: lösch oder schwärz sie."],

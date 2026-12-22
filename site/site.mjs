@@ -22,7 +22,7 @@ export const stripTags = (s) => unesc(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g
 // The first four are named on the page; the count of the rest ("17 more") is computed from this list.
 export const CALL_APPS = {
   featured: ["Teams", "Zoom", "Google Meet", "Webex"],
-  meetings: ["Teams", "Google Meet", "Zoom", "Webex", "GoTo"],
+  meetings: ["Teams", "Google Meet", "Zoom", "Webex", "GoTo", "Jitsi Meet", "Whereby"],
   phone: ["3CX", ["Phone Link", "Smartphone-Link"], "WhatsApp", "Slack", "RingCentral", "Dialpad", "Aircall", "SwyxIt!", "NFON Cloudya", "Cisco Jabber", "Zoiper", "MicroSIP", "Linphone"],
   messengers: ["Signal", "Telegram", "Discord"],
   browser: ["Teams", "Google Meet", "Zoom", "Webex", "3CX", "WhatsApp"], // those with a browser_title in apps.rs
@@ -31,7 +31,7 @@ const appName = (a, lang) => (Array.isArray(a) ? T(lang, a[0], a[1]) : a);
 const ALL = [...CALL_APPS.meetings, ...CALL_APPS.phone, ...CALL_APPS.messengers];
 export const MORE_COUNT = ALL.length - CALL_APPS.featured.length;
 
-// The "+17 more" button with its list. Opens on a click or tap and from the keyboard (site.js); Esc, a click
+// The "+19 more" button with its list. Opens on a click or tap and from the keyboard (site.js); Esc, a click
 // elsewhere or a second click close it. Without scripts the list opens while the button has the focus.
 function appsPopover(lang, n, label) {
   const id = `apps-${n}`;

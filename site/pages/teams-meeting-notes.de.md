@@ -17,7 +17,7 @@ Die eingebaute Transkription von Teams hängt an den Lizenzen und Richtlinien de
 
 Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt. Das neue Teams erkennt es am Paketnamen. Auf die Fenster von Teams schaut es dafür nicht, ein Teams-Update macht die Erkennung also nicht kaputt.
 
-- Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet etwa 12 Sekunden, nachdem du es verlassen hast.
+- Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute.
 - Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht.
 - Die Notiz heißt wie dein Termin, wenn du deinen Kalender verbunden hast, sonst wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
 - Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Deinen Kalender liest es nur, wenn du ihn verbindest.
@@ -62,7 +62,7 @@ Die Einführung eines Werkzeugs, das Verhalten oder Leistung von Beschäftigten 
 
 - Das Gespräch muss auf diesem Rechner laufen. Teams auf dem Handy wird nicht aufgenommen.
 - Der Ton des Gesprächs muss auf dem Gerät laufen, das Noforgetti aufnimmt. Liefert dein Mikrofon eine Minute lang keinen Ton, warnt Noforgetti. Hört dein Mikrofon dich, kommt aber 2 Minuten lang nichts von den anderen, warnt es auch.
-- Mehrere Menschen an einem Mikrofon im Besprechungsraum bleiben eine Stimme.
+- Sitzt ihr zu mehreren in einem Raum und kommt aus dem Gespräch fast nichts, unterscheidet Noforgetti auch die Stimmen am Mikrofon. Sonst zählt dein Mikrofon als deine Stimme.
 - Noforgetti läuft unter {{os}}.
 
 ## Häufige Fragen

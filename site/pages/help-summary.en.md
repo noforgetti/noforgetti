@@ -36,7 +36,7 @@ The text is the title, date, times, your own notes, the transcript and your word
 
 The summary follows a template. Under Settings → Summary → Templates you find seven built-in templates: Standard, Stand-up, Customer call, Interview, One-on-one, Workshop and Follow-up email, a draft to send to the others. Standard is the default and gives a short version, decisions, action items and open questions. **New template** makes your own, with the field "Use when the title contains", for example "client, offer". A call gets the first template whose word appears in its title, your own templates first, otherwise the default. In a note, **Summarise again** lets you pick another one.
 
-**Summarise every meeting** is off by default. Then you press **Summarise** in the note. If you switch it on while ChatGPT or an API key is chosen, a dialog asks once, because every call then goes to that provider in the background. **Allow** confirms it.
+You decide on **Summarise every call** at the first start; on a computer that is strong enough the switch is already on there, and the summary is written on the computer. When it is off, you press **Summarise** in the note. If you switch it on while ChatGPT or an API key is chosen, a dialog asks once, because every call then goes to that provider in the background. **Allow** confirms it.
 
 ## How a summary looks in the note
 

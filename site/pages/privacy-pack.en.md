@@ -33,7 +33,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 
 | Data | Location | Retention |
 |---|---|---|
-| Recording in progress and kept audio: two WAV files (`mic.wav`, `system.wav`) per call | Data folder, `recordings\<number>\` | After the note is written: for the number of days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Always*). *Discard* deletes at once, and so do recordings under 20 seconds |
+| Recording in progress and kept audio: two sound files per call (`mic.wav`, `system.wav`; packed without loss as FLAC after the note) | Data folder, `recordings\<number>\` | After the note is written: for the number of days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Always*). *Discard* deletes at once, and so do recordings under 20 seconds |
 | Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\audio.wav` | Deleted after transcription. The original file stays where it is |
 | Word-list tokens during transcription, only with a word list | `%TEMP%\noforgetti-hotwords-*.txt` | Deleted right after use |
@@ -58,9 +58,9 @@ If the *Documents* folder is redirected to OneDrive, the default notes folder is
 |---|---|---|
 | When a speech model is needed for the first time, and after switching it | `huggingface.co`, `github.com` and their download servers | Download of the model files, the speech detector and, with *Tell speakers apart* on (the default), two speaker models (about 32 MB) |
 | When the user switches on summaries on the computer, or clicks **Download** for the built-in AI model | `github.com`, `huggingface.co` | Download of the runtime and the model |
-| Once a day, while the update check is on | `github.com` | Check for a new version, with the user agent `Noforgetti/<version>` and no personal data |
+| Once a day, while the update check is on | `github.com`, with beta versions also `api.github.com` | Check for a new version, with the user agent `Noforgetti/<version>` and no personal data |
 | When an update is installed | `github.com` | Download of the new version |
-| Only with the organisation package's licence file: a few minutes after start and then daily, from 45 days before to 60 days after the end date | `license.noforgetti.com` | The licence ID |
+| Only with a licence that has an end date: a few minutes after start and then daily, from 45 days before to 60 days after the end date | `license.noforgetti.com` | The licence ID |
 | Only after clicking **Send** in the feedback window | Sentry, `ingest.de.sentry.io` (EU) | The message, the version of the app, Windows version and build, the architecture, the speech model and the app language. For a problem, the last 300 log lines only if the user ticks the box; they are cleaned first |
 | Only if the user switched on *Send crash reports* (off by default): at the next start after a crash | Sentry, `ingest.de.sentry.io` (EU) | The cleaned error with its place in the program, the same facts as above and the cleaned last 300 log lines |
 | Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list. *Ask* sends excerpts of the matching notes, *Translate* the text to translate. Both use the same provider |
@@ -254,7 +254,7 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | Speaking time | Each voice's share of the words spoken, above the summary of a note | Calculated from the note's text when it is opened, stored nowhere and never added up across notes. Cannot be switched off, so exclude it from any evaluation in the agreement |
 | Tell speakers apart | Separates the voices on the participants track by voice features, for that call only | Switch *Tell speakers apart* (`transcription.separate_speakers`). When off, there is only "Me" and "Participants" |
 | Recognise voices | Voiceprint of named people, whose name then appears in later calls | Off by default (`transcription.remember_voices`) |
-| Summaries and templates | Short summary, decisions, tasks. Built in are also the templates *Interview* and *One-on-one*, which apply to titles such as "interview" or "1:1". The interview template only reports what was said and is told not to rate the person | Off by default (`summary.auto`). The agreement sets for which conversations they are allowed. Automatic summaries with an online provider need the user's consent in a dialog first |
+| Summaries and templates | Short summary, decisions, tasks. Built in are also the templates *Interview* and *One-on-one*, which apply to titles such as "interview" or "1:1". The interview template only reports what was said and is told not to rate the person | Chosen at the first start, preselected on strong computers; can be fixed by rule (`summary.auto`). The agreement sets for which conversations they are allowed. Automatic summaries with an online provider need the user's consent in a dialog first |
 | Ask | Answers from all of the user's own notes | Uses only the user's notes and the same provider as summaries |
 | Translate | Translates a note's summary or whole text into another language | Uses the same provider as summaries; the result is shown, not saved into the note |
 | MCP server | An AI assistant reads notes | Runs only if the user sets up an assistant for it. Only reads |

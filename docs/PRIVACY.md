@@ -9,7 +9,7 @@
 
 ### In short
 
-Noforgetti records and transcribes on your computer. It has no account and no telemetry, and it never uploads audio. On its own it connects to the internet only to download the models it needs (for speech, and for summaries if you switched them on for your computer), to look once a day for a new version (you can switch this off), to read your calendar if you connected it and, with an organisation package, to renew its licence file. Transcripts leave the computer in one case: you choose an online service for summaries, questions or translations, and then the text of that note goes to the provider you chose. The built-in model and Ollama on your own computer keep everything local, and Offline mode stops every connection.
+Noforgetti records and transcribes on your computer. It has no account and no telemetry, and it never uploads audio. On its own it connects to the internet only to download the models it needs (for speech, and for summaries if you switched them on for your computer), to look once a day for a new version (you can switch this off), to read your calendar if you connected it and, with a licence that has an end date, to renew its file. Transcripts leave the computer in one case: you choose an online service for summaries, questions or translations, and then the text of that note goes to the provider you chose. The built-in model and Ollama on your own computer keep everything local, and Offline mode stops every connection.
 
 ### What is stored where
 
@@ -30,6 +30,10 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | Licence file (organisation package or supporter): licence ID, name or company, seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` if IT placed it | Until removed |
 | Rules of your organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
 | Log: app, device and error messages, never transcript text, keys or tokens (a call's title can appear in a file name within an error message) | `logs\noforgetti.log` | Rotates at 5 MB, one old file kept |
+| Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
+| A crash that happened and waits for the next start; when feedback and crash reports went out (so that not too many do) | `error-report.json`, `reports-sent.txt` | Sent or dropped at the next start; the times until the data folder is deleted |
+| Which notes still wait for their summary (path and title) | `summaries-waiting.json` | Until the summary is written |
+| What you typed in a note that could not be saved in its folder | `unsaved\` | Until it could be saved |
 | Speech models and the built-in summary model, no personal data | `models\` | Until the data folder is deleted |
 
 Voiceprints are 256 numbers computed from a voice. The voice cannot be played back from them, but they identify a person, so they are biometric data under Art. 9 GDPR. They are saved only with your consent in the app and only for people you named.
@@ -39,14 +43,14 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 | When | Where to | What is sent |
 |---|---|---|
 | A speech model is needed for the first time, after switching it, for the speaker models, and for the built-in summary model once you switch on summaries on your computer | `huggingface.co`, `github.com` and their download servers | The download request |
-| Once a day while the update check is on, and with *Check now*; again when an update is installed | `github.com` | The request with the user agent `Noforgetti/<version>`, no personal data |
-| Only with an organisation package's licence file, from 45 days before its end date until 60 days after it | `license.noforgetti.com` | `GET /license/latest?id=<licence ID>`: the licence ID |
+| Once a day while the update check is on, and with *Check now*; again when an update is installed | `github.com`; with beta versions also `api.github.com` | The request with the user agent `Noforgetti/<version>`, no personal data |
+| Only with a licence that has an end date, from 45 days before its end date until 60 days after it | `license.noforgetti.com` | `GET /license/latest?id=<licence ID>`: the licence ID |
 | When you click *Send* for feedback; a crash report at the next start, only if you allowed crash reports (off by default) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, configured not to store IP addresses | Your message, version, system, architecture, speech model and app language; optionally the last 300 log lines, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines |
 | Only if you chose an online way for summaries, questions or translations | `api.openai.com`, `auth.openai.com` (ChatGPT plan); `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` (API key); or the address of your own server | The text of the note (title, date, times, your own notes, transcript, word list); for *Ask* only matching excerpts. With an API key, the key to its provider |
 | Only with Ollama or your own server | The address you set (by default `http://localhost:11434`) | The text of the note |
 | Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link you pasted, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
-There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>`. On Windows Noforgetti uses the system proxy and certificate store. Two things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model on a random port with a key made at each start. An Ollama or own server on another computer counts as online.
+There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>`. On Windows Noforgetti uses the system proxy and certificate store. Two things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model on a random port with a key made at each start. An Ollama or own server on another computer counts as online, and so do the models that Ollama itself runs in its cloud (their names end in “cloud”).
 
 **Offline mode** (Settings, Privacy, also fixable by rule) stops all connections except to this computer. Download the models you need first, because it stops the downloads too.
 
@@ -68,7 +72,7 @@ Noforgetti's operator is named in the [legal notice](https://noforgetti.com/#imp
 
 ### Consent and the law
 
-Recording a call without the consent of everyone on it is a criminal offence in Germany (section 201 of the Criminal Code) and restricted in many other countries; in the EU the GDPR also applies to the transcript. Noforgetti helps: it asks before it records in the default mode, the icon and the call card show a running recording, and a ready-made notice for the call chat is one click away. Telling people remains your job.
+Recording a call without the consent of everyone on it is a criminal offence in Germany (section 201 of the Criminal Code) and restricted in many other countries; in the EU the GDPR also applies to the transcript. Noforgetti helps: in the default mode it records at once and asks whether to keep the recording; if you say no, everything is deleted. The icon and the call card show a running recording, and a ready-made notice for the call chat is one click away. Telling people remains your job.
 
 ### For companies
 
@@ -82,7 +86,7 @@ Delete a note in the window (it goes to the recycle bin with the audio Noforgett
 
 ### Kurz gesagt
 
-Noforgetti nimmt auf deinem Rechner auf und schreibt dort mit. Es gibt kein Konto und keine Telemetrie, und es lädt nie Ton hoch. Von selbst verbindet es sich nur, um die nötigen Modelle zu laden (für die Sprache, und für Zusammenfassungen, wenn du sie auf deinem Rechner eingeschaltet hast), um einmal am Tag nach einer neuen Version zu sehen (abschaltbar), um deinen Kalender zu lesen, wenn du ihn verbunden hast, und, mit einem Organisationspaket, um dessen Lizenzdatei zu erneuern. Transkripte verlassen den Rechner in einem Fall: Du wählst einen Online-Dienst für Zusammenfassungen, Fragen oder Übersetzungen, dann geht der Text dieser Notiz an den Anbieter, den du gewählt hast. Mit dem eingebauten Modell oder Ollama auf deinem eigenen Rechner bleibt alles lokal, und der Offline-Modus stoppt jede Verbindung.
+Noforgetti nimmt auf deinem Rechner auf und schreibt dort mit. Es gibt kein Konto und keine Telemetrie, und es lädt nie Ton hoch. Von selbst verbindet es sich nur, um die nötigen Modelle zu laden (für die Sprache, und für Zusammenfassungen, wenn du sie auf deinem Rechner eingeschaltet hast), um einmal am Tag nach einer neuen Version zu sehen (abschaltbar), um deinen Kalender zu lesen, wenn du ihn verbunden hast, und, mit einer Lizenz mit Enddatum, um deren Datei zu erneuern. Transkripte verlassen den Rechner in einem Fall: Du wählst einen Online-Dienst für Zusammenfassungen, Fragen oder Übersetzungen, dann geht der Text dieser Notiz an den Anbieter, den du gewählt hast. Mit dem eingebauten Modell oder Ollama auf deinem eigenen Rechner bleibt alles lokal, und der Offline-Modus stoppt jede Verbindung.
 
 ### Was wo gespeichert wird
 
@@ -103,6 +107,10 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Lizenzdatei (Organisationspaket oder Unterstützer): Lizenz-ID, Name oder Firma, Plätze, Ablaufdatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json`, wenn die IT sie dort ablegt | Bis zum Entfernen |
 | Regeln deiner Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT gesetzt |
 | Protokoll: Meldungen der App, der Geräte und Fehler, nie Transkripttext, Schlüssel oder Tokens (der Titel eines Gesprächs kann in einem Dateinamen in einer Fehlermeldung vorkommen) | `logs\noforgetti.log` | Wechselt bei 5 MB, eine alte Datei bleibt |
+| Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |
+| Ein Absturz, der auf den nächsten Start wartet; wann Feedback und Absturzberichte rausgingen (damit es nicht zu viele werden) | `error-report.json`, `reports-sent.txt` | Beim nächsten Start gesendet oder verworfen; die Zeiten, bis der Datenordner gelöscht wird |
+| Welche Notizen noch auf ihre Zusammenfassung warten (Pfad und Titel) | `summaries-waiting.json` | Bis die Zusammenfassung geschrieben ist |
+| Was du in einer Notiz getippt hast, die sich in ihrem Ordner nicht speichern ließ | `unsaved\` | Bis es gespeichert werden konnte |
 | Sprachmodelle und das eingebaute Zusammenfassungsmodell, keine personenbezogenen Daten | `models\` | Bis der Datenordner gelöscht wird |
 
 Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stimme lässt sich daraus nicht abspielen, aber die Zahlen identifizieren eine Person; es sind also biometrische Daten nach Art. 9 DSGVO. Sie werden nur mit deiner Einwilligung in der App und nur für Personen gespeichert, die du benannt hast.
@@ -112,14 +120,14 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 | Wann | Wohin | Was geht raus |
 |---|---|---|
 | Ein Sprachmodell wird zum ersten Mal gebraucht, nach dem Wechseln, für die Sprechermodelle und für das eingebaute Zusammenfassungsmodell, sobald du Zusammenfassungen auf deinem Rechner einschaltest | `huggingface.co`, `github.com` und deren Download-Server | Die Download-Anfrage |
-| Einmal am Tag, solange die Update-Prüfung an ist, und bei *Jetzt prüfen*; erneut, wenn ein Update installiert wird | `github.com` | Die Anfrage mit dem User-Agent `Noforgetti/<Version>`, keine personenbezogenen Daten |
-| Nur mit der Lizenzdatei eines Organisationspakets, von 45 Tagen vor bis 60 Tage nach dem Ablaufdatum | `license.noforgetti.com` | `GET /license/latest?id=<Lizenz-ID>`: die Lizenz-ID |
+| Einmal am Tag, solange die Update-Prüfung an ist, und bei *Jetzt prüfen*; erneut, wenn ein Update installiert wird | `github.com`; mit Beta-Versionen auch `api.github.com` | Die Anfrage mit dem User-Agent `Noforgetti/<Version>`, keine personenbezogenen Daten |
+| Nur mit einer Lizenz mit Enddatum, von 45 Tagen vor bis 60 Tage nach dem Ablaufdatum | `license.noforgetti.com` | `GET /license/latest?id=<Lizenz-ID>`: die Lizenz-ID |
 | Wenn du bei Feedback auf *Senden* klickst; ein Absturzbericht beim nächsten Start, nur wenn du Absturzberichte erlaubt hast (standardmäßig aus) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, so eingestellt, dass keine IP-Adressen gespeichert werden | Deine Nachricht, Version, System, Architektur, Sprachmodell und App-Sprache; auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehlertext und die Stelle im Programm, dieselben Angaben und die bereinigten Protokollzeilen |
 | Nur wenn du einen Online-Weg für Zusammenfassungen, Fragen oder Übersetzungen gewählt hast | `api.openai.com`, `auth.openai.com` (ChatGPT-Tarif); `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` (API-Schlüssel); oder die Adresse deines eigenen Servers | Der Text der Notiz (Titel, Datum, Zeiten, deine eigenen Notizen, Transkript, Wortliste); bei *Fragen* nur passende Auszüge. Mit API-Schlüssel der Schlüssel an seinen Anbieter |
 | Nur mit Ollama oder deinem eigenen Server | Die Adresse, die du einstellst (standardmäßig `http://localhost:11434`) | Der Text der Notiz |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den du eingefügt hast, zum Beispiel `calendar.google.com` | Die Anfrage nach dem Link, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
-Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>`. Unter Windows nutzt Noforgetti den Proxy und den Zertifikatsspeicher des Systems. Zwei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell auf einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online.
+Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>`. Unter Windows nutzt Noforgetti den Proxy und den Zertifikatsspeicher des Systems. Zwei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell auf einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online, ebenso die Modelle, die Ollama selbst in seiner Cloud ausführt (ihr Name endet auf „cloud“).
 
 Der **Offline-Modus** (Einstellungen, Datenschutz, auch per Regel festlegbar) stoppt alle Verbindungen außer zu diesem Rechner. Lade die Modelle, die du brauchst, vorher, denn er stoppt auch die Downloads.
 
@@ -141,7 +149,7 @@ Der Betreiber von Noforgetti steht im [Impressum](https://noforgetti.com/de/#imp
 
 ### Einwilligung und Recht
 
-Ein Gespräch ohne Einwilligung aller Beteiligten aufzunehmen, ist in Deutschland strafbar (§ 201 StGB) und in vielen anderen Ländern eingeschränkt; in der EU gilt für das Transkript außerdem die DSGVO. Noforgetti hilft dabei: Im Standardmodus fragt es vor der Aufnahme, das Symbol und die Anrufkarte zeigen eine laufende Aufnahme, und ein fertiger Hinweis für den Chat des Gesprächs ist einen Klick entfernt. Den Teilnehmern Bescheid zu sagen, bleibt deine Aufgabe.
+Ein Gespräch ohne Einwilligung aller Beteiligten aufzunehmen, ist in Deutschland strafbar (§ 201 StGB) und in vielen anderen Ländern eingeschränkt; in der EU gilt für das Transkript außerdem die DSGVO. Noforgetti hilft dabei: Im Standardmodus nimmt es sofort auf und fragt, ob du die Aufnahme behalten willst; bei Nein wird alles gelöscht. Das Symbol und die Anrufkarte zeigen eine laufende Aufnahme, und ein fertiger Hinweis für den Chat des Gesprächs ist einen Klick entfernt. Den Teilnehmern Bescheid zu sagen, bleibt deine Aufgabe.
 
 ### Für Unternehmen
 

@@ -40,7 +40,7 @@ Das hängt vom Rechner und vom Modell ab. Als Richtwert dauert eine Stunde Audio
 
 Eine Datei ist eine gemischte Aufnahme. Noforgetti behandelt deshalb alle darin wie die Gegenseite eines Gesprächs. Mit **Sprecher unterscheiden** (standardmäßig an, unter *Einstellungen → Transkription*) werden die Stimmen zu *Teilnehmer 1*, *Teilnehmer 2* und so weiter, in der Reihenfolge, in der sie zuerst sprechen. Auch deine eigene Stimme bekommt eine Nummer, denn eine Datei hat keine eigene Mikrofonspur. Hört Noforgetti nur eine Stimme, heißt sie *Teilnehmer*. Klick in der Notiz auf einen Namen und tipp ein, wer das ist. Der Name ändert sich dann in der ganzen Notiz.
 
-Zwei Menschen an einem Mikrofon bleiben eine Stimme. Zwei ähnliche Stimmen auf einer schlechten Telefonleitung können bei kurzen Antworten noch verwechselt werden. Bei Aufnahmen, die länger als drei Stunden dauern, unterscheidet Noforgetti die Stimmen nicht.
+Zwei ähnliche Stimmen auf einer schlechten Telefonleitung können bei kurzen Antworten noch verwechselt werden. Bei Aufnahmen, die länger als drei Stunden dauern, unterscheidet Noforgetti die Stimmen nicht.
 
 ## Was du bekommst
 

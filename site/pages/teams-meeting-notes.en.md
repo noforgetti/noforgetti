@@ -17,7 +17,7 @@ Teams' built-in transcription depends on your organisation's licences and polici
 
 Every 2 seconds Noforgetti asks the system whether Teams is using a microphone right now. The new Teams app is recognised by its package name. Noforgetti does not look at Teams' windows for this, so a Teams update does not break detection.
 
-- Recording starts about 4 seconds into the call and stops about 12 seconds after you leave.
+- Recording starts about 4 seconds into the call and usually stops a few seconds after you leave, at the latest after about a minute.
 - Teams in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc works too. Because browsers also use the microphone for dictation, a browser only starts a recording while one of its windows looks like a Teams call.
 - The note is named after your appointment if you connected your calendar, otherwise after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
 - Noforgetti reads no chats. From the Teams window it reads who is there, who is speaking and whether you are muted; you can switch that off under *Recording → Take names from Teams*. It reads your calendar only if you connect it.
@@ -62,7 +62,7 @@ In Germany, introducing a tool that can monitor employees' behaviour or performa
 
 - The call has to run on this computer. Teams on your phone is not recorded.
 - The sound of the call has to play on the device Noforgetti records. If your microphone delivers nothing for a minute, you get a warning. If your microphone hears you but nothing arrives from the others for 2 minutes, you get one too.
-- Several people sharing one microphone in a meeting room stay one voice.
+- If several of you sit in one room and hardly anything comes from the call, Noforgetti also tells the voices at the microphone apart. Otherwise your microphone counts as you.
 - Noforgetti runs on {{os}}.
 
 ## FAQ

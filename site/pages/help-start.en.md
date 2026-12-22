@@ -18,7 +18,7 @@ A left click on the icon brings the window forward. A right click opens the menu
 
 ![The menu at the icon when nothing is running](/images/app/tray-menu-en.png)
 
-*The menu at the icon with "Start recording", "Open Noforgetti", "Pause automatic" and "Quit".*
+*The menu at the icon with "Start recording", "Open Noforgetti", "Pause auto-record" and "Quit".*
 
 Closing the window does not quit Noforgetti. The first time you close it, a notification says that it keeps running. To quit it, use **Quit** in the menu at the icon.
 

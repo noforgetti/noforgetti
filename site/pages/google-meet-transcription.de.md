@@ -23,7 +23,7 @@ Hast du die Funktion und bist du selbst Organisator, ist das der einfachste Weg:
 2. Öffne das Meeting im Browser: Edge, Chrome, Firefox, Brave, Opera oder Vivaldi.
 3. Sag den anderen, dass du mitschreibst, und warte auf ein Ja. Noforgetti gibt dir dafür einen Satz für den Chat.
 4. Noforgetti erkennt das Gespräch am Fenstertitel und fragt mit einer kleinen Karte, ob es die Aufnahme behalten soll. Lass den Meet-Tab dafür in seinem Fenster vorne. Wechselst du oft den Tab, starte die Aufnahme lieber von Hand mit `Strg + Alt + R`.
-5. Nach dem Auflegen liegt die Notiz in den Gesprächen: das Transkript mit Zeitstempeln, deine Stimme als „Ich“, die anderen als Sprecher 1, 2 und so weiter, auf Wunsch mit Zusammenfassung.
+5. Nach dem Auflegen liegt die Notiz in den Gesprächen: das Transkript mit Zeitstempeln, deine Stimme als „Ich“, die anderen als Teilnehmer 1, 2 und so weiter, auf Wunsch mit Zusammenfassung.
 
 Noforgetti nimmt nur den Ton auf, kein Video und keine geteilten Folien.
 

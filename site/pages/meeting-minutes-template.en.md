@@ -53,7 +53,7 @@ Minutes: <name>
 1. Install Noforgetti. It notices meetings in Teams, Zoom, Google Meet, Webex and other apps by itself. A meeting in the room you start by hand.
 2. Say at the start that you are taking notes, and wait for a yes. Noforgetti gives you the sentence.
 3. After the meeting a note with the transcript is ready. One click on **Summarise** writes the summary, decisions, action items and open questions above it.
-4. Name the speakers in the note so the action items show real names instead of "Speaker 1".
+4. Name the speakers in the note so the action items show real names instead of "Participant 1".
 5. Read the draft, correct it and pass it on as Word, PDF or pasted into an email.
 
 The summary follows a template. Seven are built in: Standard, Stand-up, Customer call, Interview, One-on-one, Workshop and Follow-up email. Under *Settings → Summary → Templates* you build your own, for example with your company's headings, and set which titles they apply to.

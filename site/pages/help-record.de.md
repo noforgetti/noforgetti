@@ -8,7 +8,7 @@ order: 2
 updated: 2026-12-18
 ---
 
-Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter Einstellungen → Aufnahme → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
+Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter „Automatik“ in der Seitenleiste → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
 
 ## Was passiert, wenn ein Gespräch beginnt
 
@@ -39,7 +39,7 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 Die Pille ist eine kleine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, einen Stift für Notizen (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
 
-„Verwerfen“ steht bewusst nicht auf der Pille, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Pille zeigen“ in den Einstellungen schaltest du die Pille ab.
+„Verwerfen“ steht bewusst nicht auf der Pille, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Kleine Anzeige zeigen“ unter Einstellungen → Aufnahme schaltest du sie ab.
 
 ## Von Hand aufnehmen
 

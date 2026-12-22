@@ -11,7 +11,7 @@ Noforgetti transkribiert Zoom auf deinem eigenen Rechner ({{os}}), und zwar auf 
 
 ## Zoom-Meetings live mitschreiben
 
-Alle 2 Sekunden fragt Noforgetti das System, ob Zoom gerade ein Mikrofon nutzt. Ist das so, beginnt die Aufnahme etwa 4 Sekunden nach Beginn des Gesprächs und endet etwa 12 Sekunden, nachdem du es verlassen hast. Das klappt mit der Zoom-App und mit Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Ein Browser startet eine Aufnahme nur, wenn eines seiner Fenster nach einem Zoom-Gespräch aussieht.
+Alle 2 Sekunden fragt Noforgetti das System, ob Zoom gerade ein Mikrofon nutzt. Ist das so, beginnt die Aufnahme etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute. Das klappt mit der Zoom-App und mit Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Ein Browser startet eine Aufnahme nur, wenn eines seiner Fenster nach einem Zoom-Gespräch aussieht.
 
 Die Notiz heißt wie das Zoom-Fenster. Gibt der Fenstertitel nichts her, heißt sie *Zoom-Gespräch*, und eine Zusammenfassung schlägt später einen Titel aus dem Gesagten vor. Im Standardmodus **Fragen** läuft die Aufnahme sofort mit, noch bevor jemand geantwortet hat (der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt), und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde.
 

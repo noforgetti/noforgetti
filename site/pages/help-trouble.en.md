@@ -17,7 +17,7 @@ Find your symptom, try the fixes in the order given. If none helps, the log and 
 Go through these points in order.
 
 1. The mode. Under Settings → Recording, "Only by hand" starts nothing by itself.
-2. Paused automatic. If the icon shows a pause sign and the menu says "Automatic paused until tomorrow", choose "Switch automatic back on".
+2. Auto-record is paused. If the icon shows a pause sign and the menu says "Auto-record paused until tomorrow", choose "Switch auto-record back on".
 3. The app. Under Detected apps, the app may be switched off, or it is not on the list. The [recording page](/help/recording/) has the list. For an app that is not on it, use **Record**.
 4. Remembered as "never record". Under Auto-record → Remembered conversations, **Forget** removes the entry.
 5. A browser call. A browser counts only while a window title shows a meeting of a listed app.
@@ -78,21 +78,21 @@ If `settings.json` cannot be read, Noforgetti keeps a copy as `settings.json.bro
 
 If Noforgetti or the computer stops during a recording, the audio recorded so far is kept. At the next start Noforgetti finds it and transcribes it. The history marks the row "Recovered" and a notification says that the recording was recovered.
 
-### Where the log and my data are
+### Where the error log and my data are
 
-**Settings → About → Help → Log** opens the log. It is `logs\noforgetti.log` in the data folder, which is `%APPDATA%\Noforgetti` on Windows and `~/Library/Application Support/Noforgetti` on the Mac. It rotates at 5 MB and keeps one older file. It holds no transcripts and no keys, but it can hold titles of calls.
+**Settings → About → Help → Error log** opens it. It is `logs\noforgetti.log` in the data folder, which is `%APPDATA%\Noforgetti` on Windows and `~/Library/Application Support/Noforgetti` on the Mac. It rotates at 5 MB and keeps one older file. It holds no transcripts and no keys, but it can hold titles of calls.
 
 The data folder also has `settings.json`, `models`, `recordings` (the kept audio) and, if you use these, `templates.json` and `voices.json`. Your notes are in the notes folder, by default Documents\Noforgetti. A licence for all users of a computer lies in `C:\ProgramData\Noforgetti`.
 
 ### Uninstalling
 
-Switch off "Start when signing in" under Settings → General, choose **Quit** in the menu at the icon, and delete the program. The folders above stay until you delete them. Delete the notes folder only if you no longer need the notes.
+Remove Noforgetti in Windows under Settings → Apps. It asks whether its data should go too; your notes always stay. Delete the notes folder only if you no longer need the notes.
 
 ## Getting help
 
 ### Send feedback
 
-**Settings → About → Help → Send feedback**, or "Send feedback…" in the menu at the icon, opens the form. Pick "Something is stuck", "An idea" or "Praise". Everything goes straight to the project, no account needed. Version, system, architecture, speech model and app language go along, and the form shows them before you send. You can tick a box to attach the last 300 lines of the log, cleaned of names. No recordings, no transcripts. You can also post an idea publicly in GitHub Discussions instead, where others vote for it. In offline mode, nothing can be sent; the way to GitHub stays open.
+**Settings → About → Help → Send feedback**, or Troubleshooting → "Send feedback…" in the menu at the icon, opens the form. Pick "Something is stuck", "An idea" or "Praise". Everything goes straight to the project, no account needed. Version, system, architecture, speech model and app language go along, and the form shows them before you send. You can tick a box to attach the last 300 lines of the error log. Folders, user and computer name, email addresses and everything in quotation marks are removed first; titles of calls can still be in it. No recordings, no transcripts. You can also post an idea publicly in GitHub Discussions instead, where others vote for it. In offline mode, nothing can be sent; the way to GitHub stays open.
 
 ### Contact
 

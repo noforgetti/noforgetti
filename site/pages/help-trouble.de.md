@@ -78,21 +78,21 @@ Lässt sich `settings.json` nicht lesen, behält Noforgetti eine Kopie als `sett
 
 Hören Noforgetti oder der Rechner mitten in einer Aufnahme auf zu arbeiten, bleibt der bisher aufgenommene Ton erhalten. Beim nächsten Start findet Noforgetti ihn und transkribiert ihn. In den Gesprächen trägt die Zeile die Marke „Wiederhergestellt“, und eine Systemmeldung sagt, dass die Aufnahme wiederhergestellt wurde.
 
-### Wo Protokoll und Daten liegen
+### Wo Fehlerprotokoll und Daten liegen
 
-Einstellungen → Info → Hilfe → „Protokoll“ öffnet das Protokoll. Es ist die Datei `logs\noforgetti.log` im Datenordner, unter Windows `%APPDATA%\Noforgetti`, auf dem Mac `~/Library/Application Support/Noforgetti`. Bei 5 MB beginnt eine neue Datei, eine ältere bleibt erhalten. Das Protokoll enthält keine Transkripte und keine Schlüssel, kann aber Titel von Gesprächen enthalten.
+Einstellungen → Info → Hilfe → „Fehlerprotokoll“ öffnet es. Es ist die Datei `logs\noforgetti.log` im Datenordner, unter Windows `%APPDATA%\Noforgetti`, auf dem Mac `~/Library/Application Support/Noforgetti`. Bei 5 MB beginnt eine neue Datei, eine ältere bleibt erhalten. Das Protokoll enthält keine Transkripte und keine Schlüssel, kann aber Titel von Gesprächen enthalten.
 
 Im Datenordner liegen außerdem `settings.json`, `models`, `recordings` (der aufbewahrte Ton) und, falls du sie nutzt, `templates.json` und `voices.json`. Deine Notizen liegen im Notizen-Ordner, standardmäßig Dokumente\Noforgetti. Eine Lizenz für alle Benutzer eines Rechners liegt unter `C:\ProgramData\Noforgetti`.
 
 ### Deinstallieren
 
-Schalte unter Einstellungen → Allgemein „Beim Anmelden starten“ aus, wähle „Beenden“ im Menü am Symbol und lösche das Programm. Die genannten Ordner bleiben, bis du sie löschst. Lösche den Notizen-Ordner nur, wenn du die Notizen nicht mehr brauchst.
+Entferne Noforgetti in Windows unter Einstellungen → Apps. Dabei fragt es, ob auch seine Daten gelöscht werden sollen; deine Notizen bleiben immer. Lösche den Notizen-Ordner nur, wenn du die Notizen nicht mehr brauchst.
 
 ## Hilfe holen
 
 ### Feedback senden
 
-Einstellungen → Info → Hilfe → „Feedback senden“ oder „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Alles geht direkt an das Projekt, ohne Konto. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Protokolls an, von Namen bereinigt. Keine Aufnahmen, keine Transkripte. Eine Idee kannst du stattdessen auch öffentlich in GitHub Discussions stellen, dort stimmen andere dafür. Im Offline-Modus lässt sich nichts senden, der Weg zu GitHub bleibt offen.
+Einstellungen → Info → Hilfe → „Feedback senden“ oder Fehlerbehebung → „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Alles geht direkt an das Projekt, ohne Konto. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Fehlerprotokolls an. Ordner, Benutzer- und Rechnername, E-Mail-Adressen und alles in Anführungszeichen werden vorher entfernt; Titel von Gesprächen können trotzdem darin stehen. Keine Aufnahmen, keine Transkripte. Eine Idee kannst du stattdessen auch öffentlich in GitHub Discussions stellen, dort stimmen andere dafür. Im Offline-Modus lässt sich nichts senden, der Weg zu GitHub bleibt offen.
 
 ### Kontakt
 

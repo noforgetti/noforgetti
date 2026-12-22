@@ -35,7 +35,7 @@ From top to bottom, a note holds:
 5. The transcript: time, name, text. A click on a time plays from there. The line being played is highlighted.
 6. The player at the bottom: play, position, tempo and "Skip silence".
 
-The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about five minutes.
+The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about 12 to 24 minutes on a current laptop; plugged in, Noforgetti writes much of it during the call already.
 
 Copied text comes without Markdown signs, ready for a mail or a chat.
 
@@ -45,7 +45,7 @@ Copied text comes without Markdown signs, ready for a mail or a chat.
 
 ## Naming speakers
 
-On the others' track, Noforgetti tells voices apart and calls them "Speaker 1", "Speaker 2" and so on. Click a name and enter "Name in this note". If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
+On the others' track, Noforgetti tells voices apart and calls them "Participant 1", "Participant 2" and so on. Click a name and enter "Name in this note". If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
 
 If the voices came out wrong, for example two people as one, choose **Transcribe again** and say how many people spoke. That needs the kept recording.
 
