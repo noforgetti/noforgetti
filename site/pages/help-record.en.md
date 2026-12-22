@@ -43,7 +43,9 @@ The pill is a small bar, always in front. Drag it where you like, it remembers i
 
 ## Recording by hand
 
-Click **Record** in the sidebar, choose "Start recording" in the menu at the icon, or press `Ctrl + Alt + R`. The sidebar then shows **Live** with two levels, "You" and "The others", a transcript preview and a field for your own notes. **Pause** stops the clock, and the note later says "(Recording paused 14:10–14:14)". A recording stops by itself after six hours.
+Click **Record** in the sidebar, choose "Start recording" in the menu at the icon, or press `Ctrl + Alt + R`. The sidebar then shows **Live** with two levels, "Me" and "Participants", a transcript preview and a field for your own notes. **Pause** stops the clock, and the note later says "(Recording paused 14:10–14:14)". A recording stops by itself after six hours.
+
+This also records a meeting in one room: put the computer on the table and click **Record**. When no call comes from the computer itself, Noforgetti tells the voices at the microphone apart, and the note says "Participant 1", "Participant 2" and so on.
 
 ## Which apps are detected
 

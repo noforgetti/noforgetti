@@ -30,7 +30,7 @@ Im Standardmodus **Fragen** startet die Aufnahme sofort, noch bevor jemand geant
 
 Die anderen Modi stehen unter *Automatik → Wenn ein Gespräch beginnt*. Bei **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Bei **Nur von Hand** startet nichts von selbst.
 
-Über den Stift in der Pille (*Notizen machen*) öffnest du während des Gesprächs die Seite *Live*. Sie zeigt, was gesagt wird, ein paar Sekunden versetzt, als Vorschau. Nach dem Gespräch transkribiert Noforgetti noch einmal genauer. Auf der Seite kannst du eigene Notizen tippen. Die landen in der Notiz im Abschnitt *Meine Notizen*.
+Über den Stift in der Pille (*Notizen machen*) öffnest du während des Gesprächs die Seite *Live*. Sie zeigt, was gesagt wird, ein paar Sekunden versetzt, als Vorschau. Die fertige Notiz mit getrennten Stimmen kommt nach dem Gespräch. Auf der Seite kannst du eigene Notizen tippen. Die landen in der Notiz im Abschnitt *Meine Notizen*.
 
 ## Das Protokoll nach dem Gespräch
 

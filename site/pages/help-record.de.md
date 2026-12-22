@@ -43,7 +43,9 @@ Die Pille ist eine kleine Leiste, immer im Vordergrund. Du kannst sie verschiebe
 
 ## Von Hand aufnehmen
 
-Klick auf „Aufnehmen“ in der Seitenleiste, wähle „Aufnahme starten“ im Menü am Symbol oder drück `Strg + Alt + R`. In der Seitenleiste steht dann „Live“ mit zwei Pegeln („Du“ und „Die anderen“), einer Vorschau des Transkripts und einem Feld für deine Notizen. „Pause“ hält die Uhr an, und die Notiz vermerkt später „(Aufnahme pausiert 14:10–14:14)“. Nach sechs Stunden beendet sich eine Aufnahme von selbst.
+Klick auf „Aufnehmen“ in der Seitenleiste, wähle „Aufnahme starten“ im Menü am Symbol oder drück `Strg + Alt + R`. In der Seitenleiste steht dann „Live“ mit zwei Pegeln („Ich“ und „Teilnehmer“), einer Vorschau des Transkripts und einem Feld für deine Notizen. „Pause“ hält die Uhr an, und die Notiz vermerkt später „(Aufnahme pausiert 14:10–14:14)“. Nach sechs Stunden beendet sich eine Aufnahme von selbst.
+
+So nimmst du auch ein Treffen im Raum auf: Leg den Rechner auf den Tisch und klick auf „Aufnehmen“. Kommt aus dem Rechner selbst kein Gespräch, trennt Noforgetti die Stimmen am Mikrofon, und in der Notiz stehen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter.
 
 ## Welche Apps erkannt werden
 

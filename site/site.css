@@ -119,6 +119,8 @@ img { max-width: 100%; height: auto; display: block; }
 .closing .dl-other .dl-pop > a, .cta-band .dl-other .dl-pop > a { color: var(--ink); }
 .closing .dl-other .dl-pop > a.all, .cta-band .dl-other .dl-pop > a.all { color: var(--mute); }
 .closing .dl-other:hover .dl-pop, .closing .dl-other:focus-within .dl-pop { transform: translate(-50%, 0); }
+/* Halfway between, the list opens to the left: to the right it would make the page wider than the window. */
+@media (max-width: 1000px) { .dl-pop { left: auto; right: 0; } }
 /* Narrower rows (smaller windows, the price cards, phones) keep the buttons side by side: first "Other versions"
    shrinks to its arrow, then the buttons share the row with short names, at last they drop their logos. */
 @container (max-width: 599px) {

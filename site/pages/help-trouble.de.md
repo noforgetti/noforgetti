@@ -28,11 +28,11 @@ Startet es trotzdem nicht, nimm mit `Strg + Alt + R` von Hand auf.
 
 ### Es kommt kein Ton, oder das Mikrofon ist still
 
-In Live erscheint ein gelber Hinweis: „Dein Mikrofon liefert keinen Ton. Seit einer Minute. Ist es stumm geschaltet oder das falsche Gerät gewählt?“ Der Pegel „Du“ ist gelb umrandet, und die Pille sagt „Mikrofon stumm?“. „Gerät wählen“ führt zur Einstellung.
+In Live erscheint ein gelber Hinweis: „Dein Mikrofon liefert keinen Ton. Seit einer Minute. Ist es stumm geschaltet oder das falsche Gerät gewählt?“ Der Pegel „Ich“ ist gelb umrandet, und die Pille sagt „Mikrofon stumm?“. „Gerät wählen“ führt zur Einstellung.
 
 ![Die Seite Live mit dem gelben Mikrofonhinweis](/images/app/live-mic-muted.png)
 
-*Der Hinweis in Live, der Pegel „Du“ ist gelb umrandet.*
+*Der Hinweis in Live, der Pegel „Ich“ ist gelb umrandet.*
 
 Mögliche Ursachen:
 
