@@ -28,7 +28,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 - **Apps on more devices.** Granola has apps for macOS, iOS, Android and Apple Watch besides Windows [1][8]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **Any meeting app.** Granola says it works with any meeting app [1] and captures the combined sound of your computer [6]. Noforgetti starts by itself only for the apps it knows. For other apps you start a recording by hand.
-- **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads no calendars.
+- **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads your calendar only if you give it the private link, and then names calls after the appointment.
 - **Names in the transcript.** In Google Meet, Zoom and Microsoft Teams, Granola can label speakers with the participants' display names [6]. Noforgetti labels the other side Participant 1, Participant 2 and so on, and you type the real names.
 - **Sharing and workspaces.** Granola's help has pages on sharing notes, Spaces and Folders, and User Groups [10]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Granola lists connections to Slack, Notion, Salesforce, HubSpot, Attio, Affinity, Pipedrive and Zapier, plus an API, webhooks and an MCP connector [10]. Noforgetti has no ready-made connections to these tools.

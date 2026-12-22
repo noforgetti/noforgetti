@@ -27,7 +27,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 ## Wo Otter besser ist
 
 - **Apps auf mehr Geräten.** Otter hat Apps für Mac, iOS und Android und eine Chrome-Erweiterung [3][4][5][8]. Noforgetti läuft unter {{os}} und kann auf dem Handy nicht aufnehmen.
-- **Ein Bot, der für dich beitritt.** Otter kann Meetings in Zoom, Teams und Meet aus deinem Kalender von selbst betreten [3]. Noforgetti liest keine Kalender. Es merkt ein Gespräch daran, dass die Anruf-App dein Mikrofon benutzt.
+- **Ein Bot, der für dich beitritt.** Otter kann Meetings in Zoom, Teams und Meet aus deinem Kalender von selbst betreten [3]. Noforgetti tritt nichts bei. Es merkt ein Gespräch daran, dass die Anruf-App dein Mikrofon benutzt.
 - **Teilen und Arbeitsbereiche.** Die Tarife von Otter haben Arbeitsbereiche mit bis zu 5, 25 oder unbegrenzt vielen Mitgliedern, und mehrere Meetings können gleichzeitig aufgenommen werden [2]. Noforgetti legt Notizen auf einem Rechner ab. Eine Notiz teilst du, indem du die Datei weitergibst.
 - **Anbindungen.** Otter listet Verbindungen zu Werkzeugen wie Slack, Salesforce, HubSpot, Notion, Zapier und Google Drive [8]. Noforgetti hat keine fertigen Anbindungen zu diesen Werkzeugen.
 - **Zertifizierungen.** Otter gibt an, nach SOC 2 Type II zertifiziert zu sein, die DSGVO und den CCPA einzuhalten und bei Enterprise SSO und HIPAA zu unterstützen [5].

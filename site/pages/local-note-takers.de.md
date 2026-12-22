@@ -36,7 +36,7 @@ Gesprächsnotizen ohne Cloud gibt es inzwischen von mehreren Seiten: als Open-So
 
 ## Was Noforgetti nicht hat
 
-Noforgetti läuft heute nur unter Windows, die Mac-Version folgt. Es gibt keine Linux-Version, keine App fürs Handy und keine Verbindung zum Kalender. Wer genau das braucht, ist bei einem der Projekte oben besser aufgehoben.
+Noforgetti läuft heute nur unter Windows, die Mac-Version folgt. Es gibt keine Linux-Version und keine App fürs Handy. Wer genau das braucht, ist bei einem der Projekte oben besser aufgehoben.
 
 ## Quellen
 

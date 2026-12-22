@@ -26,7 +26,7 @@ Every statement about Fireflies comes from Fireflies's own pages, listed under S
 
 ## Where Fireflies is better
 
-- **A bot that joins for you.** Fireflies joins the meetings in your calendar even when your computer is off [7][10]. Noforgetti reads no calendar and records only on the computer it runs on.
+- **A bot that joins for you.** Fireflies joins the meetings in your calendar even when your computer is off [7][10]. Noforgetti records only on the computer it runs on.
 - **Integrations.** Fireflies lists more than 100 integrations, such as Salesforce, HubSpot, Asana, Jira and Slack [7][11]. Noforgetti has no ready-made integrations.
 - **Teams.** Shared channels, groups, analytics, SSO and audit logs come with the higher plans [1]. Noforgetti keeps notes on one computer and has no central admin.
 - **Phones.** Fireflies has apps for iOS and Android [1]. Noforgetti does not record on phones.

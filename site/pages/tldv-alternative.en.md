@@ -27,7 +27,7 @@ Every statement about tl;dv comes from tl;dv's own pages, listed under Sources w
 ## Where tl;dv is better
 
 - **Video and clips.** With the bot, tl;dv records video and turns it into clips to share [1][5]. Noforgetti records audio only.
-- **A bot that joins for you.** The bot joins the meetings in your calendar [5]. Noforgetti reads no calendar.
+- **A bot that joins for you.** The bot joins the meetings in your calendar [5]. Noforgetti records only on the computer it runs on.
 - **Integrations.** More than 5,000 integrations through Zapier, plus CRM sync, an API, webhooks and an MCP server [1]. Noforgetti has an MCP server for AI assistants on your computer, but no ready-made CRM or project-tool integrations.
 - **Teams.** Shared libraries, folders, reports across meetings and sales coaching [1]. Noforgetti has no team features.
 - **Phones.** tl;dv has apps for iOS and Android for in-person conversations [10].

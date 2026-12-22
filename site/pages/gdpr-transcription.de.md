@@ -20,7 +20,7 @@ Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribie
 | Gespeicherte Stimmen (standardmäßig aus) | `%APPDATA%\Noforgetti\voices.json` | Nie |
 | Protokoll | `%APPDATA%\Noforgetti\logs`. Enthält keinen Transkripttext, kann aber Titel von Gesprächen enthalten. Wird bei 5 MB abgelöst, eine ältere Datei bleibt | Nur wenn der Benutzer es im Feedback-Fenster selbst anhängt |
 
-Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt nichts aus dem Internet. Noforgetti liest den Titel des Besprechungsfensters, um die Notiz zu benennen. Chats, Teilnehmerlisten und Kalender liest es nicht.
+Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt nichts aus dem Internet. Noforgetti liest den Titel des Besprechungsfensters, um die Notiz zu benennen. Bei Teams sieht es im Fenster auch, wer gerade spricht und ob du stumm bist; das lässt sich abschalten. Den Kalender liest es nur, wenn du ihn verbindest. Chats liest es nicht.
 
 ## Was den Rechner verlassen kann, und wann
 

@@ -27,7 +27,7 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 ## Where Otter is better
 
 - **Apps on more devices.** Otter has apps for Mac, iOS and Android and a Chrome extension [3][4][5][8]. Noforgetti runs on {{os}} and cannot record from a phone.
-- **A bot that joins for you.** Otter can join Zoom, Teams and Meet meetings from your calendar by itself [3]. Noforgetti reads no calendars. It notices a call when the call app starts using your microphone.
+- **A bot that joins for you.** Otter can join Zoom, Teams and Meet meetings from your calendar by itself [3]. Noforgetti joins nothing. It notices a call when the call app starts using your microphone.
 - **Sharing and workspaces.** Otter's plans have workspaces with up to 5, 25 or unlimited members and several meetings recorded at the same time [2]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Otter lists connections to tools such as Slack, Salesforce, HubSpot, Notion, Zapier and Google Drive [8]. Noforgetti has no ready-made connections to these tools.
 - **Certifications.** Otter states that it holds SOC 2 Type II certification, complies with GDPR and CCPA, and offers SSO and HIPAA support on Enterprise [5].

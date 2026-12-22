@@ -26,7 +26,7 @@ Jede Angabe zu Fireflies stammt von den eigenen Seiten von Fireflies. Sie stehen
 
 ## Wo Fireflies besser ist
 
-- **Ein Bot, der für dich beitritt.** Fireflies betritt Termine aus deinem Kalender auch dann, wenn dein Rechner aus ist [7][10]. Noforgetti liest keinen Kalender und nimmt nur auf dem Rechner auf, auf dem es läuft.
+- **Ein Bot, der für dich beitritt.** Fireflies betritt Termine aus deinem Kalender auch dann, wenn dein Rechner aus ist [7][10]. Noforgetti nimmt nur auf dem Rechner auf, auf dem es läuft.
 - **Anbindungen.** Fireflies listet über 100 Anbindungen, etwa Salesforce, HubSpot, Asana, Jira und Slack [7][11]. Noforgetti hat keine fertigen Anbindungen.
 - **Teams.** Gemeinsame Kanäle, Gruppen, Auswertungen, SSO und Audit-Logs gibt es in den höheren Tarifen [1]. Noforgetti legt Notizen auf einem Rechner ab, eine zentrale Verwaltung hat es nicht.
 - **Handy.** Fireflies hat Apps für iOS und Android [1]. Noforgetti nimmt auf dem Handy nicht auf.

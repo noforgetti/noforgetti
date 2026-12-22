@@ -27,7 +27,7 @@ Jede Angabe zu tl;dv stammt von den eigenen Seiten von tl;dv. Sie stehen unter �
 ## Wo tl;dv besser ist
 
 - **Video und Clips.** tl;dv nimmt mit dem Bot Video auf und macht daraus Clips zum Teilen [1][5]. Noforgetti nimmt nur Ton auf.
-- **Ein Bot, der für dich beitritt.** Der Bot betritt Termine aus deinem Kalender [5]. Noforgetti liest keinen Kalender.
+- **Ein Bot, der für dich beitritt.** Der Bot betritt Termine aus deinem Kalender [5]. Noforgetti nimmt nur auf dem Rechner auf, auf dem es läuft.
 - **Anbindungen.** Über 5.000 Anbindungen über Zapier, dazu CRM, API, Webhooks und ein MCP-Server [1]. Noforgetti hat einen MCP-Server für KI-Assistenten auf deinem Rechner, aber keine fertigen Anbindungen an CRM oder Projektwerkzeuge.
 - **Teams.** Gemeinsame Bibliotheken, Ordner, Berichte über mehrere Meetings und Coaching für den Vertrieb [1]. Noforgetti hat keine Teamfunktionen.
 - **Handy.** tl;dv hat Apps für iOS und Android für Gespräche vor Ort [10].
