@@ -106,7 +106,7 @@ pub fn load_notes(dir: &Path) -> Vec<Doc> {
     let mut docs: Vec<Doc> = files
         .into_iter()
         .filter_map(|path| {
-            let text = std::fs::read_to_string(&path).ok()?;
+            let text = crate::note::read(&path).ok()?;
             if !nt::has_transcript(&nt::extract_transcript(&text)) {
                 return None;
             }

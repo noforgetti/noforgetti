@@ -38,5 +38,6 @@ pub mod transcribe;
 pub mod transcript;
 pub mod update;
 pub mod vocabulary;
+pub mod yogurt;
 
 pub use paths::{data_dir, models_dir};

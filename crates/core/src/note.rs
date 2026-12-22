@@ -8,6 +8,7 @@ use crate::names;
 use crate::transcript::{self, Line, Speaker};
 use anyhow::{Context, Result, anyhow, bail};
 use regex::Regex;
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
@@ -105,7 +106,7 @@ fn unique(path: PathBuf) -> PathBuf {
         .unwrap_or_else(|| path.with_file_name(format!("{stem} ({}).md", std::process::id())))
 }
 
-fn new_note(m: &Meeting, lines: &[Line]) -> String {
+pub(crate) fn new_note(m: &Meeting, lines: &[Line]) -> String {
     let title = one_line(&m.title);
     let mut s = String::from("---\ntype: meeting\n");
     let _ = writeln!(s, "title: {}", yaml(&title));
@@ -355,9 +356,14 @@ fn lock() -> MutexGuard<'static, ()> {
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
-/// The note's text, without a byte order mark.
+/// The note's text, without a byte order mark. A file that came from Yogurt reads like a note of ours.
 pub fn read(path: &Path) -> Result<String> {
-    Ok(decode(&read_bytes(path)?)?.to_string())
+    Ok(ours(path, decode(&read_bytes(path)?)?).into_owned())
+}
+
+/// `text` of the file at `path` in the layout everything here reads.
+pub fn ours<'a>(path: &Path, text: &'a str) -> Cow<'a, str> {
+    crate::yogurt::as_note(path, text).map_or(Cow::Borrowed(text), Cow::Owned)
 }
 
 fn read_bytes(path: &Path) -> Result<Vec<u8>> {
@@ -415,8 +421,8 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<String> {
 pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> {
     let _lock = lock();
     let bytes = read_bytes(path)?;
-    let text = decode(&bytes)?;
-    let changed = change(text);
+    let text = ours(path, decode(&bytes)?);
+    let changed = change(&text);
     if changed == text {
         return Ok(false);
     }

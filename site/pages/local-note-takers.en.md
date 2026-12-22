@@ -15,7 +15,7 @@ Call notes without a cloud now come from several directions: open-source project
 |---|---|---|---|---|---|---|
 | Noforgetti | GPL-3.0, free for everyone; organisation package €39/person/year | x64 and ARM64 | In 23 apps, starts by itself | Two tracks, other side separated, voices recognised if you like | Text files in your folder, Word, PDF, SRT | None |
 | Meetily | MIT, Pro $10/person/month [1] | x64 [1] | Pro only [1] | Speaker identification is sold as a Pro feature [1] | Stored locally, format not stated [1] | Not stated |
-| [Yogurt](@yogurt-alternative) | MIT, free [2] | x64 [2] | Offers to record in Zoom, Teams and Meet [2] | Names from Zoom, Teams and Meet, otherwise "Them" [2] | Own library, Markdown copies in a folder if you like [2] | None [2] |
+| [Yogurt](@yogurt-alternative) | MIT, free [2] | x64 [2] | Offers to record: Zoom, Teams and Meet according to the maker, in the source code also Webex, Slack, Discord, WhatsApp [2] | Names from Zoom, Teams and Meet, otherwise "Them" [2] | Own library, Markdown copies in a folder if you like [2] | None [2] |
 | anarlog (formerly Hyprnote) | MIT with commercial parts, Pro $14 a month [3] | x64, beta [3] | Not described for Windows [3] | Not stated | Local database, Markdown export [3] | For sync [3] |
 | Hex | MIT, free [4] | x64 and ARM64 [4] | Not described; the meetings feature is off by default [4] | Two tracks, "You" and "Them" [4] | Markdown in a folder of your choice [4] | None [4] |
 | OpenWhispr | MIT, free locally, plus cloud plans [5] | x64 [5] | Zoom, Teams, FaceTime [5] | Not stated | Not stated | None for local use [5] |
@@ -27,9 +27,9 @@ Call notes without a cloud now come from several directions: open-source project
 
 ## When to pick which
 
-- **You want real open source, Linux or an iPhone app:** Meetily. It has the largest community and also runs on Linux.
+- **You need Linux or an iPhone app:** Meetily or Yogurt. Both run on Linux, and Yogurt has an iPhone beta.
 - **You work on a Mac and like to type along:** anarlog. On Windows it is still in beta.
-- **You want dictation and call notes in one app:** Hex or OpenWhispr. Like Noforgetti, Hex has an ARM64 build.
+- **You want dictation and call notes in one app:** Yogurt, Hex or OpenWhispr. Like Noforgetti, Hex has an ARM64 build.
 - **You would rather pay once:** Talat.
 - **You already use meetergo for scheduling:** meetergo Log.
 - **You want calls noticed by themselves in many apps, from Teams and Zoom to WhatsApp and Signal, plus ARM64, rules for IT, a silent install, a German interface and privacy documents:** Noforgetti. It is open source and free, at work too, with no Pro tier for single features.
@@ -43,7 +43,7 @@ Today Noforgetti runs on Windows only; the Mac version is coming. There is no Li
 All pages opened and read on 2026-12-19.
 
 1. Meetily, website and README on GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meetily>.
-2. Yogurt, website, FAQ and README on GitHub, read again on 2026-12-22. <https://yogurt.so>, <https://yogurt.so/faq>, <https://github.com/FrigadeHQ/yogurt>.
+2. Yogurt, website, FAQ and README on GitHub, read again on 2026-12-22. <https://yogurt.so>, <https://yogurt.so/faq>, <https://github.com/FrigadeHQ/yogurt>, <https://github.com/FrigadeHQ/yogurt/blob/v0.3.124/app/src/main/detect.ts>.
 3. anarlog, pricing, download and docs. <https://anarlog.so/pricing>, <https://anarlog.so/download>, <https://docs.anarlog.so/desktop-installation>.
 4. Hex, README and releases on GitHub. <https://github.com/anomalyco/hex>.
 5. OpenWhispr, README on GitHub and website. <https://github.com/OpenWhispr/openwhispr>, <https://openwhispr.com>.
