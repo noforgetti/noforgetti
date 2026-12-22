@@ -144,6 +144,11 @@ pub fn turn_at(items: &[Item], secs: f64) -> Option<usize> {
     found
 }
 
+/// The turns (as indices in `items`) that contain `words`, which are lower case already.
+pub fn turns_with(items: &[Item], words: &str) -> Vec<usize> {
+    items.iter().enumerate().filter(|(_, item)| matches!(item, Item::Turn(t) if t.text.to_lowercase().contains(words))).map(|(i, _)| i).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

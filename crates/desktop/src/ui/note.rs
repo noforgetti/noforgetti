@@ -10,6 +10,7 @@ use super::note_doc::{self, Doc, Item};
 use super::widgets::muted;
 use crate::app::{self, Model, Route, Tone};
 use crate::player::{self, Player};
+use crate::shell::FocusSearch;
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
@@ -110,6 +111,11 @@ pub struct NoteView {
     dragging: bool,
     /// The turn the page was opened at or the player is at; shown in lime.
     current: Option<usize>,
+    /// Searching the transcript (Ctrl+F): the field, the lines that contain the words, and which of them is shown.
+    finding: bool,
+    find_input: Entity<InputState>,
+    hits: Vec<usize>,
+    hit: usize,
     summary: SummaryJob,
     translation: Translation,
     copied: Option<&'static str>,
@@ -123,6 +129,7 @@ impl NoteView {
         let editor = cx.new(|cx| EditorState::new(window, cx).language("markdown"));
         let title_input = cx.new(|cx| InputState::new(window, cx));
         let slider = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(1.0));
+        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search the transcript", "Transkript durchsuchen")));
         let subs = vec![
             cx.subscribe(&editor, |this, _, ev: &InputEvent, cx| {
                 if matches!(ev, InputEvent::Change) {
@@ -132,6 +139,11 @@ impl NoteView {
             cx.subscribe(&title_input, |this, _, ev: &InputEvent, cx| match ev {
                 InputEvent::PressEnter { .. } => this.commit_title(cx),
                 InputEvent::Blur => this.commit_title(cx),
+                _ => {}
+            }),
+            cx.subscribe(&find_input, |this, _, ev: &InputEvent, cx| match ev {
+                InputEvent::Change => this.find(cx),
+                InputEvent::PressEnter { shift, .. } => this.next_hit(if *shift { -1 } else { 1 }, cx),
                 _ => {}
             }),
             cx.subscribe(&slider, |this, _, ev: &SliderEvent, cx| match ev {
@@ -172,6 +184,10 @@ impl NoteView {
             slider,
             dragging: false,
             current: None,
+            finding: false,
+            find_input,
+            hits: Vec::new(),
+            hit: 0,
             summary: SummaryJob::Idle,
             translation: Translation::None,
             copied: None,
@@ -201,15 +217,14 @@ impl NoteView {
             self.path = path.clone();
             self.mode = Mode::Read;
             self.renaming = false;
+            self.finding = false;
             self.load(cx);
             self.focus.focus(window, cx);
         }
         if let Some(secs) = at {
             self.current = note_doc::turn_at(&self.doc.items, secs);
-            if let Some(i) = self.current {
-                if let Some(row) = self.rows.iter().position(|r| matches!(r, Row::Item(k) if *k == i)) {
-                    self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
-                }
+            if let Some(row) = self.current.and_then(|i| self.row_of(i)) {
+                self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
             }
             cx.notify();
         }
@@ -397,12 +412,120 @@ impl NoteView {
             return false;
         };
         let (pos, playing) = (p.position(), p.playing());
+        let before = self.current;
         self.current = note_doc::turn_at(&self.doc.items, pos);
+        // The transcript follows the player while the line just heard is in sight; who scrolled away stays there.
+        if playing
+            && self.current != before
+            && let (Some(old), Some(new)) = (before.and_then(|i| self.row_of(i)), self.current.and_then(|i| self.row_of(i)))
+            && self.list.bounds_for_item(old).is_some_and(|b| b.intersects(&self.list.viewport_bounds()))
+        {
+            self.reveal(new);
+        }
         cx.notify();
         if !playing {
             self.ticking = false;
         }
         playing
+    }
+
+    /// Where line `i` of the transcript stands in the list.
+    fn row_of(&self, i: usize) -> Option<usize> {
+        self.rows.iter().position(|r| matches!(r, Row::Item(k) if *k == i))
+    }
+
+    /// Scrolls only as far as needed, with the next line in sight too.
+    fn reveal(&self, row: usize) {
+        self.list.scroll_to_reveal_item((row + 1).min(self.rows.len() - 1));
+        self.list.scroll_to_reveal_item(row);
+    }
+
+    // ---- Search in the transcript ------------------------------------------------------------------------------
+
+    fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.mode == Mode::Edit || !self.doc.has_transcript {
+            return cx.propagate(); // the search of all conversations
+        }
+        self.finding = true;
+        self.find_input.focus_handle(cx).focus(window, cx);
+        self.find(cx);
+    }
+
+    fn close_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finding = false;
+        self.focus.focus(window, cx);
+        cx.notify();
+    }
+
+    fn find_words(&self, cx: &App) -> String {
+        self.find_input.read(cx).value().trim().to_lowercase()
+    }
+
+    fn find(&mut self, cx: &mut Context<Self>) {
+        let words = self.find_words(cx);
+        self.hits = if words.is_empty() { Vec::new() } else { note_doc::turns_with(&self.doc.items, &words) };
+        self.hit = 0;
+        self.next_hit(0, cx);
+    }
+
+    fn next_hit(&mut self, step: isize, cx: &mut Context<Self>) {
+        if !self.hits.is_empty() {
+            self.hit = (self.hit as isize + step).rem_euclid(self.hits.len() as isize) as usize;
+            if let Some(row) = self.row_of(self.hits[self.hit]) {
+                self.reveal(row);
+            }
+        }
+        self.announce = self.find_count(cx).into();
+        cx.notify();
+    }
+
+    fn find_count(&self, cx: &App) -> String {
+        if self.find_words(cx).is_empty() {
+            String::new()
+        } else if self.hits.is_empty() {
+            t("Nothing found", "Nichts gefunden").to_string()
+        } else {
+            format!("{} {} {}", self.hit + 1, t("of", "von"), self.hits.len())
+        }
+    }
+
+    fn find_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let none = self.hits.is_empty();
+        column(
+            h_flex()
+                .w_full()
+                .gap_1()
+                .pb_2()
+                .items_center()
+                .child(div().flex_1().child(Input::new(&self.find_input).small().prefix(Icon::new(IconName::Search).small()).aria_label(t("Search the transcript", "Transkript durchsuchen"))))
+                .child(div().px_2().child(muted(self.find_count(cx), cx)))
+                .child(
+                    Button::new("find-previous")
+                        .ghost()
+                        .small()
+                        .icon(IconName::ChevronUp)
+                        .disabled(none)
+                        .accessibility_label(t("Previous place", "Vorige Stelle"))
+                        .on_click(cx.listener(|this, _, _, cx| this.next_hit(-1, cx))),
+                )
+                .child(
+                    Button::new("find-next")
+                        .ghost()
+                        .small()
+                        .icon(IconName::ChevronDown)
+                        .disabled(none)
+                        .accessibility_label(t("Next place", "Nächste Stelle"))
+                        .on_click(cx.listener(|this, _, _, cx| this.next_hit(1, cx))),
+                )
+                .child(
+                    Button::new("find-close")
+                        .ghost()
+                        .small()
+                        .icon(IconName::Close)
+                        .accessibility_label(t("Close search", "Suche schließen"))
+                        .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
+                ),
+        )
     }
 
     // ---- Title -------------------------------------------------------------------------------------------------
@@ -710,8 +833,10 @@ impl NoteView {
     fn confirm_transcribe_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
         let title = self.entry.as_ref().map(|e| e.title.clone()).unwrap_or_default();
-        // A call has the user's own voice on a track of its own; a single file holds everybody.
-        let call = note::front_list(self.text.as_deref().unwrap_or_default(), "audio").len() > 1;
+        // A call has the user's own voice on a track of its own; a single file, or a microphone in the middle of the
+        // table, holds everybody.
+        let own = self.doc.items.iter().any(|i| matches!(i, Item::Turn(t) if noforgetti_core::transcript::is_me(&t.who)));
+        let call = own && note::front_list(self.text.as_deref().unwrap_or_default(), "audio").len() > 1;
         let people = Rc::new(Cell::new(0u8));
         window.open_alert_dialog(cx, move |dialog, _, cx| {
             let (path, title) = (path.clone(), title.clone());
@@ -1005,7 +1130,9 @@ impl Render for NoteView {
             .track_focus(&self.focus)
             .size_full()
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.key(ev, window, cx)))
+            .on_action(cx.listener(|this, _: &FocusSearch, window, cx| this.open_find(window, cx)))
             .child(top)
+            .when(self.finding && !editing, |el| el.child(self.find_bar(cx)))
             .child(body)
             .when(!editing, |el| el.child(self.player_bar(cx)))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("note-live", self.announce.clone())))
@@ -1022,7 +1149,9 @@ impl NoteView {
                 self.focus.focus(window, cx);
                 cx.notify();
             }
+            "escape" if self.finding => self.close_find(window, cx),
             "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
+            _ if self.finding && self.find_input.focus_handle(cx).is_focused(window) => {}
             _ if self.renaming || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
             "space" if plain => self.toggle_play(cx),
             "left" if plain => self.nudge(-5.0, cx),
@@ -1218,13 +1347,19 @@ impl NoteView {
                 let path = self.path.clone();
                 // Only while the audio is still kept.
                 let again = matches!(self.audio, Audio::Ready(_));
+                let transcript = self.doc.has_transcript;
                 Button::new("more")
                     .ghost()
                     .icon(IconName::Ellipsis)
                     .accessibility_label(t("More", "Mehr"))
                     .tooltip(t("More", "Mehr"))
                     .dropdown_menu(move |menu, _, _| {
-                        let (v1, v2, v3, p1, p2) = (view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
+                        let (v1, v2, v3, v4, p1, p2) = (view.clone(), view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
+                        let menu = if transcript {
+                            menu.item(PopupMenuItem::new(t("Search the transcript", "Transkript durchsuchen")).on_click(move |_, window, cx| v4.update(cx, |this, cx| this.open_find(window, cx))))
+                        } else {
+                            menu
+                        };
                         let menu = menu.item(PopupMenuItem::new(t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))));
                         let menu = if again {
                             menu.item(PopupMenuItem::new(t("Transcribe again", "Neu transkribieren")).on_click(move |_, window, cx| v3.update(cx, |this, cx| this.confirm_transcribe_again(window, cx))))
@@ -1456,6 +1591,8 @@ impl NoteView {
     /// One line of the transcript.
     fn item(&mut self, i: usize, cx: &mut Context<Self>) -> AnyElement {
         let Some(item) = self.doc.items.get(i).cloned() else { return div().into_any_element() };
+        let words = if self.finding { self.find_words(cx) } else { String::new() };
+        let hit = self.finding && self.hits.get(self.hit) == Some(&i);
         match item {
             Item::Marker(text) => div().py_1().child(muted(text, cx)).into_any_element(),
             Item::Part(text) => div().pt_3().pb_1().child(Label::new(text).font_semibold().text_sm()).into_any_element(),
@@ -1482,7 +1619,7 @@ impl NoteView {
                     .mx(px(-8.))
                     .rounded_md()
                     .items_start()
-                    .when(current, |el| el.bg(Brand::accent_soft(cx)))
+                    .when(current || hit, |el| el.bg(Brand::accent_soft(cx)))
                     .child(div().w(px(72.)).flex_none().child(time))
                     .child({
                         // Rename the speaker everywhere, or give only this line to another voice of the call (the
@@ -1512,7 +1649,7 @@ impl NoteView {
                                 }),
                         )
                     })
-                    .child(div().flex_1().min_w_0().child(Label::new(turn.text.clone())))
+                    .child(div().flex_1().min_w_0().child(Label::new(turn.text.clone()).highlights(words)))
                     .into_any_element()
             }
         }

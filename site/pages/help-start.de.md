@@ -47,7 +47,7 @@ Diese Kürzel gelten im Fenster:
 
 | Kürzel | Wirkung |
 |---|---|
-| `Strg + F` | Suche |
+| `Strg + F` | Gespräche durchsuchen, in einer Notiz das Transkript |
 | `Strg + 1`, `Strg + 2`, `Strg + 3` | Gespräche, Fragen, Automatik |
 | `Strg + ,` | Einstellungen |
 | `Esc` | Schließt Dialog oder Menü, sonst zurück aus Notiz oder Einstellungen |
