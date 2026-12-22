@@ -1,7 +1,8 @@
 //! Turns "who uses the microphone" into call events: a call starts after two hits in a row and ends after six
 //! misses in a row (2 s apart), so a short gap in the audio neither ends a call nor does a voice message
-//! start one. While the call app still plays voices the call goes on, even without the microphone. The decision logic (`Detector`) is plain data in, events out, and is tested on every system;
-//! `Monitor` runs it on its own thread against the platform probe.
+//! start one. While the call app still plays voices the call goes on, even without the microphone. The next call right
+//! after one, in the same app or in another, gets its own recording. The decision logic (`Detector`) is plain data in,
+//! events out, and is tested on every system; `Monitor` runs it on its own thread against the platform probe.
 
 use super::apps::{self, App};
 use super::{platform, title};
@@ -121,6 +122,14 @@ struct Call {
     title: String,
     stand_in: bool,
     reported: bool,
+    /// The app let go of the microphone and no window has shown the call's title since: maybe this call is over.
+    gap: bool,
+}
+
+impl Call {
+    fn is_in(&self, seen: &Seen) -> bool {
+        self.seen.app == seen.app && self.seen.browser == seen.browser
+    }
 }
 
 /// What the system says about sound; the tests have their own.
@@ -174,8 +183,14 @@ impl Detector {
             return None;
         }
 
-        let Some(seen) = self.look(rules, &sound.mic_users(), &titles) else {
+        let seen = self.look(rules, &sound.mic_users(), &titles);
+        // Another app on the microphone is not this call: this one ends as if nobody used the microphone, and then the
+        // other one starts.
+        let Some(seen) = seen.filter(|seen| self.call.as_ref().is_none_or(|call| call.is_in(seen))) else {
             self.hits = 0;
+            if let Some(call) = &mut self.call {
+                call.gap = true;
+            }
             if self.call.as_ref().is_some_and(|call| still_heard(call, sound, &titles)) {
                 self.heard += 1;
                 self.misses = 0;
@@ -195,9 +210,19 @@ impl Detector {
         self.hits += 1;
 
         if let Some(call) = &mut self.call {
-            // A second call during this one starts nothing; only a stand-in title may still give way to the
-            // real one, read from the same app.
-            if !(call.reported && call.stand_in && call.seen.app == seen.app && call.seen.browser == seen.browser) {
+            // Out of one meeting and into the next within seconds: the microphone was free in between, the old
+            // meeting's window is gone and another one is there. A title that changes without such a gap is the same
+            // call, for example when somebody joins a call between two.
+            if call.gap && !call.stand_in {
+                call.gap = !shows(&seen, &call.title, &titles);
+                if call.gap && resolve(&seen, &titles).is_some() {
+                    log::info!("the next call follows at once ({})", seen.app.id);
+                    self.hits = 1;
+                    return self.call.take().is_some_and(|call| call.reported).then_some(Event::Ended);
+                }
+            }
+            // Otherwise only a stand-in title may still give way to the real one.
+            if !(call.reported && call.stand_in) {
                 return None;
             }
             let title = resolve(&seen, &titles)?;
@@ -226,7 +251,7 @@ impl Detector {
             }
         );
         let event = ask.map(|ask| Event::Started { app: seen.app, browser: seen.browser, title: title.clone(), ask });
-        self.call = Some(Call { seen, title, stand_in, reported: event.is_some() });
+        self.call = Some(Call { seen, title, stand_in, reported: event.is_some(), gap: false });
         event
     }
 
@@ -234,16 +259,22 @@ impl Detector {
     /// a meeting, because browsers use the microphone for dictation and voice messages too.
     fn look(&self, rules: &Recording, users: &[String], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
         let on = |app: &&App| app.is_on(&rules.disabled_apps);
+        // The call being followed comes first: another app beside it on the microphone changes nothing.
+        if let Some(call) = self.call.as_ref().filter(|c| !c.seen.browser)
+            && let Some(p) = users.iter().find(|p| apps::for_process(p).filter(on) == Some(call.seen.app))
+        {
+            return Some(Seen { process: p.clone(), ..call.seen.clone() });
+        }
+        // Once a browser call runs, the meeting tab need not stay the visible one: the microphone alone keeps it.
+        if let Some(call) = self.call.as_ref().filter(|c| c.seen.browser)
+            && users.iter().any(|p| apps::is_browser(p))
+        {
+            return Some(call.seen.clone());
+        }
         if let Some(seen) = users.iter().find_map(|p| apps::for_process(p).filter(on).map(|app| Seen { app, browser: false, process: p.clone() })) {
             return Some(seen);
         }
-        let mut browsers = users.iter().filter(|p| apps::is_browser(p)).peekable();
-        browsers.peek()?;
-        // Once a browser call runs, the meeting tab need not stay the visible one: the microphone alone keeps it.
-        if let Some(call) = self.call.as_ref().filter(|c| c.seen.browser) {
-            return Some(call.seen.clone());
-        }
-        browsers.find_map(|browser| {
+        users.iter().filter(|p| apps::is_browser(p)).find_map(|browser| {
             titles(browser)
                 .iter()
                 .find_map(|caption| apps::for_browser_title(&title::strip_browser_suffix(caption)).find(on))
@@ -257,6 +288,12 @@ impl Detector {
 fn still_heard(call: &Call, sound: &mut impl Sound, titles: &impl Fn(&str) -> Vec<String>) -> bool {
     let shows_meeting = || titles(&call.seen.process).iter().any(|c| apps::for_browser_title(&title::strip_browser_suffix(c)).any(|app| app == call.seen.app));
     (!call.seen.browser || shows_meeting()) && sound.is_heard(&call.seen.process)
+}
+
+/// Whether one of the call's windows carries this title.
+fn shows(seen: &Seen, title: &str, titles: &impl Fn(&str) -> Vec<String>) -> bool {
+    let name = |caption: &String| if seen.browser { title::clean_browser(caption) } else { title::clean(caption) };
+    titles(&seen.process).iter().filter_map(name).any(|name| name == title)
 }
 
 /// The call's real title from its windows, `None` when no window names it. Only the process that holds the
@@ -454,9 +491,37 @@ mod tests {
         let mut d = Detector::default();
         assert!(started(&teams().polls(&mut d, &rules, 2)).is_some());
         let zoom_too = World { mic: vec!["Zoom", "ms-teams"], ..World::default() };
-        assert!(zoom_too.polls(&mut d, &rules, 5).is_empty());
-        let only_zoom = World { mic: vec!["Zoom"], ..World::default() };
-        assert!(only_zoom.polls(&mut d, &rules, 10).is_empty(), "the call goes on as long as any call does");
+        assert!(zoom_too.polls(&mut d, &rules, 20).is_empty());
+        let muted_beside = World { mic: vec!["Zoom"], plays: vec!["ms-teams"], ..World::default() };
+        assert!(muted_beside.polls(&mut d, &rules, 20).is_empty(), "the first one can still be heard");
+    }
+
+    #[test]
+    fn the_next_call_right_after_one_gets_its_own_recording() {
+        let rules = Recording::default();
+        let teams_shows = |title: &'static str| World { mic: vec!["ms-teams"], windows: vec![("ms-teams", "Chat | Microsoft Teams"), ("ms-teams", title)], ..World::default() };
+        let gap = World { windows: vec![("ms-teams", "Chat | Microsoft Teams")], ..World::default() };
+
+        // From one Teams meeting into the next, without the twelve seconds that end a call.
+        let mut d = Detector::default();
+        assert!(started(&teams().polls(&mut d, &rules, 5)).is_some());
+        assert_eq!(gap.polls(&mut d, &rules, 1), []);
+        let events = teams_shows("Budget | Microsoft Teams").polls(&mut d, &rules, 3);
+        assert_eq!(events[0], Event::Ended);
+        assert_eq!(started(&events[1..]).map(|s| s.2).as_deref(), Some("Budget"));
+
+        // The same meeting after a gap, and a call between two that a third one joins, go on.
+        let mut d = Detector::default();
+        assert!(started(&teams().polls(&mut d, &rules, 5)).is_some());
+        assert_eq!(gap.polls(&mut d, &rules, 3), []);
+        assert_eq!(teams().polls(&mut d, &rules, 5), []);
+        assert_eq!(teams_shows("Weekly sync, Mia Schulz | Microsoft Teams").polls(&mut d, &rules, 5), []);
+
+        // Out of Teams and into Zoom.
+        let zoom = World { mic: vec!["Zoom"], ..World::default() };
+        let events = zoom.polls(&mut d, &rules, 10);
+        assert_eq!(events[0], Event::Ended);
+        assert_eq!(started(&events).map(|s| s.0), Some("Zoom"));
     }
 
     #[test]
