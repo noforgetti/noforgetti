@@ -4,6 +4,7 @@
 //! system has sits behind `cfg(target_os)` in its own module, so the Windows laptop and the
 //! MacBook can work on their parts at the same time without touching each other's files.
 
+pub mod ahead;
 pub mod arch;
 pub mod audio_file;
 pub mod calendar;

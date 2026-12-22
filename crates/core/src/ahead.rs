@@ -1,0 +1,184 @@
+//! Works ahead while a call runs, so the note is there soon after hanging up: every passage is transcribed as soon as it
+//! was said, on one core and behind every other program, and its text is kept beside the audio.
+//!
+//! After the call the usual steps run over the whole recording. A passage that sounds exactly like one from here takes
+//! its text, everything else is transcribed then: the microphone where it heard the speakers, a word list that changed.
+//! So the note is the same as without this, only sooner.
+
+use crate::recorder::{RATE, Tail};
+use crate::transcribe::{Live, Segment, Transcriber};
+use crate::{config, echo, hardware, models};
+use anyhow::Result;
+use std::collections::HashMap;
+use std::fs::File;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::Write;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+/// Lies beside `mic.wav` and `system.wav` until the note is written.
+pub const FILE: &str = "ahead.jsonl";
+
+/// Memory that must be free besides the model's own, so the call app and everything else keep theirs.
+const SPARE_GB: f64 = 3.0;
+
+/// What a passage said and the language it was heard in; `None` when nothing was understood.
+type Heard = Option<(String, String)>;
+
+/// The passages known so far.
+pub struct Ahead {
+    known: HashMap<u64, Heard>,
+    file: Option<File>,
+}
+
+impl Ahead {
+    /// The passages kept in `dir`; new ones are added there. A line cut off by a crash is skipped.
+    pub fn open(dir: &Path) -> Self {
+        let path = dir.join(FILE);
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let known = text.lines().filter_map(|l| serde_json::from_str::<(u64, Heard)>(l).ok()).collect();
+        // A new line first: the last one may have been cut off.
+        let file = File::options().create(true).append(true).open(path).and_then(|mut f| writeln!(f).map(|_| f)).ok();
+        Self { known, file }
+    }
+
+    pub fn len(&self) -> usize {
+        self.known.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.known.is_empty()
+    }
+
+    pub fn get(&self, key: u64) -> Option<&Heard> {
+        self.known.get(&key)
+    }
+
+    pub fn keep(&mut self, key: u64, heard: &Heard) {
+        if let (Some(file), Ok(line)) = (&mut self.file, serde_json::to_string(&(key, heard))) {
+            let _ = writeln!(file, "{line}");
+        }
+        self.known.insert(key, heard.clone());
+    }
+}
+
+/// Names a passage by its sound and by how it is transcribed (`setup`: model, language, word list).
+pub fn key(setup: &str, samples: &[f32]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    setup.hash(&mut hasher);
+    samples.iter().for_each(|s| hasher.write_u32(s.to_bits()));
+    hasher.finish()
+}
+
+/// Whether this computer does it without anyone noticing: a strong processor, power from the socket, memory to spare.
+pub fn worthwhile(settings: &config::Transcription) -> bool {
+    let model = models::selected(&settings.model);
+    let needed = SPARE_GB + 2.0 * model.size() as f64 / 1e9;
+    hardware::machine().fit() == hardware::Fit::Good && hardware::on_mains() && hardware::free_ram_gb().is_some_and(|free| free >= needed)
+}
+
+/// Transcribes the running recording in `dir` until `stop`; `said` gets each passage (`true`: from the microphone).
+pub fn follow(dir: &Path, transcriber: &Transcriber, stop: &AtomicBool, said: &mut dyn FnMut(bool, Segment)) -> Result<()> {
+    hardware::behind_everything();
+    let mut system = Track::open(dir, "system.wav", transcriber)?;
+    let mut mic = Track::open(dir, "mic.wav", transcriber)?;
+    while !stop.load(Ordering::Relaxed) {
+        // The others first: whether my microphone only hears them shows in their track.
+        for s in system.advance(transcriber, |_, _, _| true)? {
+            said(false, s);
+        }
+        let theirs = &system.levels;
+        for s in mic.advance(transcriber, |mine, from, to| !only_echo(mine, theirs, from, to))? {
+            said(true, s);
+        }
+        if system.idle && mic.idle {
+            std::thread::sleep(Duration::from_millis(1500));
+        }
+    }
+    Ok(())
+}
+
+/// Whether more than half of a passage of my microphone is the others from the speakers. It is silenced after the call.
+fn only_echo(mine: &[f32], theirs: &[f32], from: usize, to: usize) -> bool {
+    const AROUND: usize = 3000; // a minute shows how the one follows the other
+    let first = to.saturating_sub(AROUND).min(from);
+    if first >= to || to > mine.len().min(theirs.len()) {
+        return false;
+    }
+    let only = echo::only_speakers(&mine[first..to], &theirs[first..to]);
+    only[from - first..].iter().filter(|o| **o).count() * 2 > to - from
+}
+
+/// One track of the running recording.
+struct Track {
+    tail: Tail,
+    live: Live,
+    /// Loudness of everything read so far, and the samples that do not fill a step of it yet.
+    levels: Vec<f32>,
+    rest: Vec<f32>,
+    /// Caught up with the recording.
+    idle: bool,
+}
+
+impl Track {
+    fn open(dir: &Path, name: &str, transcriber: &Transcriber) -> Result<Self> {
+        Ok(Self { tail: Tail::open(&dir.join(name))?, live: transcriber.live()?, levels: Vec::new(), rest: Vec::new(), idle: true })
+    }
+
+    /// The next seconds, a few at a time: both tracks stay in step, and a stop is not waited for.
+    fn advance(&mut self, transcriber: &Transcriber, wanted: impl Fn(&[f32], usize, usize) -> bool) -> Result<Vec<Segment>> {
+        const STEP: usize = 5 * RATE as usize;
+        let samples = self.tail.read_new(STEP)?;
+        self.idle = samples.len() < STEP;
+        self.rest.extend_from_slice(&samples);
+        let whole = self.rest.len() / echo::FRAME * echo::FRAME;
+        self.levels.extend(echo::levels(&self.rest[..whole]));
+        self.rest.drain(..whole);
+        let frame = |sample: usize| sample / echo::FRAME;
+        Ok(self.live.feed(transcriber, &samples, &|from, to| wanted(&self.levels, frame(from), frame(to))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passages_come_back_by_their_sound_and_their_setup() {
+        let dir = std::env::temp_dir().join(format!("nf-ahead-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_file(dir.join(FILE));
+        let (hello, noise) = (key("parakeet", &[0.1, 0.2]), key("parakeet", &[0.0]));
+        let mut ahead = Ahead::open(&dir);
+        assert!(ahead.is_empty());
+        ahead.keep(hello, &Some(("Hallo \"Mia\"".into(), "de".into())));
+        ahead.keep(noise, &None);
+        drop(ahead);
+        // The app died in the middle of a line.
+        File::options().append(true).open(dir.join(FILE)).unwrap().write_all(b"[12,[\"Ha").unwrap();
+        let mut ahead = Ahead::open(&dir);
+        assert_eq!(ahead.len(), 2);
+        assert_eq!(ahead.get(hello), Some(&Some(("Hallo \"Mia\"".into(), "de".into()))));
+        assert_eq!(ahead.get(noise), Some(&None));
+        assert_eq!(ahead.get(key("whisper", &[0.1, 0.2])), None, "another model");
+        ahead.keep(key("parakeet", &[0.3]), &None);
+        drop(ahead);
+        assert_eq!(Ahead::open(&dir).len(), 3, "the cut line spoils nothing");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_what_the_speakers_say_is_left_out() {
+        // The others talk in bursts; my microphone hears them quieter and a moment later.
+        let burst = |i: usize| if (i / 40) % 3 == 0 { 0.1 + 0.05 * ((i % 7) as f32 / 7.0) } else { 0.0002 };
+        let theirs: Vec<f32> = (0..3000).map(burst).collect();
+        let echo: Vec<f32> = (0..3000).map(|i| if i < 5 { 0.0002 } else { theirs[i - 5] * 0.2 }).collect();
+        assert!(only_echo(&echo, &theirs, 2880, 2920));
+        let mut both = echo.clone();
+        both[2800..3000].fill(0.2);
+        assert!(!only_echo(&both, &theirs, 2800, 3000), "my own voice");
+        assert!(!only_echo(&vec![0.0002; 3000], &theirs, 2880, 2920), "a headset");
+        assert!(!only_echo(&echo, &theirs[..10], 2880, 2920), "their track is behind");
+    }
+}

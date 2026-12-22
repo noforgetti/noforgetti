@@ -374,6 +374,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
             pump(cx);
             retitle(cx);
             app::model(cx).update(cx, |m, cx| m.freshen_calendar(cx));
+            work_ahead(cx);
             true
         }
         Err(e) => {
@@ -890,14 +891,14 @@ fn stop_live(c: &mut Call) {
     }
 }
 
-/// Starts the live transcription the first time the Live page shows a running call. It loads the speech
-/// model, which takes memory, so it only runs when someone looks.
+/// Transcribes the running call while it goes on: for the Live page as soon as someone looks, and without anyone looking
+/// where the computer has power to spare, so that the note is there soon after hanging up (`noforgetti_core::ahead`).
 pub fn start_live(cx: &mut App) {
     let Some((dir, running)) = read(cx, |c| c.active.as_ref().map(|a| (a.dir.clone(), c.live.status != LiveStatus::Idle))) else { return };
     if running {
         return;
     }
-    let settings = config(cx).transcription;
+    let settings = noforgetti_core::pipeline::call_settings(&dir, &config(cx)).0;
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     change(cx, |c| {
         c.live.status = LiveStatus::Loading;
@@ -913,11 +914,9 @@ pub fn start_live(cx: &mut App) {
             cx.update(|cx| {
                 change(cx, |c| match msg {
                     LiveMsg::Status(s) => c.live.status = s,
-                    LiveMsg::Lines(side, segments) => {
-                        for s in segments {
-                            let at = c.live.lines.iter().position(|l| l.start > s.start).unwrap_or(c.live.lines.len());
-                            c.live.lines.insert(at, LiveLine { side, start: s.start, text: s.text });
-                        }
+                    LiveMsg::Line(side, s) => {
+                        let at = c.live.lines.iter().position(|l| l.start > s.start).unwrap_or(c.live.lines.len());
+                        c.live.lines.insert(at, LiveLine { side, start: s.start, text: s.text });
                     }
                 })
             });
@@ -926,45 +925,43 @@ pub fn start_live(cx: &mut App) {
     .detach();
 }
 
-enum LiveMsg {
-    Status(LiveStatus),
-    Lines(Side, Vec<noforgetti_core::transcribe::Segment>),
+/// A call that lasts longer than half a minute is transcribed while it runs, where nobody notices.
+fn work_ahead(cx: &mut App) {
+    let Some(dir) = read(cx, |c| c.active.as_ref().map(|a| a.dir.clone())) else { return };
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_secs(30)).await;
+        cx.update(|cx| {
+            if read(cx, |c| c.active.as_ref().is_some_and(|a| a.dir == dir)) && noforgetti_core::ahead::worthwhile(&config(cx).transcription) {
+                start_live(cx);
+            }
+        });
+    })
+    .detach();
 }
 
-/// Reads both tracks as they grow and feeds them to the speech model, a few seconds behind the speaker.
+enum LiveMsg {
+    Status(LiveStatus),
+    Line(Side, noforgetti_core::transcribe::Segment),
+}
+
+/// Transcribes the running recording a few seconds behind the speaker.
 fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, stop: std::sync::Arc<std::sync::atomic::AtomicBool>, tx: async_channel::Sender<LiveMsg>) {
-    use noforgetti_core::{models, transcribe};
-    use std::sync::atomic::Ordering;
+    use noforgetti_core::{ahead, models, transcribe};
     let model = models::selected(&settings.model);
     if !models::missing(model, false).is_empty() {
         let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
         return;
     }
-    let transcriber = match transcribe::Transcriber::for_preview(model, &settings) {
-        Ok(t) => t,
-        Err(e) => {
-            log::warn!("live transcription unavailable: {e:#}");
-            let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
-            return;
-        }
-    };
-    let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
-    let (Ok(mut mic_tail), Ok(mut sys_tail)) = (recorder::Tail::open(&mic), recorder::Tail::open(&system)) else {
+    let followed = transcribe::Transcriber::for_preview(model, &settings).and_then(|transcriber| {
+        let transcriber = transcriber.with_ahead(&dir);
+        let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::Running));
+        ahead::follow(&dir, &transcriber, &stop, &mut |mine, segment| {
+            let _ = tx.send_blocking(LiveMsg::Line(if mine { Side::Mic } else { Side::System }, segment));
+        })
+    });
+    if let Err(e) = followed {
+        log::warn!("live transcription unavailable: {e:#}");
         let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
-        return;
-    };
-    let (Ok(mut mic_live), Ok(mut sys_live)) = (transcriber.live(), transcriber.live()) else { return };
-    let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::Running));
-    while !stop.load(Ordering::Relaxed) {
-        for (side, tail, live) in [(Side::Mic, &mut mic_tail, &mut mic_live), (Side::System, &mut sys_tail, &mut sys_live)] {
-            if let Ok(samples) = tail.read_new() {
-                let segments = live.feed(&transcriber, &samples);
-                if !segments.is_empty() && tx.send_blocking(LiveMsg::Lines(side, segments)).is_err() {
-                    return;
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_millis(1500));
     }
 }
 

@@ -4,12 +4,13 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{callnames, config, echo, i18n::t, paths, speakers, vocabulary};
+use crate::{ahead::{self, Ahead}, callnames, config, echo, i18n::t, paths, speakers, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
     OfflineTransducerModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig, VadModelConfig, VoiceActivityDetector,
 };
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -54,6 +55,8 @@ pub struct Transcriber {
     vad: VadModelConfig,
     terms: Vec<String>,
     language: Option<String>,
+    /// Passages of this recording that are known already, see `ahead`.
+    ahead: Option<RefCell<Ahead>>,
 }
 
 impl Transcriber {
@@ -147,7 +150,12 @@ impl Transcriber {
             let _ = std::fs::remove_file(file);
         }
         let recognizer = recognizer.ok_or_else(|| anyhow!("could not load the speech model {}", model.id))?;
-        Ok(Self { model, recognizer, vad: vad_config(models), terms, language })
+        Ok(Self { model, recognizer, vad: vad_config(models), terms, language, ahead: None })
+    }
+
+    /// Takes the text of passages that were transcribed while the call ran from `dir`, and keeps new ones there.
+    pub fn with_ahead(self, dir: &Path) -> Self {
+        Self { ahead: Some(RefCell::new(Ahead::open(dir))), ..self }
     }
 
     pub fn model(&self) -> &'static SpeechModel {
@@ -178,13 +186,13 @@ impl Transcriber {
                 return Err(Cancelled.into());
             }
             vad.accept_waveform(chunk);
-            self.drain(&vad, samples, 0, &mut out, &mut langs);
+            self.drain(&vad, samples, 0, &|_, _| true, &mut out, &mut langs);
             if i % 32 == 0 {
                 progress((i * WINDOW) as f32 / samples.len() as f32);
             }
         }
         vad.flush();
-        self.drain(&vad, samples, 0, &mut out, &mut langs);
+        self.drain(&vad, samples, 0, &|_, _| true, &mut out, &mut langs);
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
@@ -205,8 +213,9 @@ impl Transcriber {
         VoiceActivityDetector::create(&self.vad, 60.0).ok_or_else(|| anyhow!("could not load the voice detector"))
     }
 
-    /// Decodes every passage the detector has closed. `audio` holds the track from sample `base` on.
-    fn drain(&self, vad: &VoiceActivityDetector, audio: &[f32], base: usize, out: &mut Vec<Segment>, langs: &mut Vec<String>) {
+    /// Decodes every passage the detector has closed and `wanted` (its samples from, to) lets through. `audio` holds the
+    /// track from sample `base` on.
+    fn drain(&self, vad: &VoiceActivityDetector, audio: &[f32], base: usize, wanted: &dyn Fn(usize, usize) -> bool, out: &mut Vec<Segment>, langs: &mut Vec<String>) {
         while let Some(speech) = vad.front() {
             let start = speech.start().max(0) as usize;
             let end = start + speech.samples().len();
@@ -216,7 +225,7 @@ impl Transcriber {
                 continue;
             }
             let at = |sample: usize| sample.clamp(base, base + audio.len()) - base;
-            if peak_rms(&audio[at(start)..at(end)]) < SILENCE_RMS {
+            if peak_rms(&audio[at(start)..at(end)]) < SILENCE_RMS || !wanted(start, end) {
                 continue;
             }
             // Silero reports speech a little late, which swallowed first words ("Guten Morgen" -> "Morgen"):
@@ -230,6 +239,18 @@ impl Transcriber {
     }
 
     fn decode(&self, samples: &[f32]) -> Option<(String, String)> {
+        let Some(ahead) = &self.ahead else { return self.hear(samples) };
+        let setup = format!("{} {:?} {:?}", self.model.id, self.language, self.terms);
+        let key = ahead::key(&setup, samples);
+        if let Some(known) = ahead.borrow().get(key) {
+            return known.clone();
+        }
+        let heard = self.hear(samples);
+        ahead.borrow_mut().keep(key, &heard);
+        heard
+    }
+
+    fn hear(&self, samples: &[f32]) -> Option<(String, String)> {
         // sherpa-onnx caps Cohere at 6 tokens per second of audio, which cut fast speech mid-word;
         // trailing silence raises the cap without adding text.
         let padded: Vec<f32>;
@@ -266,15 +287,15 @@ pub struct Live {
 }
 
 impl Live {
-    /// Times are seconds since the first sample fed.
-    pub fn feed(&mut self, transcriber: &Transcriber, samples: &[f32]) -> Vec<Segment> {
+    /// Times are seconds since the first sample fed. `wanted` may leave a passage out (its samples from, to).
+    pub fn feed(&mut self, transcriber: &Transcriber, samples: &[f32], wanted: &dyn Fn(usize, usize) -> bool) -> Vec<Segment> {
         self.pending.extend_from_slice(samples);
         let whole = self.pending.len() / WINDOW * WINDOW;
         let (mut out, mut langs) = (Vec::new(), Vec::new());
         for chunk in self.pending[..whole].chunks(WINDOW) {
             self.recent.extend_from_slice(chunk);
             self.vad.accept_waveform(chunk);
-            transcriber.drain(&self.vad, &self.recent, self.kept_from, &mut out, &mut langs);
+            transcriber.drain(&self.vad, &self.recent, self.kept_from, wanted, &mut out, &mut langs);
         }
         self.pending.drain(..whole);
         // 30 s is more than the longest passage (15 s) plus lead-in, so memory stays flat over hours.
@@ -415,6 +436,8 @@ pub struct Transcript {
     /// pipeline hands them to `VoiceLibrary::keep_recent` once the note exists, so naming a speaker in the
     /// note can remember the voice.
     pub voiceprints: HashMap<String, Vec<f32>>,
+    /// The computer played no voice and several spoke into the microphone: people around one table.
+    pub room: bool,
 }
 
 /// The label of the microphone track.
@@ -442,7 +465,12 @@ pub fn transcribe_call(
     progress: &mut dyn FnMut(f32),
     cancel: &AtomicBool,
 ) -> Result<Transcript> {
-    let transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
+    let mut transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
+    // What was transcribed while the call ran lies beside the recording.
+    if let Some(dir) = system.or(mic).and_then(Path::parent).filter(|d| d.join(ahead::FILE).is_file()) {
+        transcriber = transcriber.with_ahead(dir);
+    }
+    let began = std::time::Instant::now();
     let mut mic = mic.map(read_wav).transpose()?.unwrap_or_default();
     // Muted in the call means nobody heard it: a word to someone in the room does not belong in the note.
     for (from, to) in callnames::muted_stretches(window, mic.len() as f32 / RATE as f32) {
@@ -460,13 +488,26 @@ pub fn transcribe_call(
     let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
     langs.extend(heard);
     let me = echo::remove_echo(me, &others, speakers_heard);
+    let known = transcriber.ahead.as_ref().map_or(0, |a| a.borrow().len());
+    log::info!("text after {:.0} s ({known} passage(s) known)", began.elapsed().as_secs_f32());
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
+    let tell_apart = |track: &[f32], lines: &[Segment], label: &str| {
+        speakers::separate(track, lines, label, &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
+    };
     let mut separated = if settings.separate_speakers {
-        speakers::separate(&system, &others, others_label(), &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
+        tell_apart(&system, &others, others_label())
     } else {
         speakers::Separated::single(&others, others_label())
     };
+    // Nobody spoke on the computer's side: a meeting around one table, everyone at this microphone. Which of the voices
+    // is the user's cannot be heard, so all get a number; with one voice it stays "Me".
+    let mut around_table = speakers::Separated::default();
+    if others.is_empty() && settings.separate_speakers {
+        around_table = tell_apart(&mic, &me, me_label());
+    }
+    let room = around_table.lines.iter().any(|(_, speaker)| speaker != me_label());
+    log::info!("voices after {:.0} s", began.elapsed().as_secs_f32());
     if cancel.load(Ordering::Relaxed) {
         return Err(Cancelled.into());
     }
@@ -477,13 +518,19 @@ pub fn transcribe_call(
         separated.voiceprints = separated.voiceprints.into_iter().map(|(label, print)| (named.get(&label).cloned().unwrap_or(label), print)).collect();
     }
 
-    let mut lines: Vec<Line> = me.into_iter().map(|s| Line { start: s.start, end: s.end, speaker: me_label().into(), text: s.text }).collect();
+    let mut lines: Vec<Line> = if room {
+        separated.voiceprints = around_table.voiceprints;
+        around_table.lines.into_iter().map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }).collect()
+    } else {
+        me.into_iter().map(|s| Line { start: s.start, end: s.end, speaker: me_label().into(), text: s.text }).collect()
+    };
     lines.extend(separated.lines.into_iter().map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }));
     progress(1.0);
     Ok(Transcript {
         lines: turns(lines),
         language: transcriber.language.clone().or_else(|| most_common(langs)),
         voiceprints: separated.voiceprints,
+        room,
     })
 }
 
@@ -669,6 +716,63 @@ pub(crate) mod live {
         }
     }
 
+    /// Two people at one microphone and a computer that plays nothing: each gets a label. One alone stays "Me".
+    #[test]
+    #[ignore]
+    fn people_around_one_microphone_are_told_apart() {
+        let (table, alone) = (temp("table.wav"), temp("alone.wav"));
+        let offer = "Guten Morgen, wir besprechen heute das Angebot für die Kanzlei Müller und danach die Termine.";
+        let answer = "Ich habe die Zahlen gestern noch einmal geprüft, der Preis liegt bei neunundfünfzig Euro.";
+        say(&table, &[("Hedda", offer), ("Stefan", answer), ("Hedda", answer), ("Stefan", offer)]);
+        say(&alone, &[("Hedda", offer), ("Hedda", answer)]);
+        let run = |wav: &Path| transcribe_call(Some(wav), None, &[], &config::Transcription::default(), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        let t = run(&table);
+        let said: Vec<&str> = t.lines.iter().map(|l| l.speaker.as_str()).collect();
+        assert!(t.room);
+        assert_eq!(said, [speakers::participant(1), speakers::participant(2), speakers::participant(1), speakers::participant(2)]);
+        let t = run(&alone);
+        assert!(!t.room && t.lines.iter().all(|l| l.speaker == me_label()));
+    }
+
+    /// What was transcribed while the call ran is taken over, and the transcript is word for word the same.
+    #[test]
+    #[ignore]
+    fn working_ahead_changes_nothing_but_the_wait() {
+        let dir = temp("ahead").with_extension("");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
+        let ask = "Guten Morgen, wir besprechen heute das Angebot für die Kanzlei Müller und danach die Termine.";
+        say(&mic, &[("Hedda", ask)]);
+        say(&system, &[("Stefan", "Ich habe die Zahlen gestern noch einmal geprüft, der Preis liegt bei neunundfünfzig Euro."), ("Stefan", "Dann machen wir das so.")]);
+        // As the recorder writes them: the header of a file from the Windows voices is longer.
+        for wav in [&mic, &system] {
+            let samples: Vec<i16> = hound::WavReader::open(wav).unwrap().samples::<i16>().map(Result::unwrap).collect();
+            let mut file = crate::recorder::WavWriter::create(wav).unwrap();
+            file.append(&samples).unwrap();
+            file.finalize().unwrap();
+        }
+        let settings = config::Transcription::default();
+        let run = || transcribe_call(Some(&mic), Some(&system), &[], &settings, &mut |_| {}, &AtomicBool::new(false)).unwrap().lines;
+        let plain = run();
+        let transcriber = Transcriber::for_preview(models::selected(&settings.model), &settings).unwrap().with_ahead(&dir);
+        let (stop, said) = (AtomicBool::new(false), std::cell::Cell::new(0));
+        let started = std::time::Instant::now();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(12));
+                stop.store(true, Ordering::Relaxed);
+            });
+            ahead::follow(&dir, &transcriber, &stop, &mut |_, _| said.set(said.get() + 1)).unwrap();
+        });
+        assert!(started.elapsed().as_secs() < 25);
+        let known = Ahead::open(&dir).len();
+        assert!(said.get() > 0 && known >= said.get(), "{known} known, {} said", said.get());
+        assert_eq!(run(), plain);
+        // Only passages still open when the recording stopped are new.
+        assert!(Ahead::open(&dir).len() <= known + 2, "{} instead of {known}", Ahead::open(&dir).len());
+    }
+
     #[test]
     #[ignore]
     fn every_installed_model_transcribes_german() {
@@ -719,7 +823,7 @@ pub(crate) mod live {
         // Three seconds at a time, as the app reads the growing file; one second of silence closes the last passage.
         let mut lines = Vec::new();
         for chunk in samples.chunks(3 * SECOND).chain([&vec![0.0; SECOND][..]]) {
-            lines.extend(live.feed(&t, chunk));
+            lines.extend(live.feed(&t, chunk, &|_, _| true));
         }
         println!("{lines:?}");
         assert!(lines.len() >= 2 && lines[0].text.contains("Erster") && lines.last().unwrap().text.contains("zweite"), "{lines:?}");

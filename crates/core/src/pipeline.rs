@@ -2,11 +2,11 @@
 //! (one speech model in memory at most). Missing models are downloaded first. The app sees every step as an
 //! event, so the history can show „Wird transkribiert … 40 %“ the moment a recording stops or a file is dropped.
 
-use crate::config::Config;
+use crate::config::{self, Config};
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{audio_file, callnames, download, keep, models, names, note, paths, summary};
+use crate::{ahead, audio_file, callnames, download, keep, models, names, note, paths, summary};
 use anyhow::Result;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -271,6 +271,14 @@ fn set_background(on: bool) {
 #[cfg(not(windows))]
 fn set_background(_on: bool) {}
 
+/// How the recording in `dir` is transcribed, and who was invited to it: their names are spelled right.
+pub fn call_settings(dir: &Path, config: &Config) -> (config::Transcription, Vec<String>) {
+    let mut settings = config.transcription.clone();
+    let invited = recorder::Session::load(dir).map(|s| s.people).unwrap_or_default();
+    settings.vocabulary.extend(note::full_names(&invited));
+    (settings, invited)
+}
+
 fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Outcome> {
     let id = job.id;
     let config = shared.lock().unwrap().clone();
@@ -292,9 +300,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 return Ok(Outcome::Discarded);
             }
             let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
-            let mut settings = config.transcription.clone();
-            let invited = recorder::Session::load(dir).map(|s| s.people).unwrap_or_default();
-            settings.vocabulary.extend(note::full_names(&invited));
+            let (settings, invited) = call_settings(dir, &config);
             // Counted only while it is transcribed: a recording that brings the app down then must not do so at every
             // start, but one that waited for a model or a folder is no such case.
             count_try(dir, 1);
@@ -318,7 +324,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 let _ = std::fs::remove_dir_all(dir);
                 return Ok(Outcome::Discarded);
             }
-            if one_to_one(&invited, &meta.title, &marks) {
+            if !transcript.room && one_to_one(&invited, &meta.title, &marks) {
                 one_voice_unless_clear(&mut transcript);
             }
             let keep = config.recording.keep_audio_days != 0;
@@ -355,6 +361,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             recorder::mark_done(dir);
             if keep {
                 let _ = std::fs::remove_file(dir.join("notes.txt"));
+                let _ = std::fs::remove_file(dir.join(ahead::FILE));
                 keep::compress_call(dir, &path);
             } else {
                 let _ = std::fs::remove_dir_all(dir);
@@ -427,7 +434,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
         let (system, seconds) = wav(system, "system.wav")?;
         let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &window, &settings, progress, cancel)?;
-        if config.transcription.people == 0 && mic.is_some() && one_to_one(&invited, &call_title, &window) {
+        if config.transcription.people == 0 && mic.is_some() && !transcript.room && one_to_one(&invited, &call_title, &window) {
             one_voice_unless_clear(&mut transcript);
         }
         Ok::<_, anyhow::Error>((transcript, seconds))

@@ -79,6 +79,46 @@ impl Machine {
     }
 }
 
+/// Whether the computer runs on power from the socket; one without a battery does.
+#[cfg(windows)]
+pub fn on_mains() -> bool {
+    use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
+    // 0 means on battery, 255 unknown.
+    unsafe { GetSystemPowerStatus(&mut status) == 0 || status.ACLineStatus != 0 }
+}
+
+/// Memory nothing uses at the moment, in GB.
+#[cfg(windows)]
+pub fn free_ram_gb() -> Option<f64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    status.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then(|| status.ullAvailPhys as f64 / 1e9)
+}
+
+/// This thread only gets what every other program leaves over.
+#[cfg(windows)]
+pub fn behind_everything() {
+    use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_LOWEST};
+    // Safety: a plain call on this thread; a refusal changes nothing.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) };
+}
+
+// Not measured on other systems yet: without a figure for the free memory nothing is done ahead there.
+#[cfg(not(windows))]
+pub fn on_mains() -> bool {
+    true
+}
+
+#[cfg(not(windows))]
+pub fn free_ram_gb() -> Option<f64> {
+    None
+}
+
+#[cfg(not(windows))]
+pub fn behind_everything() {}
+
 /// The processor's name as people say it: "Intel Core Ultra 7 258V", without the trademark signs, the trailing
 /// "CPU @ 2.80GHz" and the doubled blanks some systems pad it with.
 fn cpu_name() -> Option<String> {

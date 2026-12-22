@@ -141,10 +141,11 @@ impl Tail {
         Ok(Self { file: File::open(path)?, read: 0 })
     }
 
-    /// New samples since the last call, as floats in -1..1 at 16 kHz.
-    pub fn read_new(&mut self) -> io::Result<Vec<f32>> {
+    /// New samples since the last call, at most `most`, as floats in -1..1 at 16 kHz: the same numbers the finished file
+    /// is read as.
+    pub fn read_new(&mut self, most: usize) -> io::Result<Vec<f32>> {
         let len = self.file.metadata()?.len().saturating_sub(HEADER);
-        let n = ((len - self.read.min(len)) & !1) as usize;
+        let n = (((len - self.read.min(len)) & !1) as usize).min(most * 2);
         if n == 0 {
             return Ok(Vec::new());
         }
@@ -152,7 +153,7 @@ impl Tail {
         self.file.seek(SeekFrom::Start(HEADER + self.read))?;
         self.file.read_exact(&mut bytes)?;
         self.read += n as u64;
-        Ok(bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect())
+        Ok(bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / i16::MAX as f32).collect())
     }
 }
 
@@ -227,11 +228,14 @@ mod tests {
         let p = temp("tail");
         let mut w = WavWriter::create(&p).unwrap();
         let mut t = Tail::open(&p).unwrap();
-        assert!(t.read_new().unwrap().is_empty());
+        assert!(t.read_new(100).unwrap().is_empty());
         w.append(&[16384, -16384]).unwrap();
-        assert_eq!(t.read_new().unwrap(), vec![0.5, -0.5]);
+        // In pieces when much has come in, and the same numbers as from the finished file.
+        let half = 16384.0 / i16::MAX as f32;
+        assert_eq!(t.read_new(1).unwrap(), vec![half]);
+        assert_eq!(t.read_new(100).unwrap(), vec![-half]);
         w.append(&[0]).unwrap();
-        assert_eq!(t.read_new().unwrap(), vec![0.0]);
-        assert!(t.read_new().unwrap().is_empty());
+        assert_eq!(t.read_new(100).unwrap(), vec![0.0]);
+        assert!(t.read_new(100).unwrap().is_empty());
     }
 }
