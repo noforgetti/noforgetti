@@ -147,6 +147,11 @@ pub fn background_allowed(config: &Config) -> bool {
     }
 }
 
+/// The built-in model is chosen but not (or not yet) on the disk, so nobody can write a summary.
+pub fn model_missing(config: &Config) -> bool {
+    provider(config) == Provider::Local && !local::is_installed(local::model(&config.summary.local_model))
+}
+
 /// Who answers, for progress lines. The ChatGPT plan is named as such, as OpenAI asks apps to.
 pub fn name(config: &Config) -> String {
     match provider(config) {

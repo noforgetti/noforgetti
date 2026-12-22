@@ -409,6 +409,27 @@ pub fn remove_damaged(model: &'static SpeechModel) -> usize {
         .count()
 }
 
+/// The model for a computer and the language its user speaks, with the language setting that goes with it. Parakeet
+/// wherever it knows the language: it is fast on any computer and invents nothing. For Japanese, Korean, Chinese,
+/// Vietnamese and Arabic Cohere, if the memory allows; Whisper for everything else.
+pub fn recommended(languages: &[String], ram_gb: u64) -> (&'static SpeechModel, String) {
+    let auto = "auto".to_string();
+    let Some(first) = languages.first() else { return (&SPEECH[0], auto) };
+    if PARAKEET_LANGUAGES.contains(&first.as_str()) {
+        return (&SPEECH[0], auto);
+    }
+    let model = get("cohere")
+        .filter(|m| m.languages.contains(&first.as_str()) && u64::from(m.ram_gb) <= ram_gb)
+        .or_else(|| get("whisper"))
+        .unwrap_or(&SPEECH[0]);
+    (model, first.clone())
+}
+
+/// `recommended` for this computer.
+pub fn recommended_here() -> (&'static SpeechModel, String) {
+    recommended(&i18n::system_languages(), crate::hardware::machine().ram_gb)
+}
+
 /// What is still missing for transcribing with `model`, for the downloader: the model, the VAD and, when
 /// speakers are told apart, the two speaker models.
 pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {
@@ -454,6 +475,20 @@ mod tests {
 
     fn all_files() -> impl Iterator<Item = &'static ModelFile> {
         SPEECH.iter().flat_map(|m| m.files).chain([&VAD.file, &SEGMENTATION.file, &EMBEDDING.file])
+    }
+
+    #[test]
+    fn the_recommendation_follows_language_and_memory() {
+        let pick = |language: &str, ram| {
+            let (model, set) = recommended(&[language.to_string(), "en".into()], ram);
+            (model.id, set)
+        };
+        assert_eq!(pick("de", 8), ("parakeet", "auto".into()));
+        assert_eq!(pick("en", 64), ("parakeet", "auto".into()));
+        assert_eq!(pick("ja", 32), ("cohere", "ja".into()));
+        assert_eq!(pick("ja", 8), ("whisper", "ja".into()));
+        assert_eq!(pick("tr", 32), ("whisper", "tr".into()));
+        assert_eq!(recommended(&[], 0).0.id, "parakeet");
     }
 
     #[test]

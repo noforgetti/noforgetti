@@ -8,7 +8,7 @@
 use super::api::read_chat_stream;
 use super::{Cancelled, unreachable_or};
 use crate::download::{self, Progress};
-use crate::i18n::{self, t};
+use crate::i18n::t;
 use crate::{http, paths};
 use anyhow::{Result, anyhow, bail};
 use serde_json::json;
@@ -140,6 +140,18 @@ pub fn recommended() -> &'static Model {
     MODELS.iter().rfind(|m| m.ram_gb <= ram).unwrap_or(&MODELS[0])
 }
 
+/// Whether the recommended model runs well here: the system has a runtime and the memory is known to be enough.
+pub fn fits() -> bool {
+    supported() && recommended().ram_gb <= ram_gb()
+}
+
+/// Whether the recommended model may come by itself: the disk has room and the connection is not a phone's or another
+/// one that costs by the gigabyte.
+pub fn easy_to_fetch() -> bool {
+    let needed = download_size(recommended()) + download::SPARE;
+    download::free_space(&paths::models_dir()).is_none_or(|free| free > needed) && !download::metered()
+}
+
 /// The model with this id. Without a known one: the recommended model if it is downloaded, else any downloaded one,
 /// else the recommended one (to offer for download).
 pub fn model(id: &str) -> &'static Model {
@@ -165,16 +177,7 @@ pub fn install(model: &Model, mut progress: impl FnMut(Progress), cancel: &Atomi
     std::fs::create_dir_all(dir())?;
     let total = download_size(model).max(1);
 
-    // With room for the file being moved into place and for the system to breathe.
-    let needed = total + 1_000_000_000;
-    if let Some(free) = free_space(&dir()).filter(|&f| f < needed) {
-        bail!(t(
-            "Not enough free disk space: the download needs {}, {} are free.",
-            "Nicht genug freier Speicherplatz: Der Download braucht {}, frei sind {}."
-        )
-        .replacen("{}", &i18n::size(needed), 1)
-        .replacen("{}", &i18n::size(free), 1));
-    }
+    download::check_room(&dir(), total)?;
 
     let mut before = 0;
     if !server_exe().exists() {
@@ -419,26 +422,46 @@ fn keep_with_us(child: &Child) {
     let _ = child;
 }
 
-/// Free bytes on the drive that holds `path`; None where it cannot be asked.
-fn free_space(path: &std::path::Path) -> Option<u64> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-        let mut free = 0u64;
-        (unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        None
+/// More text than the model can take in: no other chip would change that.
+#[derive(Debug)]
+struct TooLong;
+
+impl std::fmt::Display for TooLong {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(t("The text is too long for the built-in model.", "Der Text ist zu lang für das eingebaute Modell."))
     }
 }
 
-/// One chat request; starts the server first if needed. The answer has no thinking part: `--reasoning off`, and the
-/// service strips a stray `<think>` block anyway.
+impl std::error::Error for TooLong {}
+
+/// One chat request; starts the server first if needed. A graphics driver can load the model and still fail or say
+/// nothing when it should answer: then the processor does it, now and until the app ends.
 pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = Busy::new();
+    let mut said = false;
+    let first = chat_once(model, system, user, cancel, &mut |text| {
+        said |= !text.trim().is_empty();
+        on_text(text);
+    });
+    let failed = match &first {
+        Ok(answer) => answer.trim().is_empty(),
+        Err(e) => !e.is::<Cancelled>() && !e.is::<TooLong>(),
+    };
+    if !failed || said || cancel.load(Ordering::Relaxed) || CPU_ONLY.load(Ordering::Relaxed) || !is_installed(model) {
+        return first;
+    }
+    log::warn!("The local model gave no answer on the graphics chip; trying the processor only. {}", first.err().map(|e| format!("{e:#}")).unwrap_or_default());
+    CPU_ONLY.store(true, Ordering::Relaxed);
+    stop();
+    let second = chat_once(model, system, user, cancel, on_text);
+    if second.as_ref().map_or(true, |answer| answer.trim().is_empty()) {
+        CPU_ONLY.store(false, Ordering::Relaxed); // it was not the graphics chip
+    }
+    second
+}
+
+/// The answer has no thinking part: `--reasoning off`, and the service strips a stray `<think>` block anyway.
+fn chat_once(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let (endpoint, key) = ensure_started(model, cancel)?;
     let body = json!({"model": "local", "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
     let auth = format!("Bearer {key}");
@@ -449,7 +472,7 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
         let text = response.text().unwrap_or_default();
         log::warn!("Local model answered {status}");
         if status == 400 && text.to_ascii_lowercase().contains("context") {
-            bail!(t("The text is too long for the built-in model.", "Der Text ist zu lang für das eingebaute Modell."));
+            return Err(TooLong.into());
         }
         bail!(could_not());
     }
@@ -494,7 +517,7 @@ mod tests {
     #[test]
     fn a_free_port_and_disk_space_can_be_asked() {
         assert!(free_port().unwrap() > 0);
-        assert!(free_space(&std::env::temp_dir()).unwrap() > 0);
+        assert!(download::free_space(&std::env::temp_dir()).unwrap() > 0);
         assert!(ram_gb() >= 1);
     }
 

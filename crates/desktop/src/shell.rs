@@ -110,6 +110,8 @@ enum Source {
     Settings,
     Start,
     Job(noforgetti_core::pipeline::JobId),
+    /// The built-in model for summaries; it waits for the speech model.
+    Summary,
 }
 
 pub struct SpeechDownload {
@@ -119,8 +121,19 @@ pub struct SpeechDownload {
     source: Source,
 }
 
+impl SpeechDownload {
+    pub fn title(&self) -> &'static str {
+        if self.source == Source::Summary { t("Downloading the AI for summaries", "KI für Kurzfassungen wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
+    }
+
+    /// The settings page that shows more about it.
+    pub fn section(&self) -> crate::app::Section {
+        if self.source == Source::Summary { crate::app::Section::Summary } else { crate::app::Section::Transcription }
+    }
+}
+
 impl Model {
-    /// The speech-model download that runs now, whoever started it.
+    /// The model download that runs now, whoever started it.
     pub fn speech_download(&self) -> Option<SpeechDownload> {
         if let Some(j) = &self.settings.speech {
             return Some(SpeechDownload { text: j.progress.text(), percent: j.progress.percent(), source: Source::Settings });
@@ -129,13 +142,14 @@ impl Model {
             let text = if text.is_empty() { format!("{percent} %") } else { text.clone() };
             return Some(SpeechDownload { text, percent: Some(*percent), source: Source::Start });
         }
-        self.jobs.iter().find_map(|j| match &j.state {
+        let job = self.jobs.iter().find_map(|j| match &j.state {
             JobState::Model(text) => {
                 let percent = text.split_once(" %").and_then(|(n, _)| n.trim().parse::<u8>().ok());
                 Some(SpeechDownload { text: text.clone(), percent, source: Source::Job(j.id) })
             }
             _ => None,
-        })
+        });
+        job.or_else(|| self.settings.llm.as_ref().map(|j| SpeechDownload { text: j.progress.text(), percent: j.progress.percent(), source: Source::Summary }))
     }
 
     /// The X on the sidebar card: the download stops and the model that was active stays.
@@ -148,6 +162,14 @@ impl Model {
                 self.say(crate::app::Tone::Info, t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept));
             }
             Some(Source::Job(id)) => self.cancel_job(id, cx),
+            Some(Source::Summary) => {
+                self.cancel_llm(cx);
+                // Or the next start would fetch it again.
+                if noforgetti_core::summary::model_missing(&self.config) {
+                    self.set(cx, |c| c.summary.auto = false);
+                }
+                self.say(crate::app::Tone::Info, t("Download cancelled. You can set up summaries under Settings → Summary.", "Download abgebrochen. Kurzfassungen kannst du unter Einstellungen → Zusammenfassung einrichten."));
+            }
             None => {}
         }
         cx.notify();
@@ -281,6 +303,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Recording), "While recording", "Während der Aufnahme", ""),
     (Page(Section::Recording), "Show the small display", "Kleine Anzeige zeigen", "overlay pill pille anzeige leiste"),
     (Page(Section::Recording), "Hide in screen shares", "In Bildschirmfreigaben verbergen", "screen sharing capture bildschirm teilen"),
+    (Page(Section::Recording), "Take names from Teams", "Namen aus Teams übernehmen", "speakers sprecher mute stumm teilnehmer"),
     (Page(Section::Recording), "Start and stop recording", "Aufnahme starten und beenden", "shortcut hotkey keys kürzel tastenkombination ändern"),
     (Page(Section::Recording), "Discard recording", "Aufnahme verwerfen", "shortcut hotkey keys kürzel tastenkombination ändern delete löschen"),
     (Page(Section::Recording), "Devices", "Geräte", "audio"),
@@ -302,6 +325,8 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Summary), "Templates", "Vorlagen", "prompt standard"),
     (Page(Section::General), "Notes folder", "Notizen-Ordner", "path pfad speicherort"),
     (Page(Section::General), "Watched folder", "Beobachteter Ordner", "watch import phone handy diktiergerät recorder automatisch"),
+    (Page(Section::General), "Your name", "Dein Name", "me ich vorname"),
+    (Page(Section::General), "Calendar", "Kalender", "google outlook icloud ics ical termine appointments verbinden link"),
     (Page(Section::General), "Language of the app", "Sprache der App", "english deutsch"),
     (Page(Section::General), "Appearance", "Darstellung", "dark light theme dunkel hell"),
     (Page(Section::General), "Start at login", "Beim Anmelden starten", "autostart startup"),
@@ -429,7 +454,7 @@ pub fn alert_text(cx: &App) -> String {
 /// Progress of the model download is said at 25, 50 and 75 percent, not at every percent.
 pub fn download_announcement(cx: &App) -> String {
     let Some(d) = app::model(cx).read(cx).speech_download() else { return String::new() };
-    let base = t("Downloading the speech model", "Sprachmodell wird geladen");
+    let base = d.title();
     match d.percent.map(|p| (p / 25 * 25).min(75)) {
         Some(q) if q >= 25 => format!("{base} {q} %"),
         _ => base.to_string(),

@@ -6,7 +6,7 @@ use crate::config::Config;
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{audio_file, download, keep, models, names, note, paths, summary};
+use crate::{audio_file, callnames, download, keep, models, names, note, paths, summary};
 use anyhow::Result;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -158,7 +158,7 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
                     continue;
                 }
                 note::run_after_note_command(&config.general.after_note_command, &done.note, &done.title, done.day);
-                if config.summary.auto && summary::background_allowed(&config) {
+                if config.summary.auto && summary::background_allowed(&config) && !summary::model_missing(&config) {
                     inner.submit(Source::Summary { note: done.note, title: done.title });
                 }
             }
@@ -237,10 +237,10 @@ fn set_background(_on: bool) {}
 fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Outcome> {
     let id = job.id;
     let config = shared.lock().unwrap().clone();
+    let _polite = Polite::new();
     if let Source::Summary { note, .. } = &job.source {
         return summarise(id, note, &config, &job.cancel, events);
     }
-    let _polite = Polite::new();
     ensure_models(&config, &job.cancel, &mut |percent, text| events(Event::Model { id, percent, text }))?;
     let mut progress = |fraction: f32| events(Event::Progress { id, fraction });
     match &job.source {
@@ -255,15 +255,36 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 return Ok(Outcome::Discarded);
             }
             let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
-            let settings = config.transcription.clone();
-            let mut transcript = transcribe::transcribe_call(
+            let mut settings = config.transcription.clone();
+            let invited = recorder::Session::load(dir).map(|s| s.people).unwrap_or_default();
+            settings.vocabulary.extend(note::full_names(&invited));
+            // Counted only while it is transcribed: a recording that brings the app down then must not do so at every
+            // start, but one that waited for a model or a folder is no such case.
+            let taken_up = |by: i32| {
+                if let Ok(mut s) = recorder::Session::load(dir) {
+                    s.tries = s.tries.saturating_add_signed(by);
+                    let _ = s.save(dir);
+                }
+            };
+            taken_up(1);
+            let transcript = transcribe::transcribe_call(
                 Some(&mic).filter(|p| p.exists()).map(|p| p.as_path()),
                 Some(&system).filter(|p| p.exists()).map(|p| p.as_path()),
+                &callnames::marks(dir),
                 &settings,
                 &mut progress,
                 &job.cancel,
-            )?;
-            if names::caller_name(&meta.title).is_some() {
+            );
+            taken_up(-1);
+            let mut transcript = transcript?;
+            let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
+            // A call app that only waited in a lobby or rang: nobody said a word, nothing was typed, and it was short.
+            if transcript.lines.is_empty() && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL {
+                log::info!("nobody spoke in these {seconds:.0} s, no note");
+                let _ = std::fs::remove_dir_all(dir);
+                return Ok(Outcome::Discarded);
+            }
+            if invited.len() == 1 || names::caller_name(&meta.title).is_some() {
                 one_voice_unless_clear(&mut transcript);
             }
             let keep = config.recording.keep_audio_days != 0;
@@ -282,14 +303,16 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
             // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
-            let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
             if !typed.trim().is_empty() {
                 add_typed_notes(&path, &typed);
             }
+            if !invited.is_empty() && let Err(e) = note::update(&path, |text| note::with_invited(text, &invited)) {
+                log::warn!("the invited people were not added to the note: {e:#}");
+            }
             keep_voices(&path, &transcript, &config);
-            // One voice on the other side, in a window named after a person (a Teams or WhatsApp call with Mia):
-            // suggest that name for "Teilnehmer"; the note offers it to take with one click.
-            if let Some(name) = one_caller(&transcript, &meta.title, config.transcription.separate_speakers)
+            // One voice on the other side, with one person invited or in a window named after a person (a Teams or
+            // WhatsApp call with Mia): suggest that name for "Teilnehmer"; the note offers it to take with one click.
+            if let Some(name) = one_caller(&transcript, &meta.title, &invited, config.transcription.separate_speakers)
                 && let Err(e) = note::update(&path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name))
             {
                 log::warn!("the caller's name was not suggested: {e:#}");
@@ -353,10 +376,14 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         (Some(m), Some(s)) => (Some(m), s),
         _ => (None, &files[0]),
     };
+    let window = system.parent().map(callnames::marks).unwrap_or_default();
     // The rule for one-to-one calls goes by the call window's title, which the user may have renamed since.
     let call_title = system.parent().and_then(|d| recorder::Session::load(d).ok()).map(|s| s.title).or_else(|| note::title(&text)).unwrap_or_default();
 
     std::fs::create_dir_all(work)?;
+    let invited = note::front_list(&text, "invited");
+    let mut settings = config.transcription.clone();
+    settings.vocabulary.extend(note::full_names(&invited));
     let transcript = (|| {
         let wav = |file: &Path, name: &str| -> Result<(PathBuf, f64)> {
             let out = work.join(name);
@@ -365,8 +392,8 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         };
         let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
         let (system, seconds) = wav(system, "system.wav")?;
-        let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &config.transcription, progress, cancel)?;
-        if config.transcription.people == 0 && mic.is_some() && names::caller_name(&call_title).is_some() {
+        let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &window, &settings, progress, cancel)?;
+        if config.transcription.people == 0 && mic.is_some() && (invited.len() == 1 || names::caller_name(&call_title).is_some()) {
             one_voice_unless_clear(&mut transcript);
         }
         Ok::<_, anyhow::Error>((transcript, seconds))
@@ -377,7 +404,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     // The note may have changed meanwhile (a summary, the user's own notes): the transcript goes into it as it is now.
     note::update(path, |now| note::retranscribed(now, &lines(&transcript), model).unwrap_or_else(|| now.to_string()))?;
     keep_voices(path, &transcript, config);
-    if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, config.transcription.separate_speakers) {
+    if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, &invited, config.transcription.separate_speakers) {
         let _ = note::update(path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name));
     }
     let day = note::front_value(&text, "date")
@@ -499,6 +526,10 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
 /// window keeps its voices.
 fn one_voice_unless_clear(t: &mut Transcript) {
     let me = transcribe::me_label();
+    // Names from the call's own window say it better than the voices do.
+    if t.lines.iter().any(|l| matches!(speaker(&l.speaker), Speaker::Named(_))) {
+        return;
+    }
     let mut talk: HashMap<String, f32> = HashMap::new();
     for l in t.lines.iter().filter(|l| l.speaker != me) {
         *talk.entry(l.speaker.clone()).or_default() += l.end - l.start;
@@ -515,12 +546,16 @@ fn one_voice_unless_clear(t: &mut Transcript) {
     t.voiceprints.clear();
 }
 
-/// The caller's name from the window when the other side spoke with one voice. Speaker separation numbers
+/// The caller's name from the invitation or the window when the other side spoke with one voice. Speaker separation numbers
 /// two or more voices; with it switched off "Teilnehmer" may be several people, so then nothing is suggested.
-fn one_caller(t: &Transcript, title: &str, separated: bool) -> Option<String> {
+fn one_caller(t: &Transcript, title: &str, invited: &[String], separated: bool) -> Option<String> {
     let speakers: Vec<Speaker> = lines(t).into_iter().map(|l| l.speaker).collect();
     let one_voice = separated && speakers.contains(&Speaker::Others) && !speakers.iter().any(|s| matches!(s, Speaker::Participant(_)));
-    one_voice.then(|| names::caller_name(title)).flatten()
+    let name = || match invited {
+        [one] if !one.contains('@') => Some(one.clone()),
+        _ => names::caller_name(title),
+    };
+    one_voice.then(name).flatten()
 }
 
 /// The transcription's speaker labels become the note's speakers.

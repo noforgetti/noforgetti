@@ -70,6 +70,8 @@ pub struct SettingsState {
     pub open: Vec<&'static str>,
     pub key_saved: bool,
     pub sound: Option<Sound>,
+    /// Notes finished while the built-in model was still downloading: summarised as soon as it is there.
+    pub waiting_for_llm: Vec<(std::path::PathBuf, String)>,
 }
 
 impl SettingsState {
@@ -80,6 +82,8 @@ impl SettingsState {
 
 /// The text fields of the settings pages.
 pub struct SettingsUi {
+    pub name: Entity<InputState>,
+    pub calendar: Entity<InputState>,
     pub vocabulary: Entity<TextareaState>,
     pub notice: Entity<TextareaState>,
     pub api_key: Entity<InputState>,
@@ -108,6 +112,8 @@ pub fn init(window: &mut Window, cx: &mut App) {
     let notice = cx.new(|cx| TextareaState::new(window, cx).rows(4).default_value(c.consent_notice()));
     let api_model_hint = api::find(&c.summary.api_provider).and_then(|p| p.default_model).unwrap_or_default();
     let ui = SettingsUi {
+        name: line(window, cx, &c.general.name, t("For example Mia", "Zum Beispiel Mia")),
+        calendar: line(window, cx, "", "https://…/basic.ics"),
         vocabulary,
         notice,
         api_key: cx.new(|cx| InputState::new(window, cx).masked(true).placeholder(t("Paste key", "Schlüssel einfügen"))),
@@ -116,6 +122,14 @@ pub fn init(window: &mut Window, cx: &mut App) {
         ollama_url: line(window, cx, &c.summary.ollama_url, "http://localhost:11434"),
         ollama_model: line(window, cx, &c.summary.ollama_model, "qwen2.5:7b"),
     };
+
+    window.subscribe(&ui.name, cx, |field, ev: &InputEvent, _, cx| {
+        if matches!(ev, InputEvent::Change) {
+            let v = field.read(cx).value().trim().to_string();
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.name = v));
+        }
+    })
+    .detach();
 
     // Word list: every change is kept at once.
     window.subscribe(&ui.vocabulary, cx, |field, ev: &InputEvent, _, cx| {
@@ -213,7 +227,7 @@ pub enum Ev<M, T> {
 
 /// Runs `work` on its own thread and hands what it reports to `on`, on the window's thread. `work` gets a
 /// function to report with; the last thing `on` sees is `Done`.
-fn run_job<M: Send + 'static, T: Send + 'static>(
+pub fn run_job<M: Send + 'static, T: Send + 'static>(
     cx: &mut Context<Model>,
     work: impl FnOnce(&dyn Fn(M)) -> T + Send + 'static,
     on: impl Fn(&mut Model, Ev<M, T>, &mut Context<Model>) + 'static,
@@ -357,7 +371,12 @@ impl Model {
                 Ev::Done(result) => {
                     m.settings.llm = None;
                     match result {
-                        Ok(()) => m.set(cx, |c| c.summary.local_model = id.into()),
+                        Ok(()) => {
+                            m.set(cx, |c| c.summary.local_model = id.into());
+                            for (note, title) in std::mem::take(&mut m.settings.waiting_for_llm) {
+                                m.pipeline.enqueue(noforgetti_core::pipeline::Source::Summary { note, title });
+                            }
+                        }
                         Err(_) if cancel.load(Ordering::Relaxed) => {}
                         Err(e) => m.settings.llm_failed = Some((id, e)),
                     }
@@ -365,6 +384,15 @@ impl Model {
                 }
             },
         );
+    }
+
+    /// Every call is to be summarised by the built-in model and it is not there yet: fetches it, after the speech
+    /// model and without asking again. Also continues a download that a restart cut short.
+    pub fn fetch_llm_if_wanted(&mut self, cx: &mut Context<Self>) {
+        let wanted = self.config.onboarding.done && self.config.summary.auto && !self.config.privacy.offline;
+        if wanted && local::supported() && summary::model_missing(&self.config) {
+            self.install_llm(local::model(&self.config.summary.local_model).id, cx);
+        }
     }
 
     pub fn cancel_llm(&mut self, cx: &mut Context<Self>) {

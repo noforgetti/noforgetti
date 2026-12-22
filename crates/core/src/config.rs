@@ -23,6 +23,8 @@ pub struct Config {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct General {
+    /// The user's name in notes and summaries; empty: "Ich" / "Me".
+    pub name: String,
     /// "auto" (system), "de" or "en".
     pub language: String,
     /// "System", "Light" or "Dark".
@@ -92,6 +94,8 @@ pub struct Recording {
     pub minimum_seconds: u32,
     /// A recording stops by itself after this long (forgotten calls).
     pub max_hours: f32,
+    /// Reads names and "muted" from the window of a Teams call while it is recorded.
+    pub read_call_window: bool,
     /// "Pause automation": no automatic recording until then (Unix seconds); `u64::MAX` means until switched on.
     pub automation_paused_until: Option<u64>,
 }
@@ -167,6 +171,7 @@ pub struct Onboarding {
 impl Default for General {
     fn default() -> Self {
         Self {
+            name: String::new(),
             language: "auto".into(),
             appearance: "System".into(),
             autostart: true,
@@ -194,6 +199,7 @@ impl Default for Recording {
             hotkey_discard: "Ctrl+Alt+F10".into(),
             microphone: String::new(),
             playback: String::new(),
+            read_call_window: true,
             keep_audio_days: 30,
             minimum_seconds: 20,
             max_hours: 6.0,

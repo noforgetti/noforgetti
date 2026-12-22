@@ -6,6 +6,8 @@
 
 pub mod arch;
 pub mod audio_file;
+pub mod calendar;
+pub mod callnames;
 pub mod config;
 pub mod detect;
 pub mod download;

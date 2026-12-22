@@ -17,6 +17,8 @@ mod monitor;
 pub mod title;
 
 #[cfg(windows)]
+pub mod callwin;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 use self::windows as platform;

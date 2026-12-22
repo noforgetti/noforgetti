@@ -174,6 +174,25 @@ fn with_speakers(text: &str, lines: &[Line]) -> String {
     format!("{new_front}{}", &text[front.len()..])
 }
 
+/// The note with an `invited:` list in its frontmatter: who the calendar had for this call. The speakers are who was
+/// heard. A list that is there stays.
+pub fn with_invited(text: &str, people: &[String]) -> String {
+    let (front, nl) = (frontmatter(text), newline(text));
+    match front.find(&format!("{nl}tags:")) {
+        Some(at) if !people.is_empty() && front_list(text, "invited").is_empty() => {
+            let list = people.iter().fold(format!("{nl}invited:"), |s, p| s + &format!("{nl}  - {}", yaml(&one_line(p))));
+            format!("{}{list}{}", &text[..at], &text[at..])
+        }
+        _ => text.to_string(),
+    }
+}
+
+/// Those of the invited whose names are known in full. A single first name is left out: spelling every "will" like
+/// Will would harm more than it helps.
+pub fn full_names(people: &[String]) -> Vec<String> {
+    people.iter().filter(|p| !p.contains('@') && p.contains(' ')).take(30).cloned().collect()
+}
+
 fn continued(m: &Meeting, lines: &[Line]) -> String {
     format!("\n---\n\n## {} — {}\n\n{}\n\n{}", hm(m.start), one_line(&m.title), info_line(m, false), transcript_markdown(lines, m))
 }
@@ -251,7 +270,7 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
 fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
     static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[(\d{1,2}):(\d{2}):(\d{2})\] ([^:*]+):\*\*").unwrap());
     let numbered = |name: &str| name.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-    let generic = ["Me", "Ich", "Participants", "Teilnehmer"];
+    let generic = |name: &str| crate::transcript::is_me(name) || ["Participants", "Teilnehmer"].contains(&name);
     // Old turns as (from, to, name), each until the next one starts.
     let starts: Vec<(f64, String)> = TURN
         .captures_iter(old)
@@ -261,7 +280,7 @@ fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
         starts.iter().enumerate().map(|(i, (s, n))| (*s, starts.get(i + 1).map_or(f64::MAX, |n| n.0), n.as_str())).collect();
     let mut overlap: std::collections::HashMap<(String, &str), f64> = std::collections::HashMap::new();
     for l in lines.iter().filter(|l| matches!(l.speaker, Speaker::Participant(_))) {
-        for (from, to, name) in old_turns.iter().filter(|(_, _, n)| !numbered(n) && !generic.contains(n)) {
+        for (from, to, name) in old_turns.iter().filter(|(_, _, n)| !numbered(n) && !generic(n)) {
             let o = (l.end.min(*to) - l.start.max(*from)).max(0.0);
             if o > 0.0 {
                 *overlap.entry((l.speaker.label(), name)).or_default() += o;
@@ -651,7 +670,7 @@ fn refresh_speakers(text: &str) -> String {
     let mut names: Vec<&str> = Vec::new();
     for c in LABEL.captures_iter(body(text)) {
         let name = c.get(1).map_or("", |m| m.as_str().trim());
-        if !["Me", "Ich", "Participants", "Teilnehmer"].contains(&name) && !names.contains(&name) {
+        if !crate::transcript::is_me(name) && !["Participants", "Teilnehmer"].contains(&name) && !names.contains(&name) {
             names.push(name);
         }
     }

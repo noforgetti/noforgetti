@@ -1,0 +1,402 @@
+//! Names from the call app's own window. Teams shows who is speaking and whether the user is muted; read a few times
+//! a second during the call (`detect::callwin`), that gives the voices of the recording their names. Nothing here
+//! listens or sends anything: it only looks at what is on the user's screen anyway.
+//!
+//! A name is given to a *voice*, not to a moment: the reading lags, misses short interjections and sometimes marks
+//! two people. Over a whole call one voice still falls clearly on one name. What is not clear stays "Participant 2".
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+/// One element of a window as accessibility tools see it.
+#[derive(Clone, Debug, Default)]
+pub struct Node {
+    pub kind: Kind,
+    pub name: String,
+    pub id: String,
+    pub class: String,
+    pub kids: Vec<Node>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    Button,
+    MenuItem,
+    /// Menus, tool bars and title bars: their entries are commands, never people.
+    Bar,
+    Text,
+    #[default]
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Person {
+    pub name: String,
+    pub speaking: bool,
+    /// The user's own tile.
+    pub me: bool,
+}
+
+/// What one look at a call window shows.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Look {
+    pub people: Vec<Person>,
+    /// None when the button does not say it in a language known here; then nobody counts as muted.
+    pub muted: Option<bool>,
+}
+
+/// The class Teams puts on the frame around whoever is speaking.
+const SPEAKING: &str = "vdi-frame-occlusion";
+
+/// Reads a Teams window. None when it shows no running call: only that one has the button to hang up, and its id is
+/// the same in every language.
+pub fn look(window: &Node) -> Option<Look> {
+    let mut found = Look { people: Vec::new(), muted: None };
+    let mut in_call = false;
+    walk(window, false, &mut |node, in_bar| {
+        if node.id == "hangup-button" {
+            in_call = true;
+        } else if node.id == "microphone-button" {
+            found.muted = muted(&node.name);
+        } else if node.kind == Kind::MenuItem
+            && !in_bar
+            && let Some(person) = tile(node)
+            && !found.people.iter().any(|p| p.name == person.name)
+        {
+            found.people.push(person);
+        }
+    });
+    in_call.then_some(found)
+}
+
+fn walk(node: &Node, in_bar: bool, see: &mut impl FnMut(&Node, bool)) {
+    see(node, in_bar);
+    let in_bar = in_bar || node.kind == Kind::Bar || node.class.split_whitespace().any(|c| c == "fluent-default-layer-host");
+    for kid in &node.kids {
+        walk(kid, in_bar, see);
+    }
+}
+
+/// The window's structure in lines, every word but the known buttons' replaced by its length: enough to see why
+/// names are missing, nothing to read along.
+pub fn outline(node: &Node, depth: usize, out: &mut String) {
+    use std::fmt::Write as _;
+    let known = ["hangup-button", "microphone-button"].contains(&node.id.as_str());
+    let name = if known { node.name.clone() } else { format!("{} characters, {} commas", node.name.chars().count(), node.name.matches(',').count()) };
+    // An id may hold a person's id or address: only its letters before the first digit or sign that is not a dash.
+    let id: String = node.id.chars().take_while(|c| c.is_ascii_alphabetic() || *c == '-').collect();
+    let _ = writeln!(out, "{}{:?} [{name}] #{id} .{}", " ".repeat(depth), node.kind, node.class);
+    node.kids.iter().for_each(|k| outline(k, depth + 1, out));
+}
+
+/// What the microphone button offers says what is the case: "Unmute" means muted.
+fn muted(button: &str) -> Option<bool> {
+    let text = button.to_lowercase();
+    let says = |words: &[&str]| words.iter().any(|w| text.contains(w));
+    if says(&["unmute", "aufheben", "mikrofon einschalten", "mikrofon aktivieren", "turn on mic"]) {
+        Some(true)
+    } else if says(&["mute", "stummschalten", "stumm schalten", "mikrofon ausschalten", "mikrofon deaktivieren", "turn off mic"]) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// A person's tile: a menu item whose label starts with the name, which stands inside once more as its own text.
+fn tile(node: &Node) -> Option<Person> {
+    let mut inner = None;
+    walk(node, false, &mut |n, _| {
+        if inner.is_none() && n.kind == Kind::Text && n.name.trim().chars().count() > 1 && node.name.starts_with(n.name.trim()) {
+            inner = Some(n.name.trim().to_string());
+        }
+    });
+    let fields: Vec<&str> = node.name.split(',').map(str::trim).collect();
+    // Without that text the first part of a longer label ("Mia Schulz, muted, context menu is available").
+    let raw = inner.or_else(|| (fields.len() >= 3).then(|| fields[0].to_string()))?;
+    let rest = node.name[raw.len().min(node.name.len())..].to_lowercase();
+    let me = ["(sie)", "(du)", "(you)", "(ich)"].iter().any(|w| node.name.to_lowercase().contains(w))
+        || rest.split(',').any(|f| matches!(f.trim(), "ich" | "me" | "you" | "sie" | "du"));
+    let name = clean_name(&raw)?;
+    let speaking = node.kids.last().is_some_and(|k| k.class.split_whitespace().any(|c| c == SPEAKING));
+    Some(Person { name, speaking, me })
+}
+
+/// "Mia Schulz (Extern)" is Mia Schulz. Nothing without a letter, nothing as long as a sentence.
+fn clean_name(raw: &str) -> Option<String> {
+    let name = raw.split(['(', '[', '|']).next().unwrap_or(raw).replace([':', '*'], " ");
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    (name.chars().any(char::is_alphabetic) && name.chars().count() <= 60).then_some(name)
+}
+
+// ---- What a recording keeps ----------------------------------------------------------------------------------------
+
+/// What the window showed from `at` on (seconds of the recording, pauses left out), until the next mark.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub at: f32,
+    /// Who was marked as speaking, the user left out.
+    #[serde(default)]
+    pub speaking: Vec<String>,
+    /// Everyone on the picture but the user.
+    #[serde(default)]
+    pub others: Vec<String>,
+    #[serde(default)]
+    pub muted: bool,
+}
+
+const FILE: &str = "window.jsonl";
+
+/// Writes the marks beside the recording as they come, only when something changed, so a crash keeps them.
+pub struct Keeper {
+    file: PathBuf,
+    last: Option<Mark>,
+}
+
+impl Keeper {
+    pub fn new(dir: &Path) -> Self {
+        Self { file: dir.join(FILE), last: None }
+    }
+
+    /// `look` is None when no call window could be read; then nobody speaks and nobody is muted.
+    pub fn see(&mut self, at: f32, look: Option<&Look>) {
+        let others = |speaking: bool| {
+            let mut names: Vec<String> =
+                look.map_or_else(Vec::new, |l| l.people.iter().filter(|p| !p.me && (p.speaking || !speaking)).map(|p| p.name.clone()).collect());
+            names.sort();
+            names
+        };
+        let mark = Mark { at, speaking: others(true), others: others(false), muted: look.and_then(|l| l.muted).unwrap_or(false) };
+        if self.last.as_ref().is_some_and(|l| Mark { at, ..l.clone() } == mark) || (self.last.is_none() && look.is_none()) {
+            return;
+        }
+        let written = serde_json::to_string(&mark)
+            .map_err(std::io::Error::from)
+            .and_then(|line| std::fs::OpenOptions::new().create(true).append(true).open(&self.file)?.write_all(format!("{line}\n").as_bytes()));
+        match written {
+            Ok(()) => self.last = Some(mark),
+            Err(e) => log::warn!("what the call window shows was not kept: {e}"),
+        }
+    }
+}
+
+/// The marks of a recording; empty without any. A line cut off by a crash is left out.
+pub fn marks(dir: &Path) -> Vec<Mark> {
+    std::fs::read_to_string(dir.join(FILE)).unwrap_or_default().lines().filter_map(|l| serde_json::from_str(l).ok()).collect()
+}
+
+// ---- Muted ---------------------------------------------------------------------------------------------------------
+
+/// How long before the reading a change may have happened: the time between two looks and what reading takes.
+const NOTICED_AFTER: f32 = 1.5;
+
+/// The stretches in which the user was muted in the call. The end lies a little before the reading: the first words
+/// after unmuting count more than a moment of silence.
+pub fn muted_stretches(marks: &[Mark], length: f32) -> Vec<(f32, f32)> {
+    let mut out = Vec::new();
+    let mut since = None;
+    for mark in marks {
+        match (since, mark.muted) {
+            (None, true) => since = Some(mark.at),
+            (Some(start), false) => {
+                out.push((start, mark.at - NOTICED_AFTER));
+                since = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(start) = since {
+        out.push((start, length));
+    }
+    out.retain(|(from, to)| to > from);
+    out
+}
+
+// ---- Names ---------------------------------------------------------------------------------------------------------
+
+/// How far the frame around the speaker lags behind the voice.
+const LAG: f32 = 0.7;
+
+/// One line of the others' track as names are given to it.
+pub struct Said<'a> {
+    pub start: f32,
+    pub end: f32,
+    /// "Participant 2", or a name a saved voice already gave.
+    pub speaker: &'a mut String,
+}
+
+/// Gives the voices the names the window showed while they spoke. Returns old label → new label for every voice that
+/// got one as a whole (for its saved voiceprint).
+pub fn name_voices(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String> {
+    // Only moments with exactly one marked person say who a voice is.
+    let spans: Vec<(f32, f32, &str)> = marks
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.speaking.len() == 1)
+        .map(|(i, m)| (m.at - LAG, marks.get(i + 1).map_or(f32::MAX, |next| next.at - LAG), m.speaking[0].as_str()))
+        .collect();
+    if spans.is_empty() {
+        return only_other(lines, marks);
+    }
+    let seconds = |start: f32, end: f32| {
+        let mut by_name: HashMap<&str, f32> = HashMap::new();
+        for (from, to, name) in &spans {
+            let overlap = end.min(*to) - start.max(*from);
+            if overlap > 0.0 {
+                *by_name.entry(name).or_default() += overlap;
+            }
+        }
+        by_name
+    };
+
+    let mut voices: HashMap<String, (f32, HashMap<&str, f32>)> = HashMap::new();
+    for line in lines.iter() {
+        let voice = voices.entry(line.speaker.clone()).or_default();
+        voice.0 += line.end - line.start;
+        for (name, s) in seconds(line.start, line.end) {
+            *voice.1.entry(name).or_default() += s;
+        }
+    }
+    let named: HashMap<String, String> = voices
+        .into_iter()
+        .filter_map(|(label, (spoken, by_name))| {
+            let mut ranked: Vec<(&str, f32)> = by_name.into_iter().collect();
+            ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0)));
+            let (name, most) = *ranked.first()?;
+            let second = ranked.get(1).map_or(0.0, |r| r.1);
+            let marked: f32 = ranked.iter().map(|r| r.1).sum();
+            // Clear means: seen long enough (a voice that said little: most of it), and nearly always this one person.
+            let long_enough = most >= 5.0 || (most >= 1.5 && most >= 0.6 * spoken);
+            (long_enough && most >= 0.6 * marked && second <= 0.2 * marked).then(|| (label, name.to_string()))
+        })
+        .collect();
+
+    for line in lines.iter_mut() {
+        if let Some(name) = named.get(line.speaker.as_str()) {
+            *line.speaker = name.clone();
+            continue;
+        }
+        // Two people in one voice, or voices not told apart at all: line by line, where the window was clear.
+        let length = line.end - line.start;
+        if let Some((name, s)) = seconds(line.start, line.end).into_iter().max_by(|a, b| a.1.total_cmp(&b.1))
+            && s >= 1.0
+            && s >= 0.6 * length
+        {
+            *line.speaker = name.to_string();
+        }
+    }
+    named
+}
+
+/// Nobody was ever marked, but the whole time the window showed one and the same other person: it is them. Only when
+/// the recording holds a single voice, for two people may sit in front of one camera.
+fn only_other(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String> {
+    let mut names: Vec<&String> = marks.iter().flat_map(|m| &m.others).collect();
+    names.sort();
+    names.dedup();
+    let mut labels: Vec<String> = lines.iter().map(|l| l.speaker.clone()).collect();
+    labels.sort();
+    labels.dedup();
+    let ([name], [label]) = (names.as_slice(), labels.as_slice()) else { return HashMap::new() };
+    lines.iter_mut().for_each(|l| *l.speaker = name.to_string());
+    HashMap::from([(label.clone(), name.to_string())])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(kind: Kind, name: &str, kids: Vec<Node>) -> Node {
+        Node { kind, name: name.into(), kids, ..Node::default() }
+    }
+
+    fn with_id(id: &str, name: &str) -> Node {
+        Node { kind: Kind::Button, name: name.into(), id: id.into(), ..Node::default() }
+    }
+
+    fn person(name: &str, label: &str, speaking: bool) -> Node {
+        let frame = Node { class: if speaking { "ui-box vdi-frame-occlusion".into() } else { "ui-box".into() }, ..Node::default() };
+        node(Kind::MenuItem, label, vec![node(Kind::Other, "", vec![node(Kind::Text, name, vec![])]), frame])
+    }
+
+    fn call(mic: &str, tiles: Vec<Node>) -> Node {
+        let bar = node(Kind::Bar, "", vec![with_id("hangup-button", "Verlassen"), with_id("microphone-button", mic), node(Kind::MenuItem, "Mehr, Aktionen, Menü", vec![])]);
+        node(Kind::Other, "Besprechung | Microsoft Teams", vec![bar, node(Kind::Other, "", tiles)])
+    }
+
+    #[test]
+    fn a_teams_window_says_who_speaks_and_who_is_muted() {
+        let window = call(
+            "Stummschaltung aufheben (STRG+UMSCHALT+M)",
+            vec![
+                person("Mia Schulz (Extern)", "Mia Schulz (Extern), Video ist ein, Kontextmenü ist verfügbar", true),
+                person("Ben Vogt", "Ben Vogt, stummgeschaltet, Kontextmenü ist verfügbar", false),
+                person("Paul Katio", "Paul Katio, Ich, Kontextmenü ist verfügbar", false),
+            ],
+        );
+        let seen = look(&window).unwrap();
+        assert_eq!(seen.muted, Some(true));
+        let people: Vec<(&str, bool, bool)> = seen.people.iter().map(|p| (p.name.as_str(), p.speaking, p.me)).collect();
+        assert_eq!(people, [("Mia Schulz", true, false), ("Ben Vogt", false, false), ("Paul Katio", false, true)]);
+
+        assert_eq!(look(&call("Mute (Ctrl+Shift+M)", vec![])).unwrap().muted, Some(false));
+        assert_eq!(look(&call("Désactiver le micro", vec![])).unwrap().muted, None, "an unknown language is not guessed");
+        assert_eq!(look(&node(Kind::Other, "Kalender | Microsoft Teams", vec![person("Mia", "Mia, a, b", true)])), None, "no call, no names");
+    }
+
+    fn mark(at: f32, speaking: &[&str], muted: bool) -> Mark {
+        Mark { at, speaking: speaking.iter().map(|s| s.to_string()).collect(), others: vec!["Ben Vogt".into(), "Mia Schulz".into()], muted }
+    }
+
+    fn named(lines: &[(f32, f32, &str)], marks: &[Mark]) -> (Vec<String>, HashMap<String, String>) {
+        let mut labels: Vec<String> = lines.iter().map(|l| l.2.to_string()).collect();
+        let mut said: Vec<Said> = lines.iter().zip(&mut labels).map(|(l, speaker)| Said { start: l.0, end: l.1, speaker }).collect();
+        let voices = name_voices(&mut said, marks);
+        (labels, voices)
+    }
+
+    #[test]
+    fn a_voice_gets_the_name_the_window_showed() {
+        // The frame comes 0.7 s after the voice; at 21 s both are marked, which says nothing.
+        let marks = [mark(0.7, &["Mia Schulz"], false), mark(10.7, &["Ben Vogt"], false), mark(20.7, &["Ben Vogt", "Mia Schulz"], false), mark(24.0, &[], false)];
+        let (labels, voices) = named(&[(0.0, 10.0, "Teilnehmer 1"), (10.0, 20.0, "Teilnehmer 2"), (20.5, 23.0, "Teilnehmer 1"), (30.0, 31.0, "Teilnehmer 3")], &marks);
+        assert_eq!(labels, ["Mia Schulz", "Ben Vogt", "Mia Schulz", "Teilnehmer 3"], "a voice nobody was marked for keeps its number");
+        assert_eq!(voices.get("Teilnehmer 2").map(String::as_str), Some("Ben Vogt"));
+
+        // Voices not told apart: line by line, and a line the window was unclear about stays as it was.
+        let (labels, voices) = named(&[(0.0, 10.0, "Teilnehmer"), (10.0, 20.0, "Teilnehmer"), (20.5, 23.0, "Teilnehmer")], &marks);
+        assert_eq!(labels, ["Mia Schulz", "Ben Vogt", "Teilnehmer"]);
+        assert!(voices.is_empty());
+    }
+
+    #[test]
+    fn one_other_person_needs_no_mark() {
+        let alone = [Mark { at: 1.0, others: vec!["Mia Schulz".into()], ..Mark::default() }];
+        assert_eq!(named(&[(0.0, 2.0, "Teilnehmer"), (5.0, 6.0, "Teilnehmer")], &alone).0, ["Mia Schulz", "Mia Schulz"]);
+        assert_eq!(named(&[(0.0, 2.0, "Teilnehmer 1"), (5.0, 6.0, "Teilnehmer 2")], &alone).0, ["Teilnehmer 1", "Teilnehmer 2"], "two voices, one name: not guessed");
+        assert_eq!(named(&[(0.0, 2.0, "Teilnehmer 1")], &[]).0, ["Teilnehmer 1"]);
+    }
+
+    #[test]
+    fn muted_time_ends_before_the_first_words() {
+        let marks = [mark(0.0, &[], false), mark(10.0, &[], true), mark(12.0, &["Mia Schulz"], true), mark(30.0, &[], false), mark(40.0, &[], true), mark(41.0, &[], false), mark(50.0, &[], true)];
+        assert_eq!(muted_stretches(&marks, 60.0), [(10.0, 28.5), (50.0, 60.0)], "a second of muting is not cut out");
+    }
+
+    #[test]
+    fn marks_survive_a_crash_and_only_changes_are_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut keeper = Keeper::new(dir.path());
+        let mia = |speaking| Look { people: vec![Person { name: "Mia".into(), speaking, me: false }, Person { name: "Paul".into(), speaking: true, me: true }], muted: Some(false) };
+        keeper.see(0.5, None);
+        keeper.see(1.0, Some(&mia(true)));
+        keeper.see(1.5, Some(&mia(true)));
+        keeper.see(2.0, Some(&mia(false)));
+        keeper.see(2.5, None);
+        std::fs::OpenOptions::new().append(true).open(dir.path().join(FILE)).unwrap().write_all(b"{\"at\":3.").unwrap();
+        let read = marks(dir.path());
+        assert_eq!(read.iter().map(|m| (m.at, m.speaking.len(), m.others.len())).collect::<Vec<_>>(), [(1.0, 1, 1), (2.0, 0, 1), (2.5, 0, 0)]);
+        assert!(marks(&dir.path().join("nothing")).is_empty());
+    }
+}

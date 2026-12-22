@@ -87,12 +87,18 @@ fn has_word(text: &str, word: &str) -> bool {
 /// The full instructions for a summary with `template`.
 pub fn instructions(template: &Template, german: bool) -> String {
     let intro = if german {
-        "Du bekommst das Transkript eines Gesprächs. \"Ich\" ist die Person, die das Gespräch aufgenommen hat. \"Andere\", \"Teilnehmer\", \"Teilnehmer 1\", \"Teilnehmer 2\" und so weiter sind die anderen, jede Nummer eine eigene Stimme; andere Sprechernamen sind die Namen dieser Personen.\n\
-         Das Transkript stammt aus einer automatischen Spracherkennung: Einzelne Wörter, Namen und Fachbegriffe können falsch erkannt sein, manche Passagen fehlen. Erschließe die Bedeutung aus dem Zusammenhang, erfinde aber nichts, was nicht gesagt wurde. Wenn etwas unklar bleibt, schreib das."
+        "Du bekommst das Transkript eines Gesprächs. \"Ich\"{name} ist die Person, die das Gespräch aufgenommen hat. \"Andere\", \"Teilnehmer\", \"Teilnehmer 1\", \"Teilnehmer 2\" und so weiter sind die anderen, jede Nummer eine eigene Stimme; andere Sprechernamen sind die Namen dieser Personen.\n\
+         Das Transkript stammt aus einer automatischen Spracherkennung: Einzelne Wörter, Namen und Fachbegriffe können falsch erkannt sein, manche Passagen fehlen. Erschließe die Bedeutung aus dem Zusammenhang, erfinde aber nichts, was nicht gesagt wurde. Wenn etwas unklar bleibt, schreib das. Zahlen, Beträge und Termine übernimmst du genau so, wie sie gesagt wurden. Eine Entscheidung ist nur, worauf man sich klar geeinigt hat; ein Vorschlag ist keine."
     } else {
-        "You receive the transcript of a call. \"Me\" is the person who recorded it. \"Others\", \"Participants\", \"Participant 1\", \"Participant 2\" and so on are the others, each number a different voice; other speaker names are those people's names.\n\
-         The transcript comes from automatic speech recognition: single words, names and terms may be misheard and some passages may be missing. Infer the meaning from context, but do not invent anything that was not said. If something stays unclear, say so."
+        "You receive the transcript of a call. \"Me\"{name} is the person who recorded it. \"Others\", \"Participants\", \"Participant 1\", \"Participant 2\" and so on are the others, each number a different voice; other speaker names are those people's names.\n\
+         The transcript comes from automatic speech recognition: single words, names and terms may be misheard and some passages may be missing. Infer the meaning from context, but do not invent anything that was not said. If something stays unclear, say so. Copy numbers, amounts and dates exactly as they were said. A decision is only what people clearly agreed on; a proposal is not one."
     };
+    // With a name in the settings, the notes carry it instead of "Me".
+    let name = match crate::transcript::my_name() {
+        Some(name) => format!(" {} \"{name}\"", if german { "oder" } else { "or" }),
+        None => String::new(),
+    };
+    let intro = intro.replace("{name}", &name);
     let form = match (template.built_in, german) {
         (true, true) => "Antworte auf Deutsch in Markdown mit genau diesen Abschnitten und lass einen Abschnitt weg, wenn es dazu nichts gibt:",
         (true, false) => "Answer in English, in Markdown, with exactly these sections, leaving out a section when there is nothing for it:",
@@ -100,7 +106,7 @@ pub fn instructions(template: &Template, german: bool) -> String {
         (false, false) => "Answer in English, in Markdown, with sections as ### headings. This is what the summary should look like:",
     };
     let end = if german { "Keine Einleitung und kein Schlusssatz." } else { "No introduction and no closing sentence." };
-    [intro, form, template.sections.trim(), end].join("\n")
+    [intro.as_str(), form, template.sections.trim(), end].join("\n")
 }
 
 fn built_in(german: bool) -> Vec<Template> {

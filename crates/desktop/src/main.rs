@@ -5,6 +5,7 @@
 mod app;
 mod autostart;
 mod capture;
+mod calendar;
 mod cli;
 mod hotkeys;
 mod install;
@@ -28,6 +29,7 @@ fn main() {
     noforgetti_core::feedback::install_panic_hook();
     let config = Config::load();
     noforgetti_core::i18n::set_language(&config.general.language);
+    noforgetti_core::transcript::set_my_name(&config.general.name);
     // Before anything that could go online, command-line runs (`--update`, `--mcp`) included.
     noforgetti_core::http::set_offline(config.privacy.offline);
     log::info!("Noforgetti {} starting", env!("CARGO_PKG_VERSION"));
@@ -95,6 +97,7 @@ fn main() {
         recording::init(cx);
         shell::init(cx);
         ui::onboarding::init(cx);
+        calendar::setup(cx);
         update::setup(cx);
         // Appearance and autostart changes made in the settings apply at once.
         let mut autostart_was = model.read(cx).config.general.autostart;
@@ -198,7 +201,7 @@ fn arg_value(name: &str) -> Option<String> {
 gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
     FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
-    FolderInput, Pencil
+    FolderInput, Pencil, Lock, CalendarDays
 ]);
 
 struct AppAssets;

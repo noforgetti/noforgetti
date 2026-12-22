@@ -156,6 +156,8 @@ pub struct Model {
     /// The second to show first in the note that was just opened (a source in "Fragen").
     pub note_seek: Option<f64>,
     pub ask: crate::ui::ask::AskState,
+    /// The connected calendars and their appointments (`calendar.rs`).
+    pub calendar: crate::calendar::State,
     /// The update state the Info page shows (see `update.rs`).
     pub updates: crate::update::Updates,
     /// Window-level details: keyboard selection, the settings search, shortcut capture (`shell.rs`).
@@ -166,7 +168,7 @@ impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
         let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Reads the notes folder again (cheap: unchanged notes come from the cache).
@@ -187,6 +189,7 @@ impl Model {
         // The call's story goes on (Live page, pill, notification); after this update, so it may read the model.
         let for_call = event.clone();
         cx.defer(move |cx| crate::recording::on_job(for_call, cx));
+        let finished = if let Event::Done { note, title, .. } = &event { Some((note.clone(), title.clone())) } else { None };
         match event {
             Event::Queued { id, title } => {
                 if !self.jobs.iter().any(|j| j.id == id) {
@@ -197,6 +200,9 @@ impl Model {
             Event::Progress { id, fraction } => self.set_job(id, JobState::Transcribing(fraction)),
             Event::Status { id, text } => self.set_job(id, JobState::Status(text)),
             Event::Done { id, .. } | Event::Discarded { id } | Event::Summarised { id, .. } => {
+                if let Some((note, title)) = finished.filter(|_| self.config.summary.auto && noforgetti_core::summary::model_missing(&self.config)) {
+                    self.settings.waiting_for_llm.push((note, title));
+                }
                 self.watched_job_ended(id);
                 self.jobs.retain(|j| j.id != id);
                 self.read_history();
@@ -342,6 +348,9 @@ impl Model {
                 }
             } else {
                 self.shell.save_failed = false;
+            }
+            if before.general.name != self.config.general.name {
+                noforgetti_core::transcript::set_my_name(&self.config.general.name);
             }
             if before.general.language != self.config.general.language {
                 noforgetti_core::i18n::set_language(&self.config.general.language);

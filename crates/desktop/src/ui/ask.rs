@@ -311,12 +311,15 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
         card = card.child(TextView::markdown(SharedString::from(format!("ask-answer-{serial}")), SharedString::from(text.to_string())).selectable(true));
     }
     if let Some(reply) = reply {
+        // Only the notes the answer names ("[2]", "[1, 3]"); an answer that names none shows all it had.
+        let cited: Vec<usize> = reply.text.split('[').skip(1).filter_map(|part| part.split_once(']')).flat_map(|(n, _)| n.split(',')).filter_map(|n| n.trim().parse().ok()).collect();
+        let any = (1..=reply.sources.len()).any(|n| cited.contains(&n));
         if !reply.sources.is_empty() {
             card = card.child(
                 v_flex()
                     .gap_1()
                     .child(Label::new(t("Sources", "Quellen")).text_sm().font_semibold())
-                    .children(reply.sources.iter().enumerate().map(|(i, s)| source_row(i, s))),
+                    .children(reply.sources.iter().enumerate().filter(|(i, _)| !any || cited.contains(&(i + 1))).map(|(i, s)| source_row(i, s))),
             );
         }
         let copy = reply.text.clone();

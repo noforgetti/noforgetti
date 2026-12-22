@@ -7,6 +7,8 @@ use super::widgets::{group, muted, row, wide_row};
 use crate::app::{self, Model, Route, Tone};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress as Bar;
 use gpui_kit::component::radio::Radio;
@@ -14,16 +16,16 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Selectable as _, Siz
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::download::{self, Progress};
-use noforgetti_core::i18n::t;
+use noforgetti_core::i18n::{self, t};
 use noforgetti_core::models;
+use noforgetti_core::summary::local;
 use noforgetti_core::recorder::{self, Recording};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 const WELCOME: u8 = 1;
-/// No longer shown. The number stays so a first start saved half-way still continues at the right step.
-const USAGE: u8 = 2;
+const YOU: u8 = 2;
 const ACCESS: u8 = 3;
 const START_MODE: u8 = 4;
 const DONE: u8 = 5;
@@ -49,14 +51,19 @@ pub struct Start {
     /// "Check sound" is listening; the two bars follow `levels` (microphone, others).
     checking: bool,
     levels: (f32, f32),
+    /// "Kurzfassung zu jedem Gespräch" on the last step: on where the built-in model fits and may simply be fetched.
+    summarise: bool,
 }
 
-/// Called once at start: continues the model download of an unfinished first start. Nothing is downloaded before
+/// Called once at start: continues the model downloads a restart cut short. Nothing is downloaded before
 /// the first "Los geht's", which is also the agreement to the licence terms.
 pub fn init(cx: &mut App) {
     super::license::init(cx);
     app::model(cx).update(cx, |m, cx| {
-        if !m.config.onboarding.done {
+        if m.config.onboarding.done {
+            m.fetch_llm_if_wanted(cx);
+        } else {
+            m.start.summarise = m.offers_summary() && local::easy_to_fetch();
             m.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
             if m.config.onboarding.step > 0 {
                 m.start_download(cx);
@@ -72,11 +79,17 @@ enum Msg {
 }
 
 impl Model {
+    /// Whether the last step offers summaries written on this computer: the memory is enough and nobody (the
+    /// organisation, an earlier setup) has decided otherwise.
+    fn offers_summary(&self) -> bool {
+        let free = |key| !self.policy.locked(key);
+        self.config.summary.provider.is_empty() && !self.config.privacy.offline && free("summary.provider") && free("summary.auto") && local::fits()
+    }
+
     /// The steps that apply to this computer, in order.
     fn onboarding_steps(&self) -> Vec<u8> {
         (WELCOME..=DONE)
             .filter(|id| match *id {
-                USAGE => false,
                 ACCESS => self.start.mic_blocked,
                 START_MODE => !self.policy.locked("recording.start_mode"),
                 _ => true,
@@ -93,9 +106,23 @@ impl Model {
         let current = self.onboarding_step();
         self.stop_check();
         self.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
+        // The speech model that knows the user's language and fits this computer, before the first download starts.
+        // Whoever has set the app to German speaks a language the default model knows.
+        let speech = (current == WELCOME && self.config.general.language != "de" && !self.policy.locked("transcription.model") && self.config.transcription == Default::default())
+            .then(models::recommended_here);
+        let summaries = current == DONE && self.start.summarise && self.offers_summary();
         self.set(cx, |c| {
             c.onboarding.step = current;
             c.onboarding.done = current == DONE;
+            if let Some((model, language)) = speech {
+                c.transcription.model = model.id.into();
+                c.transcription.language = language;
+            }
+            if summaries {
+                c.summary.provider = "local".into();
+                c.summary.local_model = local::recommended().id.into();
+                c.summary.auto = true;
+            }
         });
         if current == DONE {
             self.route = Route::History;
@@ -110,6 +137,9 @@ impl Model {
                 self.say(Tone::Warning, t("The speech model is still missing. You can download it in Settings → Transcription.", "Das Sprachmodell fehlt noch. Laden kannst du es unter Einstellungen → Transkription."));
             }
             self.start_download(cx);
+        }
+        if matches!(self.start.download, Download::Ready) {
+            self.fetch_llm_if_wanted(cx);
         }
         cx.notify();
     }
@@ -166,6 +196,9 @@ impl Model {
                         Msg::Done => Download::Idle,
                         Msg::Failed(e) => Download::Failed(e),
                     };
+                    if m.start.download == Download::Ready {
+                        m.fetch_llm_if_wanted(cx);
+                    }
                     cx.notify();
                 });
             }
@@ -253,6 +286,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
     let first = steps.first() == Some(&step);
     let body = match step {
         WELCOME => welcome(height, cx),
+        YOU => you(m, cx),
         ACCESS => access(cx),
         START_MODE => start_mode(m, cx),
         _ => done(m, cx),
@@ -342,19 +376,36 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
         let here = *s == step;
         div().h(px(6.)).w(px(if here { 18. } else { 6. })).rounded_full().bg(if *s <= step { cx.theme().primary } else { cx.theme().border })
     }));
-    v_flex().w_full().items_center().gap(px(8.)).pb(px(20.)).pt(px(8.)).child(dots).child(if step == WELCOME { languages().into_any_element() } else { download_line(m, cx) })
+    v_flex()
+        .w_full()
+        .items_center()
+        .gap(px(8.))
+        .pb(px(20.))
+        .pt(px(8.))
+        .child(dots)
+        .when(step != WELCOME, |el| el.child(download_line(m, cx)))
+        .child(
+            h_flex()
+                .gap(px(6.))
+                .items_center()
+                .child(Icon::new(Lucide::Lock).size(px(13.)).text_color(cx.theme().muted_foreground))
+                .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Computer."), cx)),
+        )
 }
 
-/// On the welcome, where nothing downloads yet: the two languages. Windows' own language is a guess that is wrong for
+/// On the welcome, in the window's top left corner: the two languages. Windows' own language is a guess that is wrong for
 /// everyone with an English Windows and a German day.
-fn languages() -> impl IntoElement {
+pub(super) fn languages(m: &Model) -> Option<impl IntoElement> {
+    if m.onboarding_step() != WELCOME {
+        return None;
+    }
     let choice = |code: &'static str, name: &'static str| {
         let chosen = (code == "de") == noforgetti_core::i18n::german();
         Button::new(code).ghost().xsmall().selected(chosen).label(name).on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.language = code.into()))
         })
     };
-    h_flex().gap_1().child(choice("de", "Deutsch")).child(choice("en", "English"))
+    Some(h_flex().gap_1().child(choice("de", "Deutsch")).child(choice("en", "English")))
 }
 
 fn download_line(m: &Model, cx: &App) -> AnyElement {
@@ -417,14 +468,14 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
                 .child(Label::new(t("You talk.", "Du redest.")).text_size(px(34.)).line_height(px(42.)).font_bold())
                 .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(px(34.)).line_height(px(42.)).font_bold().text_color(Brand::accent(cx))),
         )
-        // Two sentences, one line each: what it does, and what stays here.
+        // Two sentences, one line each: what it does, and what it does not need.
         .child(
             v_flex()
                 .items_center()
                 .children(
                     [
                         t("Noforgetti records your calls and writes the notes by itself.", "Noforgetti nimmt deine Gespräche auf und schreibt die Notizen von selbst."),
-                        t("Recording and transcription run only on this computer.", "Aufnahme und Transkription laufen nur auf diesem Rechner."),
+                        t("No bot in the call, no account.", "Ohne Bot im Gespräch, ohne Konto."),
                     ]
                     .map(|line| Label::new(line).id(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
                 ),
@@ -450,6 +501,24 @@ fn updates_pill(m: &Model, cx: &App) -> Option<AnyElement> {
             .child(super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v))
             .into_any_element()
     })
+}
+
+/// What makes the notes personal: the user's name and calendar. Both can stay empty.
+fn you(m: &Model, cx: &App) -> AnyElement {
+    let mut rows = vec![row(
+        t("Your name", "Dein Name"),
+        Some(t("Appears in the note instead of “Me”.", "Steht in der Notiz statt „Ich“.").into()),
+        div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).aria_label(t("Your name", "Dein Name"))),
+        cx,
+    )];
+    rows.extend(crate::calendar::rows(m, cx));
+    v_flex()
+        .w_full()
+        .max_w(px(600.))
+        .gap(px(28.))
+        .child(head(t("A little about you", "Kurz zu dir"), t("So your notes are filled in right. Both can wait until later.", "Damit in deinen Notizen alles stimmt. Beides geht auch später noch."), cx))
+        .child(group(None, false, rows, cx))
+        .into_any_element()
 }
 
 /// Only shown when Windows blocks the microphone for apps: where to switch it on.
@@ -539,8 +608,24 @@ fn done(m: &Model, cx: &App) -> AnyElement {
         .max_w(px(600.))
         .gap(px(28.))
         .child(head(t("All set.", "Alles bereit."), t("Noforgetti now waits in the background and speaks up when a call starts.", "Noforgetti wartet jetzt im Hintergrund und meldet sich, wenn ein Gespräch beginnt."), cx))
-        .child(group(None, false, vec![
-            row(
+        .child(group(None, false, [
+            m.offers_summary().then(|| row(
+                t("A short version of every call", "Kurzfassung zu jedem Gespräch"),
+                Some(match local::download_size(local::recommended()) {
+                    0 => t("The essentials, decisions and to-dos, at the top of the note. Written on this computer.", "Das Wichtigste, Entscheidungen und Aufgaben, oben in der Notiz. Entsteht auf diesem Rechner.").into(),
+                    size => t("The essentials, decisions and to-dos, at the top of the note. Written on this computer; downloads {} once.", "Das Wichtigste, Entscheidungen und Aufgaben, oben in der Notiz. Entsteht auf diesem Rechner, lädt dafür einmal {}.")
+                        .replace("{}", &i18n::size(size)).into(),
+                }),
+                super::settings::Calm::new("onboarding-summary").label(t("A short version of every call", "Kurzfassung zu jedem Gespräch")).checked(m.start.summarise).on_click(|on: &bool, _, cx| {
+                    let on = *on;
+                    app::model(cx).update(cx, |m, cx| {
+                        m.start.summarise = on;
+                        cx.notify();
+                    })
+                }),
+                cx,
+            )),
+            Some(row(
                 if mac { t("Noforgetti sits in the menu bar at the top", "Noforgetti sitzt oben in der Menüleiste") } else { t("Put the icon at the bottom right", "Symbol unten rechts anheften") },
                 Some(if mac {
                     t("A click on the icon opens the menu.", "Ein Klick auf das Symbol öffnet das Menü.")
@@ -565,28 +650,29 @@ fn done(m: &Model, cx: &App) -> AnyElement {
                         .into_any_element()
                 },
                 cx,
-            ),
-            row(
+            )),
+            Some(row(
                 t("Notes go to", "Notizen landen in"),
                 Some(folder.into()),
                 Button::new("onboarding-folder").outline().label(t("Change…", "Ändern…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
                 cx,
-            ),
-            row(
+            )),
+            Some(row(
                 t("Check the sound", "Ton prüfen"),
                 Some(t("Say something and play something. Both levels should move.", "Sag etwas und spiel etwas ab. Beide Pegel sollten sich bewegen.").into()),
                 Button::new("onboarding-check").outline().loading(checking).label(t("Check", "Prüfen")).on_click(|_, _, cx| {
                     app::model(cx).update(cx, |m, cx| m.start_check(cx))
                 }),
                 cx,
-            ),
-            wide_row(
+            )),
+            // The levels only while there is something to see.
+            checking.then(|| wide_row(
                 v_flex()
                     .gap_2()
                     .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Me", "Ich"), cx))).child(level("level-me", mic, cx)))
                     .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Participants", "Teilnehmer"), cx))).child(level("level-others", others, cx))),
-            ),
-        ], cx))
+            )),
+        ].into_iter().flatten().collect(), cx))
         .child(div().w_full().text_center().child(muted(t("Tip: you can simply drag audio files and voice messages into the window.", "Tipp: Audiodateien und Sprachnachrichten kannst du einfach ins Fenster ziehen."), cx)))
         .into_any_element()
 }

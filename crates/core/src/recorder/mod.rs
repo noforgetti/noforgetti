@@ -106,6 +106,8 @@ pub struct Options {
     /// A crash before the user answered "Behalten?" still keeps the recording; this is only what the
     /// session file says so the app can show the card again.
     pub decision: Decision,
+    /// Reads who speaks and whether the user is muted from the window of a Teams call.
+    pub read_call_window: bool,
     /// Plays WAV files instead of opening devices; defaults to `NOFORGETTI_FAKE_AUDIO`.
     pub fake_audio: Option<PathBuf>,
 }
@@ -119,6 +121,7 @@ impl Default for Options {
             playback: String::new(),
             max_hours: 6.0,
             decision: Decision::Kept,
+            read_call_window: false,
             fake_audio: std::env::var_os(FAKE_AUDIO_VAR).filter(|v| !v.is_empty()).map(PathBuf::from),
         }
     }
@@ -130,6 +133,7 @@ impl Options {
             microphone: c.microphone.clone(),
             playback: c.playback.clone(),
             max_hours: c.max_hours.clamp(0.1, 24.0),
+            read_call_window: c.read_call_window,
             decision: if c.start_mode == "Ask" { Decision::Pending } else { Decision::Kept },
             ..Self::default()
         }
@@ -140,6 +144,7 @@ enum Cmd {
     Pause,
     Resume,
     Title(String),
+    People(Vec<String>),
     Decision(Decision),
     Stop,
     Discard,
@@ -157,6 +162,8 @@ pub struct Recording {
     clock: Arc<Clock>,
     receiving: Arc<AtomicBool>,
     thread: Option<JoinHandle<Result<Option<Tracks>>>>,
+    /// Gone with the recording: the reader of the call window ends by it.
+    _running: Arc<()>,
 }
 
 impl Recording {
@@ -167,6 +174,8 @@ impl Recording {
 
     pub fn start_with(dir: &Path, options: Options) -> Result<Self> {
         std::fs::create_dir_all(dir)?;
+        // A call known to be another app's has no Teams window; one started by hand may well be a Teams call.
+        let read_window = options.read_call_window && options.fake_audio.is_none() && options.app.as_ref().is_none_or(|a| a.contains("Teams"));
         let clock = Arc::new(Clock::real());
         let receiving = Arc::new(AtomicBool::new(false));
         let (events_tx, events) = channel();
@@ -207,7 +216,18 @@ impl Recording {
             let _ = std::fs::remove_dir(dir);
             return Err(e);
         }
-        Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread) })
+        let running = Arc::new(());
+        #[cfg(windows)]
+        if read_window {
+            let (dir, clock, running) = (dir.to_owned(), clock.clone(), Arc::downgrade(&running));
+            let reader = move || crate::detect::callwin::watch(&dir, || running.upgrade().map(|_| clock.active()));
+            if let Err(e) = std::thread::Builder::new().name("call window".into()).spawn(reader) {
+                log::warn!("the call window is not read: {e}");
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = read_window;
+        Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread), _running: running })
     }
 
     /// Recording seconds so far, without paused time. Show "Starte …" instead while `!is_receiving()`.
@@ -246,6 +266,11 @@ impl Recording {
 
     pub fn set_title(&self, title: &str) {
         let _ = self.ctl.send(Cmd::Title(title.to_owned()));
+    }
+
+    /// Who was invited to this call, for the note.
+    pub fn set_people(&self, people: Vec<String>) {
+        let _ = self.ctl.send(Cmd::People(people));
     }
 
     /// "Behalten" on the card.
@@ -393,6 +418,10 @@ impl Engine {
                 }
                 Ok(Cmd::Title(t)) => {
                     self.session.title = t;
+                    self.save_session();
+                }
+                Ok(Cmd::People(people)) => {
+                    self.session.people = people;
                     self.save_session();
                 }
                 Ok(Cmd::Decision(d)) => {

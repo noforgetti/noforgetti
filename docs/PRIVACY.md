@@ -17,11 +17,12 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 
 | Data | Location | Kept |
 |---|---|---|
-| Notes: title, date, times, transcript with speakers, and if present the summary and your own notes | Notes folder | Until you delete them (they go to the recycle bin). Noforgetti never deletes a note by itself |
+| Notes: title, date, times, transcript with speakers, and if present the summary, your own notes and who your calendar says was invited | Notes folder | Until you delete them (they go to the recycle bin). Noforgetti never deletes a note by itself |
 | Recording in progress and kept audio: two tracks per call (`mic.wav`, `system.wav`, packed as FLAC after the note is written) | Data folder, `recordings\<number>\` | For the days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Forever*). *Discard* and recordings under 20 seconds are deleted at once |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\` | Deleted after transcription; the original is not touched |
 | Settings, including the titles of calls you chose to always or never record, your word list and the notes folder's path | `settings.json` | Until the data folder is deleted |
-| API keys, encrypted for your Windows user (DPAPI) | `secrets.json` | Until you remove the key |
+| API keys and the private links of connected calendars, encrypted for your Windows user (DPAPI) | `secrets.json` | Until you remove the key or disconnect the calendar |
+| From a Teams window while a call is recorded, if *Take names from Teams* is on: the names of the people shown, who is speaking and whether you are muted | `window.jsonl` next to the recording | As long as the recording |
 | ChatGPT sign-in, only if used: tokens and account email, encrypted (DPAPI) | `chatgpt.json` | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` | Until *Forget*; those of speakers not yet named for 90 days |
 | Your own summary templates | `templates.json` | Until you delete them |
@@ -42,6 +43,7 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 | When you click *Send* for feedback; a crash report at the next start, only if you allowed crash reports (off by default) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, configured not to store IP addresses | Your message, version, system, architecture, speech model and app language; optionally the last 300 log lines, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines |
 | Only if you chose an online way for summaries, questions or translations | `api.openai.com`, `auth.openai.com` (ChatGPT plan); `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` (API key); or the address of your own server | The text of the note (title, date, times, your own notes, transcript, word list); for *Ask* only matching excerpts. With an API key, the key to its provider |
 | Only with Ollama or your own server | The address you set (by default `http://localhost:11434`) | The text of the note |
+| Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link you pasted, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
 There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>`. On Windows Noforgetti uses the system proxy and certificate store. Two things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model on a random port with a key made at each start. An Ollama or own server on another computer counts as online.
 
@@ -87,11 +89,12 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 
 | Daten | Ort | Aufbewahrung |
 |---|---|---|
-| Notizen: Titel, Datum, Zeiten, Transkript mit Sprechern und, falls vorhanden, Zusammenfassung und eigene Notizen | Notizordner | Bis du sie löschst (sie landen im Papierkorb). Noforgetti löscht nie von selbst eine Notiz |
+| Notizen: Titel, Datum, Zeiten, Transkript mit Sprechern und, falls vorhanden, Zusammenfassung, eigene Notizen und wer laut deinem Kalender eingeladen war | Notizordner | Bis du sie löschst (sie landen im Papierkorb). Noforgetti löscht nie von selbst eine Notiz |
 | Laufende Aufnahme und behaltener Ton: zwei Spuren je Gespräch (`mic.wav`, `system.wav`, nach der Notiz als FLAC gepackt) | Datenordner, `recordings\<Nummer>\` | So viele Tage, wie unter *Audio behalten* steht (Standard 30; *Nie*, 7, 30, 90 Tage, *Immer*). *Verwerfen* und Aufnahmen unter 20 Sekunden werden sofort gelöscht |
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\` | Nach dem Transkribieren gelöscht; das Original bleibt unberührt |
 | Einstellungen, auch die Titel von Gesprächen, die du immer oder nie aufnehmen willst, deine Wortliste und der Pfad des Notizordners | `settings.json` | Bis der Datenordner gelöscht wird |
-| API-Schlüssel, für deinen Windows-Benutzer verschlüsselt (DPAPI) | `secrets.json` | Bis du den Schlüssel entfernst |
+| API-Schlüssel und die privaten Links verbundener Kalender, für deinen Windows-Benutzer verschlüsselt (DPAPI) | `secrets.json` | Bis du den Schlüssel entfernst oder den Kalender trennst |
+| Aus einem Teams-Fenster, während ein Gespräch aufgenommen wird, wenn *Namen aus Teams übernehmen* an ist: die Namen der gezeigten Personen, wer gerade spricht und ob du stumm bist | `window.jsonl` neben der Aufnahme | So lange wie die Aufnahme |
 | ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, verschlüsselt (DPAPI) | `chatgpt.json` | Bis *Abmelden* |
 | Stimmprofile, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` | Bis *Vergessen*; die noch unbenannter Sprecher 90 Tage |
 | Deine eigenen Vorlagen für Zusammenfassungen | `templates.json` | Bis du sie löschst |
@@ -112,6 +115,7 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 | Wenn du bei Feedback auf *Senden* klickst; ein Absturzbericht beim nächsten Start, nur wenn du Absturzberichte erlaubt hast (standardmäßig aus) | Sentry, EU (Frankfurt), `ingest.de.sentry.io`, so eingestellt, dass keine IP-Adressen gespeichert werden | Deine Nachricht, Version, System, Architektur, Sprachmodell und App-Sprache; auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehlertext und die Stelle im Programm, dieselben Angaben und die bereinigten Protokollzeilen |
 | Nur wenn du einen Online-Weg für Zusammenfassungen, Fragen oder Übersetzungen gewählt hast | `api.openai.com`, `auth.openai.com` (ChatGPT-Tarif); `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` (API-Schlüssel); oder die Adresse deines eigenen Servers | Der Text der Notiz (Titel, Datum, Zeiten, deine eigenen Notizen, Transkript, Wortliste); bei *Fragen* nur passende Auszüge. Mit API-Schlüssel der Schlüssel an seinen Anbieter |
 | Nur mit Ollama oder deinem eigenen Server | Die Adresse, die du einstellst (standardmäßig `http://localhost:11434`) | Der Text der Notiz |
+| Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den du eingefügt hast, zum Beispiel `calendar.google.com` | Die Anfrage nach dem Link, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
 Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>`. Unter Windows nutzt Noforgetti den Proxy und den Zertifikatsspeicher des Systems. Zwei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell auf einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online.
 

@@ -101,7 +101,9 @@ fn read(file: &Path, n: usize) -> Vec<Entry> {
 pub fn purpose(host: &str, path: &str) -> &'static str {
     let host = host.to_ascii_lowercase();
     let on = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
-    if on("huggingface.co") || on("hf.co") {
+    if path == crate::calendar::SHOWN {
+        t("Look at your calendar", "In deinen Kalender sehen")
+    } else if on("huggingface.co") || on("hf.co") {
         t("Download a speech or AI model", "Sprach- oder KI-Modell laden")
     } else if host == "github.com" && path.contains("/llama.cpp/") {
         t("Download the runtime of the AI model", "Laufzeit des KI-Modells laden")

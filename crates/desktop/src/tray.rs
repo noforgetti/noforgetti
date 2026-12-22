@@ -40,6 +40,8 @@ impl Global for Tray {}
 
 #[derive(Clone, PartialEq)]
 struct Built {
+    /// "14:00 · Weekly sync": the next conversation in the calendar.
+    next: Option<String>,
     look: Look,
     /// Recording at all, and paused or not: the menu offers different entries.
     running: Option<bool>,
@@ -241,7 +243,8 @@ pub fn refresh(cx: &mut App) {
     let size = icon_size();
     // A combination another program holds is not advertised.
     let hotkey = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { config.recording.hotkey_record.clone() } else { String::new() };
-    let built = Built { look, running: running.map(|r| r.1), light, size, german: german(), update_line: update_line.clone(), automatic_until: until, hotkey: hotkey.clone(), update: update.clone() };
+    let next = app::model(cx).read(cx).next_appointment().map(|a| format!("{} · {}", crate::calendar::when(a.start), a.title));
+    let built = Built { next: next.clone(), look, running: running.map(|r| r.1), light, size, german: german(), update_line: update_line.clone(), automatic_until: until, hotkey: hotkey.clone(), update: update.clone() };
 
     let status = status_text(look, running, until);
     let tooltip = format!("Noforgetti – {}", tooltip_text(look, running, until));
@@ -257,7 +260,7 @@ pub fn refresh(cx: &mut App) {
                 let _ = tray.icon.set_icon(Some(draw(look, light, size)));
             }
         }
-        let (menu, status_item) = build_menu(running, &status, &update_line, until, &hotkey, update.as_ref());
+        let (menu, status_item) = build_menu(running, &status, &update_line, until, &hotkey, update.as_ref(), next);
         tray.icon.set_menu(Some(Box::new(menu)));
         tray.status = Some(status_item);
         tray.built = Some(built);
@@ -312,7 +315,7 @@ fn shortcut(combo: &str) -> String {
 
 /// The menu at the icon, laid out like Granola's: what one does most at the top, then the version and its
 /// update, then the tools, troubleshooting in a submenu, and quitting at the bottom.
-fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, until: Option<u64>, hotkey: &str, update: Option<&(String, bool)>) -> (Menu, MenuItem) {
+fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, until: Option<u64>, hotkey: &str, update: Option<&(String, bool)>, next: Option<String>) -> (Menu, MenuItem) {
     let item = |id: &str, text: String| MenuItem::with_id(id, text, true, None);
     let note = |id: &str, text: String| MenuItem::with_id(id, text, false, None);
     let sep = || PredefinedMenuItem::separator();
@@ -324,6 +327,11 @@ fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, unt
         items.push(Box::new(item("stop", t("Stop recording", "Aufnahme beenden").to_string())));
         items.push(Box::new(item("pause", if paused { t("Resume", "Weiter") } else { t("Pause", "Pause") }.to_string())));
         items.push(Box::new(item("discard", t("Discard recording…", "Aufnahme verwerfen…").to_string())));
+        items.push(Box::new(sep()));
+    }
+    if let Some(next) = next {
+        let next = if next.chars().count() > 50 { next.chars().take(48).collect::<String>() + "…" } else { next };
+        items.push(Box::new(note("next", format!("{} {}", t("Next:", "Als Nächstes:"), next.replace('&', "&&")))));
         items.push(Box::new(sep()));
     }
     items.push(Box::new(item("open", t("Open Noforgetti", "Noforgetti öffnen").to_string())));

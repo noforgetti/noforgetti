@@ -33,6 +33,10 @@ bzip2 = "0.6"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Notes as Word, PDF and subtitles; the PDF embeds a subset of a system font so umlauts and other scripts work.
 flate2 = "1"
+# Reads calendar links (.ics) with recurring appointments and their exceptions. 0.3.14 is the last version under
+# MIT/Apache; later ones are AGPL.
+calcard = { version = "=0.3.14", default-features = false }
+chrono = { version = "0.4", default-features = false }
 pdf-writer = "0.16"
 subsetter = { version = "0.2", default-features = false }
 ttf-parser = "0.25"
@@ -54,6 +58,8 @@ windows-sys = { version = "0.101", features = [
     "Win32_Storage_FileSystem",
 ] }
 windows = { version = "0.62", features = [
+    # Whether the connection is one that costs by the gigabyte.
+    "Networking_Connectivity",
     "Win32_Devices_Properties",
     "Win32_Foundation",
     "Win32_Media_MediaFoundation",
@@ -62,7 +68,11 @@ windows = { version = "0.62", features = [
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
     "Win32_System_Variant",
+    # Names and mute state from the call app's window.
+    "Win32_UI_Accessibility",
     "Win32_UI_Shell",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",

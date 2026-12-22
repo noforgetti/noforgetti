@@ -243,7 +243,7 @@ impl Render for MainView {
                 .size_full()
                 .bg(cx.theme().background)
                 .text_color(cx.theme().foreground)
-                .child(gpui_kit::component::TitleBar::new().h(px(chrome::TITLE_HEIGHT)).border_0().bg(cx.theme().background))
+                .child(gpui_kit::component::TitleBar::new().h(px(chrome::TITLE_HEIGHT)).border_0().bg(cx.theme().background).children(onboarding::languages(m)))
                 .child(div().flex_1().min_h_0().child(onboarding::render(m, window.viewport_size().height, cx)))
                 .into_any_element();
         }
@@ -457,13 +457,25 @@ fn confirm_discard(window: &mut Window, cx: &mut App) {
 }
 
 fn confirm_quit(window: &mut Window, cx: &mut App) {
-    window.open_alert_dialog(cx, |dialog, _, _| {
+    let recording = rec::read(cx, |c| c.active.is_some());
+    window.open_alert_dialog(cx, move |dialog, _, _| {
+        let (title, text) = if recording {
+            (
+                t("Stop the recording and quit Noforgetti?", "Aufnahme beenden und Noforgetti schließen?"),
+                t(
+                    "The recording is kept and turned into a note the next time Noforgetti starts.",
+                    "Die Aufnahme bleibt erhalten und wird beim nächsten Start von Noforgetti zur Notiz.",
+                ),
+            )
+        } else {
+            (
+                t("Noforgetti is still working. Quit anyway?", "Noforgetti arbeitet noch. Trotzdem beenden?"),
+                t("What is being processed right now is then left undone. You can start it again later.", "Was gerade verarbeitet wird, bleibt dann liegen. Du kannst es später neu starten."),
+            )
+        };
         dialog
-            .title(t("Stop the recording and quit Noforgetti?", "Aufnahme beenden und Noforgetti schließen?"))
-            .description(t(
-                "The recording is kept and turned into a note the next time Noforgetti starts.",
-                "Die Aufnahme bleibt erhalten und wird beim nächsten Start von Noforgetti zur Notiz.",
-            ))
+            .title(title)
+            .description(text)
             .show_cancel(true)
             .cancel_text(t("Cancel", "Abbrechen"))
             .ok_text(t("Quit", "Beenden"))

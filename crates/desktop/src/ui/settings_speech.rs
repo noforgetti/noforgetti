@@ -126,7 +126,8 @@ pub fn render(m: &Model, cx: &App) -> Div {
 
     // The model list. A model that is being fetched shows the radio as chosen, the active one says so.
     let mut models_rows = Vec::new();
-    for (i, model) in models::SPEECH.iter().enumerate() {
+    let recommended = models::recommended_here().0.id;
+    for model in models::SPEECH {
         let is_active = model.id == active.id;
         let loading = s.speech.as_ref().filter(|j| j.id == model.id);
         let failed = s.speech_failed.as_ref().filter(|(id, _)| *id == model.id);
@@ -156,7 +157,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                         h_flex()
                             .gap_2()
                             .child(Label::new(model.name).font_medium())
-                            .when(i == 0, |el| el.child(super::badge(t("Recommended", "Empfohlen"), cx)))
+                            .when(model.id == recommended, |el| el.child(super::badge(t("Recommended", "Empfohlen"), cx)))
                             .when(is_active && pending.is_some(), |el| el.child(super::badge(t("Active until the download has finished", "Aktiv, bis der Download fertig ist"), cx))),
                     )
                     .child(muted(model.about().to_string(), cx))

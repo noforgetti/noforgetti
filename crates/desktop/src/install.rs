@@ -359,15 +359,21 @@ mod imp {
 
     /// The socket closes a moment before the process is gone and Windows unlocks its exe, and virus scanners
     /// briefly lock a fresh one: retry for half a minute.
+    /// The new program is written beside the old one and takes its place in one step, so that a power cut or a full
+    /// disk in the middle never leaves half a program.
     fn copy_with_retry(from: &Path, to: &Path) -> Result<()> {
-        let mut last = None;
+        let fresh = to.with_extension("new");
+        let (mut last, mut copied) = (None, false);
         for _ in 0..60 {
-            match std::fs::copy(from, to) {
+            let step = if copied { Ok(()) } else { std::fs::copy(from, &fresh).map(|_| ()) };
+            copied = step.is_ok();
+            match step.and_then(|_| std::fs::rename(&fresh, to)) {
                 Ok(_) => return Ok(()),
                 Err(e) => last = Some(e),
             }
             std::thread::sleep(Duration::from_millis(500));
         }
+        let _ = std::fs::remove_file(&fresh);
         Err(last.map(anyhow::Error::from).unwrap_or_else(|| anyhow::anyhow!("copy failed"))).with_context(|| format!("copy to {}", to.display()))
     }
 

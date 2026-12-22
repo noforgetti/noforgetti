@@ -215,10 +215,12 @@ impl Render for LiveView {
         // ---- the two columns ----
         let (me, others) = (t("Me", "Ich"), t("Participants", "Teilnehmer"));
         let lines = call.live.lines.clone();
-        // Follow the newest line, like a chat.
+        // Follow the newest line, like a chat, but not away from someone who has scrolled up to read.
         if lines.len() != self.shown_lines {
             self.shown_lines = lines.len();
-            self.lines.scroll_to_bottom();
+            if -self.lines.offset().y >= self.lines.max_offset().y - px(60.) {
+                self.lines.scroll_to_bottom();
+            }
         }
         let live_status = match call.live.status {
             LiveStatus::Idle | LiveStatus::Loading => Some(t("Loading the speech model …", "Das Sprachmodell wird geladen …")),

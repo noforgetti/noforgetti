@@ -69,6 +69,12 @@ pub fn run(args: &[String]) -> Option<i32> {
         let seconds = value("--selftest", 1).and_then(|s| s.parse::<u64>().ok()).unwrap_or(6).clamp(2, 600);
         return Some(selftest(seconds));
     }
+    #[cfg(windows)]
+    if has("--call-window") {
+        attach_console();
+        print!("{}", noforgetti_core::detect::callwin::describe());
+        return Some(0);
+    }
     None
 }
 
@@ -97,6 +103,7 @@ fn usage() -> String {
         "  Noforgetti.exe --retranscribe <note>  Make a note's transcript again from its kept audio, in place.",
         "  Noforgetti.exe --summarize <note> [provider] Summarise a note, in place.",
         "  Noforgetti.exe --selftest [seconds]  Check devices, call detection, recording and packing the audio.",
+        "  Noforgetti.exe --call-window       What is recognised in a running Teams call, names and texts blanked out.",
         "  Noforgetti.exe --install [--silent] [--no-launch]       Install or update for this user.",
         "  Noforgetti.exe --uninstall [--silent] [--remove-data]   Remove Noforgetti (the notes stay).",
         "  Noforgetti.exe --update [--silent] [--beta]             Look for an update and install it.",

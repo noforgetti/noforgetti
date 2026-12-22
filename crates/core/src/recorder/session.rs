@@ -49,6 +49,8 @@ pub struct Session {
     /// The detected app ("Teams"), if the call was detected; empty for a manual start.
     pub app: Option<String>,
     pub title: String,
+    /// Who was invited, from the calendar's appointment for this call; names or mail addresses, not the user.
+    pub people: Vec<String>,
     pub decision: Decision,
     pub state: State,
     pub pauses: Vec<Pause>,

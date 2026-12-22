@@ -104,6 +104,12 @@ pub fn get(url: &str, headers: &[(&str, &str)]) -> Result<Response> {
     send("GET", url, headers, &[], GET_IDLE)
 }
 
+/// GETs an address whose path is itself the secret (a calendar's private link): whoever has it can read everything.
+/// The logs name the computer it went to and `shown` instead of the path.
+pub fn get_secret(url: &str, shown: &str) -> Result<Response> {
+    send_shown("GET", url, &[], &[], GET_IDLE, Some(shown))
+}
+
 /// POSTs `body` as JSON. Read the answer whole, or stream it with [`events`] (server-sent events, the LLM APIs)
 /// or line by line (Ollama's NDJSON).
 pub fn post_json(url: &str, headers: &[(&str, &str)], body: &impl serde::Serialize) -> Result<Response> {
@@ -159,22 +165,27 @@ pub fn percent_decode(text: &str) -> String {
 }
 
 fn send(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idle: Duration) -> Result<Response> {
+    send_shown(method, url, headers, body, idle, None)
+}
+
+fn send_shown(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idle: Duration, shown: Option<&str>) -> Result<Response> {
     let target = Target::parse(url)?;
+    let path = shown.unwrap_or(&target.path);
     if target.loopback {
         // This computer: never in the connection log, and waiting for the built-in model's server polls until
         // it listens, so its failures are no news either.
         return backend::send(method, &target, headers, body, idle);
     }
     if OFFLINE.load(Ordering::Relaxed) {
-        journal::record(method, target.host, &target.path, "offline");
+        journal::record(method, target.host, path, "offline");
         return Err(Offline.into());
     }
     let sent = backend::send(method, &target, headers, body, idle);
     match &sent {
-        Ok(response) => journal::record(method, target.host, &target.path, &response.status.to_string()),
+        Ok(response) => journal::record(method, target.host, path, &response.status.to_string()),
         Err(e) => {
-            log::warn!("{method} {} failed: {e:#}", loggable(url));
-            journal::record(method, target.host, &target.path, "error");
+            log::warn!("{method} {}{} failed: {e:#}", target.host, loggable(path));
+            journal::record(method, target.host, path, "error");
         }
     }
     sent

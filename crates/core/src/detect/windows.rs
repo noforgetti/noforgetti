@@ -9,13 +9,15 @@
 //!   They catch apps whose session the engine does not show as active, e.g. some Store apps.
 
 use super::{Attention, apps};
-use ::windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, TRUE};
+use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, TRUE, WAIT_OBJECT_0};
 use ::windows::Win32::Media::Audio::{
     AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
 };
 use ::windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+use ::windows::Win32::System::Registry::{HKEY, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, RegNotifyChangeKeyValue};
+use ::windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 use ::windows::Win32::UI::Shell::{
     QUNS_APP, QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
 };
@@ -23,7 +25,7 @@ use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLength
 use ::windows::core::{BOOL, Interface};
 use std::collections::HashSet;
 use winreg::RegKey;
-use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_NOTIFY};
 
 const CONSENT: &str = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
 
@@ -33,6 +35,9 @@ pub struct Probe {
     com: bool,
     devices: Option<IMMDeviceEnumerator>,
     failing: bool,
+    markers: MarkerWatch,
+    /// Looks in a row that found nobody.
+    quiet: u32,
 }
 
 impl Probe {
@@ -41,19 +46,31 @@ impl Probe {
         // already has an apartment (a UI thread) this fails with RPC_E_CHANGED_MODE and COM works as it is;
         // that initialisation is not ours to undo.
         let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
-        Self { com, devices: None, failing: false }
+        Self { com, devices: None, failing: false, markers: MarkerWatch::new(), quiet: 0 }
     }
 
     /// Names of the programs using a microphone now (exe name without ".exe"), Noforgetti itself left out,
     /// capture sessions first.
+    ///
+    /// This runs every two seconds, day and night, and a full look costs some 30 ms of processor time. So while
+    /// nobody uses a microphone, only a change of the privacy markers causes one, and every fifth look for the rare
+    /// program the markers miss.
     pub fn mic_users(&mut self) -> Vec<String> {
-        let running = Processes::now();
-        // Teams and Zoom open the microphone in a helper program: the call app above it counts.
-        let name_of = |pid: u32| running.call_app(pid).or_else(|| running.name(pid)).map(str::to_owned);
-        let mut users: Vec<String> = match self.capture_pids() {
+        let changed = self.markers.changed();
+        if self.quiet > 0 && self.quiet % 5 != 0 && !changed {
+            self.quiet += 1;
+            return Vec::new();
+        }
+        let users = self.look();
+        self.quiet = if users.is_empty() { self.quiet % 5 + 1 } else { 0 };
+        users
+    }
+
+    fn look(&mut self) -> Vec<String> {
+        let pids: Vec<u32> = match self.capture_pids() {
             Ok(pids) => {
                 self.failing = false;
-                pids.into_iter().filter(|&pid| pid != std::process::id()).filter_map(name_of).collect()
+                pids.into_iter().filter(|&pid| pid != std::process::id()).collect()
             }
             Err(e) => {
                 // Once per failure, not every poll; the enumerator is made anew in case the devices changed.
@@ -66,6 +83,12 @@ impl Probe {
             }
         };
         let (desktop, packages) = consent_in_use();
+        if pids.is_empty() && desktop.is_empty() && packages.is_empty() {
+            return Vec::new(); // listing every running program is the dearest part, and nobody asks for a name
+        }
+        let running = Processes::now();
+        // Teams and Zoom open the microphone in a helper program: the call app above it counts.
+        let mut users: Vec<String> = pids.into_iter().filter_map(|pid| running.call_app(pid).or_else(|| running.name(pid)).map(str::to_owned)).collect();
         let names: Vec<&str> = running.0.iter().map(|p| p.name.as_str()).collect();
         for user in consent_users(&desktop, &packages, &names) {
             if !users.iter().any(|u| u.eq_ignore_ascii_case(&user)) {
@@ -186,6 +209,53 @@ impl Drop for Probe {
     }
 }
 
+/// Tells whether a privacy marker was written since the last question, without reading them all.
+struct MarkerWatch {
+    key: Option<RegKey>,
+    event: HANDLE,
+}
+
+impl MarkerWatch {
+    fn new() -> Self {
+        let mut watch = Self {
+            key: RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(CONSENT, KEY_NOTIFY).ok(),
+            event: unsafe { CreateEventW(None, false, false, None) }.unwrap_or_default(),
+        };
+        watch.arm();
+        watch
+    }
+
+    /// Windows reports one change per request. Without a report possible every question answers yes.
+    fn arm(&mut self) {
+        let Some(key) = &self.key else { return };
+        let what = REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET;
+        // SAFETY: key and event live as long as the request; dropping the key ends it.
+        if self.event.is_invalid() || unsafe { RegNotifyChangeKeyValue(HKEY(key.raw_handle() as _), true, what, Some(self.event), true) }.is_err() {
+            self.key = None;
+        }
+    }
+
+    fn changed(&mut self) -> bool {
+        if self.key.is_none() {
+            return true;
+        }
+        let changed = unsafe { WaitForSingleObject(self.event, 0) } == WAIT_OBJECT_0;
+        if changed {
+            self.arm();
+        }
+        changed
+    }
+}
+
+impl Drop for MarkerWatch {
+    fn drop(&mut self) {
+        self.key = None;
+        if !self.event.is_invalid() {
+            let _ = unsafe { CloseHandle(self.event) };
+        }
+    }
+}
+
 /// The privacy markers that say "in use now": exe keys under `NonPackaged` ("C:#Program Files#Zoom#bin#Zoom.exe")
 /// and package family names of Store apps ("MSTeams_8wekyb3d8bbwe").
 fn consent_in_use() -> (Vec<String>, Vec<String>) {
@@ -240,7 +310,7 @@ impl Processes {
         Self(processes())
     }
 
-    fn name(&self, pid: u32) -> Option<&str> {
+    pub fn name(&self, pid: u32) -> Option<&str> {
         self.0.iter().find(|p| p.pid == pid).map(|p| p.name.as_str())
     }
 
@@ -350,6 +420,43 @@ mod tests {
         assert_eq!(all.call_app(30), None);
         assert_eq!(all.call_app(40), None, "a process that is its own parent ends the search");
         assert_eq!(all.call_app(99), None);
+    }
+
+    /// What one look costs, piece by piece (`--ignored --nocapture`): it runs every two seconds, day and night.
+    #[test]
+    #[ignore = "measures this computer"]
+    fn live_cost_of_a_look() {
+        let mut probe = Probe::new();
+        probe.mic_users();
+        let time = |what: &str, f: &mut dyn FnMut()| {
+            let t = std::time::Instant::now();
+            (0..50).for_each(|_| f());
+            println!("{what}: {:.2} ms", t.elapsed().as_secs_f64() * 20.0);
+        };
+        time("processes", &mut || drop(Processes::now()));
+        time("sessions", &mut || drop(probe.capture_pids()));
+        time("markers", &mut || drop(consent_in_use()));
+        time("full look", &mut || drop(probe.look()));
+        time("as it runs", &mut || drop(probe.mic_users()));
+    }
+
+    #[test]
+    fn a_new_marker_is_noticed_at_once() {
+        let mut watch = MarkerWatch::new();
+        if watch.key.is_none() {
+            return; // no such key on this computer (a bare build machine): every look is a full one
+        }
+        watch.changed();
+        assert!(!watch.changed(), "nothing happened since");
+        let test = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(CONSENT, winreg::enums::KEY_ALL_ACCESS).unwrap();
+        let name = format!("Noforgetti.Test.{}", std::process::id());
+        test.create_subkey(&name).unwrap();
+        let seen = (0..50).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            watch.changed()
+        });
+        test.delete_subkey(&name).unwrap();
+        assert!(seen);
     }
 
     #[test]

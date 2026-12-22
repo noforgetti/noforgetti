@@ -459,6 +459,10 @@ impl NoteView {
         let prefill = suggestion.clone().unwrap_or_else(|| if numbered { String::new() } else { who.clone() });
         input.update(cx, |i, cx| i.set_value(prefill, window, cx));
         let remember_possible = app::model(cx).read(cx).config.transcription.remember_voices;
+        // Who was invited and is not in the note yet: one click instead of typing.
+        let text = self.text.as_deref().unwrap_or("");
+        let taken = note::front_list(text, "speakers");
+        let invited: Vec<String> = note::front_list(text, "invited").into_iter().filter(|p| !p.contains('@') && !taken.contains(p)).take(12).collect();
         let remember = Rc::new(Cell::new(false));
         let view = cx.entity();
         let focus_once = Cell::new(true);
@@ -468,6 +472,14 @@ impl NoteView {
             }
             let name_now = input.read(cx).value().trim().to_string();
             let mut body = v_flex().gap_3().w_full().child(muted(t("Name in this note", "Name in dieser Notiz"), cx)).child(Input::new(&input));
+            if !invited.is_empty() {
+                body = body.child(h_flex().flex_wrap().gap_2().children(invited.iter().enumerate().map(|(i, name)| {
+                    let (input, person) = (input.clone(), name.clone());
+                    Button::new(("invited", i)).small().outline().rounded_full().label(name.clone()).on_click(move |_, window, cx| {
+                        input.update(cx, |f, cx| f.set_value(person.clone(), window, cx))
+                    })
+                })));
+            }
             if remember_possible {
                 let remember = remember.clone();
                 let shown = if name_now.is_empty() { t("this person", "dieser Mensch").to_string() } else { name_now.clone() };

@@ -164,6 +164,10 @@ fn suggest_names(config: &Config, transcript: &str, labels: &[String], ctl: &mut
 /// localised message for the window; cancelling is [`super::Cancelled`], offline mode is [`crate::http::Offline`].
 pub fn summarize_note(config: &Config, path: &Path, options: &Options, ctl: &mut Ctl) -> Result<Summarised> {
     let (text, _) = nt::read_note(path)?;
+    // Who was invited is spelled right too.
+    let mut vocabulary = options.vocabulary.to_vec();
+    vocabulary.extend(crate::note::full_names(&crate::note::front_list(&text, "invited")));
+    let options = &Options { template: options.template, vocabulary: &vocabulary, app_names: options.app_names };
     let plan = plan(&text, config, &templates::load_custom(), options)?;
     summarize(config, path, &text, plan, options, ctl, &now())
 }

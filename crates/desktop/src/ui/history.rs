@@ -73,6 +73,27 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let place = std::cell::Cell::new(0usize);
     let list = Place { selected: selected.as_deref(), total: count, next: &place };
     let mut body = v_flex().w_full().gap(px(28.));
+    if hits.is_none() && let Some(next) = m.next_appointment() {
+        let people = next.people.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+        body = body.child(section(
+            Some(t("Next conversation", "Nächstes Gespräch")),
+            vec![
+                h_flex()
+                    .id("next-conversation")
+                    .w_full()
+                    .gap(px(12.))
+                    .px(px(12.))
+                    .py(px(10.))
+                    .items_center()
+                    .child(Icon::new(Lucide::CalendarDays).small().text_color(cx.theme().muted_foreground))
+                    .child(Label::new(next.title.clone()).text_sm().font_medium().truncate())
+                    .child(muted(people, cx).text_size(px(13.)).flex_1().min_w_0().truncate())
+                    .child(muted(crate::calendar::when(next.start), cx).flex_none())
+                    .into_any_element(),
+            ],
+            cx,
+        ));
+    }
     if !m.jobs.is_empty() && hits.is_none() {
         body = body.child(section(Some(t("Being processed", "Wird verarbeitet")), m.jobs.iter().map(|j| job_row(j, cx)).collect(), cx));
     }

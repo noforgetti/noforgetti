@@ -32,6 +32,20 @@ pub fn set_language(setting: &str) {
     store(german);
 }
 
+/// The languages the user set up in the system, the preferred one first, as two-letter codes ("de", "ja").
+pub fn system_languages() -> Vec<String> {
+    let mut codes: Vec<String> = Vec::new();
+    for locale in sys_locale::get_locales() {
+        let code = locale.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
+        // Norwegian comes as Bokmål or Nynorsk; the speech models know it as "no".
+        let code = if code == "nb" || code == "nn" { "no".to_string() } else { code };
+        if !code.is_empty() && !codes.contains(&code) {
+            codes.push(code);
+        }
+    }
+    codes
+}
+
 pub fn system_is_german() -> bool {
     sys_locale::get_locale().is_some_and(|l| l.to_ascii_lowercase().starts_with("de"))
 }

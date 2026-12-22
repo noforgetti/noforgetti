@@ -33,7 +33,7 @@ impl Progress {
         self.total.filter(|&t| t > 0).map(|t| (self.done.min(t) * 100 / t) as u8)
     }
 
-    /// "42 % · 12,3 MB/s", or "670 MB · 850 KB/s" while the size is unknown.
+    /// "42 % · noch 3 Min.", or "670 MB · 850 KB/s" while the size is unknown.
     pub fn text(&self) -> String {
         let amount = match self.percent() {
             Some(p) => format!("{p} %"),
@@ -41,6 +41,15 @@ impl Progress {
         };
         if self.speed <= 0.0 {
             return amount;
+        }
+        if let Some(total) = self.total.filter(|&t| t > 0) {
+            let minutes = (total.saturating_sub(self.done) as f64 / self.speed / 60.0).ceil() as u64;
+            let left = match minutes {
+                0 | 1 => t("almost done", "gleich fertig").to_string(),
+                2..=90 => t("{} min left", "noch {} Min.").replace("{}", &minutes.to_string()),
+                _ => t("{} h left", "noch {} Std.").replace("{}", &minutes.div_ceil(60).to_string()),
+            };
+            return format!("{amount} · {left}");
         }
         let speed = if self.speed >= 1_000_000.0 {
             let mb = format!("{:.1}", self.speed / 1_000_000.0);
@@ -96,6 +105,10 @@ pub fn download(
         return Ok(());
     }
     let part = part_path(dest);
+    if let (Some(size), Some(dir)) = (expected_size, dest.parent()) {
+        // What an earlier try left counts as done.
+        check_room(dir, size.saturating_sub(fs::metadata(&part).map_or(0, |m| m.len())))?;
+    }
     log::info!("Downloading {}", http::loggable(url));
     let mut tries = 0;
     let fetched = loop {
@@ -127,6 +140,54 @@ pub fn download(
         return Err(anyhow!("{e:#} {}", blocked_hint()));
     }
     Ok(rename(&part, dest)?)
+}
+
+/// Room beside a download for moving it into place and for the system to breathe.
+pub const SPARE: u64 = 1_000_000_000;
+
+/// Says before a large download that the disk is too full for it; a small file just tries.
+pub fn check_room(dir: &Path, bytes: u64) -> Result<()> {
+    if bytes < 50_000_000 {
+        return Ok(());
+    }
+    let needed = bytes + SPARE;
+    if let Some(free) = free_space(dir).filter(|&f| f < needed) {
+        bail!(t(
+            "Not enough free disk space: the download needs {}, {} are free.",
+            "Nicht genug freier Speicherplatz: Der Download braucht {}, frei sind {}."
+        )
+        .replacen("{}", &i18n::size(needed), 1)
+        .replacen("{}", &i18n::size(free), 1));
+    }
+    Ok(())
+}
+
+/// Free bytes on the drive that holds `path`; None where it cannot be asked.
+pub fn free_space(path: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let mut free = 0u64;
+        (unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+/// Whether the connection costs by the gigabyte: a phone's hotspot, a mobile plan, or one the user marked as such.
+pub fn metered() -> bool {
+    #[cfg(windows)]
+    {
+        use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
+        let cost = NetworkInformation::GetInternetConnectionProfile().and_then(|p| p.GetConnectionCost()).and_then(|c| c.NetworkCostType());
+        matches!(cost, Ok(NetworkCostType::Fixed | NetworkCostType::Variable))
+    }
+    #[cfg(not(windows))]
+    false
 }
 
 /// A failure that another try cannot fix (HTTP 404, a different file).
@@ -537,7 +598,9 @@ mod tests {
     #[test]
     fn progress_reads_like_the_old_app() {
         let p = Progress { done: 420, total: Some(1000), speed: 12_340_000.0 };
-        assert!(["42 % · 12.3 MB/s", "42 % · 12,3 MB/s"].contains(&p.text().as_str()), "{}", p.text());
+        assert!(["42 % · almost done", "42 % · gleich fertig"].contains(&p.text().as_str()), "{}", p.text());
+        let p = Progress { done: 0, total: Some(6_000_000_000), speed: 10_000_000.0 };
+        assert!(["0 % · 10 min left", "0 % · noch 10 Min."].contains(&p.text().as_str()), "{}", p.text());
         assert_eq!(Progress { done: 670_000_000, total: None, speed: 850_400.0 }.text(), "670 MB · 850 KB/s");
         assert_eq!(Progress { done: 0, total: Some(0), speed: 0.0 }.text(), "0 MB");
         assert_eq!(parse_content_range("bytes 100-999/1000"), Some((100, Some(1000))));

@@ -26,6 +26,9 @@ pub struct Active {
     rec: Option<Recording>,
     pub dir: PathBuf,
     pub title: String,
+    /// The title it has without the calendar, and the call window's own, if that says something.
+    called: String,
+    window: Option<String>,
     /// "Teams", "3CX"; none for a recording started by hand.
     pub app: Option<String>,
     /// The title is the app's stand-in ("Teams-Gespräch"): remembering it would silence every unnamed call.
@@ -34,6 +37,8 @@ pub struct Active {
     pub named: bool,
     pub by_hand: bool,
     pub call_start: PrimitiveDateTime,
+    /// The same moment in Unix seconds.
+    began: i64,
     /// "Fragen" mode: not yet answered with Keep or Discard.
     pub asking: bool,
     /// While asking: the card is open (else the question sits in the pill).
@@ -263,8 +268,10 @@ fn start_by_hand(cx: &mut App) -> bool {
 fn on_detect(event: detect::Event, cx: &mut App) {
     match event {
         detect::Event::Started { app, browser, title, ask } => {
-            if read(cx, |c| c.active.is_some()) {
-                return; // a second call during a recording starts nothing
+            // A second call during a recording starts nothing, and neither does any before the first start is through:
+            // the user has not yet read what the app does.
+            if read(cx, |c| c.active.is_some()) || !app::model(cx).read(cx).config.onboarding.done {
+                return;
             }
             let stand_in = title == detect::title::stand_in(app);
             let name = if browser { format!("{} ({})", app.short, t("browser", "Browser")) } else { app.short.to_string() };
@@ -272,21 +279,48 @@ fn on_detect(event: detect::Event, cx: &mut App) {
                 log::info!("recording started by the detection ({})", app.id);
             }
         }
-        detect::Event::TitleChanged { title } => change(cx, |c| {
-            if let Some(a) = c.active.as_mut().filter(|a| !a.named) {
-                a.title = title.clone();
-                a.stand_in = false;
-                if let Some(r) = &a.rec {
-                    r.set_title(&title);
+        detect::Event::TitleChanged { title } => {
+            change(cx, |c| {
+                if let Some(a) = c.active.as_mut() {
+                    (a.called, a.window, a.stand_in) = (title.clone(), Some(title), false);
                 }
-            }
-        }),
+            });
+            retitle(cx);
+        }
         detect::Event::Ended => {
             // The call is over; a recording the user started by hand is theirs to end.
             if read(cx, |c| c.active.as_ref().is_some_and(|a| !a.by_hand)) {
+                log::info!("the call is over, the recording ends");
                 stop(cx);
             }
         }
+    }
+}
+
+/// The appointment this call belongs to names it and says who was invited; without a clear one the window's title
+/// counts. What the user typed always stays.
+fn retitle(cx: &mut App) {
+    let appointments = app::model(cx).read(cx).calendar.appointments.clone();
+    change(cx, |c| {
+        let Some(a) = c.active.as_mut() else { return };
+        let found = noforgetti_core::calendar::fitting(&appointments, a.began, a.window.as_deref());
+        let title = found.map_or(&a.called, |f| &f.title).clone();
+        if let Some(r) = &a.rec {
+            r.set_people(found.map(|f| f.people.clone()).unwrap_or_default());
+            if !a.named {
+                r.set_title(&title);
+            }
+        }
+        if !a.named {
+            a.title = title;
+        }
+    });
+}
+
+/// The appointments were read again: a running call may now have one.
+pub fn name_after_appointment(cx: &mut App) {
+    if read(cx, |c| c.active.is_some()) {
+        retitle(cx);
     }
 }
 
@@ -310,7 +344,10 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
                 c.active = Some(Active {
                     rec: Some(rec),
                     dir,
+                    window: (!by_hand && !stand_in).then(|| title.clone()),
+                    called: title.clone(),
                     title,
+                    began: unix_now() as i64,
                     app: app_name,
                     stand_in,
                     named: false,
@@ -330,6 +367,8 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
                 }
             });
             pump(cx);
+            retitle(cx);
+            app::model(cx).update(cx, |m, cx| m.freshen_calendar(cx));
             true
         }
         Err(e) => {
@@ -412,7 +451,8 @@ fn tick(cx: &mut App) -> bool {
                 Event::Levels { mic, system } => a.levels = (mic, system),
                 Event::Warning(w) => {
                     if !a.warnings.contains(&w) {
-                        a.warnings.push(w);
+                        log::info!("recording problem: {w:?}");
+                    a.warnings.push(w);
                     }
                 }
                 Event::WarningEnded(w) => a.warnings.retain(|x| *x != w),
@@ -520,7 +560,7 @@ pub fn set_title(cx: &mut App, title: &str) {
 
 /// "Behalten" on the card or in the pill. With `remember`, the call is recorded without asking from now on.
 pub fn keep(cx: &mut App, remember: bool) {
-    let title = read(cx, |c| c.active.as_ref().map(|a| a.title.clone()));
+    let title = read(cx, |c| c.active.as_ref().map(|a| a.called.clone()));
     change(cx, |c| {
         if let Some(a) = &mut c.active {
             a.asking = false;
@@ -538,7 +578,7 @@ pub fn keep(cx: &mut App, remember: bool) {
 /// The card's "Verwerfen": stops, deletes everything and says so for two seconds. With `remember`, the call
 /// is never recorded again.
 pub fn discard_from_card(cx: &mut App, remember: bool) {
-    let title = read(cx, |c| c.active.as_ref().map(|a| a.title.clone()));
+    let title = read(cx, |c| c.active.as_ref().map(|a| a.called.clone()));
     discard(cx, true);
     if let (true, Some(title)) = (remember, title) {
         remember_title(cx, title, false);
@@ -756,9 +796,16 @@ pub fn job_retried(old: JobId, new: JobId, cx: &mut App) {
 
 // ---- leaving the app and the start-up rescue -----------------------------------------------------------
 
-/// "Beenden" in the menu at the icon: while recording, a dialog asks first.
+/// Whether quitting now loses work: a file, a repeated transcript or a summary that is not done. (A call's recording is
+/// taken up again at the next start.)
+pub fn unfinished_work(cx: &App) -> bool {
+    let m = app::model(cx).read(cx);
+    read(cx, |c| m.jobs.iter().any(|j| !matches!(j.state, JobState::Failed(_)) && !c.jobs.contains_key(&j.id)))
+}
+
+/// "Beenden" in the menu at the icon: while recording or with work that would be lost, a dialog asks first.
 pub fn request_quit(cx: &mut App) {
-    if read(cx, |c| c.active.is_some()) {
+    if read(cx, |c| c.active.is_some()) || unfinished_work(cx) {
         change(cx, |c| c.quit_dialog = true);
         crate::open_main(cx);
     } else {
@@ -786,13 +833,11 @@ fn recover_unfinished(cx: &mut App) {
     noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
     let mut titles = Vec::new();
     for u in recorder::find_waiting(&recordings) {
-        // Three starts that took it up and never finished it: it stays on disk, and the user hears where.
-        let mut counted = u.session.clone();
-        counted.tries += 1;
-        let _ = counted.save(&u.dir);
-        if counted.tries > 3 {
-            log::warn!("a recording was taken up {} times without a note; it stays in {}", counted.tries - 1, u.dir.display());
-            if counted.tries == 4 {
+        // Three times the app ended while it was transcribed: it stays on disk, and the user hears once where.
+        if u.session.tries >= 3 {
+            log::warn!("the app ended {} times while a recording was transcribed; it stays in {}", u.session.tries, u.dir.display());
+            if u.session.tries == 3 {
+                let _ = recorder::Session { tries: 4, ..u.session.clone() }.save(&u.dir);
                 let body = format!("{}\n{}", t("It stays in the recordings folder:", "Sie bleibt im Aufnahmeordner:"), u.dir.display());
                 crate::notify::system(cx, "nf:history", t("A recording could not be transcribed", "Eine Aufnahme ließ sich nicht transkribieren"), &body);
             }

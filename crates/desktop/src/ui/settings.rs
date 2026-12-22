@@ -9,7 +9,7 @@ use super::widgets::{group, muted, page, row, wide_row, row_i};
 use crate::app::{self, Model, Section, Tone};
 use crate::hotkeys::Which;
 use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
-use gpui_kit::component::input::Textarea;
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
@@ -56,12 +56,14 @@ pub struct Calm {
     id: ElementId,
     checked: bool,
     disabled: bool,
+    /// What a screen reader calls it.
+    label: Option<SharedString>,
     on_click: Option<std::rc::Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
 }
 
 impl Calm {
     pub fn new(id: impl Into<ElementId>) -> Self {
-        Self { id: id.into(), checked: false, disabled: false, on_click: None }
+        Self { id: id.into(), checked: false, disabled: false, label: None, on_click: None }
     }
     pub fn checked(mut self, checked: bool) -> Self {
         self.checked = checked;
@@ -69,6 +71,10 @@ impl Calm {
     }
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+    pub fn label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
         self
     }
     pub fn on_click(mut self, f: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
@@ -99,6 +105,7 @@ impl RenderOnce for Calm {
         BaseSwitch::new(self.id.clone())
             .checked(self.checked)
             .disabled(self.disabled)
+            .when_some(self.label, |this, label| this.accessibility_label(label))
             .when_some(self.on_click, |this, f| this.on_change(move |next, _, window, cx| f(&next, window, cx)))
             .track_focus(&focus)
             .child(
@@ -255,6 +262,9 @@ fn recording(m: &Model, cx: &App) -> Div {
             row_i(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
+            row_i(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
+                Some(t("Sees in the Teams window who is speaking and whether you are muted. That stays on this computer.", "Sieht im Teams-Fenster, wer gerade spricht und ob du stumm bist. Das bleibt auf diesem Rechner.").into()),
+                switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx),
             row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
                 super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx),
@@ -463,6 +473,11 @@ fn general(m: &Model, cx: &App) -> Div {
                     cx)
             },
         ], cx))
+        .child(group(Some(t("You", "Du")), false, vec![
+            row_i(Lucide::UserRound, t("Your name", "Dein Name"), Some(t("Appears in new notes and summaries instead of “Me”.", "Steht in neuen Notizen und Kurzfassungen statt „Ich“.").into()),
+                div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).aria_label(t("Your name", "Dein Name"))), cx),
+        ], cx))
+        .child(group(Some(t("Calendar", "Kalender")), false, crate::calendar::rows(m, cx), cx))
         .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
             row_i(Lucide::Globe, t("Language of the app", "Sprache der App"), Some(t("For menus, windows and new notes.", "Für Menüs, Fenster und neue Notizen.").into()),
                 select("language", language_name(&c.language), c.language.clone(), m.policy.locked("general.language"),
@@ -536,6 +551,13 @@ fn privacy(m: &Model, cx: &App) -> Div {
             h_flex().gap_3().items_center()
                 .child(if online && !offline { state(t("on", "an")) } else { off() })
                 .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
+        row_i(Lucide::CalendarDays, t("Look at your calendar", "In deinen Kalender sehen"),
+            Some(if m.calendar.links.is_empty() {
+                t("Not set up.", "Nicht eingerichtet.").into()
+            } else {
+                t("Every quarter of an hour, straight from your calendar. Nothing is sent.", "Jede Viertelstunde, direkt aus deinem Kalender. Gesendet wird nichts.").into()
+            }),
+            if m.calendar.links.is_empty() || offline { off() } else { state(t("on", "an")) }, cx),
         row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),
             Some(t("Without names, recordings or transcripts.", "Ohne Namen, Aufnahmen oder Transkripte.").into()),
             if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).into_any_element() }, cx),

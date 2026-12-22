@@ -182,8 +182,8 @@ impl MainView {
                     .gap(px(10.))
                     .items_center()
                     .children(download.map(|d| {
-                        let text = download_text(&d);
-                        icon_button("download", IconName::ArrowDown, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Transcription, cx)))
+                        let (text, section) = (download_text(&d), d.section());
+                        icon_button("download", IconName::ArrowDown, &text, move |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(section, cx)))
                     }))
                     .children(m.lic.state.status.sidebar().map(|text| {
                         icon_button("licence-line", IconName::Building2, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
@@ -361,13 +361,13 @@ fn open_search(search: Entity<InputState>, window: &mut Window, cx: &mut App) {
 }
 
 fn download_text(d: &SpeechDownload) -> String {
-    format!("{} · {}", t("Downloading the speech model", "Sprachmodell wird geladen"), d.text)
+    format!("{} · {}", d.title(), d.text)
 }
 
 /// "Sprachmodell wird geladen · 42 % · 12 MB/s" with an X. A click on the text opens Settings → Transcription,
 /// the X stops the download and the model that was active stays.
 fn download_card(d: &SpeechDownload, cx: &App) -> AnyElement {
-    let name = download_text(d);
+    let (name, section) = (download_text(d), d.section());
     v_flex()
         .id("download-card")
         .w_full()
@@ -395,10 +395,10 @@ fn download_card(d: &SpeechDownload, cx: &App) -> AnyElement {
                             v_flex()
                                 .w_full()
                                 .items_start()
-                                .child(Label::new(t("Downloading the speech model", "Sprachmodell wird geladen")).text_sm())
+                                .child(Label::new(d.title()).text_sm())
                                 .child(super::muted(d.text.clone(), cx)),
                         )
-                        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Transcription, cx))),
+                        .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(section, cx))),
                 )
                 .child(
                     Button::new("download-cancel")
