@@ -27,7 +27,7 @@ use gpui_kit::*;
 use noforgetti_core::history::Entry;
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::summary::{self, service, templates, translate};
-use noforgetti_core::{export, names, note};
+use noforgetti_core::{audio_file, export, names, note};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -102,6 +102,8 @@ pub struct NoteView {
     title_input: Entity<InputState>,
     renaming: bool,
     player: Option<Player>,
+    /// Seconds of audio in each part.
+    lengths: Vec<f64>,
     ticking: bool,
     slider: Entity<SliderState>,
     /// The user holds the slider: the player does not move it meanwhile.
@@ -165,6 +167,7 @@ impl NoteView {
             title_input,
             renaming: false,
             player: None,
+            lengths: Vec::new(),
             ticking: false,
             slider,
             dragging: false,
@@ -233,17 +236,8 @@ impl NoteView {
             .unwrap_or_else(|| path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
         match note::read(&path) {
             Ok(text) => {
-                let mut start = 0.0;
-                let starts: Vec<f64> = self
-                    .entry
-                    .iter()
-                    .flat_map(|e| e.parts.iter())
-                    .map(|p| {
-                        let at = start;
-                        start += p.duration.as_seconds_f64();
-                        at
-                    })
-                    .collect();
+                self.lengths = self.entry.as_ref().map(part_lengths).unwrap_or_default();
+                let starts: Vec<f64> = (0..self.lengths.len()).map(|i| self.lengths[..i].iter().sum()).collect();
                 self.doc = note_doc::parse(&text, &starts);
                 self.suggestions = names::suggested_names(&text);
                 self.audio = self.audio_of(&text, cx);
@@ -682,7 +676,7 @@ impl NoteView {
         let suggested = format!("{stem}.{}", kind.extension());
         let dir = self.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let rx = cx.prompt_for_new_path(&dir, Some(&suggested));
-        let lengths: Vec<f64> = self.entry.iter().flat_map(|e| e.parts.iter()).map(|p| p.duration.as_seconds_f64()).collect();
+        let lengths = self.lengths.clone();
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(target))) = rx.await else { return };
             let (tx, done) = async_channel::bounded(1);
@@ -1081,7 +1075,8 @@ impl NoteView {
             Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), "my-notes", cx)),
             Row::TranscriptHead => column(div().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_lg().font_semibold())),
             Row::Empty => column(muted(t("No speech was detected in this recording.", "In dieser Aufnahme wurde keine Sprache erkannt."), cx)),
-            Row::Item(i) => column(self.item(i, cx)),
+            // Named per line: with one name for all of them a screen reader would read only the first line of the call.
+            Row::Item(i) => column(div().id(("line", i)).child(self.item(i, cx))),
             Row::End => div().h(px(24.)).into_any_element(),
         }
     }
@@ -1302,9 +1297,10 @@ impl NoteView {
             )
     }
 
-    fn suggestion(&self, i: usize, cx: &mut Context<Self>) -> Div {
+    fn suggestion(&self, i: usize, cx: &mut Context<Self>) -> Stateful<Div> {
         let (label, name) = self.suggestions.get(i).cloned().unwrap_or_default();
         h_flex()
+            .id(("suggestion", i))
             .gap_3()
             .py_1()
             .items_center()
@@ -1449,6 +1445,7 @@ impl NoteView {
             )
             .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().enumerate().map(|(i, (who, share))| {
                 h_flex()
+                    .id(("share", i))
                     .gap_1p5()
                     .items_center()
                     .child(div().size(px(8.)).rounded_full().bg(color(i)))
@@ -1541,8 +1538,7 @@ impl NoteView {
             }
             Audio::Ready(_) => {
                 let (playing, pos, len) = self.player.as_ref().map_or((false, 0.0, 0.0), |p| (p.playing(), p.position(), p.length()));
-                let total = self.entry.as_ref().map_or(len, |e| e.duration.as_seconds_f64());
-                let len = if len > 0.0 { len } else { total };
+                let len = if len > 0.0 { len } else { self.lengths.iter().sum() };
                 let error = self.player.as_ref().and_then(|p| p.error());
                                 let content = v_flex()
                     .gap_1()
@@ -1571,6 +1567,16 @@ impl NoteView {
 /// Wraps a row's content to the reading width.
 fn column(content: impl IntoElement) -> AnyElement {
     h_flex().w_full().justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element()
+}
+
+/// How long the audio of each part is. The note itself only knows whole minutes, and with those a click on a line of the
+/// second part would play the wrong place.
+fn part_lengths(e: &Entry) -> Vec<f64> {
+    let seconds = |p: &noforgetti_core::history::Part| {
+        let audio = p.audio.iter().filter_map(|f| audio_file::stated_duration(f)).fold(0.0, f64::max);
+        if audio > 0.0 { audio } else { p.duration.as_seconds_f64() }
+    };
+    e.parts.iter().map(seconds).collect()
 }
 
 fn clock(secs: f64) -> String {

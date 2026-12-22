@@ -178,6 +178,7 @@ fn keys(key: &'static str, cx: &App) -> impl IntoElement {
     let modifier = if cfg!(target_os = "macos") { "⌘" } else if german() { "Strg" } else { "Ctrl" };
     let cap = |text: &str| {
         div()
+            .id(SharedString::from(text.to_string()))
             .min_w(px(20.))
             .px(px(5.))
             .py(px(1.))

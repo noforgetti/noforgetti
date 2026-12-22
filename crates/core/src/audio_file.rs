@@ -178,6 +178,11 @@ pub fn duration(path: &Path) -> Result<f64> {
     }
 }
 
+/// Length in seconds when the file's header tells it; never decodes, so it is quick enough for a window.
+pub fn stated_duration(path: &Path) -> Option<f64> {
+    open(path).ok()?.duration().filter(|&s| s > 0.0)
+}
+
 fn to_i16(s: f32) -> i16 {
     (s.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16
 }

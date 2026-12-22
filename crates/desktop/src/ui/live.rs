@@ -113,6 +113,7 @@ fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, 
 
 fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App))>, cx: &App) -> impl IntoElement {
     h_flex()
+        .id(SharedString::from(text.clone()))
         .w_full()
         .gap_3()
         .items_center()
@@ -261,7 +262,7 @@ impl Render for LiveView {
                             .into_any_element()
                     })),
             )
-            .child(muted(t("A preview. After the call, everything is transcribed again more accurately.", "Vorschau. Nach dem Gespräch wird noch einmal genauer transkribiert."), cx));
+            .child(muted(t("A preview. The finished note, with everyone told apart, comes after the call.", "Vorschau. Die fertige Notiz mit getrennten Stimmen kommt nach dem Gespräch."), cx));
         let notes = v_flex()
             .flex_1()
             .min_w_0()

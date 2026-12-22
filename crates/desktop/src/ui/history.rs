@@ -143,9 +143,11 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
 /// The column of the conversations; a little wider than the settings.
 const LIST_WIDTH: f32 = 784.;
 
-/// A day's rows under a small heading, without a box around them.
-fn section(title: Option<&str>, rows: Vec<AnyElement>, cx: &App) -> Div {
+/// A day's rows under a small heading, without a box around them. Each has its own id: labels are named by the line that
+/// builds them, and with one name for all headings a screen reader would read only the first.
+fn section(title: Option<&str>, rows: Vec<AnyElement>, cx: &App) -> impl IntoElement {
     v_flex()
+        .id(SharedString::from(format!("section-{}", title.unwrap_or_default())))
         .w_full()
         .gap(px(6.))
         .when_some(title, |el, title| el.child(div().px(px(12.)).child(Label::new(title.to_string()).text_xs().font_medium().text_color(cx.theme().muted_foreground))))
@@ -207,6 +209,7 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
     };
     let failed = matches!(job.state, JobState::Failed(_));
     h_flex()
+        .id(("job", id))
         .w_full()
         .min_h(px(64.))
         .gap(px(12.))

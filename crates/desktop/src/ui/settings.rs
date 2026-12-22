@@ -578,8 +578,8 @@ fn privacy(m: &Model, cx: &App) -> Div {
         wide_row(muted(t("None yet. Every connection to the internet appears here with its time, server and result.",
             "Noch keine. Jede Verbindung ins Internet erscheint hier mit Zeit, Server und Ergebnis."), cx))
     } else {
-        wide_row(v_flex().gap_3().children(journal.iter().map(|e| {
-            h_flex().gap_4().items_center().justify_between()
+        wide_row(v_flex().gap_3().children(journal.iter().enumerate().map(|(i, e)| {
+            h_flex().id(("connection", i)).gap_4().items_center().justify_between()
                 .child(v_flex().min_w_0().gap(px(2.))
                     .child(Label::new(e.purpose()).text_sm().font_medium())
                     .child(muted(format!("{} · {}", e.host, e.at.get(..16).unwrap_or(&e.at)), cx).text_size(px(13.))))
