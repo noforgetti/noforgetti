@@ -507,6 +507,13 @@ mod tests {
         assert_eq!(again.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
     }
 
+    #[test]
+    fn a_video_without_sound_is_not_called_damaged() {
+        let say = |cause: &str| unreadable(Path::new("C:/x/Demo.mp4"), anyhow!(cause.to_string())).to_string();
+        assert!(["“Demo.mp4” has no sound.", "„Demo.mp4“ hat keinen Ton."].contains(&say("no audio track").as_str()));
+        assert!(say("unsupported codec").contains("MP3"));
+    }
+
     fn temp(name: &str) -> PathBuf {
         std::env::temp_dir().join(format!("nf-audio-{}-{name}", std::process::id()))
     }

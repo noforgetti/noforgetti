@@ -466,6 +466,29 @@ mod tests {
     }
 
     #[test]
+    fn a_busy_service_is_asked_again_and_a_wrong_key_is_not() {
+        let asked = Arc::new(Mutex::new(0));
+        let count = asked.clone();
+        let url = serve(move |_| {
+            let mut n = count.lock().unwrap();
+            *n += 1;
+            match *n {
+                1 => respond("429 Too Many Requests", "", b"{}"),
+                2 => respond("503 Service Unavailable", "", b"{}"),
+                3 => respond("200 OK", "Content-Type: application/json\r\n", br#"{"choices":[{"message":{"content":"Da"},"finish_reason":"stop"}]}"#),
+                4 => respond("401 Unauthorized", "", b"{}"),
+                _ => respond("429 Too Many Requests", "", b"{}"),
+            }
+        });
+        let conn = Conn::openai("OpenAI", &url, Some("k"), "m");
+        assert_eq!(chat_with(&conn, "s", "u", &NEVER, &mut |_| {}).unwrap().0, "Da");
+        assert!(chat_with(&conn, "s", "u", &NEVER, &mut |_| {}).is_err());
+        assert_eq!(*asked.lock().unwrap(), 4, "a refused key is final");
+        assert!(chat_with(&conn, "s", "u", &NEVER, &mut |_| {}).is_err());
+        assert_eq!(*asked.lock().unwrap(), 7, "three tries, then the user hears about it");
+    }
+
+    #[test]
     fn cancelling_stops_reading() {
         let url = serve(|_| respond("200 OK", SSE, b"data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}\n\n"));
         let conn = Conn::openai("OpenAI", &url, Some("k"), "m");
