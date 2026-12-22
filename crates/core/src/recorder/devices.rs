@@ -12,6 +12,12 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 /// written, a build, an update) then loses words. The size costs nothing, sound still comes every 10 ms.
 const BUFFER_SECONDS: u32 = 1;
 
+/// Seconds after a device is lost until the next one is opened: the system needs a moment to name its new default.
+const REOPEN_AFTER: f64 = 0.3;
+
+/// Seconds between tries while a device does not open.
+const RETRY: f64 = 0.9;
+
 /// Which device a slot wants. Names match by "contains", ignoring case, like the first version did.
 #[derive(Clone, Debug)]
 pub enum Want {
@@ -40,6 +46,36 @@ pub struct Slot {
     /// The open device was taken because a call app uses it. It stays when the app falls silent for a moment.
     following: bool,
     retry_at: f64,
+    /// Counts the pieces of sound the device delivered.
+    beats: Arc<AtomicU32>,
+    pulse: Pulse,
+}
+
+/// Notices a microphone that is open but delivers nothing any more (a hung driver, some headsets after standby). A
+/// working one always delivers, silence too. Each time in vain it waits twice as long, so a device that needs its time
+/// is not opened over and over.
+struct Pulse {
+    beats: u32,
+    since: f64,
+    patience: f64,
+}
+
+impl Default for Pulse {
+    fn default() -> Self {
+        Self { beats: 0, since: 0.0, patience: 5.0 }
+    }
+}
+
+impl Pulse {
+    fn stopped(&mut self, beats: u32, now: f64) -> bool {
+        if beats != self.beats {
+            *self = Self { beats, since: now, ..Self::default() };
+        } else if now - self.since >= self.patience {
+            (self.since, self.patience) = (now, (self.patience * 2.0).min(60.0));
+            return true;
+        }
+        false
+    }
 }
 
 /// What `refresh` found.
@@ -50,7 +86,7 @@ pub struct Switched {
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0 }
+        Self { side, want, source, open: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
     }
 
     pub fn glitches(&self) -> u32 {
@@ -66,12 +102,29 @@ impl Slot {
         self.open.is_some()
     }
 
+    /// The device just broke, or another one is due after that: look now instead of at the next regular check.
+    pub fn is_urgent(&self, now: f64) -> bool {
+        self.errored.load(Ordering::Relaxed) || (self.open.is_none() && self.ever_opened && now >= self.retry_at)
+    }
+
+    /// The driver panicked in `refresh`: whatever was open is not to be trusted.
+    pub fn crashed(&mut self, now: f64) -> Option<Switched> {
+        log::warn!("the audio driver crashed ({:?})", self.side);
+        self.open = None;
+        self.retry_at = now + 2.0;
+        None
+    }
+
     /// Looks at the devices again (call about once a second, with wall-clock seconds): opens the wanted
     /// device, or moves to another one when the old is gone, broke, or is no longer the default.
     pub fn refresh(&mut self, host: &cpal::Host, now: f64) -> Option<Switched> {
         if self.errored.swap(false, Ordering::Relaxed) && self.open.take().is_some() {
-            // Give the system a moment to promote the new default device.
-            self.retry_at = now + 2.0;
+            self.retry_at = now + REOPEN_AFTER;
+        }
+        // Only a microphone: a loopback is also silent while the PC plays nothing.
+        if self.open.is_some() && matches!(self.want, Want::Mic(_)) && self.pulse.stopped(self.beats.load(Ordering::Relaxed), now) {
+            log::warn!("the microphone delivers nothing any more, opening it again");
+            self.open = None;
         }
         if now < self.retry_at {
             return None;
@@ -92,11 +145,12 @@ impl Slot {
                         self.errored.store(false, Ordering::Relaxed);
                         let switched = self.ever_opened.then(|| Switched { side: self.side, name });
                         self.ever_opened = true;
+                        self.pulse.since = now;
                         switched
                     }
                     Err(e) => {
                         log::warn!("could not open audio device ({:?}): {e:#}", self.side);
-                        self.retry_at = now + 2.0;
+                        self.retry_at = now + if self.open.is_some() { 2.0 } else { RETRY };
                         None
                     }
                 }
@@ -107,11 +161,25 @@ impl Slot {
                 None
             }
             // Nothing wanted is there (no default device at all): keep what runs until it fails.
-            _ => None,
+            _ => {
+                self.retry_at = now + RETRY;
+                None
+            }
         }
     }
 
+    /// With the long buffer, or with the driver's own if it refuses that.
     fn open_device(&mut self, device: &cpal::Device) -> Result<cpal::Stream> {
+        self.open_with(device, cfg!(windows)).or_else(|e| {
+            if !cfg!(windows) {
+                return Err(e);
+            }
+            log::warn!("audio device refused the long buffer ({:?}): {e:#}", self.side);
+            self.open_with(device, false)
+        })
+    }
+
+    fn open_with(&mut self, device: &cpal::Device, long_buffer: bool) -> Result<cpal::Stream> {
         let output = !matches!(self.want, Want::Mic(_));
         // An input stream on an output device is WASAPI loopback: everything the PC plays.
         let cfg = if output { device.default_output_config()? } else { device.default_input_config()? };
@@ -121,6 +189,7 @@ impl Slot {
         let id = self.opened;
         let (source, live, errored, glitches) = (self.source.clone(), self.live.clone(), self.errored.clone(), self.glitches.clone());
         let alive = self.live.clone();
+        let beats = self.beats.clone();
         let on_error = move |e: cpal::Error| {
             // An old stream that is being replaced has nothing more to say.
             if alive.load(Ordering::Relaxed) > id {
@@ -135,25 +204,25 @@ impl Slot {
         };
         let mut mono = Vec::new();
         let mut stream_config: cpal::StreamConfig = cfg.clone().into();
-        if cfg!(windows) {
+        if long_buffer {
             stream_config.buffer_size = cpal::BufferSize::Fixed(rate * BUFFER_SECONDS);
         }
         let stream = match cfg.sample_format() {
             cpal::SampleFormat::F32 => device.build_input_stream(
                 stream_config,
-                move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s) },
+                move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s) },
                 on_error,
                 None,
             )?,
             cpal::SampleFormat::I16 => device.build_input_stream(
                 stream_config,
-                move |data: &[i16], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 32768.0) },
+                move |data: &[i16], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 32768.0) },
                 on_error,
                 None,
             )?,
             cpal::SampleFormat::I32 => device.build_input_stream(
                 stream_config,
-                move |data: &[i32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 2_147_483_648.0) },
+                move |data: &[i32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 2_147_483_648.0) },
                 on_error,
                 None,
             )?,

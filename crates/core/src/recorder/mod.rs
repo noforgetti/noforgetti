@@ -379,10 +379,15 @@ impl Engine {
     }
 
     fn run(mut self, ctl: Receiver<Cmd>) -> Result<Option<Tracks>> {
+        keep_awake(true); // ends with this thread
         loop {
             match ctl.recv_timeout(TICK) {
-                Ok(Cmd::Pause) => self.paused(),
+                Ok(Cmd::Pause) => {
+                    keep_awake(false);
+                    self.paused();
+                }
                 Ok(Cmd::Resume) => {
+                    keep_awake(true);
                     self.session.end_pause(session::unix_now());
                     self.save_session();
                 }
@@ -429,7 +434,8 @@ impl Engine {
         if let Some(fake) = &mut self.fake {
             fake.feed(active);
         }
-        if self.last_device_check.elapsed() >= DEVICE_CHECK_EVERY {
+        let now = self.wall.elapsed().as_secs_f64();
+        if self.last_device_check.elapsed() >= DEVICE_CHECK_EVERY || self.slots.iter().any(|s| s.is_urgent(now)) {
             self.last_device_check = Instant::now();
             self.check_devices();
         }
@@ -471,7 +477,10 @@ impl Engine {
         let Some(host) = &self.host else { return };
         let now = self.wall.elapsed().as_secs_f64();
         for slot in &mut self.slots {
-            if let Some(s) = slot.refresh(host, now) {
+            // A driver that panics while its device comes or goes must not end the recording: the other track goes on,
+            // and this device is opened again.
+            let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| slot.refresh(host, now)));
+            if let Some(s) = found.unwrap_or_else(|_| slot.crashed(now)) {
                 log::info!("recording continues on another device ({:?})", s.side);
                 let _ = self.events.send(Event::DeviceSwitched { side: s.side, name: s.name });
             }
@@ -512,6 +521,21 @@ impl Engine {
         log::info!("recording finished after {duration:.0} s");
         Ok(Tracks { mic: self.dir.join("mic.wav"), system: self.dir.join("system.wav"), duration, pauses: self.session.pauses.clone() })
     }
+}
+
+/// Asks the system not to go to sleep by itself: in a long call nobody touches the keyboard. The screen may still turn
+/// off. Belongs to the calling thread and ends with it.
+fn keep_awake(on: bool) {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+        // SAFETY: takes flags only.
+        if unsafe { SetThreadExecutionState(if on { ES_CONTINUOUS | ES_SYSTEM_REQUIRED } else { ES_CONTINUOUS }) } == 0 {
+            log::warn!("the computer cannot be kept awake");
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = on;
 }
 
 /// Test mode: the WAV files of `NOFORGETTI_FAKE_AUDIO` as the two devices.
