@@ -7,16 +7,17 @@ use crate::i18n::t;
 use crate::models::{EMBEDDING, ModelFile, SEGMENTATION};
 use crate::recorder::RATE;
 use crate::transcribe::{Segment, threads};
-use crate::{paths, vocabulary};
+use crate::{ahead, paths, vocabulary};
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use sherpa_onnx::{
     FastClusteringConfig, OfflineSpeakerDiarization, OfflineSpeakerDiarizationConfig, OfflineSpeakerSegmentationModelConfig,
     OfflineSpeakerSegmentationPyannoteModelConfig, SpeakerEmbeddingExtractor, SpeakerEmbeddingExtractorConfig,
 };
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const SECOND: usize = RATE as usize;
 
@@ -48,7 +49,19 @@ const SHORT_LINE: f32 = 1.2;
 const CLEARLY_CLOSER_SHORT: f32 = 0.15;
 
 /// Up to this much of a speaker's speech goes into the voiceprint compared with saved voices.
-const PRINT_SECONDS: usize = 60;
+const PRINT_SECONDS: usize = 30;
+
+/// With several parts, a voice heard for less than this in all is no person of its own: whoever begins to speak just
+/// before a part ends has too unsure a print there and would be two. A guest with a single sentence in a long call counts
+/// as the voice they sound most like.
+const SNIPPETS: f32 = 10.0;
+
+/// The middle of a longer line is enough to know its voice by.
+const LINE_SECONDS: f32 = 5.0;
+
+/// Who speaks when is worked out in parts of this length, each by itself, and their voices are joined afterwards. So
+/// most of it can be done while the call still runs (`work_ahead`).
+pub const PART: usize = 300 * SECOND;
 
 /// A voice must speak this long inside a line before the line is cut there; shorter turns are a "yes" over
 /// someone or a wobbly turn edge and stay with their neighbour.
@@ -87,6 +100,65 @@ struct Turn {
     speaker: i32,
 }
 
+/// Parts worked out while the call ran, by their sound. Only kept in memory: without them it takes longer, nothing else.
+static AHEAD: Mutex<BTreeMap<u64, Voices>> = Mutex::new(BTreeMap::new());
+
+/// Who speaks when in a stretch of sound, in seconds from its start, and how each voice sounds that was heard long enough.
+#[derive(Clone, Default)]
+struct Voices {
+    turns: Vec<Turn>,
+    prints: BTreeMap<i32, Vec<f32>>,
+}
+
+/// Works out who speaks when in one whole `PART` of a call that is still running, on this thread alone. Nothing is kept
+/// once `stop` is set: the call may have been thrown away.
+pub fn work_ahead(part: &[f32], stop: &AtomicBool) {
+    match who_speaks_when(part, 1, 0) {
+        Ok(_) if stop.load(Ordering::Relaxed) => {}
+        Ok(voices) => {
+            AHEAD.lock().unwrap().insert(ahead::key("voices", part), voices);
+        }
+        Err(e) => log::warn!("voices ahead: {e:#}"),
+    }
+}
+
+/// Forgets everything worked out ahead: the call was thrown away.
+pub fn forget_ahead() {
+    AHEAD.lock().unwrap().clear();
+}
+
+fn model(file: &ModelFile) -> Option<String> {
+    Some(paths::models_dir().join(file.path).to_string_lossy().into_owned())
+}
+
+fn extractor(threads: i32) -> Result<SpeakerEmbeddingExtractor> {
+    let config = SpeakerEmbeddingExtractorConfig { model: model(&EMBEDDING.file), num_threads: threads, ..Default::default() };
+    SpeakerEmbeddingExtractor::create(&config).ok_or_else(|| anyhow!("could not load the speaker embedding model"))
+}
+
+/// The voices in `samples`. The threshold decides how many there are, unless `people` says so.
+fn who_speaks_when(samples: &[f32], threads: i32, people: u8) -> Result<Voices> {
+    let config = OfflineSpeakerDiarizationConfig {
+        segmentation: OfflineSpeakerSegmentationModelConfig {
+            pyannote: OfflineSpeakerSegmentationPyannoteModelConfig { model: model(&SEGMENTATION.file), window_shift_ratio: WINDOW_SHIFT },
+            num_threads: threads,
+            ..Default::default()
+        },
+        embedding: SpeakerEmbeddingExtractorConfig { model: model(&EMBEDDING.file), num_threads: threads, ..Default::default() },
+        clustering: FastClusteringConfig { num_clusters: if people > 1 { i32::from(people) } else { -1 }, threshold: CLUSTER_THRESHOLD, ..Default::default() },
+        min_duration_on: 0.3,
+        min_duration_off: 0.5,
+    };
+    let diarization = OfflineSpeakerDiarization::create(&config).ok_or_else(|| anyhow!("could not load the speaker models"))?;
+    // No result: nobody speaks in this part.
+    let found = diarization.process(samples).map(|result| result.sort_by_start_time()).unwrap_or_default();
+    let turns: Vec<Turn> = found.into_iter().map(|s| Turn { start: s.start, end: s.end, speaker: s.speaker }).collect();
+    let extractor = extractor(threads)?;
+    let speakers: BTreeSet<i32> = turns.iter().map(|t| t.speaker).collect();
+    let prints = speakers.into_iter().filter_map(|c| Some((c, voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c))?))).collect();
+    Ok(Voices { turns, prints })
+}
+
 /// Labels the lines of the others' track (`samples`, 16 kHz). `recognize` turns a piece of the track into
 /// text, so a line in which the speaker changes can be cut in two. `voices` are the saved voices to
 /// recognise, `None` when voices are not remembered. Whatever goes wrong, every line keeps `label`.
@@ -122,42 +194,32 @@ fn try_separate(
     voices: Option<&VoiceLibrary>,
     people: u8,
 ) -> Result<Option<Separated>> {
-    let models = paths::models_dir();
-    let model = |f: &ModelFile| Some(models.join(f.path).to_string_lossy().into_owned());
-    let embedding = SpeakerEmbeddingExtractorConfig { model: model(&EMBEDDING.file), num_threads: threads(), ..Default::default() };
-    let config = OfflineSpeakerDiarizationConfig {
-        segmentation: OfflineSpeakerSegmentationModelConfig {
-            pyannote: OfflineSpeakerSegmentationPyannoteModelConfig { model: model(&SEGMENTATION.file), window_shift_ratio: WINDOW_SHIFT },
-            num_threads: threads(),
-            ..Default::default()
-        },
-        embedding: embedding.clone(),
-        // The threshold decides, unless the user said how many people spoke.
-        clustering: FastClusteringConfig { num_clusters: if people > 1 { i32::from(people) } else { -1 }, threshold: CLUSTER_THRESHOLD, ..Default::default() },
-        min_duration_on: 0.3,
-        min_duration_off: 0.5,
-    };
-    let mut turns: Vec<Turn> = {
-        let diarization = OfflineSpeakerDiarization::create(&config).ok_or_else(|| anyhow!("could not load the speaker models"))?;
-        let result = diarization.process(samples).ok_or_else(|| anyhow!("speaker diarization gave no result"))?;
-        result.sort_by_start_time().into_iter().map(|s| Turn { start: s.start, end: s.end, speaker: s.speaker }).collect()
-    };
+    let began = std::time::Instant::now();
+    // Not everybody speaks in every part, so their number only helps with a single one.
+    let alone = if samples.len() <= PART { people } else { 0 };
+    let Voices { mut turns, mut prints } = Voices::default();
+    let mut ahead = 0;
+    for (i, part) in samples.chunks(PART).enumerate() {
+        let known = AHEAD.lock().unwrap().remove(&ahead::key("voices", part));
+        ahead += usize::from(known.is_some());
+        let found = known.map_or_else(|| who_speaks_when(part, threads(), alone), Ok)?;
+        let (from, first) = ((i * PART) as f32 / RATE as f32, 1000 * i as i32);
+        turns.extend(found.turns.into_iter().map(|t| Turn { start: t.start + from, end: t.end + from, speaker: t.speaker + first }));
+        prints.extend(found.prints.into_iter().map(|(c, print)| (c + first, print)));
+    }
     if turns.is_empty() {
         return Ok(None);
     }
-    let extractor = SpeakerEmbeddingExtractor::create(&embedding).ok_or_else(|| anyhow!("could not load the speaker embedding model"))?;
-    let embed = |from: f32, to: f32| embed(&extractor, slice(samples, from, to));
+    let extractor = extractor(threads())?;
+    let embed = |from: f32, to: f32| {
+        let spare = ((to - from - LINE_SECONDS) / 2.0).max(0.0);
+        embed(&extractor, slice(samples, from + spare, to - spare))
+    };
 
-    // Each voice's print from all its turns.
-    let mut clusters: Vec<i32> = turns.iter().map(|t| t.speaker).collect();
-    clusters.sort_unstable();
-    clusters.dedup();
-    let mut prints: BTreeMap<i32, Vec<f32>> =
-        clusters.iter().filter_map(|&c| voiceprint(&extractor, samples, turns.iter().filter(|t| t.speaker == c)).map(|p| (c, p))).collect();
-    // Both guess at the true number of people: not when it is known.
+    join_alike(&mut turns, &mut prints, people.into());
+    // A guess at the true number of people: not when it is known.
     if people == 0 {
-        join_alike(&mut turns, &mut prints);
-        drop_phantoms(&mut prints, &turns);
+        drop_phantoms(&mut prints, &turns, if samples.len() > PART { SNIPPETS } else { 0.0 });
     }
 
     // With no voice sure enough, a track in fragments, the others keep one label rather than a number per
@@ -232,40 +294,47 @@ fn try_separate(
         Some(_) => order.iter().filter_map(|c| prints.get(c).map(|p| (names[c].clone(), p.clone()))).collect(),
         None => HashMap::new(),
     };
-    log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised", order.len());
+    log::info!("speaker separation: {} voice(s), {split} line(s) cut at a turn change, {moved} moved by voice, {recognised} recognised, {ahead} part(s) known, {:.0} s", order.len(), began.elapsed().as_secs_f32());
     Ok(Some(Separated { lines: out.into_iter().map(|(s, c)| (s, names[&c].clone())).collect(), voiceprints, told_apart: true }))
 }
 
-/// Joins voices whose prints sound alike, the closest pair first: on a compressed call line pyannote splits one
-/// person into many clusters (an 11-minute call with one colleague came out as ten voices). The joined voice's
-/// print is the mean of both, weighted by how long each spoke.
-fn join_alike(turns: &mut [Turn], prints: &mut BTreeMap<i32, Vec<f32>>) {
-    let seconds = |turns: &[Turn], c: i32| turns.iter().filter(|t| t.speaker == c).map(|t| t.end - t.start).sum::<f32>();
-    loop {
+/// Joins voices whose prints sound alike, the closest pair first: every part of the track has its own voices, and on a
+/// compressed call line pyannote splits one person into many (an 11-minute call with one colleague came out as ten).
+/// With a known number of `people` it goes on until no more are left. The joined voice's print is the mean of both,
+/// weighted by how long each spoke.
+fn join_alike(turns: &mut [Turn], prints: &mut BTreeMap<i32, Vec<f32>>, people: usize) {
+    let mut heard: BTreeMap<i32, f32> = BTreeMap::new();
+    turns.iter().for_each(|t| *heard.entry(t.speaker).or_default() += t.end - t.start);
+    let seconds = |heard: &BTreeMap<i32, f32>, c: i32| heard.get(&c).copied().unwrap_or(0.0);
+    let mut joined: BTreeMap<i32, i32> = BTreeMap::new();
+    while people == 0 || prints.len() > people {
         let closest = prints
             .iter()
             .flat_map(|(&a, pa)| prints.range(a + 1..).map(move |(&b, pb)| (a, b, cosine(pa, pb))))
             .max_by(|x, y| x.2.total_cmp(&y.2));
         let Some((a, b, score)) = closest else { break };
-        if score < SAME_VOICE {
+        if people == 0 && score < SAME_VOICE {
             break;
         }
-        let (wa, wb) = (seconds(turns, a), seconds(turns, b));
+        let (wa, wb) = (seconds(&heard, a), seconds(&heard, b));
         let pb = prints.remove(&b).unwrap_or_default();
         if let Some(pa) = prints.get_mut(&a) {
             *pa = normalize(&pa.iter().zip(&pb).map(|(x, y)| x * wa + y * wb).collect::<Vec<_>>());
         }
-        for t in turns.iter_mut().filter(|t| t.speaker == b) {
-            t.speaker = a;
-        }
+        heard.insert(a, wa + wb);
+        joined.values_mut().filter(|to| **to == b).for_each(|to| *to = a);
+        joined.insert(b, a);
+    }
+    for turn in turns {
+        turn.speaker = joined.get(&turn.speaker).copied().unwrap_or(turn.speaker);
     }
 }
 
 /// Drops the prints of voices that are most likely one person split in two: less than a tenth of all speech and
-/// never three seconds at a stretch. The two voices heard most always stay. In a 36-minute call whose sound kept
-/// dropping out, every snippet-sized cluster gathered a print and the call came out as twelve voices (Dec 2026).
-/// The rule follows OpenWhispr's guard against phantom speakers.
-fn drop_phantoms(prints: &mut BTreeMap<i32, Vec<f32>>, turns: &[Turn]) {
+/// never three seconds at a stretch, or less than `least` seconds in all. The two voices heard most always stay. In a
+/// 36-minute call whose sound kept dropping out, every snippet-sized cluster gathered a print and the call came out as
+/// twelve voices (Dec 2026). The rule follows OpenWhispr's guard against phantom speakers.
+fn drop_phantoms(prints: &mut BTreeMap<i32, Vec<f32>>, turns: &[Turn], least: f32) {
     let mut heard: BTreeMap<i32, (f32, f32)> = BTreeMap::new(); // seconds in all, longest turn
     for t in turns {
         let (all, longest) = heard.entry(t.speaker).or_default();
@@ -276,7 +345,7 @@ fn drop_phantoms(prints: &mut BTreeMap<i32, Vec<f32>>, turns: &[Turn]) {
     let mut most: Vec<i32> = heard.keys().copied().collect();
     most.sort_by(|a, b| heard[b].0.total_cmp(&heard[a].0));
     most.truncate(2);
-    prints.retain(|c, _| most.contains(c) || heard.get(c).is_some_and(|&(all, longest)| all >= 0.1 * total || longest >= 3.0));
+    prints.retain(|c, _| most.contains(c) || heard.get(c).is_some_and(|&(all, longest)| all >= least && (all >= 0.1 * total || longest >= 3.0)));
 }
 
 /// A voice heard only in snippets (not 2 s of steady speech, so no print) is too unsure to be a person of its
@@ -771,10 +840,24 @@ mod tests {
     fn voices_that_sound_alike_become_one() {
         let mut prints = BTreeMap::from([(0, normalize(&[1.0, 0.0])), (1, normalize(&[0.9, 0.3])), (2, normalize(&[0.0, 1.0]))]);
         let mut turns = [turn(0.0, 10.0, 0), turn(10.0, 12.0, 1), turn(12.0, 20.0, 2), turn(20.0, 25.0, 1)];
-        join_alike(&mut turns, &mut prints);
+        join_alike(&mut turns, &mut prints, 0);
         assert_eq!(turns.map(|t| t.speaker), [0, 0, 2, 0], "0 and 1 sound alike, 2 does not");
         assert_eq!(prints.keys().copied().collect::<Vec<_>>(), [0, 2]);
         assert!(cosine(&prints[&0], &[1.0, 0.0]) > 0.9, "the joined print leans to the voice heard longer");
+    }
+
+    #[test]
+    fn a_known_number_of_people_joins_the_parts_down_to_it() {
+        // Two parts with two voices each, and the second person sounds different enough to stay apart by ear alone.
+        let mut prints = BTreeMap::from([
+            (0, normalize(&[1.0, 0.0, 0.0])),
+            (1, normalize(&[0.0, 1.0, 0.0])),
+            (1000, normalize(&[0.95, 0.1, 0.0])),
+            (1001, normalize(&[0.0, 0.5, 1.0])),
+        ]);
+        let mut turns = [turn(0.0, 10.0, 0), turn(10.0, 20.0, 1), turn(300.0, 310.0, 1000), turn(310.0, 320.0, 1001)];
+        join_alike(&mut turns, &mut prints, 2);
+        assert_eq!(turns.map(|t| t.speaker), [0, 1, 0, 1]);
     }
 
     #[test]
@@ -785,8 +868,10 @@ mod tests {
         // Voices 0 and 2 are heard most. Voice 3 is small but once spoke 4 s; voice 1 (2 s) and voice 4 (five
         // snippets of a second) are under a tenth of the 61 s.
         turns.extend((0..5).map(|i| turn(70.0 + i as f32 * 2.0, 71.0 + i as f32 * 2.0, 4)));
-        drop_phantoms(&mut prints, &turns);
+        drop_phantoms(&mut prints, &turns, 0.0);
         assert_eq!(prints.keys().copied().collect::<Vec<_>>(), [0, 2, 3], "1 and 4 are small and never spoke 3 s at once");
+        drop_phantoms(&mut prints, &turns, 10.0);
+        assert_eq!(prints.keys().copied().collect::<Vec<_>>(), [0, 2], "3 was heard for 4 s in all");
     }
 
     #[test]

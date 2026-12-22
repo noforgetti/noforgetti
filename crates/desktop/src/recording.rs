@@ -634,6 +634,7 @@ pub fn discard(cx: &mut App, said: bool) {
         rec
     });
     let Some(rec) = rec else { return };
+    noforgetti_core::speakers::forget_ahead();
     if let Err(e) = rec.discard() {
         log::warn!("discarding the recording: {e:#}");
     }
@@ -954,6 +955,10 @@ fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, s
     if !models::missing(model, false).is_empty() {
         let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
         return;
+    }
+    if settings.separate_speakers && noforgetti_core::speakers::installed() && ahead::worthwhile(&settings) {
+        let (dir, stop) = (dir.clone(), stop.clone());
+        std::thread::Builder::new().name("voices-ahead".into()).spawn(move || ahead::voices(&dir, &stop)).ok();
     }
     let followed = transcribe::Transcriber::for_preview(model, &settings).and_then(|transcriber| {
         let transcriber = transcriber.with_ahead(&dir);

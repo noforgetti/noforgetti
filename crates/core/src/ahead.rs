@@ -1,13 +1,14 @@
 //! Works ahead while a call runs, so the note is there soon after hanging up: every passage is transcribed as soon as it
-//! was said, on one core and behind every other program, and its text is kept beside the audio.
+//! was said, behind every other program, and its text is kept beside the audio.
 //!
 //! After the call the usual steps run over the whole recording. A passage that sounds exactly like one from here takes
 //! its text, everything else is transcribed then: the microphone where it heard the speakers, a word list that changed.
-//! So the note is the same as without this, only sooner.
+//! So the note is the same as without this, only sooner. Who speaks when on the others' track is worked out ahead too,
+//! and that stays in memory (`speakers::work_ahead`).
 
 use crate::recorder::{RATE, Tail};
 use crate::transcribe::{Live, Segment, Transcriber};
-use crate::{config, echo, hardware, models};
+use crate::{config, echo, hardware, models, speakers};
 use anyhow::Result;
 use std::collections::HashMap;
 use std::fs::File;
@@ -97,6 +98,23 @@ pub fn follow(dir: &Path, transcriber: &Transcriber, stop: &AtomicBool, said: &m
         }
     }
     Ok(())
+}
+
+/// Finds out who speaks when on the others' track of the running recording in `dir`, one whole part after the other, until
+/// `stop`. On a thread of its own: a part takes longer than the text may wait.
+pub fn voices(dir: &Path, stop: &AtomicBool) {
+    hardware::behind_everything();
+    let Ok(mut tail) = Tail::open(&dir.join("system.wav")) else { return };
+    let mut part: Vec<f32> = Vec::new();
+    while !stop.load(Ordering::Relaxed) {
+        part.extend(tail.read_new(speakers::PART - part.len()).unwrap_or_default());
+        if part.len() < speakers::PART {
+            std::thread::sleep(Duration::from_secs(3));
+            continue;
+        }
+        speakers::work_ahead(&part, stop);
+        part.clear();
+    }
 }
 
 /// Whether more than half of a passage of my microphone is the others from the speakers. It is silenced after the call.
