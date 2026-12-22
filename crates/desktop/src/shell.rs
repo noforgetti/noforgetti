@@ -97,6 +97,8 @@ pub struct Shell {
     /// A shortcut waits for its new combination (and the last refusal, to show beside the row).
     pub capture: Option<Which>,
     pub capture_error: Option<(Which, String)>,
+    /// The settings could not be written, and the window has said so.
+    pub save_failed: bool,
 }
 
 // ---- One speech-model download ------------------------------------------------------------------------------------

@@ -187,7 +187,8 @@ impl Default for Recording {
             show_pill: true,
             hide_in_screen_share: false,
             hotkey_record: "Ctrl+Alt+R".into(),
-            hotkey_discard: "Ctrl+Alt+X".into(),
+            // An F key: Ctrl+Alt is AltGr, and AltGr with X types a letter or sign on several keyboards (Polish, Czech, Hungarian).
+            hotkey_discard: "Ctrl+Alt+F10".into(),
             microphone: String::new(),
             playback: String::new(),
             keep_audio_days: 30,

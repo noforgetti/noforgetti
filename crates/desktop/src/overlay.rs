@@ -67,6 +67,8 @@ enum Key {
 /// Where the user dropped the pill: the nearest corner of the screen and the distance from it.
 #[derive(Clone, Copy)]
 struct Anchor {
+    /// The screen it was put on; the main one when that is gone.
+    screen: Option<DisplayId>,
     right: bool,
     bottom: bool,
     dx: f32,
@@ -134,13 +136,14 @@ fn close(cx: &mut App) {
     // The pill remembers where it was put; the card always opens at the same place.
     if matches!(key, Key::Pill(_)) {
         let bounds = handle.update(cx, |_, window, _| window.bounds()).ok();
-        let area = cx.primary_display().map(|d| d.visible_bounds());
-        if let (Some(b), Some(a)) = (bounds, area) {
+        // On the screen it was dragged to, which need not be the main one.
+        let screen = bounds.and_then(|b| cx.displays().into_iter().find(|d| d.bounds().contains(&b.center()))).or_else(|| cx.primary_display());
+        if let (Some(b), Some((id, a))) = (bounds, screen.map(|d| (d.id(), d.visible_bounds()))) {
             let right = (b.origin.x + b.size.width / 2.) > (a.origin.x + a.size.width / 2.);
             let bottom = (b.origin.y + b.size.height / 2.) > (a.origin.y + a.size.height / 2.);
             let dx = if right { a.right() - b.right() } else { b.origin.x - a.origin.x };
             let dy = if bottom { a.bottom() - b.bottom() } else { b.origin.y - a.origin.y };
-            cx.global_mut::<Overlays>().anchor = Some(Anchor { right, bottom, dx: f32::from(dx).max(0.), dy: f32::from(dy).max(0.) });
+            cx.global_mut::<Overlays>().anchor = Some(Anchor { screen: Some(id), right, bottom, dx: f32::from(dx).max(0.), dy: f32::from(dy).max(0.) });
         }
     }
     let _ = handle.update(cx, |_, window, _| window.remove_window());
@@ -155,12 +158,14 @@ fn size_of(key: Key) -> Size<Pixels> {
 }
 
 fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Point<Pixels> {
-    let Some(area) = cx.primary_display().map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
+    let kept = anchor.filter(|_| matches!(key, Key::Pill(_))).and_then(|a| a.screen);
+    let screen = cx.displays().into_iter().find(|d| Some(d.id()) == kept).or_else(|| cx.primary_display());
+    let Some(area) = screen.map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
     // Windows: bottom right above the taskbar. The Mac puts its card at the top right under the menu bar.
     let at_top = cfg!(target_os = "macos");
     let a = match key {
-        Key::Pill(_) => anchor.unwrap_or(Anchor { right: true, bottom: !at_top, dx: MARGIN - SHADOW, dy: MARGIN - SHADOW }),
-        Key::Card { .. } => Anchor { right: true, bottom: !at_top, dx: MARGIN - 10., dy: MARGIN - 10. },
+        Key::Pill(_) => anchor.unwrap_or(Anchor { screen: None, right: true, bottom: !at_top, dx: MARGIN - SHADOW, dy: MARGIN - SHADOW }),
+        Key::Card { .. } => Anchor { screen: None, right: true, bottom: !at_top, dx: MARGIN - 10., dy: MARGIN - 10. },
     };
     let x = if a.right { area.right() - s.width - px(a.dx) } else { area.origin.x + px(a.dx) };
     let y = if a.bottom { area.bottom() - s.height - px(a.dy) } else { area.origin.y + px(a.dy) };
@@ -184,8 +189,8 @@ fn open(key: Key, cx: &mut App) {
     cx.global_mut::<Overlays>().opening = true;
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(match key {
-            Key::Card { .. } => "Noforgetti Karte",
-            Key::Pill(_) => "Noforgetti Aufnahme",
+            Key::Card { .. } => noforgetti_core::i18n::t("Noforgetti card", "Noforgetti Karte"),
+            Key::Pill(_) => noforgetti_core::i18n::t("Noforgetti recording", "Noforgetti Aufnahme"),
         });
         if hide {
             crate::capture::exclude(window);

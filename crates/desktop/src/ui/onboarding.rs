@@ -10,7 +10,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress as Bar;
 use gpui_kit::component::radio::Radio;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::download::{self, Progress};
@@ -106,6 +106,9 @@ impl Model {
         }
         // The first click ("Los geht's") starts the speech model download; later steps keep it going.
         if !matches!(self.start.download, Download::Ready) {
+            if current == DONE && matches!(self.start.download, Download::Failed(_)) {
+                self.say(Tone::Warning, t("The speech model is still missing. You can download it in Settings → Transcription.", "Das Sprachmodell fehlt noch. Laden kannst du es unter Einstellungen → Transkription."));
+            }
             self.start_download(cx);
         }
         cx.notify();
@@ -188,11 +191,13 @@ impl Model {
         self.start.checking = true;
         self.start.levels = (0.0, 0.0);
         cx.spawn(async move |this, cx| {
+            let (mut loudest, mut heard_out) = (0f32, true);
             for _ in 0..100 {
                 cx.background_executor().timer(Duration::from_millis(100)).await;
                 let mut levels = None;
                 while let Ok(event) = recording.events.try_recv() {
                     if let recorder::Event::Levels { mic, system } = event {
+                        loudest = loudest.max(mic);
                         levels = Some((mic, system));
                     }
                 }
@@ -206,6 +211,7 @@ impl Model {
                     })
                     .unwrap_or(false);
                 if !keep_going {
+                    heard_out = false;
                     break;
                 }
             }
@@ -213,6 +219,11 @@ impl Model {
             let _ = std::fs::remove_dir_all(&dir);
             let _ = this.update(cx, |m, cx| {
                 m.start.checking = false;
+                if heard_out && loudest < SILENT {
+                    m.say(Tone::Warning, silent_microphone());
+                } else if heard_out {
+                    m.say(Tone::Success, t("Your microphone works.", "Dein Mikrofon funktioniert."));
+                }
                 cx.notify();
             });
         })
@@ -224,12 +235,24 @@ impl Model {
     }
 }
 
-pub fn render(m: &Model, cx: &App) -> AnyElement {
+/// Below this level (RMS) nothing reaches the microphone: a quiet room is louder.
+pub(super) const SILENT: f32 = 0.0005;
+
+/// What a check that heard nothing says: the likely reason, in words one can act on.
+pub(super) fn silent_microphone() -> &'static str {
+    if cfg!(windows) && noforgetti_core::detect::microphone_blocked() {
+        t("Windows blocks the microphone. Switch it on in Windows under Settings → Privacy & security → Microphone.", "Windows sperrt das Mikrofon. Schalte es in Windows unter Einstellungen → Datenschutz und Sicherheit → Mikrofon frei.")
+    } else {
+        t("Nothing arrives from the microphone. Is it plugged in, switched on and the right one?", "Vom Mikrofon kommt nichts an. Ist es angeschlossen, eingeschaltet und das richtige?")
+    }
+}
+
+pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
     let step = m.onboarding_step();
     let steps = m.onboarding_steps();
     let first = steps.first() == Some(&step);
     let body = match step {
-        WELCOME => welcome(cx),
+        WELCOME => welcome(height, cx),
         ACCESS => access(cx),
         START_MODE => start_mode(m, cx),
         _ => done(m, cx),
@@ -240,7 +263,8 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
         _ => t("Next", "Weiter"),
     };
     // One calm column in the middle of the window: the step, then its buttons right under it (not at the far edge),
-    // and at the very bottom the dots and the model download.
+    // and at the very bottom the dots and the model download. In a low window only the step scrolls: the buttons stay
+    // in sight, or a first start on a small laptop looks stuck.
     let buttons = h_flex()
         .w_full()
         .max_w(px(CARDS))
@@ -271,18 +295,27 @@ pub fn render(m: &Model, cx: &App) -> AnyElement {
         .text_color(cx.theme().foreground)
         .child(
             v_flex()
-                .id("onboarding-body")
                 .flex_1()
                 .min_h_0()
                 .w_full()
                 .items_center()
-                .overflow_y_scroll()
-                .child(div().flex_1().min_h(px(16.)))
-                .child(v_flex().w_full().max_w(px(CARDS + 64.)).px(px(32.)).gap(px(32.)).items_center().child(body).child(buttons))
-                .child(div().flex_1().min_h(px(16.)))
+                .child(div().flex_1())
+                .child(
+                    v_flex()
+                        .id("onboarding-body")
+                        .w_full()
+                        .min_h_0()
+                        .items_center()
+                        .overflow_y_scroll()
+                        .child(v_flex().flex_none().w_full().max_w(px(CARDS + 64.)).px(px(32.)).items_center().child(body)),
+                )
+                .child(div().flex_none().w_full().flex().justify_center().px(px(32.)).pt(px(if height < px(640.) { 16. } else { 32. })).pb(px(8.)).child(buttons))
+                .child(div().flex_1())
                 // The welcome sits a little above the middle.
-                .when(step == WELCOME, |el| el.child(div().flex_none().h(px(56.)))),
+                .when(step == WELCOME && height >= px(720.), |el| el.child(div().flex_none().h(px(56.)))),
         )
+        // Unpacks the taskbar animation ahead of its page, where it would otherwise pop in after a moment.
+        .when(cfg!(windows) && step != DONE, |el| el.child(div().absolute().size_0().overflow_hidden().child(img(tray_clip()))))
         .child(footer(m, &steps, step, cx))
         .into_any_element()
 }
@@ -298,7 +331,7 @@ fn head(title: &str, lead: &str, cx: &App) -> impl IntoElement {
         .text_center()
         .gap(px(10.))
         .child(Label::new(title.to_string()).text_size(px(30.)).line_height(px(38.)).font_semibold())
-        .child(div().max_w(px(500.)).child(Label::new(lead.to_string()).text_size(px(15.)).line_height(px(24.)).text_color(cx.theme().muted_foreground)))
+        .child(div().max_w(px(600.)).child(Label::new(lead.to_string()).text_size(px(15.)).line_height(px(24.)).text_color(cx.theme().muted_foreground)))
 }
 
 /// At the bottom: the steps as dots, and the model download under them.
@@ -309,7 +342,19 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
         let here = *s == step;
         div().h(px(6.)).w(px(if here { 18. } else { 6. })).rounded_full().bg(if *s <= step { cx.theme().primary } else { cx.theme().border })
     }));
-    v_flex().w_full().items_center().gap(px(8.)).pb(px(20.)).pt(px(8.)).child(dots).child(download_line(m, cx))
+    v_flex().w_full().items_center().gap(px(8.)).pb(px(20.)).pt(px(8.)).child(dots).child(if step == WELCOME { languages().into_any_element() } else { download_line(m, cx) })
+}
+
+/// On the welcome, where nothing downloads yet: the two languages. Windows' own language is a guess that is wrong for
+/// everyone with an English Windows and a German day.
+fn languages() -> impl IntoElement {
+    let choice = |code: &'static str, name: &'static str| {
+        let chosen = (code == "de") == noforgetti_core::i18n::german();
+        Button::new(code).ghost().xsmall().selected(chosen).label(name).on_click(move |_: &ClickEvent, _: &mut Window, cx: &mut App| {
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.language = code.into()))
+        })
+    };
+    h_flex().gap_1().child(choice("de", "Deutsch")).child(choice("en", "English"))
 }
 
 fn download_line(m: &Model, cx: &App) -> AnyElement {
@@ -328,19 +373,25 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
             .child(Icon::new(IconName::Check).small().text_color(ok))
             .child(muted(t("The speech model is ready", "Sprachmodell ist bereit"), cx))
             .into_any_element(),
-        Download::Failed(_) => h_flex()
+        // With the reason: in a company network it says what to do.
+        Download::Failed(why) => v_flex()
+            .items_center()
+            .child(h_flex()
             .gap_2()
             .items_center()
             .child(Label::new(t("The speech model could not be downloaded", "Das Sprachmodell ließ sich nicht laden")).text_sm().text_color(cx.theme().danger))
             .child(Button::new("onboarding-retry").ghost().small().label(t("Try again", "Erneut laden")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.start_download(cx))
-            }))
+            })))
+            .child(div().max_w(px(560.)).text_center().child(muted(why.clone(), cx).text_xs().line_clamp(3)))
             .into_any_element(),
         Download::Offline => muted(t("Offline mode is on: the speech model is not downloaded.", "Der Offline-Modus ist an: Das Sprachmodell wird nicht geladen."), cx).into_any_element(),
     }
 }
 
-fn welcome(cx: &App) -> AnyElement {
+fn welcome(height: Pixels, cx: &App) -> AnyElement {
+    // Full size in a normal window, smaller in a low one so the buttons fit without scrolling.
+    let mark = (f32::from(height) - 500.).clamp(96., 208.);
     v_flex()
         .w_full()
         .gap(px(20.))
@@ -350,15 +401,15 @@ fn welcome(cx: &App) -> AnyElement {
         .child({
             let grey = cx.theme().muted_foreground.opacity(0.5);
             div()
-                .mb(px(20.))
-                .size(px(208.))
-                .rounded(px(48.))
+                .mb(px(mark * 0.1))
+                .size(px(mark))
+                .rounded(px(mark * 0.23))
                 .border_2()
                 .border_color(grey)
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(Icon::empty().path(crate::MARK_ICON).size(px(150.)).text_color(grey))
+                .child(Icon::empty().path(crate::MARK_ICON).size(px(mark * 0.72)).text_color(grey))
         })
         .child(
             v_flex()
@@ -375,7 +426,7 @@ fn welcome(cx: &App) -> AnyElement {
                         t("Noforgetti records your calls and writes the notes by itself.", "Noforgetti nimmt deine Gespräche auf und schreibt die Notizen von selbst."),
                         t("Recording and transcription run only on this computer.", "Aufnahme und Transkription laufen nur auf diesem Rechner."),
                     ]
-                    .map(|line| Label::new(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
+                    .map(|line| Label::new(line).id(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
                 ),
         )
         .into_any_element()
@@ -468,9 +519,14 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn level(value: f32, cx: &App) -> impl IntoElement {
+fn level(id: &'static str, value: f32, cx: &App) -> impl IntoElement + use<> {
     // Speech sits around 0.02 to 0.2 (RMS); a bar that only moves above 0.2 would look dead.
-    Bar::new("level").value((value * 8.0).min(1.0) * 100.0).w_32().h_1p5().text_color(cx.theme().foreground)
+    div().w_32().rounded_full().bg(cx.theme().muted).child(Bar::new(id).value((value * 8.0).min(1.0) * 100.0).h_1p5())
+}
+
+/// The animation for the taskbar the user has.
+fn tray_clip() -> &'static str {
+    if crate::tray::taskbar_is_light() { crate::TRAY_PIN_LIGHT } else { crate::TRAY_PIN_DARK }
 }
 
 fn done(m: &Model, cx: &App) -> AnyElement {
@@ -499,14 +555,13 @@ fn done(m: &Model, cx: &App) -> AnyElement {
                 if mac {
                     div().into_any_element()
                 } else {
-                    let clip = if crate::tray::taskbar_is_light() { crate::TRAY_PIN_LIGHT } else { crate::TRAY_PIN_DARK };
                     div()
                         .flex_none()
                         .rounded(px(10.))
                         .overflow_hidden()
                         .border_1()
                         .border_color(cx.theme().border)
-                        .child(img(clip).id("tray-pin").w(px(208.)).h(px(116.)))
+                        .child(img(tray_clip()).id("tray-pin").w(px(208.)).h(px(116.)).rounded(px(9.)))
                         .into_any_element()
                 },
                 cx,
@@ -528,8 +583,8 @@ fn done(m: &Model, cx: &App) -> AnyElement {
             wide_row(
                 v_flex()
                     .gap_2()
-                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Me", "Ich"), cx))).child(level(mic, cx)))
-                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Participants", "Teilnehmer"), cx))).child(level(others, cx))),
+                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Me", "Ich"), cx))).child(level("level-me", mic, cx)))
+                    .child(h_flex().gap_3().items_center().child(div().w_24().child(muted(t("Participants", "Teilnehmer"), cx))).child(level("level-others", others, cx))),
             ),
         ], cx))
         .child(div().w_full().text_center().child(muted(t("Tip: you can simply drag audio files and voice messages into the window.", "Tipp: Audiodateien und Sprachnachrichten kannst du einfach ins Fenster ziehen."), cx)))

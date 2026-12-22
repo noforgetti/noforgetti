@@ -303,7 +303,7 @@ pub(super) fn when(start: time::PrimitiveDateTime, today: time::Date) -> String 
         let i = start.weekday().number_days_from_monday() as usize;
         t(names_en[i], names_de[i]).to_string()
     } else {
-        format!("{:02}.{:02}.{}", start.day(), start.month() as u8, start.year())
+        crate::tray::day(start.date(), true)
     }
 }
 

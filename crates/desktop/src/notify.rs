@@ -127,7 +127,7 @@ pub fn first_close(cx: &mut App) {
     let where_ = if cfg!(target_os = "macos") {
         t("You find it in the menu bar. Quit it from the menu at the icon.", "Du findest es in der Menüleiste. Beenden geht über das Menü am Symbol.")
     } else {
-        t("You find it next to the clock. Quit it from the menu at the icon.", "Du findest es neben der Uhr. Beenden geht über das Menü am Symbol.")
+        t("You find it next to the clock, often behind the small arrow. Quit it from the menu at the icon.", "Du findest es neben der Uhr, oft hinter dem kleinen Pfeil. Beenden geht über das Menü am Symbol.")
     };
     post(cx, "nf:first-close", t("Noforgetti keeps running.", "Noforgetti läuft weiter."), where_);
 }

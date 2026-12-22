@@ -144,8 +144,6 @@ pub struct Model {
     pub entries: Vec<Entry>,
     pub query: String,
     pub hits: Vec<Hit>,
-    /// The open note's text, read when it is opened.
-    pub note_text: Option<String>,
     /// Shown in the window as a short in-window message (top right, five seconds), with its kind.
     pub toast: Option<(Tone, SharedString)>,
     /// What the settings pages keep: running downloads, sign-in, test results (ui/settings_state.rs).
@@ -168,13 +166,21 @@ impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
         let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), note_text: None, toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, ask: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Reads the notes folder again (cheap: unchanged notes come from the cache).
     pub fn refresh_history(&mut self, cx: &mut Context<Self>) {
-        self.entries = self.history.entries();
+        self.read_history();
         cx.notify();
+    }
+
+    /// The list, and an open search with it: a deleted note must not stay among the hits, a new one belongs there.
+    fn read_history(&mut self) {
+        self.entries = self.history.entries();
+        if !self.query.trim().is_empty() {
+            self.hits = self.history.search(self.query.trim());
+        }
     }
 
     pub fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
@@ -193,7 +199,7 @@ impl Model {
             Event::Done { id, .. } | Event::Discarded { id } | Event::Summarised { id, .. } => {
                 self.watched_job_ended(id);
                 self.jobs.retain(|j| j.id != id);
-                self.entries = self.history.entries();
+                self.read_history();
             }
             Event::Failed { id, error } => {
                 self.watched_job_ended(id);
@@ -330,6 +336,12 @@ impl Model {
             }
             if let Err(e) = self.config.save() {
                 log::warn!("settings not saved: {e:#}");
+                // Said once, not at every click; otherwise everything is gone after the next start without a word.
+                if !std::mem::replace(&mut self.shell.save_failed, true) {
+                    self.say(Tone::Error, format!("{}: {e:#}", noforgetti_core::i18n::t("Your settings could not be saved", "Deine Einstellungen konnten nicht gespeichert werden")));
+                }
+            } else {
+                self.shell.save_failed = false;
             }
             if before.general.language != self.config.general.language {
                 noforgetti_core::i18n::set_language(&self.config.general.language);
@@ -345,6 +357,7 @@ impl Model {
     }
 
     pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        self.stop_sound_check();
         self.route = route;
         cx.notify();
     }

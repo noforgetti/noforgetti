@@ -56,13 +56,14 @@ pub fn setup(record: &str, discard: &str, cx: &mut App) {
         Ok(m) => m,
         Err(e) => return log::warn!("global shortcuts unavailable: {e}"),
     };
-    let keys = [parse(record), parse(discard)];
-    for ((key, what), which) in keys.iter().zip([record, discard]).zip([Which::Record, Which::Discard]) {
+    let mut keys = [parse(record), parse(discard)];
+    for ((key, what), which) in keys.iter_mut().zip([record, discard]).zip([Which::Record, Which::Discard]) {
         match key {
             // Another app may already own the combination: the app works without it, and the shortcut's row in the
             // settings says so instead of showing it as if it worked.
             Some(k) => {
                 if let Err(e) = manager.register(*k) {
+                    *key = None;
                     log::warn!("shortcut {what} not registered: {e}");
                     let text = t("Another program already uses this combination. Try a different one.", "Diese Kombination nutzt schon ein anderes Programm. Versuch eine andere.");
                     // One line in the settings: the recording shortcut, which matters most, keeps it.
@@ -97,6 +98,11 @@ pub fn setup(record: &str, discard: &str, cx: &mut App) {
     })
     .detach();
     cx.set_global(Hotkeys { manager, keys, ids });
+}
+
+/// Whether the shortcut is this app's: another program may hold the combination.
+pub fn works(which: Which, cx: &App) -> bool {
+    cx.try_global::<Hotkeys>().is_some_and(|h| h.keys[which.slot()].is_some())
 }
 
 /// Gives `which` a new combination: checked, then registered in place of the old one. On an error the old

@@ -50,7 +50,7 @@ Die Karte, die beim Beginn des Gesprächs erscheint, hat den Link **Hinweis für
 
 > Kurzer Hinweis: Ich nehme dieses Gespräch auf und lasse es nur für meine Notizen auf meinem Rechner transkribieren. Ist das für alle in Ordnung?
 
-Dasselbe tut der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol. Den Wortlaut änderst du unter *Einstellungen → Datenschutz*. Widerspricht jemand, löscht **Verwerfen** auf der Karte die Aufnahme sofort. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + X` löscht nach einer Rückfrage die ganze Aufnahme. Mehr dazu unter [Gespräche aufnehmen: Was ist erlaubt?](/de/gespraeche-aufnehmen-erlaubt/)
+Dasselbe tut der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol. Den Wortlaut änderst du unter *Einstellungen → Datenschutz*. Widerspricht jemand, löscht **Verwerfen** auf der Karte die Aufnahme sofort. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + F10` löscht nach einer Rückfrage die ganze Aufnahme. Mehr dazu unter [Gespräche aufnehmen: Was ist erlaubt?](/de/gespraeche-aufnehmen-erlaubt/)
 
 ## Im Unternehmen
 

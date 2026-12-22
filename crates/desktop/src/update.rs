@@ -37,12 +37,14 @@ pub struct Updates {
     pub install_when_idle: bool,
     cancel: Arc<AtomicBool>,
     last_check: Option<Instant>,
+    /// After a failed check (often the Wi-Fi is not up yet at sign-in): when to try again, long before the next day.
+    retry_at: Option<Instant>,
     last_cleanup: Option<Instant>,
 }
 
 impl Default for Updates {
     fn default() -> Self {
-        Self { state: State::Unchecked, notes_open: false, install_when_idle: false, cancel: Arc::default(), last_check: None, last_cleanup: None }
+        Self { state: State::Unchecked, notes_open: false, install_when_idle: false, cancel: Arc::default(), last_check: None, retry_at: None, last_cleanup: None }
     }
 }
 
@@ -66,6 +68,7 @@ impl Model {
         }
         self.updates.state = State::Checking;
         self.updates.last_check = Some(Instant::now());
+        self.updates.retry_at = None;
         cx.notify();
         let beta = self.config.updates.beta;
         let task = cx.background_executor().spawn(async move { update::check(&Feed::from_env(), &Version::current(), beta, update::platform()) });
@@ -86,6 +89,7 @@ impl Model {
             Ok(None) => State::UpToDate(Instant::now()),
             Err(e) => {
                 log::warn!("update check failed: {e:#}");
+                self.updates.retry_at = Some(Instant::now() + Duration::from_secs(30 * 60));
                 let why = format!("{e:#}");
                 // An answer from the server says what it was; everything else is "no connection".
                 let why = if why.contains("HTTP ") { why } else { t("no connection to GitHub", "keine Verbindung zu GitHub").into() };
@@ -188,7 +192,9 @@ impl Model {
             }
         }
         let due = |last: Option<Instant>| last.is_none_or(|t| t.elapsed() >= DAY);
-        if self.config.updates.auto && due(self.updates.last_check) {
+        // Nothing goes online before the first "Let's go", beside which this very switch is.
+        let started = self.config.onboarding.done || self.config.onboarding.step > 0;
+        if started && self.config.updates.auto && (due(self.updates.last_check) || self.updates.retry_at.is_some_and(|at| Instant::now() >= at)) {
             // Counted even when nothing is done, so a switched-off check does not fire the moment it is on.
             if self.config.privacy.offline || self.updates_managed() {
                 self.updates.last_check = Some(Instant::now());

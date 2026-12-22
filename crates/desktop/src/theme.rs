@@ -144,8 +144,9 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.list_active_border = hex(0x362344);
         c.switch = hex(0xCFCFC7);
         c.switch_thumb = hex(0xFFFFFF);
-        c.progress_bar = hex(0xC6E35F);
-        c.slider_bar = hex(0xC6E35F);
+        // Aubergine: a lime bar on white is all but invisible.
+        c.progress_bar = hex(0x362344);
+        c.slider_bar = hex(0x362344);
         c.slider_thumb = hex(0xFFFFFF);
         c.scrollbar_thumb = hex(0xD3D3CB);
         c.scrollbar_thumb_hover = hex(0xBDBDB5);

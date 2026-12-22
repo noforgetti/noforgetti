@@ -39,7 +39,7 @@ Your IT can fix the mode. **Pause automatic** in the menu at the icon offers "Fo
 
 The pill is a small bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a pencil for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
 
-"Discard" is not on the pill, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + X`, each with a question first. "Show the pill" in the settings switches the pill off.
+"Discard" is not on the pill, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the pill" in the settings switches the pill off.
 
 ## Recording by hand
 

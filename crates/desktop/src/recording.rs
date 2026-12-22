@@ -30,6 +30,8 @@ pub struct Active {
     pub app: Option<String>,
     /// The title is the app's stand-in ("Teams-Gespräch"): remembering it would silence every unnamed call.
     pub stand_in: bool,
+    /// The user typed the title: the call window's own title no longer replaces it.
+    pub named: bool,
     pub by_hand: bool,
     pub call_start: PrimitiveDateTime,
     /// "Fragen" mode: not yet answered with Keep or Discard.
@@ -271,7 +273,7 @@ fn on_detect(event: detect::Event, cx: &mut App) {
             }
         }
         detect::Event::TitleChanged { title } => change(cx, |c| {
-            if let Some(a) = &mut c.active {
+            if let Some(a) = c.active.as_mut().filter(|a| !a.named) {
                 a.title = title.clone();
                 a.stand_in = false;
                 if let Some(r) = &a.rec {
@@ -311,6 +313,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
                     title,
                     app: app_name,
                     stand_in,
+                    named: false,
                     by_hand,
                     call_start: note::local_now(),
                     asking: ask,
@@ -494,13 +497,18 @@ pub fn pause_or_resume(cx: &mut App) {
     });
 }
 
+/// What the user typed as the title. Leaving the field untouched changes nothing; an emptied field keeps the last title.
 pub fn set_title(cx: &mut App, title: &str) {
     let title = title.trim().to_string();
-    if title.is_empty() {
+    if read(cx, |c| c.active.as_ref().is_none_or(|a| a.title == title)) {
         return;
     }
     change(cx, |c| {
         if let Some(a) = &mut c.active {
+            a.named = true;
+            if title.is_empty() {
+                return;
+            }
             a.stand_in = false;
             if let Some(r) = &a.rec {
                 r.set_title(&title);

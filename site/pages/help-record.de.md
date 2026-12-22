@@ -39,7 +39,7 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 Die Pille ist eine kleine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, einen Stift für Notizen (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
 
-„Verwerfen“ steht bewusst nicht auf der Pille, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + X`, jeweils mit einer Rückfrage. Mit „Pille zeigen“ in den Einstellungen schaltest du die Pille ab.
+„Verwerfen“ steht bewusst nicht auf der Pille, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Pille zeigen“ in den Einstellungen schaltest du die Pille ab.
 
 ## Von Hand aufnehmen
 

@@ -42,7 +42,7 @@ These work everywhere, also when the window is closed. You can change them under
 | Shortcut | What it does |
 |---|---|
 | `Ctrl + Alt + R` | Start or stop a recording |
-| `Ctrl + Alt + X` | Discard the recording, after a confirmation |
+| `Ctrl + Alt + F10` | Discard the recording, after a confirmation |
 
 These work in the window:
 

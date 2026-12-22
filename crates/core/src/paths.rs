@@ -79,8 +79,24 @@ pub fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     }
 }
 
+/// Whether a file can be made in `dir`: tried, because rights on Windows and network folders cannot be read off.
+pub fn writable(dir: &std::path::Path) -> bool {
+    let probe = dir.join(format!(".noforgetti-{}.tmp", std::process::id()));
+    let ok = std::fs::write(&probe, b"x").is_ok();
+    let _ = std::fs::remove_file(&probe);
+    ok
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_folder_is_writable_only_when_a_file_fits_in() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(super::writable(dir.path()));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "nothing stays behind");
+        assert!(!super::writable(&dir.path().join("missing")));
+    }
+
     #[test]
     fn text_files_from_windows_tools_are_read() {
         let dir = std::env::temp_dir().join(format!("nf-read-text-{}", std::process::id()));

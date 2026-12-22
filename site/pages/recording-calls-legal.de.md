@@ -43,7 +43,7 @@ Der Satz mit der Löschung stimmt, wenn du *Audio aufbewahren* auf *Nie* stellst
 - Erkennt Noforgetti ein Gespräch, meldet eine kleine Karte *Gespräch erkannt* und fragt **Behalten** oder **Verwerfen**. Ihr Link **Hinweis für den Chat kopieren** legt den Satz von oben in die Zwischenablage. Der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol tut dasselbe.
 - Den Wortlaut passt du unter *Einstellungen → Datenschutz* an, etwa um eine Löschfrist zu ergänzen. Dort steht auch der Schalter *Beim Start einer Aufnahme erinnern* (ab Werk aus), der die Zeile „Wissen alle Bescheid?“ auf die Karte setzt.
 - Mit dem Modus **Immer aufnehmen** erscheint keine Karte, sondern gleich die Pille. Sag es allen zu Beginn und warte auf ein Ja.
-- Sagt jemand Nein, löscht **Verwerfen** auf der Karte alles, was bis dahin aufgenommen wurde. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + X` löscht nach einer Rückfrage die ganze Aufnahme.
+- Sagt jemand Nein, löscht **Verwerfen** auf der Karte alles, was bis dahin aufgenommen wurde. Auch spät im Gespräch geht das: *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + F10` löscht nach einer Rückfrage die ganze Aufnahme.
 
 Eine Sache zur Standardeinstellung: Im Modus **Fragen** beginnt die Aufnahme, sobald Noforgetti ein Gespräch erkennt, also bevor jemand geantwortet hat. Der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn danach verwirfst. Antwortest du nicht, läuft die Aufnahme weiter, und am Ende wird die Notiz geschrieben. Wenn das für dich nicht in Frage kommt, wähl unter *Automatik → Wenn ein Gespräch beginnt* den Modus **Nur von Hand** und starte die Aufnahme nach dem Ja über **Aufnehmen**, über *Aufnahme starten* im Menü am Symbol oder mit `Strg + Alt + R`.
 
@@ -86,7 +86,7 @@ Auch dann brauchst du die Einwilligung. Nach Ansicht der GDD liegt bei den meist
 
 ### Was, wenn jemand mittendrin widerspricht?
 
-Klick auf **Verwerfen** auf der Karte, solange sie noch da ist. Danach nimm *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + X`. Beides löscht die ganze Aufnahme, auch alles, was vorher aufgenommen wurde.
+Klick auf **Verwerfen** auf der Karte, solange sie noch da ist. Danach nimm *Aufnahme verwerfen…* im Menü am Symbol oder `Strg + Alt + F10`. Beides löscht die ganze Aufnahme, auch alles, was vorher aufgenommen wurde.
 
 ### Sieht jemand, dass Noforgetti aufnimmt?
 

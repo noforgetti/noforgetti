@@ -231,7 +231,7 @@ fn meter(id: &'static str, name: &str, level: f32, cx: &App) -> AnyElement {
         .gap_3()
         .items_center()
         .child(div().w(px(110.)).child(muted(name.to_string(), cx)))
-        .child(div().flex_1().child(Progress::new(id).value(value).h_2()))
+        .child(div().flex_1().rounded_full().bg(cx.theme().muted).child(Progress::new(id).value(value).h_2()))
         .into_any_element()
 }
 
@@ -378,7 +378,7 @@ fn remembered_group(m: &Model, cx: &App) -> Div {
     let mut rows: Vec<AnyElement> = Vec::new();
     if c.always_titles.is_empty() && c.never_titles.is_empty() {
         rows.push(row(t("None yet", "Noch keine"),
-            Some(t("Tick “don't ask again” on the card, and the call's title lands here.", "Hake auf der Karte „nicht mehr fragen“ an, dann landet der Titel des Gesprächs hier.").into()), div(), cx));
+            Some(t("When a call starts, you can choose “don't ask again” on the card. Such calls are listed here.", "Beginnt ein Gespräch, kannst du auf der Karte „nicht mehr fragen“ wählen. Solche Gespräche stehen dann hier.").into()), div(), cx));
     }
     for (titles, is_always) in [(&c.always_titles, true), (&c.never_titles, false)] {
         for (i, title) in titles.iter().enumerate() {
@@ -422,7 +422,7 @@ fn devices_group(m: &Model, cx: &App) -> Div {
             Button::new("sound-check").label(if checking { t("Stop", "Stopp") } else { t("Check", "Prüfen") }).small().outline()
                 .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.toggle_sound_check(cx))), cx));
         if let Some(s) = &m.settings.sound {
-            rows.push(wide_row(v_flex().gap_2().child(meter("meter-mic", t("Me", "Ich"), s.mic, cx)).child(meter("meter-system", t("Participants", "Teilnehmer"), s.system, cx))));
+            rows.push(wide_row(v_flex().gap_2().when(s.nothing_heard(), |el| el.child(Label::new(super::onboarding::silent_microphone()).text_sm().text_color(cx.theme().warning))).child(meter("meter-mic", t("Me", "Ich"), s.mic, cx)).child(meter("meter-system", t("Participants", "Teilnehmer"), s.system, cx))));
         }
     }
     group(Some(t("Devices", "Geräte")), false, rows, cx)
@@ -525,7 +525,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             Some(t("Once, from Hugging Face and GitHub.", "Einmalig, von Hugging Face und GitHub.").into()),
             if speech_done { state(t("done", "erledigt")) } else if offline { off() } else { state(t("on", "an")) }, cx),
         row_i(Lucide::RefreshCw, t("Check for updates", "Nach Updates suchen"),
-            Some(t("Once a day at GitHub, without personal data.", "Einmal täglich bei GitHub, ohne persönliche Daten.").into()),
+            Some(t("At the start and once a day at GitHub, without personal data.", "Beim Start und einmal am Tag bei GitHub, ohne persönliche Daten.").into()),
             if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).into_any_element() }, cx),
         row_i(Lucide::Cloud, t("Summary through an online service", "Zusammenfassung über einen Online-Dienst"),
             Some(match (m.config.summary.provider.as_str(), online) {

@@ -271,7 +271,10 @@ pub fn open_main(cx: &mut App) {
             };
             notify::first_close(cx);
             let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized, rule: WindowPlace::RULE };
-            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.window = Some(place)));
+            app::model(cx).update(cx, |m, cx| {
+                m.stop_sound_check();
+                m.set(cx, |c| c.general.window = Some(place));
+            });
             true
         });
         cx.new(|cx| ui::MainView::new(window, cx))
@@ -285,6 +288,33 @@ pub fn open_main(cx: &mut App) {
     .detach();
 }
 
+/// `r` made to fit the screen `a`: never larger, and moved so that all of it (above all the title bar) is on it. A
+/// window sized on a big monitor otherwise opens on the laptop with its buttons out of reach.
+fn inside(r: Bounds<Pixels>, a: Bounds<Pixels>) -> Bounds<Pixels> {
+    // Windows' invisible resize borders reach a few pixels over the edge of a snapped window; that is not "outside".
+    let slack = px(12.);
+    let s = size(r.size.width.min(a.size.width + slack * 2.), r.size.height.min(a.size.height + slack));
+    let x = r.origin.x.min(a.right() + slack - s.width).max(a.origin.x - slack);
+    let y = r.origin.y.min(a.bottom() + slack - s.height).max(a.origin.y);
+    Bounds::new(point(x, y), s)
+}
+
+#[cfg(test)]
+mod window_place {
+    use super::inside;
+    use gpui_kit::{Bounds, Pixels, point, px, size};
+
+    #[test]
+    fn a_kept_window_fits_the_screen_it_opens_on() {
+        let b = |x: f32, y: f32, w: f32, h: f32| Bounds::new(point(px(x), px(y)), size(px(w), px(h)));
+        let laptop = b(0., 0., 1280., 720.);
+        let fits = |r: Bounds<Pixels>| r.origin.y >= px(0.) && r.right() <= px(1292.) && r.bottom() <= px(732.) && r.origin.x >= px(-12.);
+        assert!(fits(inside(b(100., 100., 2400., 1500.), laptop)), "from a large monitor");
+        assert!(fits(inside(b(1200., 600., 900., 600.), laptop)), "only a corner was left on it");
+        assert_eq!(inside(b(100., 50., 900., 600.), laptop), b(100., 50., 900., 600.), "a window that fits stays");
+    }
+}
+
 /// First start: about 62 × 72 % of the work area, at least 960 × 640, at most 1200 × 820, and 24 px of air on each
 /// side, centred; the size calm desktop apps open at. After that the last size and place, if that place is still
 /// on a screen and was saved under the current rule.
@@ -294,7 +324,13 @@ fn bounds(place: Option<WindowPlace>, cx: &App) -> WindowBounds {
     if let Some(p) = place.filter(|p| p.rule >= WindowPlace::RULE) {
         let r = Bounds::new(point(px(p.x), px(p.y)), size(px(p.width), px(p.height)));
         // Any screen still connected counts, not only the main one: a window kept on the second screen stays there.
-        if cx.displays().iter().any(|d| d.visible_bounds().intersects(&r)) {
+        let shared = |a: &Bounds<Pixels>| {
+            let i = a.intersect(&r);
+            f32::from(i.size.width).max(0.) * f32::from(i.size.height).max(0.)
+        };
+        let screens = cx.displays().into_iter().map(|d| d.visible_bounds()).filter(|a| a.intersects(&r));
+        if let Some(a) = screens.max_by(|a, b| shared(a).total_cmp(&shared(b))) {
+            let r = inside(r, a);
             return if p.maximized { WindowBounds::Maximized(r) } else { WindowBounds::Windowed(r) };
         }
     }

@@ -50,7 +50,7 @@ The card that appears when the call starts has a link, **Copy the notice for the
 
 > Heads-up: I'm recording this call and transcribing it on my computer, for my own notes only. Is that OK with everyone?
 
-The entry *Copy the notice for the chat* in the icon's menu does the same. You can reword the sentence under *Settings → Privacy*. If someone objects, **Discard** on the card deletes the recording at once. That also works late in the call: *Discard recording…* in the icon's menu, or `Ctrl + Alt + X`, deletes the whole recording after a confirmation. More in [Recording a call: when is it allowed?](/recording-calls-legal/).
+The entry *Copy the notice for the chat* in the icon's menu does the same. You can reword the sentence under *Settings → Privacy*. If someone objects, **Discard** on the card deletes the recording at once. That also works late in the call: *Discard recording…* in the icon's menu, or `Ctrl + Alt + F10`, deletes the whole recording after a confirmation. More in [Recording a call: when is it allowed?](/recording-calls-legal/).
 
 ## Using it at work
 

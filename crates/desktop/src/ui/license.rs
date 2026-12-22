@@ -48,12 +48,10 @@ impl Model {
 /// for nothing (checked inside `renew`).
 pub fn init(cx: &mut App) {
     app::model(cx).update(cx, |m, cx| {
-        if m.config.license.first_seen.is_none() {
-            let today = license::today();
-            m.set(cx, |c| {
-                license::note_first_start(c, today);
-            });
-        }
+        let today = license::today();
+        m.set(cx, |c| {
+            license::note_first_start(c, today);
+        });
         m.refresh_license();
     });
     cx.spawn(async move |cx| {
@@ -215,6 +213,7 @@ pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {
             .border_color(cx.theme().warning.opacity(0.5))
             .bg(if dark { rgb(0x262626) } else { rgb(0xFFFFFF) })
             .cursor_pointer()
+            .tab_index(0)
             .role(Role::Button)
             .aria_label(text.clone())
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))

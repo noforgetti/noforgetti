@@ -49,7 +49,7 @@ Zoom calls are often international. Pick the model under *Settings → Transcrip
 
 ## Tell the others
 
-No bot and no extra participant appear in the Zoom call, so nobody knows you are recording unless you say it. In Germany, recording without everyone's consent is a criminal offence (§ 201 StGB). The card at the start of the call has the link **Copy the notice for the chat**, which copies a ready-made sentence for the Zoom chat; you can reword it under *Settings → Privacy*. If anyone objects, **Discard** on the card deletes the recording at once. Later in the call, use *Discard recording…* in the icon's menu or `Ctrl + Alt + X`, after a confirmation. The same applies to recordings you transcribe later: only use recordings of people who agreed to being recorded. More in [Recording a call: when is it allowed?](/recording-calls-legal/).
+No bot and no extra participant appear in the Zoom call, so nobody knows you are recording unless you say it. In Germany, recording without everyone's consent is a criminal offence (§ 201 StGB). The card at the start of the call has the link **Copy the notice for the chat**, which copies a ready-made sentence for the Zoom chat; you can reword it under *Settings → Privacy*. If anyone objects, **Discard** on the card deletes the recording at once. Later in the call, use *Discard recording…* in the icon's menu or `Ctrl + Alt + F10`, after a confirmation. The same applies to recordings you transcribe later: only use recordings of people who agreed to being recorded. More in [Recording a call: when is it allowed?](/recording-calls-legal/).
 
 ## FAQ
 

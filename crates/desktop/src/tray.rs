@@ -51,8 +51,8 @@ struct Built {
     update_line: String,
     automatic_until: Option<u64>,
     hotkey: String,
-    /// The version of an update that is downloaded and checked, ready to install.
-    update: Option<String>,
+    /// The version of a newer Noforgetti, and whether it is downloaded and checked, ready to install.
+    update: Option<(String, bool)>,
 }
 
 enum Ev {
@@ -144,6 +144,10 @@ fn act(id: &str, cx: &mut App) {
             crate::open_main(cx);
         }
         "update" => model.update(cx, |m, cx| m.restart_and_install(cx)),
+        "show-update" => {
+            model.update(cx, |m, cx| m.open_settings(app::Section::About, cx));
+            crate::open_main(cx);
+        }
         "check-update" => model.update(cx, |m, cx| m.check_updates(cx)),
         "logs" => {
             let dir = noforgetti_core::paths::logs_dir();
@@ -161,6 +165,18 @@ pub fn resume_automatic(cx: &mut App) {
     pause_automatic(cx, None);
 }
 
+/// "05.12.2026" in German, "5 Dec 2026" otherwise (05/12 would be May for some); without the year "05.12." and "5 Dec".
+pub fn day(d: time::Date, year: bool) -> String {
+    const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let (n, m, y) = (d.day(), u8::from(d.month()), d.year());
+    match (german(), year) {
+        (true, true) => format!("{n:02}.{m:02}.{y}"),
+        (true, false) => format!("{n:02}.{m:02}."),
+        (false, true) => format!("{n} {} {y}", EN[m as usize - 1]),
+        (false, false) => format!("{n} {}", EN[m as usize - 1]),
+    }
+}
+
 /// "18:00", or the weekday and time when the pause ends on another day.
 pub fn until_text(until: u64) -> String {
     let now = noforgetti_core::note::local_now();
@@ -170,7 +186,7 @@ pub fn until_text(until: u64) -> String {
     } else if at.date() == now.date().next_day().unwrap_or(now.date()) && at.hour() == 0 && at.minute() == 0 {
         t("midnight", "Mitternacht").to_string()
     } else {
-        format!("{:02}.{:02}. {:02}:{:02}", at.day(), u8::from(at.month()), at.hour(), at.minute())
+        format!("{} {:02}:{:02}", day(at.date(), false), at.hour(), at.minute())
     }
 }
 
@@ -213,7 +229,8 @@ pub fn refresh(cx: &mut App) {
     let (config, update_line, update) = {
         let m = app::model(cx).read(cx);
         let update = match &m.updates.state {
-            crate::update::State::Ready(u, _) => Some(u.version.to_string()),
+            crate::update::State::Ready(u, _) => Some((u.version.to_string(), true)),
+            crate::update::State::Available(u) => Some((u.version.to_string(), false)),
             _ => None,
         };
         (m.config.clone(), update_status(m), update)
@@ -222,7 +239,9 @@ pub fn refresh(cx: &mut App) {
     let until = automatic_paused_until(&config);
     let light = taskbar_is_light();
     let size = icon_size();
-    let built = Built { look, running: running.map(|r| r.1), light, size, german: german(), update_line: update_line.clone(), automatic_until: until, hotkey: config.recording.hotkey_record.clone(), update: update.clone() };
+    // A combination another program holds is not advertised.
+    let hotkey = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { config.recording.hotkey_record.clone() } else { String::new() };
+    let built = Built { look, running: running.map(|r| r.1), light, size, german: german(), update_line: update_line.clone(), automatic_until: until, hotkey: hotkey.clone(), update: update.clone() };
 
     let status = status_text(look, running, until);
     let tooltip = format!("Noforgetti – {}", tooltip_text(look, running, until));
@@ -238,7 +257,7 @@ pub fn refresh(cx: &mut App) {
                 let _ = tray.icon.set_icon(Some(draw(look, light, size)));
             }
         }
-        let (menu, status_item) = build_menu(running, &status, &update_line, until, &config.recording.hotkey_record, update.as_deref());
+        let (menu, status_item) = build_menu(running, &status, &update_line, until, &hotkey, update.as_ref());
         tray.icon.set_menu(Some(Box::new(menu)));
         tray.status = Some(status_item);
         tray.built = Some(built);
@@ -268,7 +287,8 @@ fn status_text(look: Look, running: Option<(u64, bool)>, until: Option<u64>) -> 
         (Look::Working, None) => t("Writing the note …", "Notiz wird geschrieben …").to_string(),
         (Look::AutomaticPaused, None) => match until {
             Some(u64::MAX) => t("Automatic paused", "Automatik pausiert").to_string(),
-            _ => t("Automatic paused until tomorrow", "Automatik pausiert bis morgen").to_string(),
+            Some(until) => format!("{} {}", t("Automatic paused until", "Automatik pausiert bis"), until_text(until)),
+            None => t("Automatic paused", "Automatik pausiert").to_string(),
         },
         _ => t("Ready", "Bereit").to_string(),
     }
@@ -292,7 +312,7 @@ fn shortcut(combo: &str) -> String {
 
 /// The menu at the icon, laid out like Granola's: what one does most at the top, then the version and its
 /// update, then the tools, troubleshooting in a submenu, and quitting at the bottom.
-fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, until: Option<u64>, hotkey: &str, update: Option<&str>) -> (Menu, MenuItem) {
+fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, until: Option<u64>, hotkey: &str, update: Option<&(String, bool)>) -> (Menu, MenuItem) {
     let item = |id: &str, text: String| MenuItem::with_id(id, text, true, None);
     let note = |id: &str, text: String| MenuItem::with_id(id, text, false, None);
     let sep = || PredefinedMenuItem::separator();
@@ -308,14 +328,15 @@ fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, unt
     }
     items.push(Box::new(item("open", t("Open Noforgetti", "Noforgetti öffnen").to_string())));
     if running.is_none() {
-        items.push(Box::new(item("record", format!("{}\t{}", t("Start recording", "Aufnahme starten"), shortcut(hotkey)))));
+        items.push(Box::new(item("record", [t("Start recording", "Aufnahme starten").to_string(), shortcut(hotkey)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\t"))));
     }
     items.push(Box::new(item("settings", t("Settings…", "Einstellungen…").to_string())));
     items.push(Box::new(sep()));
     items.push(Box::new(note("version", format!("Noforgetti {}", env!("CARGO_PKG_VERSION")))));
     items.push(Box::new(note("update-line", update_line.to_string())));
     match update {
-        Some(version) => items.push(Box::new(item("update", t("Install update {}", "Update {} installieren").replace("{}", version)))),
+        Some((version, false)) => items.push(Box::new(item("show-update", t("Get update {}…", "Update {} holen…").replace("{}", version)))),
+        Some((version, true)) => items.push(Box::new(item("update", t("Install update {}", "Update {} installieren").replace("{}", version)))),
         None => items.push(Box::new(item("check-update", t("Check for updates", "Nach Updates suchen").to_string()))),
     }
     items.push(Box::new(sep()));

@@ -42,7 +42,7 @@ Diese Kürzel gelten überall, auch bei geschlossenem Fenster. Du kannst sie unt
 | Kürzel | Wirkung |
 |---|---|
 | `Strg + Alt + R` | Aufnahme starten oder beenden |
-| `Strg + Alt + X` | Aufnahme verwerfen, nach einer Rückfrage |
+| `Strg + Alt + F10` | Aufnahme verwerfen, nach einer Rückfrage |
 
 Diese Kürzel gelten im Fenster:
 

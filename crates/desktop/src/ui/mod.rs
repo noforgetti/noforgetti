@@ -52,6 +52,8 @@ pub struct MainView {
     focus: FocusHandle,
     /// The window title last set (taskbar, screen readers): "Noforgetti", or the open note's.
     title: SharedString,
+    /// The language the fields' hints were made in.
+    german: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -142,7 +144,10 @@ impl MainView {
             }),
         ];
         license::on_open(window, cx);
-        Self { model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), _subs }
+        // Windows may have switched between light and dark while only the icon was there.
+        let appearance = app::model(cx).read(cx).config.general.appearance.clone();
+        crate::theme::apply(&appearance, Some(window), cx);
+        Self { german: noforgetti_core::i18n::german(), model, search, note: None, ask: None, live, settings_search, focus, title: SharedString::default(), _subs }
     }
 
     /// "Aufnehmen" with the red dot, a quietly red-tinted pill at the top of the sidebar: the one action that stands
@@ -189,6 +194,14 @@ impl MainView {
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let model = self.model.clone();
+        // The fields keep the hints they were made with: another language gives them new ones.
+        if self.german != noforgetti_core::i18n::german() {
+            self.german = !self.german;
+            self.search.update(cx, |s, cx| s.set_placeholder(t("Search conversations", "Gespräche durchsuchen"), window, cx));
+            self.settings_search.update(cx, |s, cx| s.set_placeholder(t("Search settings", "Einstellungen durchsuchen"), window, cx));
+            self.ask = None;
+            settings_state::init(window, cx);
+        }
         let route = model.read(cx).route.clone();
         let own_scroll = matches!(route, Route::Note { .. });
         let mut note_title = None;
@@ -231,7 +244,7 @@ impl Render for MainView {
                 .bg(cx.theme().background)
                 .text_color(cx.theme().foreground)
                 .child(gpui_kit::component::TitleBar::new().h(px(chrome::TITLE_HEIGHT)).border_0().bg(cx.theme().background))
-                .child(div().flex_1().min_h_0().child(onboarding::render(m, cx)))
+                .child(div().flex_1().min_h_0().child(onboarding::render(m, window.viewport_size().height, cx)))
                 .into_any_element();
         }
         // Below 820 px the sidebar shows only icons, unless the search has opened it.
@@ -383,11 +396,13 @@ pub fn logo(size: f32) -> impl IntoElement {
 }
 
 /// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.
+#[track_caller]
 pub fn badge(text: &str, cx: &App) -> impl IntoElement {
     div().px(px(7.)).py(px(1.)).rounded_full().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium().text_color(Brand::accent(cx)))
 }
 
 /// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).
+#[track_caller]
 pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {
     let text = combo.split('+').map(|k| match k.trim() {
         "Ctrl" if noforgetti_core::i18n::german() => "Strg",
@@ -480,7 +495,22 @@ pub fn pick_notes_folder(_window: &mut Window, cx: &mut App) {
     cx.spawn(async move |cx| {
         if let Ok(Ok(Some(paths))) = rx.await {
             if let Some(dir) = paths.into_iter().next() {
-                cx.update(|cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.notes_folder = dir.display().to_string())));
+                // Tried now, or a read-only folder shows only after the first call. A network folder may take a while.
+                let probe = dir.clone();
+                let writable = cx.background_executor().spawn(async move { noforgetti_core::paths::writable(&probe) }).await;
+                cx.update(|cx| {
+                    app::model(cx).update(cx, |m, cx| {
+                        if !writable {
+                            m.say(app::Tone::Error, t("Noforgetti cannot write to this folder. Please choose another one.", "In diesen Ordner kann Noforgetti nicht schreiben. Bitte wähle einen anderen."));
+                            return cx.notify();
+                        }
+                        let (old, had_notes) = (m.config.notes_dir(), !m.entries.is_empty());
+                        m.set(cx, |c| c.general.notes_folder = dir.display().to_string());
+                        if had_notes && old != m.config.notes_dir() {
+                            m.say(app::Tone::Success, format!("{} {}", t("New notes go to the new folder. The earlier ones stay in", "Neue Notizen landen im neuen Ordner. Die bisherigen bleiben in"), old.display()));
+                        }
+                    })
+                });
             }
         }
     })

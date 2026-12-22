@@ -72,6 +72,16 @@ fn name() -> String {
     }
 }
 
+/// Windows lets only the program the user just started come to the front. That is this process, which ends at once: it
+/// passes the right on, or the running app's window would only blink in the taskbar.
+fn let_come_forward() {
+    #[cfg(windows)]
+    // Safety: a plain call without pointers; a refusal changes nothing.
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(windows_sys::Win32::UI::WindowsAndMessaging::ASFW_ANY);
+    }
+}
+
 /// Whether a Noforgetti is running for this user (and instance name).
 pub fn is_running() -> bool {
     let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return false };
@@ -87,7 +97,10 @@ pub fn ask_to_quit() -> bool {
 pub fn send(request: &Request) -> bool {
     let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return false };
     match ConnectOptions::new().name(ns).connect_sync() {
-        Ok(mut stream) => writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok(),
+        Ok(mut stream) => {
+            let_come_forward();
+            writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok()
+        }
         Err(_) => false,
     }
 }
@@ -98,6 +111,7 @@ pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
     let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return Some(async_channel::unbounded().1) };
     match ConnectOptions::new().name(ns.clone()).connect_sync() {
         Ok(mut stream) => {
+            let_come_forward();
             if writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok() {
                 log::info!("handed the start over to the running Noforgetti");
                 return None;

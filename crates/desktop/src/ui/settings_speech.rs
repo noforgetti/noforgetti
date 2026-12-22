@@ -88,6 +88,7 @@ fn bars(n: u8, cx: &App) -> impl IntoElement {
     h_flex().gap_0p5().children((1..=5u8).map(|i| div().w(px(14.)).h(px(5.)).rounded_sm().bg(if i <= n { Brand::accent(cx) } else { cx.theme().border })))
 }
 
+#[track_caller]
 fn rating(name: &str, n: u8, cx: &App) -> impl IntoElement {
     h_flex().gap_2().items_center().child(muted(name.to_string(), cx)).child(bars(n, cx))
 }

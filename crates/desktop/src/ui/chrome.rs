@@ -122,20 +122,20 @@ impl MainView {
                     .children(super::license::pill(m, cx))
                     // Where most people look for them: a gear at the bottom, not only inside the app menu.
                     .child(
-                        h_flex()
-                            .id("sidebar-settings")
-                            .role(Role::Button)
-                            .aria_label(t("Settings", "Einstellungen"))
+                        Button::new("sidebar-settings")
+                            .ghost()
+                            .accessibility_label(t("Settings", "Einstellungen"))
                             .w_full()
                             .h(px(32.))
                             .px(px(10.))
-                            .gap(px(10.))
-                            .items_center()
-                            .rounded(px(6.))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(cx.theme().sidebar_accent))
-                            .child(Icon::new(IconName::Settings).size_4().text_color(cx.theme().sidebar_foreground))
-                            .child(Label::new(t("Settings", "Einstellungen")).text_sm())
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .gap(px(10.))
+                                    .items_center()
+                                    .child(Icon::new(IconName::Settings).size_4().text_color(cx.theme().sidebar_foreground))
+                                    .child(Label::new(t("Settings", "Einstellungen")).text_sm()),
+                            )
                             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings_last(cx))),
                     )
                     .child(div().w_full().h_px().bg(cx.theme().sidebar_border))

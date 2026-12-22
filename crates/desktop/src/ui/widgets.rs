@@ -30,7 +30,12 @@ pub fn page(title: impl Into<SharedString>, lead: Option<&str>, cx: &App) -> Div
 pub const PAGE_WIDTH: f32 = 704.;
 
 /// A group: optional heading, then a rounded card with rows separated by lines. `locked` shows the organisation badge.
+///
+/// Its head and each row have ids of their own (the call site and the title), so equal words in two groups stay two
+/// elements for a screen reader.
+#[track_caller]
 pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App) -> Div {
+    let name = format!("{}:{}", std::panic::Location::caller(), title.unwrap_or_default());
     let border = cx.theme().border;
     let separator = if cx.theme().mode.is_dark() { rgb(0x4D4D4B) } else { rgb(0xDCDCD4) };
     let count = rows.len();
@@ -46,7 +51,7 @@ pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App)
         if jump {
             line.id("jump-target").anchor_scroll(Some(crate::shell::anchor_for(cx))).rounded(px(6.)).bg(Brand::accent_soft(cx)).into_any_element()
         } else {
-            line.into_any_element()
+            line.id(SharedString::from(format!("head:{name}"))).into_any_element()
         }
     });
     v_flex()
@@ -54,6 +59,7 @@ pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App)
         .children(header)
         .child(
             v_flex()
+                .id(SharedString::from(format!("group:{name}")))
                 .rounded(px(12.))
                 .border_1()
                 .border_color(border)
@@ -61,7 +67,7 @@ pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App)
                 .overflow_hidden()
                 // Between rows a fine dashed line that stops short of the card's edges.
                 .children(rows.into_iter().enumerate().map(move |(i, row)| {
-                    v_flex().child(row).when(i + 1 < count, |el| el.child(dashes(separator)))
+                    v_flex().id(i).child(row).when(i + 1 < count, |el| el.child(dashes(separator)))
                 })),
         )
 }
@@ -73,6 +79,7 @@ fn dashes(color: Rgba) -> impl IntoElement {
 }
 
 /// A one-time note at the top of a page ("Automatik ist pausiert"): a softly tinted card with a button.
+#[track_caller]
 pub fn notice_card(text: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
     let dark = cx.theme().mode.is_dark();
     h_flex()
@@ -89,6 +96,7 @@ pub fn notice_card(text: impl Into<SharedString>, action: impl IntoElement, cx: 
         .child(div().flex_none().child(action))
 }
 
+#[track_caller]
 pub fn locked_badge(cx: &App) -> impl IntoElement {
     h_flex()
         .gap_1()
@@ -155,6 +163,9 @@ pub fn wide_row(content: impl IntoElement) -> AnyElement {
     div().w_full().px(px(16.)).py(px(14.)).child(content).into_any_element()
 }
 
+/// A quiet line. Named by where it is called (`track_caller`): with one name for all of them a screen reader would read
+/// only the first on a page.
+#[track_caller]
 pub fn muted(text: impl Into<SharedString>, cx: &App) -> Label {
     Label::new(text).text_sm().text_color(cx.theme().muted_foreground)
 }

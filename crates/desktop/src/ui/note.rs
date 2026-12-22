@@ -139,6 +139,12 @@ impl NoteView {
                     this.seek(v.end() as f64, cx);
                 }
             }),
+            // Typed less than a moment ago, and the window closes or the app quits: saved now, or it is gone.
+            cx.on_release(|this, cx| this.save_typed(cx)),
+            cx.on_app_quit(|this, cx| {
+                this.save_typed(cx);
+                async {}
+            }),
         ];
         Self {
             path: PathBuf::new(),
@@ -177,6 +183,12 @@ impl NoteView {
     pub fn show(&mut self, path: &PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let (opened, at) = app::model(cx).update(cx, |m, _| (m.note_opened, m.note_seek.take()));
         if opened != self.opened || *path != self.path {
+            // What was just typed belongs to the note it was typed in, not to the one opened now.
+            if self.mode == Mode::Edit {
+                self.save(cx);
+                self.saved = true;
+                self.save_gen += 1;
+            }
             self.opened = opened;
             if *path != self.path {
                 self.summary = SummaryJob::Idle;
@@ -808,6 +820,16 @@ impl NoteView {
         if self.saved {
             return;
         }
+        self.save_typed(cx);
+        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+        cx.notify();
+    }
+
+    /// Writes the editor's text into the note, without touching the list: also used while everything closes.
+    fn save_typed(&mut self, cx: &mut App) {
+        if self.saved || self.mode != Mode::Edit {
+            return;
+        }
         let new = self.editor.read(cx).value().to_string();
         let base = self.base.clone();
         // A summary may have arrived while the user typed: both changes go in when they touch different places.
@@ -839,8 +861,6 @@ impl NoteView {
             }
             Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
-        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
-        cx.notify();
     }
 }
 
@@ -1548,9 +1568,7 @@ fn meta_line(e: &Entry) -> String {
         0 => format!("{}, {hm}", t("Today", "Heute")),
         1 => format!("{}, {hm}", t("Yesterday", "Gestern")),
         _ => {
-            let (d, m, y) = (e.start.day(), e.start.month() as usize, e.start.year());
-            const EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            if noforgetti_core::i18n::german() { format!("{d:02}.{m:02}.{y}, {hm}") } else { format!("{d} {} {y}, {hm}", EN[m - 1]) }
+            format!("{}, {hm}", crate::tray::day(e.start.date(), true))
         }
     };
     [Some(day), Some(duration(e.duration.as_seconds_f64())), e.app.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ")

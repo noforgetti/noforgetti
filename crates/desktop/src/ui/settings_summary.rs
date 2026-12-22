@@ -212,7 +212,7 @@ fn local_group(m: &Model, cx: &App) -> Div {
                 .into_any_element()
         } else {
             let size = i18n::size(local::download_size(model));
-            Button::new(SharedString::from(format!("llm-load-{id}"))).label(format!("{} ({size})", t("Download", "Laden"))).small().primary().disabled(s.llm.is_some())
+            Button::new(SharedString::from(format!("llm-load-{id}"))).label(format!("{} ({size})", t("Download", "Herunterladen"))).small().primary().disabled(s.llm.is_some())
                 .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.install_llm(id, cx))).into_any_element()
         };
         rows.push(row(model.name, Some(facts.join(" · ").into()), control, cx));

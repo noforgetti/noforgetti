@@ -94,7 +94,8 @@ pub fn renew(config: &Config, today: Date, fetch: impl Fn(&str) -> Result<Vec<u8
 
 /// Remembers the first start, from which the support hint counts. Returns whether the config changed (save it then).
 pub fn note_first_start(config: &mut Config, today: Date) -> bool {
-    if config.license.first_seen.is_some() {
+    // A date in the future comes from a clock that was wrong at the first start; it counts from today then.
+    if config.license.first_seen.is_some_and(|first| first <= today) {
         return false;
     }
     config.license.first_seen = Some(today);
@@ -414,11 +415,10 @@ pub fn hint_dialog(calls: u64, seconds: f64) -> Card {
 /// Under the card, always.
 pub fn fine_print() -> &'static str {
     t(
-        "Noforgetti is open source under the GNU GPL 3.0: you may use, study, change and share it. The name and logo \
-         stay protected. The organisation package brings an invoice and support; it unlocks nothing, because nothing \
-         is locked.",
-        "Noforgetti ist Open Source unter der GNU GPL 3.0: Du darfst es nutzen, prüfen, ändern und weitergeben. Name \
-         und Logo bleiben geschützt. Das Organisationspaket bringt Rechnung und Support; freigeschaltet wird damit \
+        "Noforgetti is open source under the GNU GPL 3.0: you may use, study, change and share it. The \
+         organisation package brings an invoice and support; it unlocks nothing, because nothing is locked.",
+        "Noforgetti ist Open Source unter der GNU GPL 3.0: Du darfst es nutzen, prüfen, ändern und weitergeben. Das \
+         Organisationspaket bringt Rechnung und Support; freigeschaltet wird damit \
          nichts, weil nichts gesperrt ist.",
     )
 }

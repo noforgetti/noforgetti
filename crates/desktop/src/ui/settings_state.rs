@@ -36,7 +36,17 @@ pub enum Test {
 pub struct Sound {
     pub mic: f32,
     pub system: f32,
+    /// The loudest the microphone got, and since when it is listened to.
+    loudest: f32,
+    since: std::time::Instant,
     stop: Arc<AtomicBool>,
+}
+
+impl Sound {
+    /// Three seconds without the faintest sound: the microphone is off, blocked or the wrong one.
+    pub fn nothing_heard(&self) -> bool {
+        self.loudest < super::onboarding::SILENT && self.since.elapsed() > Duration::from_secs(3)
+    }
 }
 
 #[derive(Default)]
@@ -532,6 +542,13 @@ impl Model {
 
     // ---- Sound check --------------------------------------------------------------------------------------------
 
+    /// Leaving the page or closing the window ends the check: it would keep the microphone open.
+    pub fn stop_sound_check(&mut self) {
+        if let Some(s) = self.settings.sound.take() {
+            s.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// "Ton prüfen": opens both devices like a recording and shows their levels, writes nothing that stays.
     pub fn toggle_sound_check(&mut self, cx: &mut Context<Self>) {
         if let Some(s) = self.settings.sound.take() {
@@ -539,7 +556,7 @@ impl Model {
             return cx.notify();
         }
         let stop = Arc::new(AtomicBool::new(false));
-        self.settings.sound = Some(Sound { mic: 0.0, system: 0.0, stop: stop.clone() });
+        self.settings.sound = Some(Sound { mic: 0.0, system: 0.0, loudest: 0.0, since: std::time::Instant::now(), stop: stop.clone() });
         cx.notify();
         let options = recorder::Options { decision: recorder::Decision::Kept, ..recorder::Options::from_config(&self.config.recording) };
         run_job(
@@ -561,6 +578,7 @@ impl Model {
                     Ev::Progress((mic, system)) => {
                         if let Some(s) = m.settings.sound.as_mut() {
                             s.mic = mic;
+                            s.loudest = s.loudest.max(mic);
                             s.system = system;
                         }
                     }

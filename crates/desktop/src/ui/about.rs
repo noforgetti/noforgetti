@@ -47,7 +47,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(this_computer(cx))
         .child(group(Some(t("Updates", "Updates")), m.policy.locked("updates.auto") || m.policy.locked("updates.beta"), vec![
             row_i(Lucide::RefreshCw, t("Check for updates automatically", "Automatisch nach Updates suchen"),
-                Some(t("Once a day. Nothing is ever installed during a recording.", "Einmal täglich. Installiert wird nie während einer Aufnahme.").into()),
+                Some(t("At the start, then once a day. Nothing is ever installed during a recording.", "Beim Start und dann einmal am Tag. Installiert wird nie während einer Aufnahme.").into()),
                 switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v, false), cx),
             row_i(Lucide::FlaskConical, t("Receive beta versions", "Beta-Versionen erhalten"),
                 Some(t("Earlier, less tested.", "Früher dran, weniger erprobt.").into()),
@@ -75,7 +75,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
             wide_row(v_flex().gap_0p5()
                 .child(Label::new(t("Free for everyone, privately and at work.", "Kostenlos für alle, privat und im Job.")))
                 .child(muted(t("Open source under the GNU GPL 3.0. No ads, no account, no data trading.", "Open Source unter der GNU GPL 3.0. Keine Werbung, kein Konto, kein Datenhandel."), cx))),
-            row_i(Lucide::Scale, t("Licence terms", "Lizenzbedingungen"), Some(t("The Noforgetti Licence, in German and English.", "Die Noforgetti-Lizenz, auf Deutsch und Englisch.").into()),
+            row_i(Lucide::Scale, t("Licence terms", "Lizenzbedingungen"), Some(t("The full text of the GNU GPL 3.0.", "Der volle Text der GNU GPL 3.0, auf Englisch.").into()),
                 Button::new("licence-terms").label(t("Read", "Lesen")).small().outline().on_click(|_, _, cx| open_licence_terms(cx)), cx),
             row_i(Lucide::Library, t("Licences", "Lizenzen"), Some(t("Speech models and libraries that Noforgetti uses.", "Sprachmodelle und Bibliotheken, die Noforgetti nutzt.").into()),
                 Button::new("licences").label(t("List of licences", "Liste der Lizenzen")).small().outline().on_click(|_, _, cx| open_bundled("THIRD-PARTY-NOTICES.txt", NOTICES_TEXT, cx)), cx),

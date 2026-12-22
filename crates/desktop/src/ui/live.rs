@@ -44,9 +44,9 @@ impl LiveView {
         });
         let _subs = vec![
             cx.observe(&call, |_, _, cx| cx.notify()),
-            // The title is saved when the user presses Enter or leaves the field.
+            // The title is taken while typing: the call may end before the user leaves the field.
             cx.subscribe(&title, |_, input, ev: &InputEvent, cx| {
-                if matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Blur) {
+                if matches!(ev, InputEvent::Change | InputEvent::PressEnter { .. } | InputEvent::Blur) {
                     let text = input.read(cx).value().to_string();
                     cx.defer(move |cx| rec::set_title(cx, &text));
                 }
@@ -62,13 +62,18 @@ impl LiveView {
         Self { title, notes, bound: None, lines: ScrollHandle::new(), shown_lines: 0, wave: Default::default(), wave_at: None, _subs }
     }
 
-    /// A new recording starts with an empty notes field and its own title; the live transcript starts too.
+    /// A new recording starts with its own title and no notes; the live transcript starts too. A window opened again
+    /// during the call shows what was typed before: an empty field would overwrite it at the next key.
     fn bind(&mut self, dir: Option<std::path::PathBuf>, title: String, window: &mut Window, cx: &mut Context<Self>) {
         if dir.is_some() && dir != self.bound {
+            let typed = rec::read(cx, |c| c.live.notes.clone());
             self.title.update(cx, |s, cx| s.set_value(title, window, cx));
-            self.notes.update(cx, |s, cx| s.set_value("", window, cx));
+            self.notes.update(cx, |s, cx| s.set_value(typed, window, cx));
             self.bound = dir;
             cx.defer(rec::start_live);
+        } else if dir.is_some() && self.title.read(cx).value().trim() != title && rec::read(cx, |c| c.active.as_ref().is_some_and(|a| !a.named)) {
+            // The call's real name turned up later.
+            self.title.update(cx, |s, cx| s.set_value(title, window, cx));
         }
     }
 }
