@@ -368,7 +368,15 @@ impl NoteView {
         match &self.player {
             Some(p) if p.playing() => p.set_playing(false),
             Some(p) => p.set_playing(true),
-            None => return self.play_from(self.current_secs().unwrap_or(0.0), cx),
+            None => self.play_from(self.current_secs().unwrap_or(0.0), cx),
+        }
+        // Whoever starts it somewhere in the transcript sees the line it plays; on the summary the page stays put.
+        let in_transcript = matches!(self.rows.get(self.list.logical_scroll_top().item_ix), Some(Row::Item(_)));
+        if in_transcript
+            && self.player.as_ref().is_some_and(|p| p.playing())
+            && let Some(row) = self.current.and_then(|i| self.row_of(i))
+        {
+            self.reveal(row);
         }
         self.start_ticking(cx);
         cx.notify();
@@ -1464,6 +1472,8 @@ impl NoteView {
             .bg(cx.theme().group_box)
             .child(
                 h_flex()
+                    // Named per card: summary and own notes can both be there, and a screen reader needs to tell them apart.
+                    .id(SharedString::from(format!("{id}-heading")))
                     .gap_2()
                     .items_center()
                     .flex_wrap()

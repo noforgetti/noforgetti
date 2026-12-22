@@ -69,6 +69,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.accent_foreground = hex(0xF6F6F2);
         c.ring = hex(0xD7F477);
         c.link = hex(0xDEF889);
+        c.blue = hex(0xDEF889); // words found by a search
         c.link_hover = hex(0xE8FBA8);
         c.selection = hex(0x4B5A25);
         c.danger = hex(0xFF615A);
@@ -125,6 +126,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.accent_foreground = hex(0x1F1F1C);
         c.ring = hex(0x55554F);
         c.link = hex(0x1F1F1C);
+        c.blue = hex(0x6A428D); // words found by a search
         c.link_hover = hex(0x362344);
         c.selection = hex(0xE3F2A3);
         c.danger = hex(0xCE0927);
