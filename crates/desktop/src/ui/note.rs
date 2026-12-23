@@ -383,7 +383,7 @@ impl NoteView {
             }
             None => {
                 let parts = parts.iter().map(|p| player::Part { files: p.files.clone() }).collect();
-                self.player = Some(Player::start(parts, secs, true));
+                self.player = Some(Player::start(parts, note_doc::mine(&self.doc.items), secs, true));
             }
         }
         self.current = note_doc::turn_at(&self.doc.items, secs);

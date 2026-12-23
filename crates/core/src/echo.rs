@@ -1,9 +1,9 @@
 //! Drops the others' words from my track. Played over speakers instead of a headset, a call reaches the
-//! microphone too, so every sentence of the others is transcribed twice. Cancelling that sample by sample is
-//! unreliable (the two devices run on separate clocks, the delay drifts over a long call). Two rougher checks are
-//! not: how loud the microphone is while the others speak (`silence_speakers`), and in the text a line of mine whose
-//! words the others' track has at the same moment (`remove_echo`). Their track is the clean copy, so mine goes.
+//! microphone too, so every sentence of the others is transcribed twice. What the speakers put there is taken out of the
+//! sound, and where nothing but a rest of it is left the microphone is silenced (`silence_speakers`). In the text a line
+//! of mine goes whose words the others' track has at the same moment (`remove_echo`): theirs is the clean copy.
 
+use crate::cancel::Filter;
 use crate::transcribe::Segment;
 use std::collections::{HashMap, HashSet};
 
@@ -32,24 +32,102 @@ pub fn remove_echo(me: Vec<Segment>, others: &[Segment], speakers: bool) -> Vec<
     if !speakers && !me.iter().zip(&echo).any(|(line, &e)| e && words(&line.text).len() >= SHORT) {
         return me;
     }
-    let kept: Vec<Segment> = me.into_iter().zip(echo).filter(|(_, e)| !e).map(|(line, _)| line).collect();
+    let kept: Vec<Segment> = me.into_iter().zip(echo).filter(|(_, e)| !e).flat_map(|(line, _)| my_part(line, &reference)).collect();
     if kept.len() < before {
         log::info!("echo filter removed {} of my line(s)", before - kept.len());
     }
     kept
 }
 
-/// Silences the stretches of my microphone in which it only hears the speakers: there its loudness follows the
-/// others' track, a moment later and at a steady lower level. What is clearly louder than that is my own voice and
-/// stays, also in the middle of their sentence. With a headset nothing follows, and nothing is touched. The text check
-/// above still takes what slips through. Returns whether the speakers were heard for more than a few seconds.
+/// A line of mine without the others' words in it: talking right after them, or into their sentence, puts both into one
+/// line. Several words in a row that they said at that very moment are theirs. Needs the time of every word.
+fn my_part(line: Segment, others: &[&Segment]) -> Vec<Segment> {
+    let timed = |line: &Segment| -> Vec<(String, f32)> {
+        let words = line.text.split_whitespace().map(|w| w.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect());
+        if line.text.split_whitespace().count() == line.words.len() { words.zip(line.words.iter().copied()).collect() } else { Vec::new() }
+    };
+    let mine = timed(&line);
+    let theirs: Vec<(String, f32)> = others.iter().filter(|o| o.end + 1.0 > line.start && o.start - BEFORE < line.end).flat_map(|o| timed(o)).collect();
+    // The speakers are heard a moment after they play. Who repeats a sentence needs longer than that.
+    let same = |a: &(String, f32), b: &(String, f32)| a.0 == b.0 && (-BEFORE..1.0).contains(&(a.1 - b.1));
+    let mut echo = vec![false; mine.len()];
+    for i in 0..mine.len() {
+        let run = (0..theirs.len()).map(|j| mine[i..].iter().zip(&theirs[j..]).take_while(|(a, b)| same(a, b)).count()).max().unwrap_or(0);
+        if run >= SHORT {
+            echo[i..i + run].fill(true);
+        }
+    }
+    if !echo.contains(&true) {
+        return vec![line];
+    }
+    let text: Vec<&str> = line.text.split_whitespace().collect();
+    let mut parts = Vec::new();
+    let mut i = 0;
+    while i < echo.len() {
+        let to = (i..echo.len()).find(|&k| echo[k] != echo[i]).unwrap_or(echo.len());
+        if !echo[i] {
+            let start = if i == 0 { line.start } else { line.words[i] };
+            let end = line.words.get(to).copied().unwrap_or(line.end).max(start);
+            parts.push(Segment { start, end, text: text[i..to].join(" "), words: line.words[i..to].to_vec() });
+        }
+        i = to;
+    }
+    parts
+}
+
+/// Takes the speakers out of my microphone, minute by minute, wherever its loudness follows the others' track. What I say
+/// in the middle of their sentence stays, also when I am quieter than they are. Where only a rest of them is left, it is
+/// silenced. With a headset nothing follows, and nothing is touched. The text check above still takes what slips through.
+/// Returns whether the speakers were heard for more than a few seconds.
 pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
+    /// The filter starts this many frames before the delay found: the loudest moment is not the first.
+    const EARLY: isize = 3;
+    let (mine, theirs) = (levels(mic), levels(system));
+    let mut filter: Option<(isize, Filter)> = None;
     let mut silenced = 0;
-    let only = only_speakers(&levels(mic), &levels(system));
-    for (frame, only) in mic.chunks_mut(FRAME).zip(only) {
-        if only {
-            frame.fill(0.0);
-            silenced += 1;
+    for from in (0..mine.len().min(theirs.len())).step_by(PART) {
+        let to = (from + PART).min(mine.len());
+        let Some((lag, _)) = leak(&mine[from..to], &theirs, from) else {
+            filter = None;
+            continue;
+        };
+        let end = (to * FRAME).min(mic.len());
+        let heard = &mut mic[from * FRAME..end];
+        let played = |delay: isize| -> Vec<f32> {
+            let first = (from as isize - delay) * FRAME as isize;
+            (0..heard.len() as isize).map(|i| usize::try_from(first + i).ok().and_then(|i| system.get(i)).copied().unwrap_or(0.0)).collect()
+        };
+        let (delay, filter) = match &mut filter {
+            Some((delay, filter)) if (lag - EARLY - *delay).abs() <= 2 => (*delay, filter),
+            // The first time, or the delay has wandered off: it learns this minute once before it counts.
+            other => {
+                let (delay, filter) = other.insert((lag - EARLY, Filter::new()));
+                filter.run(heard, &played(*delay));
+                (*delay, filter)
+            }
+        };
+        let echo = filter.run(heard, &played(delay));
+        let left: Vec<f32> = heard.iter().zip(&echo).map(|(h, e)| h - e).collect();
+        let (left_levels, echo_levels) = (levels(&left), levels(&echo));
+        // The echo around each moment, and how much of it usually stays: the median, whatever I say in between.
+        let around: Vec<f32> = (0..echo_levels.len()).map(|i| echo_levels[i.saturating_sub(5)..(i + 3).min(echo_levels.len())].iter().fold(0.0, |a, b| b.max(a))).collect();
+        let mut rest: Vec<f32> = (0..echo_levels.len()).filter(|&i| echo_levels[i] > 0.002).map(|i| left_levels[i] / echo_levels[i]).collect();
+        rest.sort_by(f32::total_cmp);
+        // Mine is clearly louder than that. Where the filter does little, as with a microphone that changes the sound itself,
+        // much stays, and only what is louder than all of it counts.
+        let rest = rest.get(rest.len() / 2).map_or(1.0, |r| (r * 1.5).max(0.25));
+        let loud: Vec<bool> = (0..around.len()).map(|i| left_levels[i] > (around[i] * rest).max(0.001)).collect();
+        for (i, frame) in heard.chunks_mut(FRAME).enumerate() {
+            // My words without an echo stay as they are, sample by sample: they may have been transcribed already.
+            if around[i] < 0.0005 {
+                continue;
+            }
+            if mostly_quiet(&loud, i) {
+                frame.fill(0.0);
+                silenced += 1;
+            } else {
+                frame.copy_from_slice(&left[i * FRAME..][..frame.len()]);
+            }
         }
     }
     if silenced > 0 {
@@ -66,9 +144,19 @@ pub fn levels(track: &[f32]) -> Vec<f32> {
     track.chunks(FRAME).map(|f| (f.iter().map(|s| s * s).sum::<f32>() / f.len() as f32).sqrt()).collect()
 }
 
-/// The frames of my microphone that only hear the speakers, from the loudness curves of both tracks.
+/// Frames looked at together, a minute: the two devices' clocks drift apart over a long call.
+const PART: usize = 3000;
+
+/// Whether nobody speaks around a frame. Half a second counts, so that no word loses its quiet beginning or end. Rather a
+/// rest of echo, which the text check takes, than a word of mine cut up. A few loud frames are a click, not a word.
+fn mostly_quiet(loud: &[bool], frame: usize) -> bool {
+    loud[frame.saturating_sub(25)..(frame + 26).min(loud.len())].iter().filter(|l| **l).count() < 6
+}
+
+/// The frames of my microphone that only hear the speakers, from the loudness curves of both tracks alone: enough to
+/// play a call back and to choose what to transcribe while it runs. What is clearly louder than their steady level there
+/// is my own voice.
 pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
-    const PART: usize = 3000; // a minute: the two devices' clocks drift apart over a long call
     let mut only = vec![false; mine.len()];
     for from in (0..mine.len().min(theirs.len())).step_by(PART) {
         let to = (from + PART).min(mine.len());
@@ -82,13 +170,9 @@ pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
                 tail * gain
             })
             .collect();
-        // Mine: above that. Half a second around it stays too, so that no word loses its quiet beginning or end. Rather a
-        // rest of echo, which the text check takes, than a word of mine cut up.
         let loud: Vec<bool> = (from..to).map(|i| mine[i] > (expected[i - from] * 1.25).max(0.001)).collect();
         for i in from..to {
-            let near = &loud[(i - from).saturating_sub(25)..(i - from + 26).min(loud.len())];
-            // A few loud frames are a click, not a word.
-            only[i] = expected[i - from] > 0.0005 && near.iter().filter(|l| **l).count() < 6;
+            only[i] = expected[i - from] > 0.0005 && mostly_quiet(&loud, i - from);
         }
     }
     only
@@ -181,6 +265,22 @@ mod tests {
         assert_eq!(kept, ["Guten Morgen zusammen.", "Der Preis ist zu hoch.", "Ja, ja, ja, genau so."]);
     }
 
+    #[test]
+    fn their_words_leave_a_line_that_holds_mine_too() {
+        let timed = |start: f32, text: &str| {
+            let words: Vec<f32> = (0..text.split_whitespace().count()).map(|i| start + 0.3 * i as f32).collect();
+            Segment { start, end: start + 0.3 * words.len() as f32, text: text.into(), words }
+        };
+        let others = [timed(10.0, "Wir liefern dann am Montag nach Kiel.")];
+        let left = |me: Segment| remove_echo(vec![me], &others, true).into_iter().map(|s| (s.text, (s.start * 10.0).round() as i32)).collect::<Vec<_>>();
+        // The speakers and I in one line, they first.
+        let both = timed(10.1, "wir liefern dann am Montag nach Kiel. Nein, erst Freitag geht es bei uns.");
+        assert_eq!(left(both), [("Nein, erst Freitag geht es bei uns.".into(), 122)]);
+        // Repeating their words afterwards is mine.
+        let later = timed(12.4, "Also ihr liefert dann am Montag nach Kiel, das passt für uns alle sehr gut.");
+        assert_eq!(left(later.clone()), [(later.text, 124)]);
+    }
+
     /// Speech-like noise: syllables of changing loudness, silent outside `from..to` (seconds).
     fn voice(seconds: usize, from: usize, to: usize, level: f32, seed: u32) -> Vec<f32> {
         let mut x = seed;
@@ -201,16 +301,18 @@ mod tests {
 
     #[test]
     fn speakers_in_the_microphone_go_and_my_voice_stays() {
-        // They speak from 2 to 20 s, I answer from 25 to 35 s and also cut in from 12 to 14 s. The speakers reach the
-        // microphone 80 ms later at a third of their level, in a room that is never quite silent.
-        let theirs = voice(40, 2, 20, 0.5, 7);
-        let (mine, cut_in, room) = (voice(40, 25, 35, 0.5, 11), voice(40, 12, 14, 0.8, 13), voice(40, 0, 40, 0.0006, 17));
+        // They speak from 1 to 11 s, I answer from 13 to 17 s and also cut in from 6 to 8 s, only half as loud as they are
+        // there. The speakers reach the microphone 80 ms later at a third of their level, in a room never quite silent.
+        let theirs = voice(18, 1, 11, 0.5, 7);
+        let (mine, cut_in, room) = (voice(18, 13, 17, 0.5, 11), voice(18, 6, 8, 0.09, 13), voice(18, 0, 18, 0.0006, 17));
         let clean: Vec<f32> = (0..theirs.len()).map(|i| mine[i] + cut_in[i] + room[i]).collect();
         let mut mic: Vec<f32> = (0..theirs.len()).map(|i| clean[i] + if i >= 1_280 { theirs[i - 1_280] / 3.0 } else { 0.0 }).collect();
         assert!(silence_speakers(&mut mic, &theirs));
-        assert!(loudness(&mic, 3, 11) < 0.002 && loudness(&mic, 15, 20) < 0.002, "{} {}", loudness(&mic, 3, 11), loudness(&mic, 15, 20));
-        assert!(loudness(&mic, 25, 35) > 0.99 * loudness(&clean, 25, 35), "my answer is whole");
-        assert!(loudness(&mic, 12, 14) > 0.9 * loudness(&clean, 12, 14), "what I say in between too");
+        assert!(loudness(&mic, 1, 5) < 0.002 && loudness(&mic, 9, 11) < 0.002, "{} {}", loudness(&mic, 1, 5), loudness(&mic, 9, 11));
+        assert!(mic[13 * 16_000..17 * 16_000] == clean[13 * 16_000..17 * 16_000], "my answer is untouched");
+        // What is wrong with my words in between is far below them.
+        let wrong: Vec<f32> = mic.iter().zip(&clean).map(|(m, c)| m - c).collect();
+        assert!(loudness(&wrong, 6, 8) < 0.3 * loudness(&clean, 6, 8), "{} {}", loudness(&wrong, 6, 8), loudness(&clean, 6, 8));
         // With a headset the microphone follows nobody: not a sample changes.
         let mut headset = clean.clone();
         assert!(!silence_speakers(&mut headset, &theirs));

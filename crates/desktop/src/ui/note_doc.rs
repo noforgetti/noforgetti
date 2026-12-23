@@ -156,6 +156,14 @@ pub fn turn_at(items: &[Item], secs: f64) -> Option<usize> {
     found
 }
 
+/// From when to when I speak: up to the next turn, but no longer than a few sentences take, as only starts are noted.
+pub fn mine(items: &[Item]) -> Vec<(f64, f64)> {
+    let turns: Vec<&Turn> = items.iter().filter_map(|i| if let Item::Turn(t) = i { Some(t) } else { None }).collect();
+    let next = |i: usize| turns.get(i + 1).map_or(f64::MAX, |t| t.secs);
+    // The time is noted in whole seconds, rounded down.
+    (0..turns.len()).filter(|&i| noforgetti_core::transcript::is_me(&turns[i].who)).map(|i| (turns[i].secs, next(i).clamp(turns[i].secs + 2.0, turns[i].secs + 10.0))).collect()
+}
+
 /// The turns (as indices in `items`) that contain `words`, which are lower case already.
 pub fn turns_with(items: &[Item], words: &str) -> Vec<usize> {
     items.iter().enumerate().filter(|(_, item)| matches!(item, Item::Turn(t) if t.text.to_lowercase().contains(words))).map(|(i, _)| i).collect()
@@ -202,6 +210,7 @@ mod tests {
         };
         assert_eq!(at(6.0), "Mia");
         assert_eq!(at(100.0), "Ich");
+        assert_eq!(mine(&doc.items), [(70.0, 80.0)]); // the next turn is an hour away
         assert_eq!(parse_clock("05:12"), Some(312.0));
         assert_eq!(parse_clock("01:00:01"), Some(3601.0));
         assert_eq!(parse_clock("x"), None);

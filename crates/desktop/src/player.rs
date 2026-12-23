@@ -47,13 +47,16 @@ pub struct Player {
 impl Player {
     /// Opens the parts' files and the output device in the background; the first `play` or `seek` works as soon as
     /// they are ready.
-    pub fn start(parts: Vec<Part>, start_at: f64, play: bool) -> Self {
+    ///
+    /// `mine`: from when to when the note has me speaking, in seconds. My microphone is heard there even while the others
+    /// are louder.
+    pub fn start(parts: Vec<Part>, mine: Vec<(f64, f64)>, start_at: f64, play: bool) -> Self {
         let shared = Arc::new(Shared { seek: AtomicU64::new(NONE), ..Default::default() });
         shared.playing.store(play, Relaxed);
         shared.pos.store((start_at.max(0.0) * RATE as f64) as u64, Relaxed);
         let s = shared.clone();
         std::thread::spawn(move || {
-            if let Err(e) = run(&s, parts) {
+            if let Err(e) = run(&s, parts, &mine) {
                 log::warn!("playback: {e:#}");
                 *s.error.lock().unwrap() = Some(format!("{e:#}"));
                 s.playing.store(false, Relaxed);
@@ -171,6 +174,17 @@ impl Mixer {
         Ok(Self { segments, total: start, block: Vec::new(), block_start: 0, scratch: Vec::new() })
     }
 
+    /// Leaves nothing out of my microphone between these seconds.
+    fn hear(&mut self, mine: &[(f64, f64)]) {
+        for seg in &mut self.segments {
+            let step = |secs: f64| ((secs * RATE as f64 - seg.start as f64).max(0.0) / echo::FRAME as f64) as usize;
+            for track in &mut seg.tracks {
+                let steps = track.muted.len();
+                mine.iter().for_each(|&(from, to)| track.muted[step(from).min(steps)..step(to).min(steps)].fill(false));
+            }
+        }
+    }
+
     /// The sample at `frame`, from the cached block (read when the position left it). Silence past the end.
     fn sample(&mut self, frame: u64) -> f32 {
         if frame < self.block_start || frame >= self.block_start + self.block.len() as u64 {
@@ -245,8 +259,9 @@ fn is_plain_wav(path: &Path) -> bool {
         && &head[36..40] == b"data"
 }
 
-fn run(shared: &Arc<Shared>, parts: Vec<Part>) -> Result<()> {
-    let mixer = Mixer::open(&parts)?;
+fn run(shared: &Arc<Shared>, parts: Vec<Part>, mine: &[(f64, f64)]) -> Result<()> {
+    let mut mixer = Mixer::open(&parts)?;
+    mixer.hear(mine);
     shared.total.store(mixer.total, Relaxed);
     let device = cpal::default_host()
         .default_output_device()

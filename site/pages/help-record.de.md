@@ -62,6 +62,8 @@ Hast du deinen Kalender verbunden, heißt das Gespräch wie dein Termin. Sonst l
 
 Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen. Unter Windows nimmt Noforgetti außerdem die Geräte auf, die die Gesprächs-App selbst benutzt, und geht mit, wenn du sie im Gespräch wechselst, zum Beispiel vom Headset auf die Lautsprecher.
 
+**Es geht auch ohne Headset.** Hörst du die anderen über die Lautsprecher, landen sie auch in deinem Mikrofon. Noforgetti rechnet das wieder heraus, damit nichts doppelt dasteht. Redet ihr gleichzeitig, fehlen ohne Headset trotzdem eher ein paar deiner Wörter.
+
 **Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** In Zoom und anderen Apps erkennt es das nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder in Windows stumm, oder halte die Aufnahme an.
 
 - „In Bildschirmfreigaben verbergen“ (standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.

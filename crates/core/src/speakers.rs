@@ -30,7 +30,8 @@ const STEPS: f32 = (SECOND / FRAME) as f32;
 const SPEAKS: f32 = 0.5;
 
 /// How alike the prints of two voices must be to count as one person: someone who changed the microphone. In real
-/// meetings two samples of one person measured 0.57 and more, two people 0.42 at most (Dec 2026).
+/// meetings two samples of one person measured 0.57 and more. Two people mostly stay below 0.42, but on a bad line they
+/// reached 0.63: they are kept apart by having talked at the same time (`together`) (Dec 2026).
 const SAME_VOICE: f32 = 0.5;
 
 /// Stretches the model gave to one voice are two people when their prints are less alike than this on average. Single

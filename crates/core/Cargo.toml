@@ -29,6 +29,8 @@ symphonia = { version = "0.6.1", features = ["all"] }
 symphonia-opus = "0.1.3"
 amr-nb = "0.2.4"
 rubato = "5.1"
+# Takes the speakers out of the microphone (cancel.rs). rubato brings it along anyway.
+realfft = "3.5"
 time = { version = "0.3", features = ["serde", "serde-human-readable", "formatting", "parsing", "macros", "local-offset"] }
 sha2 = "0.11"
 # Model archives: sherpa-onnx ships .tar.bz2 (pure-Rust bzip2), llama.cpp ships .zip (deflate only).
