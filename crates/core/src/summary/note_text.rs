@@ -201,8 +201,8 @@ pub fn bare(answer: &str) -> String {
 /// or stands empty. "Kein Umzug im März" does say something, and so do "Offen." and a tick.
 fn says_nothing(section: &str) -> bool {
     const NOT: &[&str] = &["none", "no", "not", "nothing", "n", "kein", "keine", "keinen", "keinerlei", "nicht", "nichts", "aucun", "aucune", "néant", "ninguna", "ninguno", "nessuna", "nessuno", "geen", "nenhum", "nenhuma", "brak", "ingen"];
-    const FILLERS: &str = " a action agreed an any and applicable assigned asked call decision decisions explicitly identified in item items left made mentioned n no none not nothing of open or question questions raised recorded remain remained stated task tasks the there to unanswered was were \
-        aufgabe aufgaben besprochen entscheidung entscheidungen erwähnt es explizit festgehalten frage fragen gab gibt geblieben genannt gespräch gestellt getroffen im in kein keine keinen keinerlei nicht nichts noch oder offen offene offenen offenes sind transkript übernommen und vereinbart verteilt vorhanden wurde wurden zutreffend \
+    const FILLERS: &str = " a action agreed an any and applicable assigned asked call clear concrete decision decisions explicitly formal further identified in item items left made mentioned n no none not nothing of open or question questions raised recorded remain remained specific stated taken task tasks the there to unanswered was were \
+        aufgabe aufgaben besprochen eindeutige eindeutigen entscheidung entscheidungen erwähnt es explizit festgehalten formale formalen frage fragen gab gibt geblieben genannt gespräch gestellt getroffen im in kein keine keinen keinerlei klare klaren konkrete konkreten nicht nichts noch oder offen offene offenen offenes sind spezifische spezifischen transkript übernommen und vereinbart verteilt vorhanden weitere weiteren wurde wurden zugewiesen zutreffend \
         aucun aucune néant ninguna ninguno nessuna nessuno geen nenhum nenhuma brak ingen ";
     let words: Vec<String> = section.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
     if words.is_empty() {
@@ -266,7 +266,12 @@ pub fn clean(summary: &str, own: bool) -> String {
         .collect();
     // A bullet inside the checkbox ("- [ ] - Mia: …") is the same slip the other way round.
     let fixed = fixed.join("\n").replace("- [ ] - ", "- [ ] ");
-    if own { fixed } else { without_empty_sections(&fixed) }.trim().to_string()
+    if own {
+        return fixed.trim().to_string();
+    }
+    // "No tasks were taken on; the call ended early" is nothing to tick off.
+    let idle = |line: &&str| line.strip_prefix("- [ ] ").is_some_and(|task| says_nothing(task.split([';', '.', ',']).next().unwrap_or(task)));
+    without_empty_sections(&fixed.split('\n').filter(|line| !idle(line)).collect::<Vec<_>>().join("\n")).trim().to_string()
 }
 
 /// The user's own section, heading included, up to the next one.
@@ -469,6 +474,8 @@ mod tests {
         // Nothing under it, or nothing said; a heading over smaller headings stays.
         assert_eq!(clean("### Short summary\nA key.\n### Decisions\n\n### Action items\n- None.\n### Topics\n#### Price\n#1 is fine\n#### Date\nN/A", false), "### Short summary\nA key.\n### Topics\n#### Price\n#1 is fine");
         assert_eq!(clean("   ", false), "");
+        let raw = "### Entscheidungen\n- Keine klaren Entscheidungen getroffen.\n### Aufgaben\n- Offen: Keine spezifischen Aufgaben wurden übernommen oder zugewiesen; das Gespräch endete früh.\n- Mia: Post\n### Offene Fragen\n- Wer zahlt?";
+        assert_eq!(clean(raw, false), "### Aufgaben\n- [ ] Mia: Post\n### Offene Fragen\n- Wer zahlt?");
         // What says something stays, in a heading too; and what the user's own template asks is answered with "No." as well.
         for said in ["### Next contact: Tuesday\n### Agreed\n- A key", "### Offer\nOpen.", "### Themen\n#### Preise ab März", "### Aufgaben\n- [ ] Open: call", "### Stand\n✅"] {
             assert_eq!(clean(said, false), said);
