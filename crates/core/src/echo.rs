@@ -84,10 +84,9 @@ pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
     let (mine, theirs) = (levels(mic), levels(system));
     let mut filter: Option<(isize, Filter)> = None;
     let mut silenced = 0;
-    for from in (0..mine.len().min(theirs.len())).step_by(PART) {
+    for (from, found) in leaks(&mine, &theirs) {
         let to = (from + PART).min(mine.len());
-        let before = filter.as_ref().map(|(delay, _)| *delay + EARLY);
-        let Some((lag, _)) = leak(&mine[from..to], &theirs, from, before) else {
+        let Some((lag, _)) = found else {
             filter = None;
             continue;
         };
@@ -158,9 +157,9 @@ fn mostly_quiet(loud: &[bool], frame: usize) -> bool {
 /// is my own voice.
 pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
     let mut only = vec![false; mine.len()];
-    for from in (0..mine.len().min(theirs.len())).step_by(PART) {
+    for (from, found) in leaks(mine, theirs) {
         let to = (from + PART).min(mine.len());
-        let Some((lag, gain)) = leak(&mine[from..to], theirs, from, None) else { continue };
+        let Some((lag, gain)) = found else { continue };
         // What the speakers put into the microphone at each moment, with the room's short reverberation.
         let mut tail = 0.0f32;
         let expected: Vec<f32> = (from..to)
@@ -176,6 +175,20 @@ pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
         }
     }
     only
+}
+
+/// `leak` minute by minute, each with the frame it starts at. Where the delay has wandered is remembered over minutes in
+/// which the others say nothing or I am muted.
+fn leaks(mine: &[f32], theirs: &[f32]) -> Vec<(usize, Option<(isize, f32)>)> {
+    let mut last = None;
+    let parts = (0..mine.len().min(theirs.len())).step_by(PART);
+    parts
+        .map(|from| {
+            let found = leak(&mine[from..(from + PART).min(mine.len())], theirs, from, last);
+            last = found.map(|(lag, _)| lag).or(last);
+            (from, found)
+        })
+        .collect()
 }
 
 /// Whether the microphone hears the speakers in this part, and then how many frames later and how loud. `from` is where
@@ -362,6 +375,16 @@ mod tests {
         let mut headset = clean.clone();
         assert!(!silence_speakers(&mut headset, &theirs));
         assert!(headset == clean);
+    }
+
+    #[test]
+    fn a_microphone_whose_clock_is_slow_is_followed_over_a_quiet_minute() {
+        // The echo comes 60 ms earlier each minute, and in the third nobody speaks.
+        let theirs = levels(&[voice(120, 0, 120, 0.5, 7), voice(60, 0, 0, 0.0, 7), voice(60, 0, 60, 0.5, 9)].concat());
+        let heard = |i: usize| theirs.get(i + [5, 8, 8, 11][i / PART]).map_or(0.0005, |t| t / 3.0 + 0.0005);
+        let mine: Vec<f32> = (0..theirs.len()).map(heard).collect();
+        let lags: Vec<_> = leaks(&mine, &theirs).into_iter().map(|(_, found)| found.map(|(lag, _)| lag)).collect();
+        assert_eq!(lags, [Some(-5), Some(-8), None, Some(-11)]);
     }
 
     #[test]
