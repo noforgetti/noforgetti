@@ -20,6 +20,8 @@ use std::time::{Duration, Instant};
 const EVERY: Duration = Duration::from_millis(500);
 /// How often the call window is searched for while there is none.
 const SEARCH: Duration = Duration::from_secs(5);
+/// How often another call is looked for while the user is muted in the one that was found.
+const SEARCH_MUTED: Duration = Duration::from_secs(30);
 /// A window with more than this is not read any further (a chat with thousands of messages).
 const MOST_ELEMENTS: usize = 4000;
 const DEEPEST: usize = 40;
@@ -68,20 +70,33 @@ impl Reader {
         let mut call: Option<HWND> = None;
         let mut searched: Option<Instant> = None;
         let mut said = false;
+        let mut quiet = false;
         while let Some(at) = clock() {
             let began = Instant::now();
             let mut look = call.and_then(|w| self.look(w));
-            // Teams moves a call to another window when it is popped out or shrunk to the small one.
-            if look.is_none() && searched.is_none_or(|s| s.elapsed() >= SEARCH) {
+            let muted = |look: &Option<callnames::Look>| look.as_ref().is_some_and(|l| l.muted == Some(true));
+            // Teams moves a call to another window when it is popped out or shrunk to the small one. And a call in which
+            // the user is muted may be the one on hold, while they talk in another: that one counts, or their words
+            // would be left out.
+            let search = searched.is_none_or(|s| s.elapsed() >= SEARCH);
+            if search && look.is_none() || muted(&look) && !quiet || muted(&look) && searched.is_none_or(|s| s.elapsed() >= SEARCH_MUTED) {
                 searched = Some(began);
-                call = None;
                 for window in teams_windows() {
-                    if let Some(seen) = self.look(window) {
+                    if look.is_some() && Some(window) == call {
+                        continue;
+                    }
+                    if let Some(seen) = self.look(window).filter(|l| look.is_none() || l.muted == Some(false)) {
                         (call, look) = (Some(window), Some(seen));
-                        break;
+                        if !muted(&look) {
+                            break;
+                        }
                     }
                 }
+                if look.is_none() {
+                    call = None;
+                }
             }
+            quiet = muted(&look);
             if let Some(l) = look.as_ref().filter(|_| !said) {
                 said = true;
                 log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
