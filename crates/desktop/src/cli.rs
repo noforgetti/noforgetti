@@ -154,7 +154,8 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
                 }
             }, &cancel)
         })
-        .and_then(|(meeting, lines, seconds)| {
+        .and_then(|(meeting, transcript, seconds)| {
+            let lines = pipeline::lines(&transcript);
             let path = note::write(&sandbox(), &meeting, &lines)?;
             Ok((path, lines.len(), seconds))
         });

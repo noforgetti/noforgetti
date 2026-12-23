@@ -214,6 +214,8 @@ impl Model {
         let entries = self.entries.clone();
         let task = cx.background_executor().spawn(async move {
             let recordings = noforgetti_core::paths::recordings_dir();
+            // Prints of unnamed speakers go after 90 days, also when no note is written any more.
+            let _ = noforgetti_core::speakers::VoiceLibrary::update(|_| {});
             // What no note points at (finished folders without audio, old scratch folders) goes whatever the days say.
             noforgetti_core::retention::sweep(&recordings, days, noforgetti_core::recorder::unix_now());
             if days <= 0 { 0 } else { noforgetti_core::retention::delete_old_audio(&entries, &recordings, days, std::time::SystemTime::now()) }

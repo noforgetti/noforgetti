@@ -332,7 +332,7 @@ fn appointment(event: &ICalendarComponent, owner: Option<&str>, start: i64, end:
         }
         let address = who.calendar_address().unwrap_or_default().to_lowercase();
         let called = said(Param::Cn).trim().trim_matches('"').to_string();
-        let name = if called.is_empty() || called.contains('@') { name_in(&address) } else { called };
+        let name = if called.is_empty() || called.contains('@') { name_in(&address) } else { crate::names::tidy_name(&called) };
         // Google's shared calendars and rooms have addresses of their own.
         let thing = address.ends_with(".calendar.google.com") || ["ROOM", "RESOURCE", "GROUP"].contains(&said(Param::Cutype).to_ascii_uppercase().as_str());
         if !thing && !name.is_empty() && !transcript::is_me(&name) && !people.contains(&name) {

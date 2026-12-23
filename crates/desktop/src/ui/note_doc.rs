@@ -33,6 +33,8 @@ pub struct Doc {
     pub my_notes: Option<String>,
     pub items: Vec<Item>,
     /// Speaker and share of the words, biggest first.
+    /// Sections the user added in the text, heading and content.
+    pub own: Vec<(String, String)>,
     pub shares: Vec<(String, f32)>,
     pub has_transcript: bool,
 }
@@ -49,25 +51,34 @@ pub fn parse(text: &str, part_starts: &[f64]) -> Doc {
     let mut section = Section::Other;
     let mut notes: Vec<&str> = Vec::new();
     let mut part = 0usize;
-    for line in note::body(text).lines() {
+    let ours = noforgetti_core::summary::summary_section(text).unwrap_or_default();
+    let body = note::body(text).replacen(ours, "", 1);
+    for line in body.lines() {
         if let Some(rest) = line.strip_prefix("## ") {
             section = if MY_NOTES.is_match(line) {
                 Section::MyNotes
             } else if TRANSCRIPT.is_match(line) {
                 doc.has_transcript = true;
                 Section::Transcript
-            } else if section != Section::Other && section != Section::MyNotes && is_part_heading(rest) {
+            } else if section == Section::Transcript && is_part_heading(rest) {
                 // "## 15:30 — Title": the next part of a call, inside the transcript.
                 part += 1;
                 doc.items.push(Item::Part(rest.to_string()));
                 Section::Transcript
             } else {
-                Section::Other
+                doc.own.push((rest.trim().to_string(), String::new()));
+                Section::Own
             };
             continue;
         }
         match section {
             Section::MyNotes => notes.push(line),
+            Section::Own => {
+                if let Some((_, own)) = doc.own.last_mut() {
+                    own.push_str(line);
+                    own.push('\n');
+                }
+            }
             Section::Transcript => {
                 if let Some(c) = TURN.captures(line) {
                     let n = |i: usize| c[i].parse::<f64>().unwrap_or(0.0);
@@ -91,6 +102,7 @@ pub fn parse(text: &str, part_starts: &[f64]) -> Doc {
 #[derive(PartialEq, Clone, Copy)]
 enum Section {
     Other,
+    Own,
     MyNotes,
     Transcript,
 }
@@ -168,6 +180,16 @@ mod tests {
         assert!(doc.items.iter().any(|i| matches!(i, Item::Marker(m) if m.contains("14:10"))));
         assert!(doc.items.iter().any(|i| matches!(i, Item::Part(p) if p.starts_with("15:30"))));
         assert_eq!(doc.shares[0].0, "Ich"); // 7 words against 4
+        assert!(doc.own.is_empty());
+    }
+
+    #[test]
+    fn what_the_user_wrote_into_the_text_is_shown_too() {
+        let note = NOTE.replace("## Meine Notizen", "## Offene Punkte\n\n- Vertrag\n\n## Meine Notizen") + "\n## Zusammenfassung\n\nVon Hand.\n";
+        let doc = parse(&note, &[0.0, 3600.0]);
+        let own: Vec<(&str, &str)> = doc.own.iter().map(|(heading, text)| (heading.as_str(), text.trim())).collect();
+        assert_eq!(own, [("Offene Punkte", "- Vertrag"), ("Zusammenfassung", "Von Hand.")]);
+        assert_eq!((doc.summary.as_deref(), doc.my_notes.as_deref()), (Some("Mia braucht die Zahlen."), Some("- Preis")));
     }
 
     #[test]

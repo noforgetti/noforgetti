@@ -27,8 +27,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::history::Entry;
 use noforgetti_core::i18n::{duration, t};
+use noforgetti_core::speakers::VoiceLibrary;
 use noforgetti_core::summary::{self, service, templates, translate};
-use noforgetti_core::{audio_file, export, names, note};
+use noforgetti_core::{audio_file, export, names, note, transcript};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -76,6 +77,8 @@ enum Row {
     Translation,
     Shares,
     MyNotes,
+    /// A section the user added in the text.
+    Own(usize),
     TranscriptHead,
     Item(usize),
     Empty,
@@ -121,6 +124,8 @@ pub struct NoteView {
     summary: SummaryJob,
     /// The summary that "Summarise again" replaced, with its ticked boxes: one click brings it back.
     other_summary: Option<String>,
+    /// Speakers changed since the summary was written, and it still goes by the old ones.
+    old_speakers: bool,
     translation: Translation,
     copied: Option<&'static str>,
     announce: SharedString,
@@ -199,6 +204,7 @@ impl NoteView {
             hit: 0,
             summary: SummaryJob::Idle,
             other_summary: None,
+            old_speakers: false,
             translation: Translation::None,
             copied: None,
             announce: SharedString::default(),
@@ -222,6 +228,8 @@ impl NoteView {
             if *path != self.path {
                 self.summary = SummaryJob::Idle;
                 self.other_summary = None;
+                self.old_speakers = false;
+                self.text = None;
                 // A translation is only shown, never kept: nobody waits for it any more.
                 if let Translation::Running { cancel, .. } = &self.translation {
                     cancel.store(true, Ordering::Relaxed);
@@ -270,6 +278,10 @@ impl NoteView {
                 let starts: Vec<f64> = (0..self.lengths.len()).map(|i| self.lengths[..i].iter().sum()).collect();
                 self.doc = note_doc::parse(&text, &starts);
                 self.suggestions = names::suggested_names(&text);
+                self.old_speakers = match (&self.doc.summary, &self.text) {
+                    (Some(summary), Some(before)) => self.old_speakers || note::renamed_speakers(before, &text).is_none_or(|names| names.iter().any(|(old, _)| summary.contains(old.as_str()))),
+                    _ => false,
+                };
                 self.audio = self.audio_of(&text, cx);
                 self.text = Some(text);
             }
@@ -326,6 +338,7 @@ impl NoteView {
             if self.doc.my_notes.is_some() {
                 rows.push(Row::MyNotes);
             }
+            rows.extend((0..self.doc.own.len()).map(Row::Own));
             if self.doc.has_transcript {
                 rows.push(Row::TranscriptHead);
             }
@@ -578,6 +591,7 @@ impl NoteView {
         }
         match note::rename(&self.path, &new) {
             Ok(path) => {
+                let _ = VoiceLibrary::update(|lib| lib.move_note(&self.path, &path));
                 self.path = path.clone();
                 app::model(cx).update(cx, |m, cx| {
                     m.refresh_history(cx);
@@ -594,37 +608,71 @@ impl NoteView {
 
     // ---- Speakers ----------------------------------------------------------------------------------------------
 
-    fn rename_dialog(&mut self, who: String, window: &mut Window, cx: &mut Context<Self>) {
-        let suggestion = self.suggestions.iter().find(|(l, _)| *l == who).map(|(_, n)| n.clone());
-        let numbered = names::unnamed_speakers(self.text.as_deref().unwrap_or("")).contains(&who);
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Name", "Name")));
-        let prefill = suggestion.clone().unwrap_or_else(|| if numbered { String::new() } else { who.clone() });
-        input.update(cx, |i, cx| i.set_value(prefill, window, cx));
-        let remember_possible = app::model(cx).read(cx).config.transcription.remember_voices;
-        // Who was invited and is not in the note yet: one click instead of typing.
+    /// Asks for a name: for `who` in the whole note, or, with the time of a `line`, for whoever says that line.
+    fn name_dialog(&mut self, who: String, line: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.text.as_deref().unwrap_or("");
-        let taken = note::front_list(text, "speakers");
+        let suggestion = self.suggestions.iter().find(|(l, _)| *l == who).map(|(_, n)| n.clone());
+        let nameless = noforgetti_core::speakers::is_numbered(&who) || [t("Participants", "Teilnehmer"), "Participants", "Teilnehmer"].contains(&who.as_str());
+        let own_name = app::model(cx).read(cx).config.general.name.trim().to_string();
+        let prefill = suggestion.unwrap_or_else(|| match () {
+            _ if nameless || line.is_some() => String::new(),
+            _ if transcript::is_me(&who) && !own_name.is_empty() => own_name,
+            _ => who.clone(),
+        });
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Name", "Name")));
+        input.update(cx, |i, cx| {
+            i.set_value(prefill, window, cx);
+            i.select_all(window, cx);
+        });
+        // Who was invited and is not in the note yet: one click instead of typing.
+        let taken: Vec<String> = self.doc.shares.iter().map(|(name, _)| name.clone()).collect();
         let invited: Vec<String> = note::front_list(text, "invited").into_iter().filter(|p| !p.contains('@') && !taken.contains(p)).take(12).collect();
-        let remember = Rc::new(Cell::new(false));
-        let view = cx.entity();
-        let focus_once = Cell::new(true);
+        // The box below the name: what the user is called in every call, or a voice to recognise, if the recording has one.
+        let (settings, everywhere) = (app::model(cx).read(cx), line.is_none());
+        let me = everywhere && transcript::is_me(&who) && !settings.policy.locked("general.name");
+        let voice = everywhere && !me && settings.config.transcription.remember_voices && VoiceLibrary::load().recent_voice(&self.path, &who).is_some();
+        let ticked = Rc::new(Cell::new(me));
+        // Somebody in the note who is called that already, however it is typed.
+        let same = {
+            let (taken, who) = (taken, who.clone());
+            Rc::new(move |name: &str| taken.iter().find(|other| **other != who && other.to_lowercase() == name.to_lowercase()).cloned())
+        };
+        let apply = {
+            let (view, who, line, ticked, same) = (cx.entity(), who.clone(), line.clone(), ticked.clone(), same.clone());
+            Rc::new(move |typed: &str, cx: &mut App| {
+                let Some(name) = note::clean_speaker_name(typed) else { return false };
+                let name = same(&name).unwrap_or(name);
+                view.update(cx, |this, cx| match &line {
+                    Some(clock) => this.give_line(clock, &who, &name, cx),
+                    None => this.rename_speaker(&who, &name, ticked.get(), cx),
+                });
+                true
+            })
+        };
         // Enter in the field does what the button does.
         {
-            let (who, remember) = (who.clone(), remember.clone());
-            cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, window, cx| {
-                if matches!(ev, InputEvent::PressEnter { .. }) && let Some(to) = note::clean_speaker_name(&input.read(cx).value()) {
-                    this.rename_speaker(&who, &to, remember.get(), cx);
-                    window.close_dialog(cx);
+            let apply = apply.clone();
+            cx.subscribe_in(&input, window, move |_, input, ev: &InputEvent, window, cx| {
+                if matches!(ev, InputEvent::PressEnter { .. }) {
+                    let (typed, apply) = (input.read(cx).value().to_string(), apply.clone());
+                    // Not from here: this view is being changed right now, and `apply` changes it too.
+                    window.defer(cx, move |window, cx| {
+                        if apply(&typed, cx) {
+                            window.close_dialog(cx);
+                        }
+                    });
                 }
             })
             .detach();
         }
+        let focus_once = Cell::new(true);
         window.open_alert_dialog(cx, move |dialog, window, cx| {
             if focus_once.replace(false) {
                 input.focus_handle(cx).focus(window, cx);
             }
-            let name_now = input.read(cx).value().trim().to_string();
-            let mut body = v_flex().gap_3().w_full().child(muted(t("Name in this note", "Name in dieser Notiz"), cx)).child(Input::new(&input).own_menu().aria_label(t("Name in this note", "Name in dieser Notiz")));
+            let typed = input.read(cx).value().trim().to_string();
+            let label = if everywhere { t("Name in this note", "Name in dieser Notiz") } else { t("Name", "Name") };
+            let mut body = v_flex().gap_3().w_full().child(muted(label, cx)).child(Input::new(&input).own_menu().aria_label(label));
             if !invited.is_empty() {
                 body = body.child(h_flex().flex_wrap().gap_2().children(invited.iter().enumerate().map(|(i, name)| {
                     let (input, person) = (input.clone(), name.clone());
@@ -633,50 +681,52 @@ impl NoteView {
                     })
                 })));
             }
-            if remember_possible {
-                let remember = remember.clone();
-                let shown = if name_now.is_empty() { t("this person", "dieser Mensch").to_string() } else { name_now.clone() };
+            let joined = if everywhere { same(&typed) } else { None };
+            if let Some(other) = &joined {
+                body = body.child(muted(t("{} is already in this note. Both become one person, which cannot be undone.", "{} gibt es in dieser Notiz schon. Beide werden eine Person, das lässt sich nicht rückgängig machen.").replace("{}", other), cx));
+            }
+            if me || voice {
+                let ticked = ticked.clone();
+                let shown = joined.clone().unwrap_or(if typed.is_empty() { t("this person", "dieser Mensch").to_string() } else { typed.clone() });
                 body = body.child(
                     Checkbox::new("remember-voice")
-                        .checked(remember.get())
-                        .label(
-                            t("Recognise this voice in future conversations. Only if {} agrees.", "Diese Stimme in künftigen Gesprächen erkennen. Nur, wenn {} einverstanden ist.")
-                                .replace("{}", &shown),
-                        )
-                        .on_click(move |on, _, _| remember.set(*on)),
+                        .checked(ticked.get())
+                        .label(if me {
+                            t("That is my name, in all conversations.", "So heiße ich, in allen Gesprächen.").to_string()
+                        } else {
+                            t("Recognise this voice in future conversations. Only if {} agrees.", "Diese Stimme in künftigen Gesprächen erkennen. Nur, wenn {} einverstanden ist.").replace("{}", &shown)
+                        })
+                        .on_click(move |on, _, _| ticked.set(*on)),
                 );
             }
-            let (view, input, remember, who) = (view.clone(), input.clone(), remember.clone(), who.clone());
+            let (input, apply) = (input.clone(), apply.clone());
+            let ok = match (&joined, everywhere) {
+                (Some(_), _) => t("Join", "Zusammenlegen"),
+                (None, true) => t("Rename", "Umbenennen"),
+                (None, false) => t("Apply", "Übernehmen"),
+            };
             dialog
-                .title(t("Who is “{}”?", "Wer ist „{}“?").replace("{}", &who))
+                .title(if everywhere { t("Who is “{}”?", "Wer ist „{}“?").replace("{}", &who) } else { t("Who says this line?", "Wer sagt diese Zeile?").to_string() })
                 .child(body)
                 .show_cancel(true)
-                .button_props(
-                    DialogButtonProps::default().ok_text(t("Rename", "Umbenennen")).cancel_text(t("Cancel", "Abbrechen")).on_ok(move |_, _, cx| {
-                        let to = input.read(cx).value().to_string();
-                        let Some(to) = note::clean_speaker_name(&to) else { return false };
-                        let (who, keep) = (who.clone(), remember.get());
-                        view.update(cx, |this, cx| this.rename_speaker(&who, &to, keep, cx));
-                        true
-                    }),
-                )
+                .button_props(DialogButtonProps::default().ok_text(ok).cancel_text(t("Cancel", "Abbrechen")).on_ok(move |_, _, cx| {
+                    let typed = input.read(cx).value().to_string();
+                    apply(&typed, cx)
+                }))
         });
     }
 
-    /// Renames a speaker in the whole note, remembers the voice when asked.
-    fn rename_speaker(&mut self, from: &str, to: &str, remember: bool, cx: &mut Context<Self>) {
-        let path = self.path.clone();
-        if let Err(e) = note::update(&path, |text| note::rename_speaker(text, from, to)) {
-            return toast(cx, Tone::Error, format!("{e:#}"));
+    /// Renames a speaker in the whole note. `ticked`: remembers the voice, or for the user's own lines their name.
+    fn rename_speaker(&mut self, from: &str, to: &str, ticked: bool, cx: &mut Context<Self>) {
+        let own = transcript::is_me(from);
+        if !self.change(|text| note::rename_speaker(text, from, to), cx) {
+            return;
         }
-        let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| {
-            if remember {
-                if let Some(print) = lib.recent_voice(&path, from).map(|p| p.to_vec()) {
-                    lib.remember(to, &print);
-                }
-            }
-            lib.rename_recent(&path, from, to);
-        });
+        let _ = VoiceLibrary::update(|lib| lib.rename(&self.path, from, to, ticked && !own));
+        if own && ticked {
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.name = to.to_string()));
+        }
+        self.other_summary = self.other_summary.take().map(|s| note::rename_in_summary(&s, from, to));
         self.say(&t("Renamed", "Umbenannt"));
         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
         self.reload_keeping_place(cx);
@@ -684,12 +734,25 @@ impl NoteView {
 
     /// Gives the line at `clock` from `from` to `to`, only that line.
     fn give_line(&mut self, clock: &str, from: &str, to: &str, cx: &mut Context<Self>) {
-        if let Err(e) = note::update(&self.path.clone(), |text| note::set_line_speaker(text, clock, from, to)) {
-            return toast(cx, Tone::Error, format!("{e:#}"));
+        if !self.change(|text| note::set_line_speaker(text, clock, from, to), cx) {
+            return;
         }
         self.say(&t("Line moved to {}", "Zeile zu {} verschoben").replace("{}", to));
         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
         self.reload_keeping_place(cx);
+    }
+
+    /// Changes the note's file. When nothing changes, another program was faster: the page shows the file as it is now.
+    fn change(&mut self, edit: impl FnOnce(&str) -> String, cx: &mut Context<Self>) -> bool {
+        match note::update(&self.path.clone(), edit) {
+            Ok(true) => return true,
+            Ok(false) => {
+                self.reload_keeping_place(cx);
+                toast(cx, Tone::Info, t("The note was changed elsewhere. Please try again.", "Die Notiz wurde inzwischen woanders geändert. Bitte noch einmal.").to_string());
+            }
+            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
+        }
+        false
     }
 
     fn take_suggestion(&mut self, i: usize, cx: &mut Context<Self>) {
@@ -787,6 +850,7 @@ impl NoteView {
                     Ok(_) => {
                         self.say(&t("Summary ready", "Zusammenfassung fertig"));
                         self.other_summary = self.text.as_deref().and_then(summary::summary_section).map(str::to_string);
+                        self.old_speakers = false;
                         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
                         // The title may have changed with it: the file is renamed by the summary only inside, not on disk.
                         self.load(cx);
@@ -920,18 +984,18 @@ impl NoteView {
     }
 
     /// The transcript made again from the kept audio, with the model and speaker separation of today. The rest
-    /// of the note stays; names given to speakers belong to the old numbering, so the dialog says they go.
+    /// of the note stays; names go along where a voice speaks at the same times as before.
     fn confirm_transcribe_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
         let title = self.entry.as_ref().map(|e| e.title.clone()).unwrap_or_default();
         // A call has the user's own voice on a track of its own; a single file, or a microphone in the middle of the
         // table, holds everybody.
-        let own = self.doc.items.iter().any(|i| matches!(i, Item::Turn(t) if noforgetti_core::transcript::is_me(&t.who)));
+        let own = self.doc.items.iter().any(|i| matches!(i, Item::Turn(t) if transcript::is_me(&t.who)));
         let call = own && note::front_list(self.text.as_deref().unwrap_or_default(), "audio").len() > 1;
         let people = Rc::new(Cell::new(0u8));
         window.open_alert_dialog(cx, move |dialog, _, cx| {
             let (path, title) = (path.clone(), title.clone());
-            let choice = h_flex().gap_1().children((0..=6u8).map(|n| {
+            let choice = h_flex().gap_1().flex_wrap().children((0..=noforgetti_core::speakers::MOST_PEOPLE).map(|n| {
                 let (chosen, people) = (people.get() == n, people.clone());
                 let label = if n == 0 { t("Automatic", "Automatisch").to_string() } else { n.to_string() };
                 Button::new(("people", usize::from(n))).small().label(label).toggled(chosen).when(chosen, |b| b.primary()).when(!chosen, |b| b.ghost()).on_click(move |_, window, _| {
@@ -949,8 +1013,8 @@ impl NoteView {
                 )
                 .title(t("Transcribe this conversation again?", "Dieses Gespräch neu transkribieren?"))
                 .description(t(
-                    "Noforgetti writes the transcript again from the recording, with the current speech model. Title, summary and your notes stay. Names you gave the speakers have to be given again.",
-                    "Noforgetti schreibt das Transkript aus der Aufnahme neu, mit dem aktuellen Sprachmodell. Titel, Zusammenfassung und deine Notizen bleiben. Namen, die du Sprechern gegeben hast, vergibst du danach neu.",
+                    "Noforgetti writes the transcript again from the recording. Title, summary, your notes and the speakers' names stay. What you corrected in the transcript yourself is replaced.",
+                    "Noforgetti schreibt das Transkript aus der Aufnahme neu. Titel, Zusammenfassung, deine Notizen und die Namen der Sprecher bleiben. Was du im Transkript selbst verbessert hast, wird ersetzt.",
                 ))
                 .show_cancel(true)
                 .button_props(
@@ -1335,6 +1399,10 @@ impl NoteView {
             Row::Translation => column(self.translation_card(cx)),
             Row::Shares => column(self.shares(cx)),
             Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), "my-notes", cx)),
+            Row::Own(i) => {
+                let (heading, text) = &self.doc.own[i];
+                column(self.card(heading, None, text.trim().to_string(), &format!("own-{i}"), cx))
+            }
             Row::TranscriptHead => column(div().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_lg().font_semibold())),
             Row::Empty => column(muted(t("No speech was detected in this recording.", "In dieser Aufnahme wurde keine Sprache erkannt."), cx)),
             // Named per line: with one name for all of them a screen reader would read only the first line of the call.
@@ -1650,7 +1718,17 @@ impl NoteView {
                     Some(m) => format!("{} · {m}", t("AI-generated", "KI-erstellt")),
                     None => t("AI-generated", "KI-erstellt").to_string(),
                 };
-                self.card(t("Summary", "Zusammenfassung"), Some(mark), self.doc.summary.clone().unwrap_or_default(), "summary", cx)
+                let card = self.card(t("Summary", "Zusammenfassung"), Some(mark), self.doc.summary.clone().unwrap_or_default(), "summary", cx);
+                card.when(self.old_speakers, |el| {
+                    el.child(
+                        h_flex()
+                            .gap_3()
+                            .items_center()
+                            .flex_wrap()
+                            .child(muted(t("The speakers have changed since this was written.", "Die Sprecher haben sich seitdem geändert."), cx))
+                            .child(Button::new("summary-new-speakers").small().outline().label(t("Summarise again", "Neu zusammenfassen")).on_click(cx.listener(|this, _, _, cx| this.summarise(None, false, cx)))),
+                    )
+                })
             }
         }
     }
@@ -1782,20 +1860,20 @@ impl NoteView {
                                 .xsmall()
                                 .w_full()
                                 .child(h_flex().w_full().justify_start().child(Label::new(turn.who.clone()).font_semibold().truncate()))
-                                .accessibility_label(format!("{}: {}", t("Speaker", "Sprecher"), turn.who))
+                                .tooltip(t("Change the speaker", "Sprecher ändern"))
+                                .accessibility_label(t("Change speaker {} at {}", "Sprecher {} um {} ändern").replacen("{}", &turn.who, 1).replacen("{}", &turn.clock, 1))
                                 .dropdown_menu(move |menu, _, _| {
                                     let (v, w) = (view.clone(), who.clone());
                                     let mut menu = menu.item(
-                                        PopupMenuItem::new(t("Rename everywhere…", "Überall umbenennen…")).on_click(move |_, window, cx| v.update(cx, |this, cx| this.rename_dialog(w.clone(), window, cx))),
+                                        PopupMenuItem::new(t("Rename everywhere…", "Überall umbenennen…")).on_click(move |_, window, cx| v.update(cx, |this, cx| this.name_dialog(w.clone(), None, window, cx))),
                                     );
-                                    if !others.is_empty() {
-                                        menu = menu.separator().label(t("Only this line:", "Nur diese Zeile:"));
-                                        for other in &others {
-                                            let (v, from, to, clock) = (view.clone(), who.clone(), other.clone(), clock.clone());
-                                            menu = menu.item(PopupMenuItem::new(other.clone()).on_click(move |_, _, cx| v.update(cx, |this, cx| this.give_line(&clock, &from, &to, cx))));
-                                        }
+                                    menu = menu.separator().label(t("Only this line:", "Nur diese Zeile:"));
+                                    for other in &others {
+                                        let (v, from, to, clock) = (view.clone(), who.clone(), other.clone(), clock.clone());
+                                        menu = menu.item(PopupMenuItem::new(other.clone()).on_click(move |_, _, cx| v.update(cx, |this, cx| this.give_line(&clock, &from, &to, cx))));
                                     }
-                                    menu
+                                    let (v, from, clock) = (view.clone(), who.clone(), clock.clone());
+                                    menu.item(PopupMenuItem::new(t("Someone else…", "Jemand anderes…")).on_click(move |_, window, cx| v.update(cx, |this, cx| this.name_dialog(from.clone(), Some(clock.clone()), window, cx))))
                                 }),
                         )
                     })

@@ -370,16 +370,17 @@ pub static VAD: Helper = Helper {
     },
 };
 
-/// pyannote finds who speaks when on the others' track.
-pub static SEGMENTATION: Helper = Helper {
-    name: "pyannote segmentation 3.0",
-    licence: "MIT",
-    credit: "pyannote segmentation-3.0 by pyannote, converted to ONNX by sherpa-onnx",
+/// Hears who speaks when, up to eight voices at once (`diarize`).
+pub static VOICES: Helper = Helper {
+    name: "Nemotron 3 Diarization",
+    licence: "OpenMDW-1.1",
+    credit: "Nemotron 3 Diarization by NVIDIA Corporation, converted to ONNX by sherpa-onnx",
+    // Published only as an archive; the hash is that of the file inside.
     file: ModelFile {
-        path: "speakers/pyannote-segmentation-3-0.onnx",
-        url: "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/model.onnx",
-        sha256: "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079",
-        size: 5_992_913,
+        path: "speakers/nemotron-3-diarization.int8.onnx",
+        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-nemotron-3-diarization-int8-2026-12-21.tar.bz2",
+        sha256: "f8080df07a3d4f9410cca87d2af09f07d0d71eb293665a7913ae13a262af3040",
+        size: 104_148_546,
     },
 };
 
@@ -413,7 +414,7 @@ pub fn selected(id: &str) -> &'static SpeechModel {
 /// still be damaged (a disk error, an antivirus quarantine that left a stub). Returns how many went.
 pub fn remove_damaged(model: &'static SpeechModel) -> usize {
     let models = paths::models_dir();
-    model.files.iter().chain([&VAD.file, &SEGMENTATION.file, &EMBEDDING.file])
+    model.files.iter().chain([&VAD.file, &VOICES.file, &EMBEDDING.file])
         .filter(|f| f.present_in(&models))
         .filter(|f| crate::download::sha256(&models.join(f.path)).is_ok_and(|hash| !hash.eq_ignore_ascii_case(f.sha256)))
         .filter(|f| {
@@ -448,7 +449,7 @@ pub fn recommended_here() -> (&'static SpeechModel, String) {
 /// speakers are told apart, the two speaker models.
 pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {
     let models = paths::models_dir();
-    let speakers = [&SEGMENTATION.file, &EMBEDDING.file];
+    let speakers = [&VOICES.file, &EMBEDDING.file];
     model.files.iter()
         .chain([&VAD.file])
         .chain(speakers.into_iter().filter(|_| separate_speakers))
@@ -488,7 +489,7 @@ mod tests {
     use std::collections::HashSet;
 
     fn all_files() -> impl Iterator<Item = &'static ModelFile> {
-        SPEECH.iter().flat_map(|m| m.files).chain([&VAD.file, &SEGMENTATION.file, &EMBEDDING.file])
+        SPEECH.iter().flat_map(|m| m.files).chain([&VAD.file, &VOICES.file, &EMBEDDING.file])
     }
 
     #[test]

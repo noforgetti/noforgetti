@@ -5,10 +5,15 @@
 //! words the others' track has at the same moment (`remove_echo`). Their track is the clean copy, so mine goes.
 
 use crate::transcribe::Segment;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-/// How far apart the two tracks' lines may be and still be compared, in seconds.
+/// How long after their line mine may start and still be its echo, in seconds.
 const TOLERANCE: f32 = 2.5;
+
+/// How much earlier than their line mine may end and still be its echo. The speakers cannot be heard before they play, so
+/// this only covers how differently the voice detector cuts the two tracks. When they repeat what I said ("0171, yes"),
+/// theirs is the copy and mine stays.
+const BEFORE: f32 = 0.3;
 
 /// Share of a line's words that must also be in the others' lines around it.
 const SIMILARITY: f32 = 0.6;
@@ -127,20 +132,26 @@ pub fn is_echo(line: &Segment, others: &[&Segment]) -> bool {
     }
     // A bag rather than a set: three "ja" only cancel three "ja".
     let mut available: HashMap<String, usize> = HashMap::new();
+    let mut pairs: HashSet<(String, String)> = HashSet::new();
     for other in others {
         if other.end + TOLERANCE < line.start {
             continue;
         }
-        if other.start - TOLERANCE > line.end {
+        if other.start - BEFORE > line.end {
             break;
         }
-        for word in words(&other.text) {
+        let said = words(&other.text);
+        pairs.extend(said.windows(2).map(|w| (w[0].clone(), w[1].clone())));
+        for word in said {
             *available.entry(word).or_default() += 1;
         }
     }
-    let matched = wanted
-        .iter()
-        .filter(|w| available.get_mut(*w).is_some_and(|n| *n > 0 && { *n -= 1; true }))
+    // In half a minute of their talk every common word comes up, so the words of "yes, it is like that" are always
+    // there. An echo has them in the same order: a word counts only beside a neighbour it has over there too.
+    let beside = |i: usize| i + 1 < wanted.len() && pairs.contains(&(wanted[i].clone(), wanted[i + 1].clone()));
+    let matched = (0..wanted.len())
+        .filter(|&i| wanted.len() == 1 || beside(i) || i > 0 && beside(i - 1))
+        .filter(|&i| available.get_mut(&wanted[i]).is_some_and(|n| *n > 0 && { *n -= 1; true }))
         .count();
     matched as f32 / wanted.len() as f32 >= SIMILARITY
 }
@@ -154,7 +165,7 @@ mod tests {
     use super::*;
 
     fn seg(start: f32, text: &str) -> Segment {
-        Segment { start, end: start + 3.0, text: text.into() }
+        Segment { start, end: start + 3.0, text: text.into(), ..Default::default() }
     }
 
     #[test]
@@ -215,6 +226,23 @@ mod tests {
         assert_eq!(remove_echo(me.clone(), &others, false).len(), 3);
         // The microphone did hear the speakers: then the short ones are theirs.
         assert_eq!(remove_echo(me, &others, true).len(), 1);
+    }
+
+    #[test]
+    fn what_they_repeat_after_me_stays_mine() {
+        // I say the number, they read it back: theirs is the copy, and my later "Okay." stays too.
+        let others = [seg(13.6, "Also die Nummer ist null eins sieben eins."), seg(20.0, "Okay, danke.")];
+        let me = vec![seg(10.0, "Die Nummer ist null eins sieben eins."), seg(20.5, "Okay.")];
+        assert_eq!(remove_echo(me, &others, false).len(), 2);
+    }
+
+    #[test]
+    fn common_words_in_another_order_are_no_echo() {
+        let long = "Ich glaube das ist so ja und dann haben wir auch noch die Sache mit dem Vertrag und da ist es ja nicht so einfach";
+        let others = [Segment { start: 10.0, end: 25.0, text: long.into(), ..Default::default() }];
+        let mine = |text: &str| vec![Segment { start: 15.0, end: 17.0, text: text.into(), ..Default::default() }];
+        assert_eq!(remove_echo(mine("Ja, das haben wir auch so."), &others, true).len(), 1);
+        assert!(remove_echo(mine("noch die Sache mit dem Vertrag"), &others, true).is_empty());
     }
 
     #[test]

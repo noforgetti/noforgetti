@@ -5,6 +5,7 @@
 //! A name is given to a *voice*, not to a moment: the reading lags, misses short interjections and sometimes marks
 //! two people. Over a whole call one voice still falls clearly on one name. What is not clear stays "Participant 2".
 
+use crate::speakers;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Write;
@@ -127,8 +128,7 @@ fn tile(node: &Node) -> Option<Person> {
 
 /// "Mia Schulz (Extern)" is Mia Schulz. Nothing without a letter, nothing as long as a sentence.
 fn clean_name(raw: &str) -> Option<String> {
-    let name = raw.split(['(', '[', '|']).next().unwrap_or(raw).replace([':', '*'], " ");
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = crate::names::tidy_name(raw.split(['(', '[', '|']).next().unwrap_or(raw));
     (name.chars().any(char::is_alphabetic) && name.chars().count() <= 60).then_some(name)
 }
 
@@ -274,7 +274,7 @@ pub fn name_voices(lines: &mut [Said], marks: &[Mark], told_apart: bool) -> Hash
             *voice.1.entry(name).or_default() += s;
         }
     }
-    let named: HashMap<String, String> = voices
+    let mut named: Vec<(f32, String, String)> = voices
         .into_iter()
         .filter_map(|(label, (spoken, by_name))| {
             let mut ranked: Vec<(&str, f32)> = by_name.into_iter().collect();
@@ -284,9 +284,23 @@ pub fn name_voices(lines: &mut [Said], marks: &[Mark], told_apart: bool) -> Hash
             let marked: f32 = ranked.iter().map(|r| r.1).sum();
             // Clear means: seen long enough (a voice that said little: most of it), and nearly always this one person.
             let long_enough = most >= 5.0 || (most >= 1.5 && most >= 0.6 * spoken);
-            (long_enough && most >= 0.6 * marked && second <= if told_apart { 0.2 * marked } else { 0.0 }).then(|| (label, name.to_string()))
+            (long_enough && most >= 0.6 * marked && second <= if told_apart { 0.2 * marked } else { 0.0 }).then(|| (spoken, label, name.to_string()))
         })
         .collect();
+    // Several people in a meeting room share its one name: whoever talks most has it, the others get it with a number.
+    named.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let mut shared: HashMap<String, Vec<String>> = HashMap::new();
+    let mut names: HashMap<String, String> = HashMap::new();
+    for (_, label, name) in named {
+        let people = shared.entry(name.clone()).or_default();
+        let somebody_else = people.iter().all(|other| speakers::take_turns(lines.iter().map(|l| (l.speaker.as_str(), l.end - l.start)), other, &label));
+        if somebody_else {
+            people.push(label.clone());
+        }
+        let number = people.len();
+        names.insert(label, if somebody_else && number > 1 { format!("{name} ({number})") } else { name });
+    }
+    let named = names;
 
     for line in lines.iter_mut() {
         if let Some(name) = named.get(line.speaker.as_str()) {
@@ -385,6 +399,17 @@ mod tests {
         let (labels, voices) = named(&[(0.0, 10.0, "Teilnehmer"), (10.0, 20.0, "Teilnehmer"), (20.5, 23.0, "Teilnehmer")], &marks);
         assert_eq!(labels, ["Mia Schulz", "Ben Vogt", "Teilnehmer"]);
         assert!(voices.is_empty());
+    }
+
+    #[test]
+    fn people_in_one_meeting_room_stay_apart() {
+        let marks = [mark(0.7, &["Raum 3"], false)];
+        // Two of them talk in turns; a third voice is heard once, after them: one of the two at another microphone.
+        let mut lines: Vec<(f32, f32, &str)> = (0..12).map(|i| (i as f32 * 6.0, i as f32 * 6.0 + if i % 2 == 0 { 6.0 } else { 5.0 }, if i % 2 == 0 { "Teilnehmer 1" } else { "Teilnehmer 2" })).collect();
+        lines.push((80.0, 105.0, "Teilnehmer 3"));
+        let (labels, voices) = named(&lines, &marks);
+        assert_eq!((labels[0].as_str(), labels[1].as_str(), labels[12].as_str()), ("Raum 3", "Raum 3 (2)", "Raum 3"));
+        assert_eq!(voices["Teilnehmer 2"], "Raum 3 (2)");
     }
 
     #[test]

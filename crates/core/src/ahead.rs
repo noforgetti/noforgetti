@@ -25,8 +25,8 @@ pub const FILE: &str = "ahead.jsonl";
 /// Memory that must be free besides the model's own, so the call app and everything else keep theirs.
 const SPARE_GB: f64 = 3.0;
 
-/// What a passage said and the language it was heard in; `None` when nothing was understood.
-type Heard = Option<(String, String)>;
+/// What a passage said, the language it was heard in and when its words begin; `None` when nothing was understood.
+pub type Heard = Option<(String, String, Vec<f32>)>;
 
 /// The passages known so far.
 pub struct Ahead {
@@ -131,19 +131,34 @@ pub fn follow(dir: &Path, transcriber: &Transcriber, stop: &AtomicBool, said: &m
     Ok(())
 }
 
-/// Finds out who speaks when on the others' track of the running recording in `dir`, one whole part after the other, until
-/// `stop`. On a thread of its own: a part takes longer than the text may wait.
+/// Listens to who speaks when on the others' track of the running recording in `dir`, until `stop`; on the microphone's
+/// when the computer is silent in the first minutes, for that is a meeting around a table. On a thread of its
+/// own: it takes longer than the text may wait. A few minutes at a time, so its model is not in memory all along.
 pub fn voices(dir: &Path, stop: &AtomicBool) {
+    const PART: usize = 180 * RATE as usize;
     hardware::behind_everything();
     let Ok(mut tail) = Tail::open(&dir.join("system.wav")) else { return };
+    speakers::begin_ahead();
+    let mut first = true;
     let mut part: Vec<f32> = Vec::new();
     while !stop.load(Ordering::Relaxed) {
-        part.extend(tail.read_new(speakers::PART - part.len()).unwrap_or_default());
-        if part.len() < speakers::PART {
+        part.extend(tail.read_new(PART - part.len()).unwrap_or_default());
+        if part.len() < PART {
             std::thread::sleep(Duration::from_secs(3));
             continue;
         }
-        speakers::work_ahead(&part, stop);
+        let silent = |track: &[f32]| crate::transcribe::loudness(track).filter(|l| *l > 0.002).count() < 50; // tenths of a second
+        if first && silent(&part) {
+            let Ok(table) = Tail::open(&dir.join("mic.wav")) else { return };
+            (tail, first) = (table, false);
+            part.clear();
+            continue;
+        }
+        first = false;
+        if let Err(e) = speakers::work_ahead(&part, stop) {
+            log::warn!("voices ahead: {e:#}");
+            return;
+        }
         part.clear();
     }
 }
@@ -202,14 +217,14 @@ mod tests {
         let (hello, noise) = (key("parakeet", &[0.1, 0.2]), key("parakeet", &[0.0]));
         let mut ahead = Ahead::open(&dir);
         assert!(ahead.is_empty());
-        ahead.keep(hello, &Some(("Hallo \"Mia\"".into(), "de".into())));
+        ahead.keep(hello, &Some(("Hallo \"Mia\"".into(), "de".into(), vec![0.3, 0.9])));
         ahead.keep(noise, &None);
         drop(ahead);
         // The app died in the middle of a line, and of an "ü".
         File::options().append(true).open(dir.join(FILE)).unwrap().write_all(b"[12,[\"H\xc3").unwrap();
         let mut ahead = Ahead::open(&dir);
         assert_eq!(ahead.len(), 2);
-        assert_eq!(ahead.get(hello), Some(&Some(("Hallo \"Mia\"".into(), "de".into()))));
+        assert_eq!(ahead.get(hello), Some(&Some(("Hallo \"Mia\"".into(), "de".into(), vec![0.3, 0.9]))));
         assert_eq!(ahead.get(noise), Some(&None));
         assert_eq!(ahead.get(key("whisper", &[0.1, 0.2])), None, "another model");
         ahead.keep(key("parakeet", &[0.3]), &None);

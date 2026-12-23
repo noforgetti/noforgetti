@@ -158,24 +158,6 @@ fn speakers_yaml(lines: &[Line]) -> String {
 
 static SPEAKERS_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^speakers:[ \t]*\r?\n(?:[ \t]+- .*\r?\n)*").unwrap());
 
-/// The frontmatter's `speakers:` list made anew from `lines`, in place of the old one or before `tags:`.
-fn with_speakers(text: &str, lines: &[Line]) -> String {
-    let front = frontmatter(text);
-    if front.is_empty() {
-        return text.to_string();
-    }
-    let nl = newline(text);
-    let list = with_newlines(&speakers_yaml(lines), nl);
-    let new_front = match SPEAKERS_LIST.find(front) {
-        Some(m) => format!("{}{list}{}", &front[..m.start()], &front[m.end()..]),
-        None => match front.find(&format!("{nl}tags:")) {
-            Some(at) => format!("{}{nl}{list}{}", &front[..at], &front[at + nl.len()..]),
-            None => front.to_string(),
-        },
-    };
-    format!("{new_front}{}", &text[front.len()..])
-}
-
 /// The note with an `invited:` list in its frontmatter: who the calendar had for this call. The speakers are who was
 /// heard. A list that is there stays.
 pub fn with_invited(text: &str, people: &[String]) -> String {
@@ -211,7 +193,7 @@ fn info_line(m: &Meeting, with_model: bool) -> String {
 
 /// "**[00:01:02] Mia:** text" per turn, the form every other part (search, export, renaming) reads.
 /// A pause becomes "_(Recording paused 14:10–14:14)_" before the first turn that starts after it began
-/// (turn times are seconds from the part's start, so the wall clock is `m.start` plus them).
+/// (turn times are seconds of audio from the part's start, so the wall clock is `m.start` plus them and the pauses so far).
 fn transcript_markdown(lines: &[Line], m: &Meeting) -> String {
     let turns = transcript::turns(lines);
     let mut pauses: Vec<_> = m.pauses.iter().filter(|(from, to)| to > from).collect();
@@ -221,10 +203,12 @@ fn transcript_markdown(lines: &[Line], m: &Meeting) -> String {
         format!("_({} {}–{})_\n\n", t("Recording paused", "Aufnahme pausiert"), hm(*from), hm(*to))
     };
     let mut s = String::new();
+    let mut paused = time::Duration::ZERO;
     for turn in &turns {
         let secs = turn.start.max(0.0) as u64;
-        while let Some(p) = pauses.next_if(|(from, _)| *from <= m.start + time::Duration::seconds(secs as i64)) {
+        while let Some(p) = pauses.next_if(|(from, _)| *from <= m.start + paused + time::Duration::seconds(secs as i64)) {
             s.push_str(&marker(p));
+            paused += p.1 - p.0;
         }
         let _ = write!(s, "**[{:02}:{:02}:{:02}] {}:** {}\n\n", secs / 3600, secs / 60 % 60, secs % 60, turn.speaker.label(), turn.text);
     }
@@ -263,15 +247,20 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let end = NEXT.find(&text[heading.end()..]).map_or(text.len(), |m| heading.end() + m.start());
     let lines = keep_names(&text[heading.end()..end], lines);
     let tail = if end < text.len() { format!("{nl}{}", &text[end..]) } else { String::new() };
-    Some(with_speakers(&format!("{head}{nl}{nl}{}{tail}", with_newlines(&transcript_markdown(&lines, &m), nl)), &lines))
+    Some(refresh_speakers(&format!("{head}{nl}{nl}{}{tail}", with_newlines(&transcript_markdown(&lines, &m), nl))))
 }
 
-/// Names the user gave in the old transcript, carried over to the voices of the new one: each newly numbered voice
-/// takes the name of the old speaker it overlaps most in time, if that speaker was named (not "Participant 2" and
-/// not the user). A name goes to one voice only.
 fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
+    let names = kept_names(old, lines);
+    let named = |l: &Line| names.get(&l.speaker.label()).map_or(l.speaker.clone(), |name| Speaker::Named(name.clone()));
+    lines.iter().map(|l| Line { speaker: named(l), ..l.clone() }).collect()
+}
+
+/// Names the user gave in the old transcript, for the voices of the new one: each voice without a name takes that of
+/// the old speaker who talked during at least half of what it says, if that speaker had one (not "Participant 2" and
+/// not the user). A name goes to one voice only. Label to name.
+pub fn kept_names(old: &str, lines: &[Line]) -> std::collections::HashMap<String, String> {
     static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[(\d{1,2}):(\d{2}):(\d{2})\] ([^:*]+):\*\*").unwrap());
-    let numbered = |name: &str| name.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
     let generic = |name: &str| crate::transcript::is_me(name) || ["Participants", "Teilnehmer"].contains(&name);
     // Old turns as (from, to, name), each until the next one starts.
     let starts: Vec<(f64, String)> = TURN
@@ -281,8 +270,10 @@ fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
     let old_turns: Vec<(f64, f64, &str)> =
         starts.iter().enumerate().map(|(i, (s, n))| (*s, starts.get(i + 1).map_or(f64::MAX, |n| n.0), n.as_str())).collect();
     let mut overlap: std::collections::HashMap<(String, &str), f64> = std::collections::HashMap::new();
-    for l in lines.iter().filter(|l| matches!(l.speaker, Speaker::Participant(_))) {
-        for (from, to, name) in old_turns.iter().filter(|(_, _, n)| !numbered(n) && !generic(n)) {
+    let mut said: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    for l in lines.iter().filter(|l| matches!(l.speaker, Speaker::Participant(_) | Speaker::Others)) {
+        *said.entry(l.speaker.label()).or_default() += l.end - l.start;
+        for (from, to, name) in old_turns.iter().filter(|(_, _, n)| !crate::speakers::is_numbered(n) && !generic(n)) {
             let o = (l.end.min(*to) - l.start.max(*from)).max(0.0);
             if o > 0.0 {
                 *overlap.entry((l.speaker.label(), name)).or_default() += o;
@@ -293,18 +284,12 @@ fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
     let mut pairs: Vec<((String, &str), f64)> = overlap.into_iter().collect();
     pairs.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut names: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for ((voice, name), _) in pairs {
-        if !names.contains_key(&voice) && !names.values().any(|n| n == name) {
+    for ((voice, name), overlap) in pairs {
+        if overlap >= 0.5 * said[&voice] && !names.contains_key(&voice) && !names.values().any(|n| n == name) {
             names.insert(voice, name.to_string());
         }
     }
-    lines
-        .iter()
-        .map(|l| match names.get(&l.speaker.label()) {
-            Some(name) if matches!(l.speaker, Speaker::Participant(_)) => Line { speaker: Speaker::Named(name.clone()), ..l.clone() },
-            _ => l.clone(),
-        })
-        .collect()
+    names
 }
 
 /// The note text for the spike in the desktop app, which shows the transcript without saving a full note.
@@ -636,18 +621,18 @@ fn my_notes_line(line: &str) -> String {
 
 // ---- Renaming ---------------------------------------------------------------------------------------
 
-/// The name as a speaker label, or none when it cannot be one: empty, longer than 60 characters, or with
-/// a character that would break the transcript line format.
+/// The name as a speaker label: without the characters that would break the transcript line format, and no longer than
+/// 60 characters. None when nothing is left.
 pub fn clean_speaker_name(name: &str) -> Option<String> {
-    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    let fits = (1..=60).contains(&name.chars().count()) && !name.contains([':', '*', '[', ']', '#', '|']);
-    fits.then_some(name)
+    let plain: String = name.replace('[', "(").replace(']', ")").chars().filter(|c| !matches!(c, ':' | '*' | '#' | '|')).collect();
+    let name = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let name = name.chars().take(60).collect::<String>().trim().to_string();
+    name.chars().any(char::is_alphanumeric).then_some(name)
 }
 
 /// The note with speaker `from` called `to` in every transcript line ("**[00:01:02] from:**" and
-/// "**from:**"). A numbered label such as "Participant 2" is no ordinary word, so it is also replaced
-/// in the summary; a plain one like "Participants" is left alone there. A name suggested for `from`
-/// is settled with it.
+/// "**from:**"), in our summary and in the frontmatter. A numbered label such as "Participant 2" is no ordinary word,
+/// so it is replaced everywhere. A name suggested for `from` is settled with it.
 pub fn rename_speaker(text: &str, from: &str, to: &str) -> String {
     if from.is_empty() || from == to {
         return text.to_string();
@@ -655,14 +640,35 @@ pub fn rename_speaker(text: &str, from: &str, to: &str) -> String {
     let front = frontmatter(text);
     let line = Regex::new(&format!(r"(\*\*(?:\[\d{{1,2}}:\d{{2}}:\d{{2}}\] )?){}(:\*\*)", regex::escape(from))).unwrap();
     let mut renamed = line.replace_all(&text[front.len()..], |c: &regex::Captures| format!("{}{to}{}", &c[1], &c[2])).into_owned();
-    if from.rsplit_once(' ').is_some_and(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+    if crate::speakers::is_numbered(from) {
         renamed = replace_whole(&renamed, from, to);
+    } else if let Some(summary) = crate::summary::summary_section(&renamed).map(str::to_string) {
+        renamed = renamed.replacen(&summary, &rename_in_summary(&summary, from, to), 1);
     }
-    // The frontmatter's speakers list follows; a name that is already there is not listed twice.
-    let item = |name: &str| Regex::new(&format!(r"(?m)^([ \t]+- ){}(\r?\n)", regex::escape(&yaml(name)))).unwrap();
-    let front = if item(to).is_match(front) { item(from).replace(front, "").into_owned() } else { item(from).replace(front, |c: &regex::Captures| format!("{}{}{}", &c[1], yaml(to), &c[2])).into_owned() };
-    names::drop_suggested_name(&format!("{front}{renamed}"), from)
+    refresh_speakers(&names::drop_suggested_name(&format!("{front}{renamed}"), from))
 }
+
+/// A summary with speaker `from` called `to`: a numbered label or a full name wherever it stands, a single word such as
+/// "Eva" or "Mai" only where the summary names who does something ("- [ ] Eva: …", "**Eva**").
+pub fn rename_in_summary(summary: &str, from: &str, to: &str) -> String {
+    if from.contains(' ') {
+        return replace_whole(summary, from, to);
+    }
+    let who = Regex::new(&format!(r"(?m)(^[ \t]*[-*] (?:\[[ xX]\] )?|\*\*){}(:?\*\*|:)", regex::escape(from))).unwrap();
+    who.replace_all(summary, |c: &regex::Captures| format!("{}{to}{}", &c[1], &c[2])).into_owned()
+}
+
+/// Which speakers got another name between two states of a note, old name and new. None when more than names changed:
+/// a line went to somebody else, or the transcript is a new one.
+pub fn renamed_speakers(before: &str, now: &str) -> Option<Vec<(String, String)>> {
+    let who = |text: &str| LABEL.captures_iter(body(text)).map(|c| c[1].trim().to_string()).collect::<Vec<_>>();
+    let (before, now) = (who(before), who(now));
+    let mut names: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
+    let same = before.len() == now.len() && before.into_iter().zip(now).all(|(old, new)| *names.entry(old).or_insert_with(|| new.clone()) == new);
+    same.then(|| names.into_iter().filter(|(old, new)| old != new).collect())
+}
+
+static LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[[^\]]*\] ([^:*]+):\*\*").unwrap());
 
 /// One line of the transcript given to another speaker: the turn at `clock` ("00:01:02") that `from` speaks goes
 /// to `to`, for the line speaker separation gave to the wrong voice. The frontmatter's speakers list follows.
@@ -672,26 +678,25 @@ pub fn set_line_speaker(text: &str, clock: &str, from: &str, to: &str) -> String
     refresh_speakers(&changed)
 }
 
-/// The frontmatter's speakers list read again from the transcript, if the note has one: every label but the user's
-/// and an other side whose voices were not told apart, in the order they first speak.
+/// The frontmatter's speakers list read again from the transcript: every label but the user's and an other side whose
+/// voices were not told apart, in the order they first speak. A note without a list gets one before `tags:`.
 fn refresh_speakers(text: &str) -> String {
-    static LABEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\*\*\[[^\]]*\] ([^:*]+):\*\*").unwrap());
-    let front = frontmatter(text);
-    let Some(list) = SPEAKERS_LIST.find(front) else { return text.to_string() };
+    let (front, nl) = (frontmatter(text), newline(text));
     let mut names: Vec<&str> = Vec::new();
+    let mut spoken = false;
     for c in LABEL.captures_iter(body(text)) {
+        spoken = true;
         let name = c.get(1).map_or("", |m| m.as_str().trim());
         if !crate::transcript::is_me(name) && !["Participants", "Teilnehmer"].contains(&name) && !names.contains(&name) {
             names.push(name);
         }
     }
-    let nl = newline(text);
-    let new_list = if names.is_empty() {
-        String::new()
-    } else {
-        names.iter().fold(format!("speakers:{nl}"), |s, n| format!("{s}  - {}{nl}", yaml(n)))
-    };
-    format!("{}{new_list}{}{}", &front[..list.start()], &front[list.end()..], &text[front.len()..])
+    let list = if names.is_empty() { String::new() } else { names.iter().fold(format!("speakers:{nl}"), |s, n| format!("{s}  - {}{nl}", yaml(n))) };
+    let place = SPEAKERS_LIST.find(front).map(|m| m.range()).or_else(|| front.find(&format!("{nl}tags:")).map(|at| at + nl.len()..at + nl.len()));
+    match place {
+        Some(old) if spoken => format!("{}{list}{}{}", &front[..old.start], &front[old.end..], &text[front.len()..]),
+        _ => text.to_string(),
+    }
 }
 
 /// Replaces `from` where no letter or digit touches it: "Participant 2" but not "Participant 20".
@@ -909,6 +914,17 @@ mod tests {
     }
 
     #[test]
+    fn a_second_pause_stands_where_it_was_made() {
+        let _english = crate::i18n::test_language(false);
+        // Half an hour's break after five minutes, a minute's after another five: 14:30 + 5 + 30 + 5.
+        let pauses = vec![(datetime!(2026-03-04 14:35), datetime!(2026-03-04 15:05)), (datetime!(2026-03-04 15:10), datetime!(2026-03-04 15:11))];
+        let lines = [line(Speaker::Me, 10.0, "One."), line(Speaker::Others, 360.0, "Two."), line(Speaker::Me, 660.0, "Three.")];
+        let text = transcript_markdown(&lines, &Meeting { pauses, ..meeting("Weekly") });
+        let at = |what: &str| text.find(what).unwrap_or_else(|| panic!("{what} in {text}"));
+        assert!(at("One.") < at("14:35–15:05") && at("14:35–15:05") < at("Two.") && at("Two.") < at("15:10–15:11") && at("15:10–15:11") < at("Three."), "{text}");
+    }
+
+    #[test]
     fn a_transcript_made_again_replaces_only_the_transcript() {
         let _english = crate::i18n::test_language(false);
         let dir = tempfile::tempdir().unwrap();
@@ -1050,9 +1066,31 @@ mod tests {
 
         assert_eq!(clean_speaker_name("  Mia   Beispiel "), Some("Mia Beispiel".into()));
         assert_eq!(clean_speaker_name("Dr. Ünal-Schmidt"), Some("Dr. Ünal-Schmidt".into()));
-        assert_eq!(clean_speaker_name("Mia: the boss"), None);
-        assert_eq!(clean_speaker_name("**Mia**"), None);
-        assert_eq!(clean_speaker_name(""), None);
+        assert_eq!(clean_speaker_name("**Mia** [Extern] | Contoso:"), Some("Mia (Extern) Contoso".into()));
+        assert_eq!(clean_speaker_name(&"Mia ".repeat(40)).map(|n| n.chars().count()), Some(59));
+        assert_eq!((clean_speaker_name(""), clean_speaker_name(" [*] ")), (None, None));
+    }
+
+    #[test]
+    fn a_corrected_name_goes_into_the_summary_and_the_list_but_not_into_what_was_said() {
+        let _german = crate::i18n::test_language(true);
+        let note = "---\ntitle: \"Anruf\"\ntags:\n  - call\n---\n\n# Anruf\n\n## Transkript\n\n**[00:00:01] Teilnehmer:** Im Mai kommt Mai Lin.\n\n**[00:00:04] Ich:** Gut.\n";
+        let note = apply_summary(note, "- Im Mai geht es los, sagt **Teilnehmer**.\n- [ ] Teilnehmer: Angebot schicken", "Qwen", datetime!(2026-12-15 10:00), None);
+        let mai = rename_speaker(&note, "Teilnehmer", "Mai");
+        assert!(mai.contains("sagt **Mai**.\n- [ ] Mai: Angebot"), "{mai}");
+        assert!(frontmatter(&mai).contains("speakers:\n  - \"Mai\"\ntags:"), "{mai}");
+        let mia = rename_speaker(&mai, "Mai", "Mia");
+        assert!(mia.contains("- Im Mai geht es los, sagt **Mia**.\n- [ ] Mia: Angebot") && mia.contains("**[00:00:01] Mia:** Im Mai kommt Mai Lin."), "{mia}");
+        // Another program wrote the list without quotation marks.
+        let eva = rename_speaker(&mia.replace("  - \"Mia\"", "  - Mia"), "Mia", "Eva Brandt");
+        assert!(frontmatter(&eva).contains("speakers:\n  - \"Eva Brandt\"\ntags:"), "{eva}");
+
+        assert_eq!(renamed_speakers(&note, &eva), Some(vec![("Teilnehmer".into(), "Eva Brandt".into())]));
+        assert_eq!(renamed_speakers(&note, &note), Some(vec![]));
+        assert_eq!(renamed_speakers(&eva, &set_line_speaker(&eva, "00:00:04", "Ich", "Eva Brandt").replace("Gut", "Schön")), Some(vec![("Ich".into(), "Eva Brandt".into())]));
+        let more = format!("{eva}\n**[00:00:09] Ich:** Bis dann.\n");
+        assert_eq!(renamed_speakers(&more, &set_line_speaker(&more, "00:00:09", "Ich", "Tom")), None, "one of two lines went to somebody else");
+        assert_eq!(renamed_speakers(&eva, &more), None);
     }
 
     #[test]

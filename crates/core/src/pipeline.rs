@@ -228,9 +228,14 @@ fn quiet(track: &Path) -> bool {
     !track.exists() || transcribe::read_wav(track).is_ok_and(|s| crate::echo::levels(&s).iter().filter(|l| **l > 0.01).count() < 100)
 }
 
-/// A call with one other person: it carries their name, or one was invited and the window showed nobody else.
+/// A call with one other person: it carries their full name ("Jahresplanung" is one word and no name), or one was invited
+/// and the window showed nobody else.
 fn one_to_one(invited: &[String], title: &str, marks: &[callnames::Mark]) -> bool {
-    names::caller_name(title).is_some() || (invited.len() == 1 && callnames::one_other(marks))
+    match invited.len() {
+        0 => names::caller_name(title).is_some_and(|name| name.contains(' ')),
+        1 => callnames::one_other(marks) || names::caller_name(title).is_some_and(|name| name.contains(' ')),
+        _ => false,
+    }
 }
 
 enum Outcome {
@@ -352,10 +357,10 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             if !invited.is_empty() && let Err(e) = note::update(&path, |text| note::with_invited(text, &invited)) {
                 log::warn!("the invited people were not added to the note: {e:#}");
             }
-            keep_voices(&path, &transcript, &config);
+            keep_voices(&path, transcript.voiceprints.clone(), &config);
             // One voice on the other side, with one person invited or in a window named after a person (a Teams or
             // WhatsApp call with Mia): suggest that name for "Teilnehmer"; the note offers it to take with one click.
-            if let Some(name) = one_caller(&transcript, &meta.title, &invited, config.transcription.separate_speakers)
+            if let Some(name) = one_caller(&transcript, &meta.title, meta.app.as_deref(), &invited)
                 && let Err(e) = note::update(&path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name))
             {
                 log::warn!("the caller's name was not suggested: {e:#}");
@@ -377,10 +382,11 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             Ok(Outcome::Note(Finished { note: path, title: meta.title.clone(), seconds, day: meta.call_start.date(), redone: false }))
         }
         Source::File(file) => {
-            let (meeting, lines, seconds) = import(file, &format!("import-{id}"), &config, &mut progress, &job.cancel)?;
-            let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines, &job.cancel, FOLDER_RETRY, || {
+            let (meeting, transcript, seconds) = import(file, &format!("import-{id}"), &config, &mut progress, &job.cancel)?;
+            let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
+            keep_voices(&path, transcript.voiceprints, &config);
             Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date(), redone: false }))
         }
         Source::Redo { note: path, title, people } => {
@@ -450,10 +456,18 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     let _ = std::fs::remove_dir_all(work);
     let (transcript, seconds) = transcript?;
 
+    let lines = lines(&transcript);
+    let mut kept = HashMap::new();
     // The note may have changed meanwhile (a summary, the user's own notes): the transcript goes into it as it is now.
-    note::update(path, |now| note::retranscribed(now, &lines(&transcript), model).unwrap_or_else(|| now.to_string()))?;
-    keep_voices(path, &transcript, config);
-    if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, &invited, config.transcription.separate_speakers) {
+    note::update(path, |now| {
+        kept = note::kept_names(now, &lines);
+        note::retranscribed(now, &lines, model).unwrap_or_else(|| now.to_string())
+    })?;
+    // A name that stayed keeps its voice too.
+    let prints = transcript.voiceprints.clone().into_iter().map(|(label, print)| (kept.get(&label).cloned().unwrap_or(label), print)).collect();
+    keep_voices(path, prints, config);
+    let app = note::front_value(&text, "app");
+    if mic.is_some() && let Some(name) = one_caller(&transcript, &call_title, app.as_deref(), &invited) {
         let _ = note::update(path, |text| names::add_suggested_name(text, &Speaker::Others.label(), &name));
     }
     let day = note::front_value(&text, "date")
@@ -464,7 +478,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
 
 /// Transcribes an audio or video file into what a note is made of (the command line's `--transcribe` calls this too).
 /// `work` names the scratch folder in the recordings folder, which is gone again when this returns.
-pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(note::Meeting, Vec<Line>, f64)> {
+pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(note::Meeting, Transcript, f64)> {
     let work = paths::recordings_dir().join(work);
     std::fs::create_dir_all(&work)?;
     let wav = work.join("audio.wav");
@@ -485,7 +499,7 @@ pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut
         recovered: false,
         pauses: Vec::new(),
     };
-    Ok((meeting, lines(&transcript), seconds))
+    Ok((meeting, transcript, seconds))
 }
 
 /// The automatic summary of a note, as one more job: the line says so, "Abbrechen" stops it.
@@ -504,11 +518,10 @@ fn summarise(id: JobId, note: &Path, config: &Config, cancel: &AtomicBool, event
 /// With "Recognise voices" on, the note's unnamed voices are kept (90 days), so naming "Participant 2" in it later
 /// remembers that voice. A note transcribed again replaces the prints of its old voices, whose numbers no longer
 /// fit.
-fn keep_voices(path: &Path, transcript: &Transcript, config: &Config) {
+fn keep_voices(path: &Path, prints: HashMap<String, Vec<f32>>, config: &Config) {
     if !config.transcription.remember_voices {
         return;
     }
-    let prints = transcript.voiceprints.clone();
     if let Err(e) = crate::speakers::VoiceLibrary::update(|lib| lib.keep_recent(path, prints)) {
         log::warn!("the voices of the note were not kept: {e:#}");
     }
@@ -573,45 +586,51 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
 /// window keeps its voices.
 fn one_voice_unless_clear(t: &mut Transcript) {
     let me = transcribe::me_label();
-    // Names from the call's own window say it better than the voices do: two of them stay, one takes the rest along.
-    let mut names: Vec<&String> = t.lines.iter().map(|l| &l.speaker).filter(|s| matches!(speaker(s), Speaker::Named(_))).collect();
-    names.sort();
-    names.dedup();
-    let other = match names[..] {
-        [] => transcribe::others_label().to_string(),
-        [one] => one.clone(),
-        _ => return,
-    };
+    let beside = std::mem::take(&mut t.beside);
+    let theirs = |speaker: &String| speaker != me && !beside.contains(speaker);
     let mut talk: HashMap<String, f32> = HashMap::new();
-    for l in t.lines.iter().filter(|l| l.speaker != me) {
+    for l in t.lines.iter().filter(|l| theirs(&l.speaker)) {
         *talk.entry(l.speaker.clone()).or_default() += l.end - l.start;
     }
     let total: f32 = talk.values().sum();
-    let mut shares: Vec<f32> = talk.into_values().collect();
+    // Names from the call's own window say it better than the voices do: two of them stay, one takes the rest along. One
+    // on a few words only is a saved voice that sounded like them.
+    let names: Vec<&String> = talk.keys().filter(|s| matches!(speaker(s), Speaker::Named(_))).collect();
+    let other = match names[..] {
+        [one] if talk[one] >= 0.2 * total => one.clone(),
+        [] | [_] => transcribe::others_label().to_string(),
+        _ => return,
+    };
+    let mut shares: Vec<f32> = talk.values().copied().collect();
     shares.sort_by(|a, b| b.total_cmp(a));
     if shares.get(1).is_some_and(|&second| second >= 0.2 * total && second >= 30.0) {
         return;
     }
-    for l in t.lines.iter_mut().filter(|l| l.speaker != me) {
+    // The one voice's print goes along: that of whoever talked most.
+    let most = t.voiceprints.keys().filter(|l| theirs(l)).max_by(|a, b| talk.get(*a).unwrap_or(&0.0).total_cmp(talk.get(*b).unwrap_or(&0.0))).cloned();
+    let print = most.and_then(|label| t.voiceprints.remove(&label));
+    t.voiceprints.retain(|label, _| !theirs(label));
+    t.voiceprints.extend(print.map(|p| (other.clone(), p)));
+    for l in t.lines.iter_mut().filter(|l| theirs(&l.speaker)) {
         l.speaker = other.clone();
     }
-    t.voiceprints.retain(|label, _| *label == other);
 }
 
 /// The caller's name from the invitation or the window when the other side spoke with one voice. Speaker separation numbers
-/// two or more voices; with it switched off "Teilnehmer" may be several people, so then nothing is suggested.
-fn one_caller(t: &Transcript, title: &str, invited: &[String], separated: bool) -> Option<String> {
+/// two or more voices; not told apart, "Teilnehmer" may be several people, so then nothing is suggested. One word is
+/// a name only in a phone or chat app: "Mia" calls on WhatsApp, "Jahresplanung" is an appointment.
+fn one_caller(t: &Transcript, title: &str, app: Option<&str>, invited: &[String]) -> Option<String> {
     let speakers: Vec<Speaker> = lines(t).into_iter().map(|l| l.speaker).collect();
-    let one_voice = separated && speakers.contains(&Speaker::Others) && !speakers.iter().any(|s| matches!(s, Speaker::Participant(_)));
+    let one_voice = t.told_apart && speakers.contains(&Speaker::Others) && !speakers.iter().any(|s| matches!(s, Speaker::Participant(_)));
     let name = || match invited {
         [one] if !one.contains('@') => Some(one.clone()),
-        _ => names::caller_name(title),
+        _ => names::caller_name(title).filter(|name| name.contains(' ') || crate::detect::APPS.iter().any(|a| a.group == crate::detect::Group::Phone && app == Some(a.short))),
     };
     one_voice.then(name).flatten()
 }
 
 /// The transcription's speaker labels become the note's speakers.
-fn lines(t: &Transcript) -> Vec<Line> {
+pub fn lines(t: &Transcript) -> Vec<Line> {
     t.lines
         .iter()
         .map(|l| Line { start: l.start as f64, end: l.end as f64, speaker: speaker(&l.speaker), text: l.text.clone() })
@@ -692,6 +711,19 @@ mod tests {
         let mut two = call(120.0);
         one_voice_unless_clear(&mut two);
         assert_eq!(two.lines[2].speaker, "Teilnehmer 2");
+        // The one voice keeps the print of whoever talked most, and a saved name on the phantom does not take the call over.
+        let mut tom = call(8.0);
+        tom.lines[2].speaker = "Tom".into();
+        tom.voiceprints = [("Teilnehmer 1".to_string(), vec![1.0]), ("Tom".to_string(), vec![2.0])].into();
+        one_voice_unless_clear(&mut tom);
+        assert!(tom.lines.iter().skip(1).all(|l| l.speaker == "Teilnehmer"), "{:?}", tom.lines);
+        assert_eq!(tom.voiceprints, [("Teilnehmer".to_string(), vec![1.0])].into());
+        // A colleague at the user's own microphone is no phantom.
+        let mut beside = call(8.0);
+        beside.lines.push(line(210.0, 240.0, "Teilnehmer 3"));
+        beside.beside = vec!["Teilnehmer 3".into()];
+        one_voice_unless_clear(&mut beside);
+        assert_eq!(beside.lines.iter().map(|l| l.speaker.as_str()).collect::<Vec<_>>(), ["Ich", "Teilnehmer", "Teilnehmer", "Teilnehmer 3"]);
         // The window named the voice: the phantom goes to that name, and only its voiceprint stays.
         let mut named = call(8.0);
         named.lines[1].speaker = "Mia Schulz".into();
@@ -703,6 +735,16 @@ mod tests {
         (both.lines[1].speaker, both.lines[2].speaker) = ("Mia Schulz".into(), "Ben Vogt".into());
         one_voice_unless_clear(&mut both);
         assert_eq!(both.lines[2].speaker, "Ben Vogt");
+    }
+
+    #[test]
+    fn an_appointments_title_is_no_person() {
+        let several = ["Mia Schulz".to_string(), "Ben Vogt".to_string()];
+        assert!(one_to_one(&[], "Mia Schulz", &[]) && one_to_one(&several[..1], "Mia Schulz", &[]));
+        assert!(!one_to_one(&[], "Jahresplanung", &[]) && !one_to_one(&several, "Mia Schulz", &[]));
+        let call = Transcript { lines: vec![transcribe::Line { start: 0.0, end: 5.0, speaker: transcribe::others_label().into(), text: "x".into() }], told_apart: true, ..Default::default() };
+        let name = |title: &str, app: &str| one_caller(&call, title, Some(app), &[]);
+        assert_eq!((name("Jahresplanung", "Teams"), name("Mia", "WhatsApp"), name("Mia Schulz", "Teams")), (None, Some("Mia".into()), Some("Mia Schulz".into())));
     }
 
     #[test]

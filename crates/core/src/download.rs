@@ -85,7 +85,8 @@ pub fn part_path(dest: &Path) -> PathBuf {
 
 /// Downloads `url` to `dest`. Writes `dest.part`, continues it with a Range request when one is there, retries
 /// broken connections, checks size and SHA-256 (hex), and only then gives the file its name. `progress` is called
-/// about ten times a second; `cancel` is checked between reads.
+/// about ten times a second; `cancel` is checked between reads. A `.tar.bz2` that holds the wanted file (its name is
+/// `dest`'s) is unpacked; size and SHA-256 are those of the file inside.
 pub fn download(
     url: &str,
     dest: &Path,
@@ -94,12 +95,67 @@ pub fn download(
     mut progress: impl FnMut(Progress),
     cancel: &AtomicBool,
 ) -> Result<()> {
+    if !url.ends_with(".tar.bz2") || dest.extension().is_some_and(|e| e == "bz2") {
+        return whole(url, dest, expected_sha256, expected_size, &mut progress, cancel);
+    }
+    let gate = gate(dest);
+    let _held = gate.lock().unwrap_or_else(|e| e.into_inner());
+    if fs::metadata(dest).is_ok_and(|m| expected_size.is_none_or(|size| m.len() == size)) {
+        return Ok(());
+    }
+    if let (Some(size), Some(dir)) = (expected_size, dest.parent()) {
+        check_room(dir, 2 * size)?; // the archive and what comes out of it
+    }
+    let archive = with_suffix(dest, ".tar.bz2");
+    // Shown as if the file itself were loading, so several downloads in a row add up.
+    let mut scaled = |p: Progress| {
+        let part = |bytes: u64| match (expected_size, p.total) {
+            (Some(size), Some(total)) if total > 0 => (bytes as f64 * size as f64 / total as f64) as u64,
+            _ => bytes,
+        };
+        progress(Progress { done: part(p.done), total: expected_size.or(p.total), speed: part(p.speed as u64) as f64 });
+    };
+    whole(url, &archive, None, None, &mut scaled, cancel)?;
+    let taken = take_out(&archive, dest, expected_sha256);
+    let _ = fs::remove_file(&archive); // a wrong one must not be used again
+    taken
+}
+
+/// Two downloads of the same file (the first start and the first recording, say) must not write one `.part` together:
+/// the second waits here, then finds the file there and is done.
+fn gate(dest: &Path) -> std::sync::Arc<std::sync::Mutex<()>> {
+    BUSY.lock().unwrap_or_else(|e| e.into_inner()).entry(dest.to_path_buf()).or_default().clone()
+}
+
+/// Puts the file named like `dest` from a `.tar.bz2` there, once its SHA-256 fits.
+fn take_out(archive: &Path, dest: &Path, expected_sha256: Option<&str>) -> Result<()> {
+    let part = part_path(dest);
+    let mut tar = tar::Archive::new(bzip2::read::MultiBzDecoder::new(io::BufReader::new(File::open(archive)?)));
+    let taken = (|| {
+        for entry in tar.entries()? {
+            let mut entry = entry?;
+            if entry.header().entry_type().is_file() && entry.path()?.file_name() == dest.file_name() {
+                io::copy(&mut entry, &mut File::create(&part)?)?;
+                return Ok(expected_sha256.is_none_or(|expected| sha256(&part).is_ok_and(|hash| hash.eq_ignore_ascii_case(expected))));
+            }
+        }
+        anyhow::Ok(false)
+    })();
+    if !matches!(taken, Ok(true)) {
+        let _ = fs::remove_file(&part);
+    }
+    match taken {
+        Ok(true) => Ok(rename(&part, dest)?),
+        Ok(false) => Err(anyhow!("{} {}", not_expected(), blocked_hint())),
+        Err(e) => Err(anyhow!("{} {e:#}", t("Could not unpack the download:", "Der Download ließ sich nicht entpacken:"))),
+    }
+}
+
+fn whole(url: &str, dest: &Path, expected_sha256: Option<&str>, expected_size: Option<u64>, mut progress: &mut dyn FnMut(Progress), cancel: &AtomicBool) -> Result<()> {
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir)?;
     }
-    // Two downloads of the same file (the first start and the first recording, say) must not write one `.part`
-    // together: the second waits, then finds the file there and is done.
-    let gate = BUSY.lock().unwrap_or_else(|e| e.into_inner()).entry(dest.to_path_buf()).or_default().clone();
+    let gate = gate(dest);
     let _held = gate.lock().unwrap_or_else(|e| e.into_inner());
     if fs::metadata(dest).is_ok_and(|m| expected_size.is_none_or(|size| m.len() == size)) {
         return Ok(());
@@ -630,6 +686,26 @@ mod tests {
             zip.write_all(data).unwrap();
         }
         zip.finish().unwrap();
+    }
+
+    #[test]
+    fn takes_one_file_out_of_an_archive() {
+        let dir = scratch("inside");
+        let packed = dir.join("packed.tar.bz2");
+        tar_bz2(&packed, &[("voices/README.md", b"hello"), ("voices/model.onnx", &body())]);
+        let (url, ranges) = file_server(fs::read(&packed).unwrap());
+        let url = url.replace(".onnx", ".tar.bz2");
+        let dest = dir.join("models").join("model.onnx");
+        let size = Some(body().len() as u64);
+        assert!(run(&url, &dest, Some(&hex(b"another file")), size).0.is_err());
+        assert_eq!(fs::read_dir(dest.parent().unwrap()).unwrap().count(), 0, "nothing stays of a wrong one");
+        let (result, progress) = run(&url, &dest, Some(&hex(&body())), size);
+        result.unwrap();
+        assert_eq!(fs::read(&dest).unwrap(), body());
+        assert_eq!(fs::read_dir(dest.parent().unwrap()).unwrap().count(), 1, "the archive is gone");
+        assert_eq!(progress.last().unwrap().percent(), Some(100));
+        run(&url, &dest, Some(&hex(&body())), size).0.unwrap();
+        assert_eq!(ranges.lock().unwrap().len(), 2, "a file that is there is not loaded again");
     }
 
     #[test]

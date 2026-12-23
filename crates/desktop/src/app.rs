@@ -358,6 +358,10 @@ impl Model {
             } else {
                 self.shell.save_failed = false;
             }
+            // Turned off: no print of an unnamed speaker stays. Saved voices stay until they are forgotten.
+            if before.transcription.remember_voices && !self.config.transcription.remember_voices {
+                let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_recent());
+            }
             if before.general.name != self.config.general.name {
                 noforgetti_core::transcript::set_my_name(&self.config.general.name);
             }

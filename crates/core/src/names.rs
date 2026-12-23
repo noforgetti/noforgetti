@@ -129,12 +129,14 @@ fn said(text: &str, name: &str) -> bool {
 /// "Teilnehmer" of a call with one voice on the other side (named from the call's window).
 pub fn suggested_names(text: &str) -> Vec<(String, String)> {
     let Some(stored) = STORED.captures(frontmatter(text)) else { return Vec::new() };
-    let mut speaking = unnamed_speakers(text);
-    speaking.extend(SPEAKER_LINE.captures_iter(text).map(|c| c[1].to_string()).filter(|l| OTHERS.contains(&l.as_str())));
+    let speaking: Vec<String> = SPEAKER_LINE.captures_iter(text).map(|c| c[1].to_string()).collect();
+    let unnamed = |label: &str| NUMBERED.is_match(label) || OTHERS.contains(&label);
     stored[1]
         .split('|')
         .filter_map(|pair| pair.split_once('='))
-        .filter(|(label, name)| speaking.iter().any(|s| s == label) && person_name(name).is_some())
+        .filter(|(label, name)| unnamed(label) && speaking.iter().any(|s| s == label) && person_name(name).is_some())
+        // Somebody in the note is called that already: taking it would make two people one.
+        .filter(|(_, name)| !speaking.iter().any(|s| s.to_lowercase() == name.to_lowercase()))
         .map(|(label, name)| (label.to_string(), name.to_string()))
         .collect()
 }
@@ -196,6 +198,20 @@ pub fn caller_name(title: &str) -> Option<String> {
     looks_like_a_person.then_some(name)
 }
 
+/// A person's name as calendars and call windows write it, the way a note does: "Müller, Anna (Vertrieb)" is Anna Müller
+/// (Vertrieb), and what would break the note's lines is gone.
+pub fn tidy_name(raw: &str) -> String {
+    let plain: String = raw.replace('[', "(").replace(']', ")").chars().map(|c| if c.is_control() || matches!(c, ':' | '*' | '#' | '|' | '"') { ' ' } else { c }).collect();
+    let name = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let Some((last, first)) = name.split_once(", ") else { return name };
+    // "von der Heide, Anna" too, but "Anna Müller, Contoso GmbH" is a name and a company.
+    if last.contains(' ') && !last.starts_with(char::is_lowercase) {
+        return last.to_string();
+    }
+    let (first, more) = first.split_at(first.find(['(', ',']).unwrap_or(first.len()));
+    format!("{} {last} {}", first.trim(), more.trim_start_matches(',').trim()).trim().to_string()
+}
+
 /// The note without the suggestion for `label` (taken or dismissed).
 pub fn drop_suggested_name(text: &str, label: &str) -> String {
     let rest: Vec<(String, String)> = suggested_names(text).into_iter().filter(|(l, _)| l != label).collect();
@@ -242,11 +258,15 @@ mod tests {
         for not_a_person in ["Weekly sync", "Weekly Sync", "Teams-Gespräch", "Projekt Nord", "Jour Fixe", "Zoom Meeting", "Angebot Praxis Lindner", "Vertrieb", "1:1 mit Mia", "IT", ""] {
             assert_eq!(caller_name(not_a_person), None, "{not_a_person}");
         }
+        for (raw, name) in [("Müller, Anna", "Anna Müller"), ("Müller, Anna (Vertrieb)", "Anna Müller (Vertrieb)"), ("von der Heide, Eva", "Eva von der Heide"), ("Anna Müller, Contoso GmbH", "Anna Müller"), ("Anna \"Anni\" Müller", "Anna Anni Müller"), ("Mia [Extern]: *", "Mia (Extern)")] {
+            assert_eq!(tidy_name(raw), name);
+        }
         let note = "---\ntitle: \"Mia Schulz\"\nsource: noforgetti\n---\n# Mia Schulz\n\n**[00:00:01] Ich:** Hallo.\n**[00:00:02] Teilnehmer:** Hallo zurück.\n";
         let with = add_suggested_name(note, "Teilnehmer", "Mia Schulz");
         assert_eq!(suggested_names(&with), [("Teilnehmer".to_string(), "Mia Schulz".to_string())]);
         assert_eq!(add_suggested_name(&with, "Teilnehmer", "Eva"), with, "a label keeps its first suggestion");
         assert_eq!(drop_suggested_name(&with, "Teilnehmer"), note);
+        assert!(suggested_names(&with.replace("] Ich:", "] Mia Schulz:")).is_empty(), "she is in the note already");
     }
 
     #[test]

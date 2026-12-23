@@ -238,6 +238,8 @@ fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Opt
     let path = &crate::note::find_moved(path, text).unwrap_or_else(|| path.to_path_buf());
     let template_name = (plan.template.id != templates::STANDARD).then_some(plan.template.name.as_str());
     crate::note::update(path, |current| {
+        // Speakers the user named while the model was writing: it still knew them by their old labels.
+        let summary = crate::note::renamed_speakers(text, current).unwrap_or_default().iter().fold(summary.clone(), |s, (from, to)| crate::note::rename_in_summary(&s, from, to));
         let mut updated = nt::apply_summary(current, &summary, &source, now, template_name);
         if let Some(title) = &new_title {
             updated = titles::rename(&updated, &old_title, title);

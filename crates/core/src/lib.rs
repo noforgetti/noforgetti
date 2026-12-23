@@ -11,6 +11,7 @@ pub mod calendar;
 pub mod callnames;
 pub mod config;
 pub mod detect;
+pub mod diarize;
 pub mod download;
 pub mod echo;
 pub mod export;

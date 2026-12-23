@@ -202,7 +202,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     }
 
     // Speakers.
-    let voices_open = c.remember_voices && c.separate_speakers && s.is_open("voices");
+    let voices_open = s.is_open("voices");
     let mut speaker_rows = vec![
         switch_row(Lucide::Users, t("Tell speakers apart", "Sprecher unterscheiden"),
             Some(t("Splits the others into “Participant 1”, “Participant 2”. One click in the note names them.", "Teilt die anderen in „Teilnehmer 1“, „Teilnehmer 2“ auf. Ein Klick in der Notiz gibt ihnen Namen.").into()),
@@ -213,8 +213,11 @@ pub fn render(m: &Model, cx: &App) -> Div {
             Some(t("Stores a voiceprint on this computer. Only for people who agree.", "Speichert einen Stimmabdruck auf diesem Rechner. Nur bei Menschen, die einverstanden sind.").into()),
             switch(m, "transcription.remember_voices", c.remember_voices, |c, v| c.transcription.remember_voices = v), cx));
     }
-    if c.separate_speakers && c.remember_voices {
-        let voices: Vec<String> = VoiceLibrary::load().voices().iter().map(|v| v.name.clone()).collect();
+    // Each person once; and saved voices can be seen and forgotten also while nothing is recognised.
+    let mut voices: Vec<String> = VoiceLibrary::load().voices().iter().map(|v| v.name.clone()).collect();
+    voices.sort();
+    voices.dedup();
+    if (c.separate_speakers && c.remember_voices) || !voices.is_empty() {
         speaker_rows.push(row_i(Lucide::UserRound, t("Stored voices", "Gespeicherte Stimmen"),
             Some(if voices.is_empty() { t("None yet.", "Noch keine.").into() } else { i18n::count(voices.len() as u64, "voice", "voices", "Stimme", "Stimmen").into() }),
             if voices.is_empty() { div().into_any_element() } else { opener("voices", t("Manage", "Verwalten").to_string(), voices_open).into_any_element() }, cx));

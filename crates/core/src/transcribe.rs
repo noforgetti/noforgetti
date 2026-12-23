@@ -4,7 +4,7 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{ahead::{self, Ahead}, callnames, config, echo, i18n::t, paths, speakers, vocabulary};
+use crate::{ahead::{self, Ahead, Heard}, callnames, config, echo, i18n::t, paths, speakers, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
@@ -16,11 +16,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One passage of one track, in seconds from the track's start.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Segment {
     pub start: f32,
     pub end: f32,
     pub text: String,
+    /// When each word of the text begins; empty where the model does not say.
+    pub words: Vec<f32>,
 }
 
 /// The error a job returns when `cancel` was set; find it with `err.downcast_ref::<Cancelled>()`.
@@ -144,6 +146,7 @@ impl Transcriber {
         }
 
         log::info!("loading {} ({}, {} threads)", model.id, language.as_deref().unwrap_or("language detected"), m.num_threads);
+        crate::diarize::runtime();
         let recognizer = OfflineRecognizer::create(&cfg);
         // Read while loading; it holds the user's names, so it does not stay on disk.
         if let Some(file) = hotwords {
@@ -204,7 +207,7 @@ impl Transcriber {
     /// One passage of 16 kHz speech to text, e.g. a piece of a line cut where the speaker changes. Empty
     /// when nothing was understood.
     pub fn recognize(&self, samples: &[f32]) -> String {
-        self.decode(samples).map(|(text, _)| text).unwrap_or_default()
+        self.decode(samples).map(|(text, ..)| text).unwrap_or_default()
     }
 
     /// Live text during a call, one per track.
@@ -241,15 +244,18 @@ impl Transcriber {
             }
             // Silero reports speech a little late, which swallowed first words ("Guten Morgen" -> "Morgen"):
             // decode with 0.3 s lead-in and 0.2 s tail from the track instead of the detector's own samples.
-            let passage = &audio[at(start.saturating_sub(SECOND * 3 / 10))..at(end + SECOND / 5)];
-            if let Some((text, lang)) = self.decode(passage) {
-                out.push(Segment { start: start as f32 / RATE as f32, end: end as f32 / RATE as f32, text });
+            let from = start.saturating_sub(SECOND * 3 / 10).max(base);
+            let passage = &audio[at(from)..at(end + SECOND / 5)];
+            if let Some((text, lang, words)) = self.decode(passage) {
+                let (first, start, end) = (from as f32 / RATE as f32, start as f32 / RATE as f32, end as f32 / RATE as f32);
+                let words = words.iter().map(|t| (first + t).clamp(start, end)).collect();
+                out.push(Segment { start, end, text, words });
                 langs.push(lang);
             }
         }
     }
 
-    fn decode(&self, samples: &[f32]) -> Option<(String, String)> {
+    fn decode(&self, samples: &[f32]) -> Heard {
         let Some(ahead) = &self.ahead else { return self.hear(samples) };
         let setup = format!("{} {:?} {:?}", self.model.id, self.language, self.terms);
         let key = ahead::key(&setup, samples);
@@ -261,7 +267,7 @@ impl Transcriber {
         heard
     }
 
-    fn hear(&self, samples: &[f32]) -> Option<(String, String)> {
+    fn hear(&self, samples: &[f32]) -> Heard {
         // sherpa-onnx caps Cohere at 6 tokens per second of audio, which cut fast speech mid-word;
         // trailing silence raises the cap without adding text.
         let padded: Vec<f32>;
@@ -285,8 +291,14 @@ impl Transcriber {
         }
         let text = without_inventions(&text)?;
         let text = vocabulary::respell(&text, &self.terms);
-        (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string()))
+        let words = word_starts(&result.tokens, result.timestamps.as_deref().unwrap_or_default());
+        (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
     }
+}
+
+/// When each word begins. A token that begins a word has a space before it.
+fn word_starts(tokens: &[String], times: &[f32]) -> Vec<f32> {
+    tokens.iter().zip(times).enumerate().filter(|(i, (token, _))| *i == 0 || token.starts_with([' ', '\u{2581}'])).map(|(_, (_, time))| *time).collect()
 }
 
 /// Live text for one track while a call runs: feed it the new samples every few seconds, it returns the
@@ -371,14 +383,14 @@ fn not_loaded() -> &'static str {
 }
 
 /// The loudness of each tenth of a second.
-fn loudness(samples: &[f32]) -> impl Iterator<Item = f32> + '_ {
+pub fn loudness(samples: &[f32]) -> impl Iterator<Item = f32> + '_ {
     samples.chunks(SECOND / 10).map(|w| (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt())
 }
 
 /// A microphone at the far end of the room, or a call app turned down low, gives a track so quiet that speech passes for
 /// silence. Such a track is made louder as a whole, so loud and quiet voices keep their distance. Any other one, and one
 /// with nothing in it, stays as it is, sample for sample. Returns whether it was raised.
-fn raise(samples: &mut [f32]) -> bool {
+pub fn raise(samples: &mut [f32]) -> bool {
     const NOTHING: f32 = 0.0003; // -70 dB
     const QUIET: f32 = 0.018; // -35 dB; ordinary recordings reach -25 to -8 dB
     const RAISED: f32 = 0.1; // -20 dB, with room for the peaks
@@ -482,6 +494,10 @@ pub struct Transcript {
     pub voiceprints: HashMap<String, Vec<f32>>,
     /// The computer played no voice and several spoke into the microphone: people around one table.
     pub room: bool,
+    /// The voices on the other side were told apart, so one label is one person.
+    pub told_apart: bool,
+    /// Who else spoke into the user's microphone during the call, colleagues beside them: their labels in `lines`.
+    pub beside: Vec<String>,
 }
 
 /// The label of the microphone track.
@@ -530,15 +546,19 @@ pub fn transcribe_call(
     let speakers_heard = echo::silence_speakers(&mut mic, &system);
     raise(&mut system);
 
-    // Progress follows the audio length; telling speakers apart gets the last tenth.
+    // Progress follows the audio length; telling speakers apart gets the last fifth.
     let total = (mic.len() + system.len()).max(1) as f32;
-    let (mic_share, system_share) = (0.9 * mic.len() as f32 / total, 0.9 * system.len() as f32 / total);
+    let (mic_share, system_share) = (0.8 * mic.len() as f32 / total, 0.8 * system.len() as f32 / total);
     let (mut me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
     let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
     // Nobody on the computer's side: people around a table, perhaps far from the microphone. Beside a call, a quiet
-    // microphone is a user who only listens, and raising it would write down the room.
-    if hardly_spoke(&others, &me) && raise(&mut mic) {
-        (me, langs) = transcriber.run(&mic, &mut |_| progress(mic_share + system_share), cancel)?;
+    // microphone is a user far from it, who talks when the others do not, or one who only listens while somebody talks in
+    // the room, and that is nobody's business.
+    if raise(&mut mic) {
+        let (louder, languages) = transcriber.run(&mic, &mut |_| progress(mic_share + system_share), cancel)?;
+        if hardly_spoke(&others, &me) || in_turns(&louder, &others) {
+            (me, langs) = (louder, languages);
+        }
     }
     langs.extend(heard);
     let me = echo::remove_echo(me, &others, speakers_heard);
@@ -546,20 +566,28 @@ pub fn transcribe_call(
     log::info!("text after {:.0} s ({known} passage(s) known)", began.elapsed().as_secs_f32());
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
-    let tell_apart = |track: &[f32], lines: &[Segment], label: &str| {
-        speakers::separate(track, lines, label, &|piece| transcriber.recognize(piece), voices.as_ref(), settings.people)
+    let mut tell_apart = |track: &[f32], lines: &[Segment], label: &str, people: u8, share: (f32, f32)| {
+        let wanted = speakers::Wanted { label, recognize: &|piece| transcriber.recognize(piece), library: voices.as_ref(), people };
+        speakers::separate(track, lines, &wanted, &mut |p| progress(share.0 + (share.1 - share.0) * p), cancel)
     };
     // (Almost) nobody spoke on the computer's side: a meeting around one table, everyone at this microphone, perhaps with
     // a short video in between. Which of the voices is the user's cannot be heard, so all get a number; with one voice it
     // stays "Me".
     let mut around_table = speakers::Separated::default();
+    let mut at_mine = speakers::Separated::default();
     if settings.separate_speakers && hardly_spoke(&others, &me) {
-        around_table = tell_apart(&mic, &me, me_label());
+        around_table = tell_apart(&mic, &me, me_label(), settings.people, (0.8, 0.9))?;
+    } else if settings.separate_speakers {
+        // Several people may share the user's microphone in a call. Only what was said there needs listening to.
+        let (said, moved) = only_lines(&mic, &me);
+        at_mine = tell_apart(&said, &moved, me_label(), 0, (0.8, 0.85))?;
+        beside_me(&mut at_mine, &said);
+        move_back(&mut at_mine.lines, &moved, &me);
     }
     drop(mic); // 230 MB for an hour, and the voices need room
-    let room = around_table.lines.iter().any(|(_, speaker)| speaker != me_label());
+    let room = around_table.lines.iter().map(|(_, speaker)| speaker).collect::<HashSet<_>>().len() > 1;
     let mut separated = if settings.separate_speakers && !room {
-        tell_apart(&system, &others, others_label())
+        tell_apart(&system, &others, others_label(), settings.people, (0.85, 1.0))?
     } else {
         speakers::Separated::single(&others, others_label())
     };
@@ -574,20 +602,116 @@ pub fn transcribe_call(
         separated.voiceprints = separated.voiceprints.into_iter().map(|(label, print)| (named.get(&label).cloned().unwrap_or(label), print)).collect();
     }
 
-    let mut lines: Vec<Line> = if room {
+    let beside = count_on(&mut separated, &mut at_mine);
+    let mine = if room {
         separated.voiceprints = around_table.voiceprints;
-        around_table.lines.into_iter().map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }).collect()
+        around_table.lines
+    } else if beside.is_empty() {
+        speakers::Separated::single(&me, me_label()).lines
     } else {
-        me.into_iter().map(|s| Line { start: s.start, end: s.end, speaker: me_label().into(), text: s.text }).collect()
+        separated.voiceprints.extend(at_mine.voiceprints);
+        at_mine.lines
     };
-    lines.extend(separated.lines.into_iter().map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }));
+    let lines: Vec<Line> = mine.into_iter().chain(separated.lines).map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }).collect();
     progress(1.0);
     Ok(Transcript {
         lines: turns(lines),
         language: transcriber.language.clone().or_else(|| most_common(langs)),
         voiceprints: separated.voiceprints,
         room,
+        told_apart: separated.told_apart,
+        beside,
     })
+}
+
+/// The track with nothing but its lines, one after the other, and the lines where they are then.
+fn only_lines(track: &[f32], lines: &[Segment]) -> (Vec<f32>, Vec<Segment>) {
+    let mut out: Vec<f32> = Vec::new();
+    let moved = lines
+        .iter()
+        .map(|line| {
+            let from = ((line.start - 0.2).max(0.0) * RATE as f32) as usize;
+            let to = (((line.end + 0.2) * RATE as f32) as usize).min(track.len());
+            let by = out.len() as f32 / RATE as f32 - from as f32 / RATE as f32;
+            out.extend_from_slice(&track[from.min(to)..to]);
+            Segment { start: line.start + by, end: line.end + by, words: line.words.iter().map(|w| w + by).collect(), text: line.text.clone() }
+        })
+        .collect();
+    (out, moved)
+}
+
+/// The pieces of `moved` lines back to where the lines were.
+fn move_back(pieces: &mut [(Segment, String)], moved: &[Segment], lines: &[Segment]) {
+    for (piece, _) in pieces {
+        let i = moved.partition_point(|line| line.start <= piece.start + 0.01).saturating_sub(1);
+        let Some(by) = moved.get(i).map(|line| lines[i].start - line.start) else { continue };
+        piece.start += by;
+        piece.end += by;
+        piece.words.iter_mut().for_each(|w| *w += by);
+    }
+}
+
+/// Which voice at the user's microphone is theirs during a call: the one nearest to it, so the loudest. It becomes "Me",
+/// and so does every voice that is not surely somebody else: one that only comes before or after another is the user with
+/// another microphone.
+fn beside_me(at_mine: &mut speakers::Separated, track: &[f32]) {
+    let mut voices: HashMap<String, (f32, Vec<f32>)> = HashMap::new(); // seconds, loudness of each line
+    for (line, speaker) in &at_mine.lines {
+        let (seconds, levels) = voices.entry(speaker.clone()).or_default();
+        *seconds += line.end - line.start;
+        let at = |s: f32| ((s.max(0.0) * RATE as f32) as usize).min(track.len());
+        levels.push(peak_rms(&track[at(line.start)..at(line.end).max(at(line.start))]));
+    }
+    voices.values_mut().for_each(|(_, levels)| levels.sort_unstable_by(f32::total_cmp));
+    let middle = |levels: &[f32]| levels[levels.len() / 2];
+    let loudest = voices.values().map(|v| middle(&v.1)).fold(0.0, f32::max);
+    // Of those as near as the loudest (3 dB) the one who talks most.
+    let near = voices.iter().filter(|(_, v)| middle(&v.1) >= 0.7 * loudest);
+    let Some(me) = near.max_by(|a, b| a.1.0.total_cmp(&b.1.0)).map(|(speaker, _)| speaker.clone()) else { return };
+    let said = || at_mine.lines.iter().map(|(line, speaker)| (speaker.as_str(), line.end - line.start));
+    let others: HashSet<String> = voices.into_keys().filter(|speaker| *speaker != me && speakers::take_turns(said(), &me, speaker)).collect();
+    at_mine.voiceprints.retain(|speaker, _| others.contains(speaker));
+    at_mine.lines.iter_mut().filter(|(_, speaker)| !others.contains(speaker)).for_each(|(_, speaker)| *speaker = me_label().into());
+}
+
+/// Numbers the people beside the user after those on the other side, and returns their labels.
+fn count_on(others: &mut speakers::Separated, at_mine: &mut speakers::Separated) -> Vec<String> {
+    let mut beside: Vec<String> = Vec::new();
+    for (_, speaker) in &at_mine.lines {
+        if speaker != me_label() && !beside.contains(speaker) {
+            beside.push(speaker.clone());
+        }
+    }
+    if beside.is_empty() {
+        return beside;
+    }
+    let rename = |of: &mut speakers::Separated, names: &HashMap<String, String>| {
+        of.lines.iter_mut().for_each(|(_, speaker)| if let Some(name) = names.get(speaker) { *speaker = name.clone() });
+        of.voiceprints = std::mem::take(&mut of.voiceprints).into_iter().map(|(speaker, print)| (names.get(&speaker).cloned().unwrap_or(speaker), print)).collect();
+    };
+    if others.told_apart {
+        rename(others, &HashMap::from([(others_label().to_string(), speakers::participant(1))]));
+    }
+    let mut number = others.lines.iter().map(|(_, s)| s).filter(|s| speakers::is_numbered(s)).collect::<HashSet<_>>().len();
+    // A saved voice keeps its name.
+    let names: HashMap<String, String> = beside
+        .iter()
+        .filter(|speaker| speakers::is_numbered(speaker))
+        .map(|speaker| {
+            number += 1;
+            (speaker.clone(), speakers::participant(number))
+        })
+        .collect();
+    rename(at_mine, &names);
+    beside.into_iter().map(|speaker| names.get(&speaker).cloned().unwrap_or(speaker)).collect()
+}
+
+/// Whether `me` talks with the others and not beside them: into what they say less than half as often as chance would have it.
+fn in_turns(me: &[Segment], others: &[Segment]) -> bool {
+    let end = me.iter().chain(others).map(|s| s.end).fold(1.0, f32::max);
+    let spoke = |lines: &[Segment]| lines.iter().map(|s| s.end - s.start).sum::<f32>();
+    let over: f32 = me.iter().flat_map(|m| others.iter().map(move |o| (m.end.min(o.end) - m.start.max(o.start)).max(0.0))).sum();
+    over < 0.5 * spoke(me) * spoke(others) / end
 }
 
 /// Whether the computer's side was as good as silent: under ten seconds of speech, and little beside the microphone's.
@@ -638,7 +762,7 @@ mod tests {
 
     #[test]
     fn a_short_video_does_not_make_a_meeting_in_one_room_a_call() {
-        let said = |seconds: f32| vec![Segment { start: 0.0, end: seconds, text: String::new() }];
+        let said = |seconds: f32| vec![Segment { end: seconds, ..Default::default() }];
         assert!(hardly_spoke(&[], &said(5.0)) && hardly_spoke(&said(8.0), &said(600.0)));
         assert!(!hardly_spoke(&said(8.0), &said(20.0)) && !hardly_spoke(&said(30.0), &said(3600.0)));
     }
@@ -663,6 +787,64 @@ mod tests {
         // Five minutes of one voice without a pause: a new time stamp about every minute.
         let talk: Vec<Line> = (0..60).map(|i| line(i as f32 * 5.0, i as f32 * 5.0 + 4.5, "Teilnehmer 1", "Satz.")).collect();
         assert_eq!(turns(talk).len(), 5);
+    }
+
+    #[test]
+    fn a_colleague_at_my_microphone_is_not_me_but_my_second_microphone_is() {
+        let _german = crate::i18n::test_language(true);
+        let line = |start: f32, end: f32| Segment { start, end, text: "Satz.".into(), words: vec![start] };
+        let apart = |of: &[(f32, f32, usize)]| speakers::Separated {
+            lines: of.iter().map(|&(start, end, n)| (line(start, end), speakers::participant(n))).collect(),
+            voiceprints: HashMap::from([(speakers::participant(1), vec![1.0]), (speakers::participant(2), vec![2.0])]),
+            told_apart: true,
+        };
+        let labels = |s: &speakers::Separated| s.lines.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>();
+        // The first voice is quiet, so further away; they take turns eight times.
+        let turns: Vec<(f32, f32, usize)> = (0..16).map(|i| (i as f32 * 5.0, i as f32 * 5.0 + 5.0, i % 2 + 1)).collect();
+        let track = |quiet: fn(usize) -> bool| -> Vec<f32> { (0..80 * SECOND).map(|i| (i as f32 * 0.2).sin() * if quiet(i / (5 * SECOND)) { 0.05 } else { 0.3 }).collect() };
+        let mut mine = apart(&turns);
+        beside_me(&mut mine, &track(|part| part % 2 == 0));
+        assert_eq!(labels(&mine)[..3], ["Teilnehmer 1", "Ich", "Teilnehmer 1"]);
+        // The other side was one voice: it gets a number too, and mine count on.
+        let mut others = speakers::Separated { told_apart: true, ..speakers::Separated::single(&[line(1.0, 2.0)], others_label()) };
+        assert_eq!(count_on(&mut others, &mut mine), ["Teilnehmer 2"]);
+        assert_eq!((labels(&others), labels(&mine)[0].as_str()), (vec!["Teilnehmer 1".to_string()], "Teilnehmer 2"));
+        assert_eq!(mine.voiceprints, HashMap::from([("Teilnehmer 2".to_string(), vec![1.0])]));
+
+        // From the headset to the laptop's microphone in the middle: two voices, one after the other, one person.
+        let changed: Vec<(f32, f32, usize)> = (0..16).map(|i| (i as f32 * 5.0, i as f32 * 5.0 + 5.0, i / 8 + 1)).collect();
+        let mut mine = apart(&changed);
+        beside_me(&mut mine, &track(|part| part >= 8));
+        assert!(labels(&mine).iter().all(|l| l == "Ich") && mine.voiceprints.is_empty());
+    }
+
+    #[test]
+    fn a_quiet_microphone_in_a_call_is_the_user_only_if_they_answer() {
+        let line = |start: f32, end: f32| Segment { start, end, text: "x".into(), words: Vec::new() };
+        let others: Vec<Segment> = (0..20).map(|i| line(i as f32 * 20.0, i as f32 * 20.0 + 12.0)).collect();
+        let answers: Vec<Segment> = (0..20).map(|i| line(i as f32 * 20.0 + 11.5, i as f32 * 20.0 + 18.0)).collect();
+        let television: Vec<Segment> = (0..57).map(|i| line(i as f32 * 7.0, i as f32 * 7.0 + 6.0)).collect();
+        assert!(in_turns(&answers, &others) && !in_turns(&television, &others) && !in_turns(&[], &others));
+    }
+
+    #[test]
+    fn lines_alone_and_back_again() {
+        let track: Vec<f32> = (0..60 * SECOND).map(|i| i as f32).collect();
+        let lines = [10.0, 40.0].map(|start| Segment { start, end: start + 4.0, text: "a b".into(), words: vec![start, start + 2.0] });
+        let (short, moved) = only_lines(&track, &lines);
+        assert!((short.len() as f32 / SECOND as f32 - 8.8).abs() < 0.01);
+        assert!((moved[1].start - 4.6).abs() < 0.01 && short[(moved[1].start * SECOND as f32) as usize] as usize / SECOND == 40);
+        let mut pieces: Vec<(Segment, String)> = moved.iter().cloned().map(|s| (s, String::new())).collect();
+        pieces.push((Segment { start: moved[1].start + 2.0, ..moved[1].clone() }, String::new()));
+        move_back(&mut pieces, &moved, &lines);
+        assert!((pieces[0].0.start - 10.0).abs() < 0.01 && (pieces[1].0.end - 44.0).abs() < 0.01 && (pieces[2].0.start - 42.0).abs() < 0.01 && (pieces[1].0.words[1] - 42.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_word_begins_with_the_token_that_has_a_space() {
+        let tokens = [" Gu", "ten", " Tag", ",", " Mia", "."].map(String::from);
+        assert_eq!(word_starts(&tokens, &[0.3, 0.4, 0.8, 1.0, 1.2, 1.5]), [0.3, 0.8, 1.2]);
+        assert!(word_starts(&tokens, &[]).is_empty());
     }
 
     #[test]

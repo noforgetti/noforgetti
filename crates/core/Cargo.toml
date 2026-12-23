@@ -12,6 +12,10 @@ hound = "3.5"
 flacenc = { version = "0.5", default-features = false }
 # Pinned: 2.0.3 does not link on Windows ARM64 (k2-fsa/sherpa-onnx#4428); 2.0.4 ships win-arm64 libraries.
 sherpa-onnx = "=2.0.4"
+# Runs the model that tells voices apart on the ONNX Runtime sherpa-onnx links (diarize.rs). Without its default features
+# it neither downloads nor links one of its own.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "alternative-backend"] }
+ort-sys = { version = "=2.0.0-rc.15", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 dirs = "6"
