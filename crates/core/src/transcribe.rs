@@ -293,9 +293,9 @@ impl Transcriber {
         if self.model.engine == Engine::Whisper {
             text = whisper_clean(&text)?;
         }
-        let text = without_inventions(&text)?;
+        let mut words = word_starts(&result.tokens, result.timestamps.as_deref().unwrap_or_default());
+        let text = without_inventions(&text, &mut words)?;
         let text = vocabulary::respell(&text, &self.terms);
-        let words = word_starts(&result.tokens, result.timestamps.as_deref().unwrap_or_default());
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
     }
 }
@@ -433,8 +433,8 @@ fn whisper_clean(text: &str) -> Option<String> {
 }
 
 /// Speech models have learned from subtitled films: in noise they write the subtitles' credits, or one phrase over and
-/// over. Such a line goes; a phrase said several times in a row is kept once.
-fn without_inventions(text: &str) -> Option<String> {
+/// over. Such a line goes; a phrase said several times in a row is kept once, and so are its words in `starts`.
+fn without_inventions(text: &str, starts: &mut Vec<f32>) -> Option<String> {
     const CREDITS: &[&str] = &[
         "amara.org", "untertitelung des zdf", "untertitel im auftrag des zdf", "untertitelung im auftrag des zdf", "untertitel von stephanie geiges",
         "copyright wdr", "subtitles by the amara", "sous-titres réalisés", "sous-titrage st'", "sous-titrage société", "subtítulos realizados", "subtítulos por la comunidad",
@@ -452,7 +452,7 @@ fn without_inventions(text: &str) -> Option<String> {
         "null", "nul", "zéro", "cero", "nula", "nulla", "noll", "nolla", "nulis", "nulle", "nič", "ноль", "нуль", "нула", "μηδέν", "eins", "zwei", "zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
     ];
     let digit = |w: &str| w.chars().any(|c| c.is_ascii_digit()) || DIGITS.contains(&w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().as_str());
-    let mut kept: Vec<&str> = Vec::with_capacity(words.len());
+    let mut kept: Vec<usize> = Vec::with_capacity(words.len());
     let mut i = 0;
     while i < words.len() {
         // "ja, ja, ja" is how people talk; six times one word or four times one phrase is not.
@@ -461,10 +461,16 @@ fn without_inventions(text: &str) -> Option<String> {
             (times >= if n == 1 { 6 } else { 4 } && !words[i..i + n].iter().all(|w| digit(w))).then_some((n, times))
         });
         let (n, times) = looped.unwrap_or((1, 1));
-        kept.extend(&words[i..i + n]);
+        kept.extend(i..i + n);
         i += n * times;
     }
-    if kept.len() == words.len() { Some(text.to_string()) } else { Some(kept.join(" ")) }.filter(|t| !t.is_empty())
+    if kept.len() == words.len() {
+        return Some(text.to_string()).filter(|t| !t.is_empty());
+    }
+    if starts.len() == words.len() {
+        *starts = kept.iter().map(|&i| starts[i]).collect();
+    }
+    Some(kept.iter().map(|&i| words[i]).collect::<Vec<_>>().join(" "))
 }
 
 /// A 16-bit 16 kHz mono WAV, as the recorder writes it; other files are converted before.
@@ -549,8 +555,9 @@ pub fn transcribe_call(
         mic[from..to].fill(0.0);
     }
     let mut system = system.map(read_wav).transpose()?.unwrap_or_default();
-    let speakers_heard = echo::silence_speakers(&mut mic, &system);
+    // Louder first: speakers turned up over a quiet call are heard in the microphone all the same.
     raise(&mut system);
+    let speakers_heard = echo::silence_speakers(&mut mic, &system);
 
     // Progress follows the audio length; telling speakers apart gets the last fifth.
     let total = (mic.len() + system.len()).max(1) as f32;
@@ -701,7 +708,9 @@ fn count_on(others: &mut speakers::Separated, at_mine: &mut speakers::Separated)
     if others.told_apart {
         rename(others, &HashMap::from([(others_label().to_string(), speakers::participant(1))]));
     }
-    let mut number = others.lines.iter().map(|(_, s)| s).filter(|s| speakers::is_numbered(s)).collect::<HashSet<_>>().len();
+    // After the highest, not after how many there are: the call's window may have named some of them.
+    let taken = |s: &str| s.rsplit(' ').next().and_then(|n| n.parse::<usize>().ok());
+    let mut number = others.lines.iter().filter(|(_, s)| speakers::is_numbered(s)).filter_map(|(_, s)| taken(s)).max().unwrap_or(0);
     // A saved voice keeps its name.
     let names: HashMap<String, String> = beside
         .iter()
@@ -819,6 +828,12 @@ mod tests {
         assert_eq!(count_on(&mut others, &mut mine), ["Teilnehmer 2"]);
         assert_eq!((labels(&others), labels(&mine)[0].as_str()), (vec!["Teilnehmer 1".to_string()], "Teilnehmer 2"));
         assert_eq!(mine.voiceprints, HashMap::from([("Teilnehmer 2".to_string(), vec![1.0])]));
+        // The call's window named the first voice over there: the second keeps its number, and mine come after it.
+        let mut mine = apart(&turns);
+        beside_me(&mut mine, &track(|part| part % 2 == 0));
+        let mut others = apart(&[(1.0, 2.0, 1), (3.0, 4.0, 2)]);
+        others.lines[0].1 = "Mia".into();
+        assert_eq!(count_on(&mut others, &mut mine), ["Teilnehmer 3"]);
 
         // From the headset to the laptop's microphone in the middle: two voices, one after the other, one person.
         let changed: Vec<(f32, f32, usize)> = (0..16).map(|i| (i as f32 * 5.0, i as f32 * 5.0 + 5.0, i / 8 + 1)).collect();
@@ -866,13 +881,15 @@ mod tests {
     #[test]
     fn invented_credits_and_loops_go_and_real_speech_stays() {
         for invented in ["Untertitel der Amara.org-Community", "Untertitelung des ZDF, 2020", "Thanks for watching!", "Vielen Dank fürs Zuschauen."] {
-            assert_eq!(without_inventions(invented), None, "{invented}");
+            assert_eq!(without_inventions(invented, &mut Vec::new()), None, "{invented}");
         }
         for real in ["Vielen Dank.", "Ja, ja, ja, genau.", "Die Untertitel von dem Video fehlen noch.", "Wir müssen das Angebot, also das Angebot für Müller, noch schicken.", "Can we get the subtitles by the end of the week?", "Die Nummer ist null null null null null null sieben.", "Call 0 0 0 0 0 0 0 1."] {
-            assert_eq!(without_inventions(real).as_deref(), Some(real));
+            assert_eq!(without_inventions(real, &mut Vec::new()).as_deref(), Some(real));
         }
-        assert_eq!(without_inventions("Gut. Und dann, und dann, und dann, und dann, und dann ist Schluss.").unwrap(), "Gut. Und dann, ist Schluss.");
-        assert_eq!(without_inventions("so so so so so so so so").unwrap(), "so");
+        let mut starts: Vec<f32> = (0..13).map(|i| i as f32).collect();
+        assert_eq!(without_inventions("Gut. Und dann, und dann, und dann, und dann, und dann ist Schluss.", &mut starts).unwrap(), "Gut. Und dann, ist Schluss.");
+        assert_eq!(starts, [0.0, 1.0, 2.0, 11.0, 12.0]);
+        assert_eq!(without_inventions("so so so so so so so so", &mut Vec::new()).unwrap(), "so");
     }
 
     #[test]

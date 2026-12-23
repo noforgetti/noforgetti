@@ -44,12 +44,11 @@ pub fn remove_echo(me: Vec<Segment>, others: &[Segment], speakers: bool) -> Vec<
 fn my_part(line: Segment, others: &[&Segment]) -> Vec<Segment> {
     let timed = |line: &Segment| -> Vec<(String, f32)> {
         let words = line.text.split_whitespace().map(|w| w.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect());
-        if line.text.split_whitespace().count() == line.words.len() { words.zip(line.words.iter().copied()).collect() } else { Vec::new() }
+        if has_times(line) { words.zip(line.words.iter().copied()).collect() } else { Vec::new() }
     };
     let mine = timed(&line);
     let theirs: Vec<(String, f32)> = others.iter().filter(|o| o.end + 1.0 > line.start && o.start - BEFORE < line.end).flat_map(|o| timed(o)).collect();
-    // The speakers are heard a moment after they play. Who repeats a sentence needs longer than that.
-    let same = |a: &(String, f32), b: &(String, f32)| a.0 == b.0 && (-BEFORE..1.0).contains(&(a.1 - b.1));
+    let same = |a: &(String, f32), b: &(String, f32)| a.0 == b.0 && at_once(a.1, b.1);
     let mut echo = vec![false; mine.len()];
     for i in 0..mine.len() {
         let run = (0..theirs.len()).map(|j| mine[i..].iter().zip(&theirs[j..]).take_while(|(a, b)| same(a, b)).count()).max().unwrap_or(0);
@@ -87,7 +86,8 @@ pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
     let mut silenced = 0;
     for from in (0..mine.len().min(theirs.len())).step_by(PART) {
         let to = (from + PART).min(mine.len());
-        let Some((lag, _)) = leak(&mine[from..to], &theirs, from) else {
+        let before = filter.as_ref().map(|(delay, _)| *delay + EARLY);
+        let Some((lag, _)) = leak(&mine[from..to], &theirs, from, before) else {
             filter = None;
             continue;
         };
@@ -160,7 +160,7 @@ pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
     let mut only = vec![false; mine.len()];
     for from in (0..mine.len().min(theirs.len())).step_by(PART) {
         let to = (from + PART).min(mine.len());
-        let Some((lag, gain)) = leak(&mine[from..to], theirs, from) else { continue };
+        let Some((lag, gain)) = leak(&mine[from..to], theirs, from, None) else { continue };
         // What the speakers put into the microphone at each moment, with the room's short reverberation.
         let mut tail = 0.0f32;
         let expected: Vec<f32> = (from..to)
@@ -180,13 +180,15 @@ pub fn only_speakers(mine: &[f32], theirs: &[f32]) -> Vec<bool> {
 
 /// Whether the microphone hears the speakers in this part, and then how many frames later and how loud. `from` is where
 /// the part starts in `theirs`. My own voice coming back from the others arrives in their track later than in mine, so
-/// only the other order counts.
-fn leak(mine: &[f32], theirs: &[f32], from: usize) -> Option<(isize, f32)> {
+/// only the other order counts, unless the delay of the minute `before` has wandered there: the clocks of two devices
+/// differ, and the tracks are only brought together once they are a few tenths of a second apart.
+fn leak(mine: &[f32], theirs: &[f32], from: usize, before: Option<isize>) -> Option<(isize, f32)> {
     let log = |x: f32| x.max(0.0003).ln();
     let their = |i: usize, lag: isize| theirs.get(usize::try_from((from + i) as isize - lag).ok()?).copied();
     // Around their speech, pauses between words included: while I talk alone, the two curves say nothing.
     let speaking = |i: usize| (-25..=25).step_by(5).any(|d| their(i, d).is_some_and(|t| t > 0.005));
-    let around: Vec<usize> = (0..mine.len()).filter(|&i| speaking(i)).collect();
+    // Muted in the call the microphone is empty, and that says nothing either.
+    let around: Vec<usize> = (0..mine.len()).filter(|&i| mine[i] > 0.0 && speaking(i)).collect();
     // Follows: correlation of the two loudness curves there.
     let follows = |lag: isize| -> f32 {
         let pairs: Vec<(f32, f32)> = around.iter().filter_map(|&i| Some((log(mine[i]), log(their(i, lag)?)))).collect();
@@ -195,12 +197,13 @@ fn leak(mine: &[f32], theirs: &[f32], from: usize) -> Option<(isize, f32)> {
         let (ab, aa, bb) = pairs.iter().fold((0.0, 0.0, 0.0), |(ab, aa, bb), (x, y)| (ab + (x - a) * (y - b), aa + (x - a).powi(2), bb + (y - b).powi(2)));
         if aa * bb > 0.0 { ab / (aa * bb).sqrt() } else { 0.0 }
     };
-    let (lag, how) = (-5..=30).map(|lag| (lag, follows(lag))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let earliest = before.map_or(-5, |lag| (lag - 3).clamp(-25, -5));
+    let (lag, how) = (earliest..=30).map(|lag| (lag, follows(lag))).max_by(|a, b| a.1.total_cmp(&b.1))?;
     if how < 0.5 {
         return None;
     }
     // Their level in my microphone: the usual ratio while they speak, whatever I say in between.
-    let mut ratios: Vec<f32> = (0..mine.len()).filter_map(|i| their(i, lag).filter(|t| *t > 0.005).map(|t| mine[i] / t)).collect();
+    let mut ratios: Vec<f32> = around.iter().copied().filter_map(|i| their(i, lag).filter(|t| *t > 0.005).map(|t| mine[i] / t)).collect();
     if ratios.len() < 100 {
         return None; // under two seconds of speech prove nothing
     }
@@ -208,14 +211,26 @@ fn leak(mine: &[f32], theirs: &[f32], from: usize) -> Option<(isize, f32)> {
     Some((lag, ratios[ratios.len() / 2]))
 }
 
-/// Whether `line` repeats what `others` (sorted by start) said around the same time. Also for live text.
-pub fn is_echo(line: &Segment, others: &[&Segment]) -> bool {
-    let wanted = words(&line.text);
+/// Whether a word of mine at `mine` can be theirs from `theirs`: the speakers are heard a moment after they play. Who
+/// reads a number or a date back needs longer than that, and my own voice coming back from them is later in their track.
+fn at_once(mine: f32, theirs: f32) -> bool {
+    (-BEFORE..1.0).contains(&(mine - theirs))
+}
+
+/// Whether the time of every word is known.
+fn has_times(line: &Segment) -> bool {
+    !line.words.is_empty() && line.text.split_whitespace().count() == line.words.len()
+}
+
+/// Whether `line` is what `others` (sorted by start) said at the same time: word by word where the times are known,
+/// otherwise around the line.
+fn is_echo(line: &Segment, others: &[&Segment]) -> bool {
+    let wanted = timed_words(line);
     if wanted.is_empty() {
         return false;
     }
     // A bag rather than a set: three "ja" only cancel three "ja".
-    let mut available: HashMap<String, usize> = HashMap::new();
+    let mut available: HashMap<String, Vec<Option<f32>>> = HashMap::new();
     let mut pairs: HashSet<(String, String)> = HashSet::new();
     for other in others {
         if other.end + TOLERANCE < line.start {
@@ -224,20 +239,31 @@ pub fn is_echo(line: &Segment, others: &[&Segment]) -> bool {
         if other.start - BEFORE > line.end {
             break;
         }
-        let said = words(&other.text);
-        pairs.extend(said.windows(2).map(|w| (w[0].clone(), w[1].clone())));
-        for word in said {
-            *available.entry(word).or_default() += 1;
+        let said = timed_words(other);
+        pairs.extend(said.windows(2).map(|w| (w[0].0.clone(), w[1].0.clone())));
+        for (word, time) in said {
+            available.entry(word).or_default().push(time);
         }
     }
     // In half a minute of their talk every common word comes up, so the words of "yes, it is like that" are always
     // there. An echo has them in the same order: a word counts only beside a neighbour it has over there too.
-    let beside = |i: usize| i + 1 < wanted.len() && pairs.contains(&(wanted[i].clone(), wanted[i + 1].clone()));
+    let beside = |i: usize| i + 1 < wanted.len() && pairs.contains(&(wanted[i].0.clone(), wanted[i + 1].0.clone()));
+    let fits = |mine: Option<f32>, theirs: Option<f32>| mine.zip(theirs).is_none_or(|(mine, theirs)| at_once(mine, theirs));
     let matched = (0..wanted.len())
         .filter(|&i| wanted.len() == 1 || beside(i) || i > 0 && beside(i - 1))
-        .filter(|&i| available.get_mut(&wanted[i]).is_some_and(|n| *n > 0 && { *n -= 1; true }))
+        .filter(|&i| {
+            let Some(times) = available.get_mut(&wanted[i].0) else { return false };
+            times.iter().position(|&time| fits(wanted[i].1, time)).map(|k| times.swap_remove(k)).is_some()
+        })
         .count();
     matched as f32 / wanted.len() as f32 >= SIMILARITY
+}
+
+/// The words of a line, each with its time where it is known.
+fn timed_words(line: &Segment) -> Vec<(String, Option<f32>)> {
+    let timed = has_times(line);
+    let split = line.text.split_whitespace().enumerate();
+    split.flat_map(|(i, w)| words(w).into_iter().map(move |word| (word, i))).map(|(word, i)| (word, timed.then(|| line.words[i]))).collect()
 }
 
 fn words(text: &str) -> Vec<String> {
@@ -279,6 +305,25 @@ mod tests {
         // Repeating their words afterwards is mine.
         let later = timed(12.4, "Also ihr liefert dann am Montag nach Kiel, das passt für uns alle sehr gut.");
         assert_eq!(left(later.clone()), [(later.text, 124)]);
+    }
+
+    #[test]
+    fn what_i_read_back_and_my_voice_coming_back_stay_mine() {
+        let timed = |start: f32, text: &str| {
+            let words: Vec<f32> = (0..text.split_whitespace().count()).map(|i| start + 0.3 * i as f32).collect();
+            Segment { start, end: start + 0.3 * words.len() as f32, text: text.into(), words }
+        };
+        let left = |me: Vec<Segment>, others: &[Segment], speakers: bool| remove_echo(me, others, speakers).len();
+        // They name the date, I read it back at once; later we both say "Ja.".
+        let others = [timed(10.0, "Also Dienstag um 14 Uhr im Büro."), timed(39.0, "Ja.")];
+        let me = vec![timed(12.4, "Dienstag um 14 Uhr im Büro, passt."), timed(40.2, "Ja.")];
+        assert_eq!(left(me.clone(), &others, false), 2);
+        assert_eq!(left(me, &others, true), 2);
+        // My own sentence comes back from their side 0.6 s later.
+        let back = [timed(10.6, "Wir liefern dann am Montag nach Kiel.")];
+        assert_eq!(left(vec![timed(10.0, "Wir liefern dann am Montag nach Kiel.")], &back, false), 1);
+        // The same sentence out of my speakers is theirs.
+        assert_eq!(left(vec![timed(10.75, "wir liefern dann Montag nach Kiel.")], &back, false), 0);
     }
 
     /// Speech-like noise: syllables of changing loudness, silent outside `from..to` (seconds).
