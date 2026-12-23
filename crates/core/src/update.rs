@@ -115,7 +115,7 @@ pub struct Update {
     pub version: Version,
     pub url: String,
     pub sha256: String,
-    /// Base64, IEEE P1363 (r||s), over the whole file.
+    /// Base64, IEEE P1363 (r||s), over the whole file followed by the version.
     pub signature: String,
     /// The changelog section; shown under "What's new?".
     pub notes: String,
@@ -244,13 +244,14 @@ pub fn parse_manifest(json: &str, platform: &str, allowed_prefix: &str) -> Optio
     Some(Update { version, url: url.into(), sha256, signature: signature.into(), notes: root["notes"].as_str().unwrap_or_default().trim().into() })
 }
 
-/// Checks the signature (base64 IEEE P1363, as the release script writes it) of `data` against a PEM key.
-pub fn verify(data: &[u8], signature_base64: &str, key_pem: &str) -> bool {
+/// Checks the signature (base64 IEEE P1363, as the release script writes it) of `file` as `version` against a PEM key.
+/// The version is part of what is signed, so an older genuine file cannot be passed off as a new one.
+pub fn verify(file: &[u8], version: &Version, signature_base64: &str, key_pem: &str) -> bool {
     use base64::{Engine, engine::general_purpose::STANDARD};
     let Ok(key) = key_pem.parse::<VerifyingKey>() else { return false };
     let Ok(raw) = STANDARD.decode(signature_base64.trim()) else { return false };
     let Ok(signature) = Signature::from_slice(&raw) else { return false };
-    key.verify(data, &signature).is_ok()
+    key.verify(&[file, version.to_string().as_bytes()].concat(), &signature).is_ok()
 }
 
 /// Where downloaded updates wait until they are installed.
@@ -265,7 +266,7 @@ pub fn download(update: &Update, dir: &Path, key_pem: &str, progress: impl FnMut
     let dest = dir.join(name);
     download::download(&update.url, &dest, Some(&update.sha256), None, progress, cancel)?;
     // Simplification: read whole (some 100 MB); stream the digest if memory ever matters.
-    let genuine = std::fs::read(&dest).is_ok_and(|bytes| verify(&bytes, &update.signature, key_pem));
+    let genuine = std::fs::read(&dest).is_ok_and(|bytes| verify(&bytes, &update.version, &update.signature, key_pem));
     if !genuine {
         let _ = std::fs::remove_file(&dest);
         log::warn!("Update {} failed verification and was discarded.", update.version);
@@ -354,14 +355,16 @@ mod tests {
     }
 
     #[test]
-    fn signatures_verify_only_for_the_right_file_and_key() {
+    fn signatures_verify_only_for_the_right_file_version_and_key() {
         let (key, pem) = throwaway();
-        let signature = sign(&key, b"the new exe");
-        assert!(verify(b"the new exe", &signature, &pem));
-        assert!(!verify(b"the new exe!", &signature, &pem), "changed file");
-        assert!(!verify(b"the new exe", &signature, PUBLIC_KEY_PEM), "other key");
-        assert!(!verify(b"the new exe", "not base64!", &pem));
-        assert!(!verify(b"the new exe", "c2ln", &pem), "short signature");
+        let signature = sign(&key, b"the new exe1.2.0");
+        let new = v("1.2.0");
+        assert!(verify(b"the new exe", &new, &signature, &pem));
+        assert!(!verify(b"the new exe!", &new, &signature, &pem), "changed file");
+        assert!(!verify(b"the new exe", &v("1.3.0"), &signature, &pem), "an old file offered as a newer version");
+        assert!(!verify(b"the new exe", &new, &signature, PUBLIC_KEY_PEM), "other key");
+        assert!(!verify(b"the new exe", &new, "not base64!", &pem));
+        assert!(!verify(b"the new exe", &new, "c2ln", &pem), "short signature");
     }
 
     #[test]
@@ -442,7 +445,7 @@ mod tests {
             version: v("9.9.9"),
             url: String::new(),
             sha256: Sha256::digest(&file).iter().map(|b| format!("{b:02x}")).collect::<String>(),
-            signature: sign(&key, &file),
+            signature: sign(&key, &[&file[..], b"9.9.9"].concat()),
             notes: String::new(),
         };
         let dir = tempfile::tempdir().unwrap();
@@ -457,7 +460,7 @@ mod tests {
 
         // Right hash announced, wrong signature (another key signed it): discarded.
         let (other, _) = (SigningKey::from_slice(&[9; 32]).unwrap(), ());
-        let bad_signature = Update { url: format!("{base}/good.exe"), signature: sign(&other, &file), ..good.clone() };
+        let bad_signature = Update { url: format!("{base}/good.exe"), signature: sign(&other, &[&file[..], b"9.9.9"].concat()), ..good.clone() };
         let error = download(&bad_signature, dir.path(), &pem, |_| {}, &cancel).unwrap_err().to_string();
         assert!(error.contains("verified") || error.contains("bestätigen"), "{error}");
         assert!(!path.exists(), "a file that fails verification is deleted");

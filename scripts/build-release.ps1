@@ -5,7 +5,8 @@
 .DESCRIPTION
     Output (default .\publish):
       Noforgetti-<version>-<arch>.exe       the program
-      Noforgetti-<version>-<arch>.exe.sig   its ECDSA P-256 signature (base64, IEEE P1363)
+      Noforgetti-<version>-<arch>.exe.sig   its ECDSA P-256 signature (base64, IEEE P1363) over the
+                                            file followed by its version
       latest.json                           the manifest installed copies fetch (latest-beta.json for a
                                             pre-release such as 1.3.0-beta.1)
       SHA256SUMS.txt                        for `sha256sum -c`
@@ -100,7 +101,12 @@ $keyFile = [Environment]::GetEnvironmentVariable($KeyEnv)
 if (-not $keyFile -or -not (Test-Path $keyFile)) {
     throw "Set the environment variable $KeyEnv to the path of the update signing key (a PEM file). Use -Unsigned for a test build."
 }
+# The version is signed along with the file, so nobody can offer an older, genuine exe as a new version.
 $bytes = [IO.File]::ReadAllBytes($target)
+$versionBytes = [Text.Encoding]::UTF8.GetBytes($version)
+$length = $bytes.Length
+[Array]::Resize([ref]$bytes, $length + $versionBytes.Length)
+$versionBytes.CopyTo($bytes, $length)
 $hash = [Security.Cryptography.HashAlgorithmName]::SHA256
 $key = [Security.Cryptography.ECDsa]::Create()
 $key.ImportFromPem((Get-Content $keyFile -Raw))
