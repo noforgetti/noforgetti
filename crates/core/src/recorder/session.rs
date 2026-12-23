@@ -193,9 +193,9 @@ pub fn recover(dir: &Path) -> Result<Tracks> {
     let duration = longest as f64 / RATE as f64;
     session.state = State::Stopped;
     session.audio_seconds = duration;
-    session.updated = unix_now();
-    // A pause that was open when the app died ends where the audio ends.
+    // A pause that was open when the app died ends then, not hours later at the next start.
     session.end_pause(session.updated);
+    session.updated = unix_now();
     session.save(dir)?;
     Ok(Tracks { mic, system, duration, pauses: session.pauses })
 }
@@ -239,7 +239,10 @@ mod tests {
         for d in [&crashed, &done] {
             std::fs::create_dir_all(d).unwrap();
         }
-        Session::new("Call", None, Decision::Pending, 100).save(&crashed).unwrap();
+        let mut session = Session::new("Call", None, Decision::Pending, 100);
+        session.begin_pause(3.0, 190);
+        session.updated = 200;
+        session.save(&crashed).unwrap();
         let mut finished = Session::new("Done", None, Decision::Kept, 50);
         finished.state = State::Stopped;
         finished.save(&done).unwrap();
@@ -259,6 +262,7 @@ mod tests {
 
         let tracks = recover(&crashed).unwrap();
         assert!((tracks.duration - 3.0).abs() < 1e-6);
+        assert_eq!(tracks.pauses, [Pause { at: 3.0, from: 190, to: Some(200) }], "it died in a pause, which did not last until today");
         for p in [&tracks.mic, &tracks.system] {
             assert_eq!(hound::WavReader::open(p).unwrap().duration(), 3 * RATE, "{}", p.display());
         }

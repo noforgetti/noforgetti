@@ -20,9 +20,10 @@ use windows::Win32::{
 /// The devices behind "the others" for the setting `playback` (empty = the defaults).
 pub fn wants(playback: &str) -> Vec<Want> {
     if playback.trim().is_empty() {
-        vec![Want::Output(String::new()), Want::CommsOutput, Want::CallOutput]
+        vec![Want::Output(String::new()), Want::CommsOutput, Want::CallOutput(String::new())]
     } else {
-        vec![Want::Output(playback.to_owned())]
+        // The call app may be set to another device than the one chosen here: without it the other side would be missing.
+        vec![Want::Output(playback.trim().to_owned()), Want::CallOutput(playback.trim().to_owned())]
     }
 }
 
@@ -40,20 +41,19 @@ pub fn default_name(capture: bool, communications: bool) -> Option<String> {
     }
 }
 
-/// Friendly names of the capture or render devices on which a call app (or a browser) has sound running now.
+/// Friendly names of the capture or render devices on which a call app has sound running now; without one, those a browser
+/// uses (the call may be in it, or just a video).
 pub fn used_by_calls(capture: bool) -> Vec<String> {
-    let mut names = Vec::new();
-    let Ok(sessions) = crate::detect::active_sessions(capture) else { return names };
+    let (mut apps, mut browsers) = (Vec::new(), Vec::new());
+    let Ok(sessions) = crate::detect::active_sessions(capture) else { return apps };
     let running = crate::detect::Processes::now();
     for (device, pids) in sessions {
-        if pids.into_iter().any(|pid| running.call_app(pid).is_some())
-            // SAFETY: the device came from the enumeration a moment ago.
-            && let Some(name) = unsafe { friendly_name(&device) }
-        {
-            names.push(name);
-        }
+        let users: Vec<&str> = pids.into_iter().filter_map(|pid| running.call_app(pid)).collect();
+        // SAFETY: the device came from the enumeration a moment ago.
+        let Some(name) = (if users.is_empty() { None } else { unsafe { friendly_name(&device) } }) else { continue };
+        if users.iter().all(|user| crate::detect::apps::is_browser(user)) { &mut browsers } else { &mut apps }.push(name);
     }
-    names
+    if apps.is_empty() { browsers } else { apps }
 }
 
 unsafe fn friendly_name(device: &IMMDevice) -> Option<String> {

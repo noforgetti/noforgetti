@@ -28,7 +28,8 @@ pub enum Want {
     /// Windows: the communications playback device, only if it is not the default one.
     CommsOutput,
     /// Windows: the playback device a call app uses, if it is neither of the two.
-    CallOutput,
+    /// With the name of the device the user chose, if they did: that one is recorded anyway.
+    CallOutput(String),
 }
 
 pub struct Slot {
@@ -156,7 +157,7 @@ impl Slot {
                 }
             }
             // The optional second and third device are the same as the default now: record it once only.
-            (Some(_), None) if matches!(self.want, Want::CommsOutput | Want::CallOutput) => {
+            (Some(_), None) if matches!(self.want, Want::CommsOutput | Want::CallOutput(_)) => {
                 self.open = None;
                 None
             }
@@ -284,9 +285,13 @@ fn resolve(host: &cpal::Host, want: &Want, held: Option<&str>) -> (Option<(cpal:
                 return (Some(found), true);
             }
         }
-        Want::CallOutput => {
+        Want::CallOutput(chosen) => {
             let used = system::used_by_calls(false);
-            let (default, comms) = (host.default_output_device().and_then(|d| name_of(&d)), system::default_name(false, true));
+            let mut comms = system::default_name(false, true);
+            let mut default = host.default_output_device().and_then(|d| name_of(&d));
+            if let Some((_, name)) = Some(chosen).filter(|c| !c.is_empty()).and_then(|c| find(outputs(), c, false)) {
+                (default, comms) = (Some(name), None);
+            }
             let found = follow(&used, &[default.as_deref(), comms.as_deref()], held).and_then(|name| find(outputs(), &name, true));
             let following = found.is_some();
             return (found, following);
@@ -349,7 +354,7 @@ fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, Stri
             }
             find(host.output_devices().ok()?, &comms, true)
         }
-        Want::CallOutput => None,
+        Want::CallOutput(_) => None,
     }
 }
 
