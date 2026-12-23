@@ -35,7 +35,7 @@ Von oben nach unten enthält eine Notiz:
 5. das Transkript mit Zeit, Name und Text. Ein Klick auf die Zeit spielt ab dieser Stelle. Die gerade gespielte Stelle ist hinterlegt,
 6. unten den Player mit Abspielen, Position, Tempo und „Stille überspringen“.
 
-Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenfassung kopieren“, daneben steht „Neu zusammenfassen“. Ohne Zusammenfassung heißt er „Zusammenfassen“. Wird die Notiz noch transkribiert, siehst du den Fortschritt und kannst das Fenster schließen. Eine Stunde Gespräch dauert auf einem aktuellen Laptop etwa 12 bis 24 Minuten; am Netzteil schreibt Noforgetti vieles davon schon während des Gesprächs.
+Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenfassung kopieren“, daneben steht „Neu zusammenfassen“. Ohne Zusammenfassung heißt er „Zusammenfassen“. Wird die Notiz noch transkribiert, siehst du den Fortschritt und kannst das Fenster schließen. Eine Stunde Gespräch dauert auf einem aktuellen Laptop etwa 8 bis 16 Minuten; am Netzteil schreibt Noforgetti vieles davon schon während des Gesprächs.
 
 Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Chat.
 

@@ -35,7 +35,7 @@ From top to bottom, a note holds:
 5. The transcript: time, name, text. A click on a time plays from there. The line being played is highlighted.
 6. The player at the bottom: play, position, tempo and "Skip silence".
 
-The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about 12 to 24 minutes on a current laptop; plugged in, Noforgetti writes much of it during the call already.
+The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about 8 to 16 minutes on a current laptop; plugged in, Noforgetti writes much of it during the call already.
 
 Copied text comes without Markdown signs, ready for a mail or a chat.
 
