@@ -152,7 +152,9 @@ impl History {
             let title_marks = find_terms(&entry.title, &terms);
             let mut excerpt = entry.excerpt.clone();
             let mut excerpt_marks = find_terms(&excerpt, &terms);
-            let shown = |term: &String| !find_all(&entry.title, term).is_empty() || !find_all(&entry.excerpt, term).is_empty();
+            // A row shows two lines: what stands further back in the beginning of the call would not be seen there.
+            let seen = |mark: &Range<usize>| mark.start < 120;
+            let shown = |term: &String| !find_all(&entry.title, term).is_empty() || find_all(&entry.excerpt, term).first().is_some_and(seen);
             if !terms.iter().all(shown) {
                 let Some(text) = self.text(&entry.path) else { continue };
                 let Some(found) = passage(&entry.title, &text, &terms) else { continue };
@@ -459,12 +461,23 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     lower.match_indices(&needle).map(|(at, m)| origin[at]..origin[at + m.len()]).filter(|r| !r.is_empty()).collect()
 }
 
+/// What the app itself writes into the notes, and nobody said: found there, "summary" would bring up every call.
+fn in_every_note(line: &str) -> bool {
+    static OWN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"^(?:> \[!info\]|_KI-Zusammenfassung von |_AI summary by |#{2,3} (?:Summary|Zusammenfassung|Transcript|Transkript|My notes|Meine Notizen|Short summary|Kurzfassung|Decisions|Entscheidungen|Action items|Aufgaben|Open questions|Offene Fragen)\s*$)",
+        )
+        .unwrap()
+    });
+    OWN.is_match(line)
+}
+
 /// The line of the note's text with the most of `terms`, the first of them, as plain text around the match. None unless
 /// every term is in the title or the text.
 fn passage(title: &str, text: &str, terms: &[String]) -> Option<String> {
     let mut missing: Vec<&String> = terms.iter().filter(|term| find_all(title, term).is_empty()).collect();
     let mut best: Option<(usize, String)> = None;
-    for line in note::body(text).lines().filter(|l| !l.starts_with("> [!info]")).map(plain) {
+    for line in note::body(text).lines().filter(|l| !in_every_note(l)).map(plain) {
         let here = terms.iter().filter(|term| !find_all(&line, term).is_empty()).count();
         if here > 0 {
             missing.retain(|term| find_all(&line, term).is_empty());
@@ -712,8 +725,8 @@ mod tests {
     #[test]
     fn search_marks_matches_in_titles_and_finds_them_deep_in_the_transcript() {
         let dir = tempfile::tempdir().unwrap();
-        // A long first turn, so the match lies beyond the excerpt.
-        let mut lines = vec![said(Speaker::Me, &"Hallo. ".repeat(50))];
+        // A long first turn, so the match lies beyond the excerpt, or at least beyond what a row shows of it.
+        let mut lines = vec![said(Speaker::Me, &format!("{}Zahnarzt. {}", "Hallo. ".repeat(20), "Hallo. ".repeat(30)))];
         lines.push(Line { start: 300.0, end: 302.0, speaker: Speaker::Named("Mia".into()), text: "Die Frist für das BUDGET ist Freitag.".into() });
         note::write(dir.path(), &meeting("Weekly", datetime!(2026-12-14 10:00)), &lines).unwrap();
         note::write(dir.path(), &meeting("Budget 2027", datetime!(2026-12-15 10:00)), &[]).unwrap();
@@ -724,8 +737,14 @@ mod tests {
         assert_eq!(hits[0].title_marks, [0..6]);
         assert_eq!(hits[1].excerpt, "Mia: Die Frist für das BUDGET ist Freitag.");
         assert_eq!(&hits[1].excerpt[hits[1].excerpt_marks[0].clone()], "BUDGET");
+        let dentist = &history.search("zahnarzt")[0];
+        assert!(dentist.excerpt.starts_with('…') && dentist.excerpt_marks[0].start < 60, "{}", dentist.excerpt);
         assert_eq!(history.search("").len(), 2);
         assert!(history.search("Parakeet").is_empty()); // the info line is no content
+        let summed = dir.path().join(MEETINGS_FOLDER).join("2026-12").join("2026-12-15 1000 Budget 2027.md");
+        note::update(&summed, |t| note::apply_summary(t, "### Decisions\n- No decisions on the move.", "Qwen", datetime!(2026-12-15 11:00), None)).unwrap();
+        assert!(["summary", "zusammenfassung", "qwen", "transcript", "transkript"].iter().all(|own| history.search(own).is_empty()));
+        assert_eq!(history.search("decisions")[0].excerpt, "- No decisions on the move.");
         // Words may stand anywhere in the note, in quotation marks only side by side; "ß" is found as "ss".
         assert_eq!(history.search("freitag frist weekly").len(), 1);
         assert_eq!(history.search("„Frist für“").len(), 1);

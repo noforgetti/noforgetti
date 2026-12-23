@@ -191,7 +191,7 @@ fn to_i16(s: f32) -> i16 {
     (s.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16
 }
 
-/// The message people see, with the technical cause kept behind it (`{:#}` shows both). The log gets only the
+/// The message people see, with the technical cause kept behind it (`{:#}` shows both, with a colon between them). The log gets only the
 /// extension: file names can carry names of people.
 fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -202,10 +202,10 @@ fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     }
     let message = t(
         &format!(
-            "“{file}” could not be read. Noforgetti takes audio and video files with sound (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), as long as they are not damaged or copy-protected."
+            "“{file}” could not be read. Noforgetti takes audio and video files with sound (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), as long as they are not damaged or copy-protected"
         ),
         &format!(
-            "„{file}“ ließ sich nicht lesen. Noforgetti nimmt Audio- und Videodateien mit Ton (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), solange sie nicht beschädigt oder kopiergeschützt sind."
+            "„{file}“ ließ sich nicht lesen. Noforgetti nimmt Audio- und Videodateien mit Ton (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), solange sie nicht beschädigt oder kopiergeschützt sind"
         ),
     )
     .to_owned();

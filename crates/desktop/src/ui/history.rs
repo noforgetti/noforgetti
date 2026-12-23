@@ -14,7 +14,7 @@ use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use noforgetti_core::history::{self, Entry};
+use noforgetti_core::history::{self, Entry, Hit};
 use noforgetti_core::i18n::{duration, t};
 
 pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
@@ -119,8 +119,8 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
             )
         }
         Some(hits) => {
-            let entries: Vec<(Entry, String)> = hits.iter().take(m.rows).map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
-            body = body.child(rows(vec![section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx).into_any_element()], m));
+            let found = hits.iter().take(m.rows).map(|h| entry_row(&h.entry, Some(h), today, &list, cx)).collect();
+            body = body.child(rows(vec![section(None, found, cx).into_any_element()], m));
         }
         // A folder the user chose that is gone (a network drive away, a USB stick out) says so instead of looking empty.
         None if m.entries.is_empty() && m.jobs.is_empty() && !m.config.general.notes_folder.trim().is_empty() && !m.config.notes_dir().is_dir() => {
@@ -299,14 +299,20 @@ struct Place<'a> {
     next: &'a std::cell::Cell<usize>,
 }
 
-fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Place, cx: &App) -> AnyElement {
+fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: &App) -> AnyElement {
     let path = e.path.clone();
     let position = list.next.get() + 1;
     list.next.set(position);
     let selected = list.selected == Some(e.path.as_path());
     let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64()))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    // What was searched for stands out where it was found.
+    let marked = |text: &str, marks: &[std::ops::Range<usize>]| {
+        let style = HighlightStyle { color: Some(Brand::accent(cx).into()), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+        StyledText::new(text.to_string()).with_highlights(marks.iter().map(|m| (m.clone(), style)).collect::<Vec<_>>())
+    };
     // The text only under a search hit: the passage that matched, on up to two lines.
-    let text = excerpt.cloned().filter(|t| !t.is_empty());
+    let text = hit.filter(|h| !h.excerpt.is_empty()).map(|h| marked(&h.excerpt, &h.excerpt_marks));
+    let title = marked(&e.title, hit.map_or(&[][..], |h| &h.title_marks));
     div()
         .id(SharedString::from(format!("entry-{}", e.path.display())))
         .w_full()
@@ -348,12 +354,12 @@ fn entry_row(e: &Entry, excerpt: Option<&String>, today: time::Date, list: &Plac
                                 .gap_2()
                                 .min_w_0()
                                 .items_center()
-                                .child(Label::new(e.title.clone()).text_sm().line_height(px(20.)).font_semibold().truncate())
+                                .child(div().text_sm().line_height(px(20.)).font_semibold().truncate().child(title))
                                 .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Zusammenfassung"), cx)))
                                 .when(e.recovered, |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
                         )
                         .child(muted(meta, cx).text_size(px(13.)).line_height(px(18.)))
-                        .when_some(text, |el, text| el.child(div().pt(px(2.)).child(Label::new(text).text_size(px(13.)).line_height(px(20.)).line_clamp(2)))),
+                        .when_some(text, |el, text| el.child(div().pt(px(2.)).text_size(px(13.)).line_height(px(20.)).line_clamp(2).text_ellipsis().child(text))),
                 )
                 .child(Label::new(when(e.start, today)).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
         )

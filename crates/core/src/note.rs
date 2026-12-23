@@ -398,6 +398,12 @@ pub fn merge(base: &str, mine: &str, theirs: &str) -> Option<String> {
     if mine == base {
         return Some(theirs.to_string());
     }
+    // A summary changes the head of the note and its middle. Compared by themselves, what is typed between the two (the
+    // title) does not count as the same place.
+    let [b, m, t] = [base, mine, theirs].map(|text| frontmatter(text).len());
+    if base[..b] == mine[..m] && base[..b] != theirs[..t] {
+        return merge(&base[b..], &mine[m..], &theirs[t..]).map(|rest| format!("{}{rest}", &theirs[..t]));
+    }
     // The changed stretch of each side: (where it starts, where it ends in `base`, where it ends in the side).
     let span = |other: &str| {
         let pre: usize = base.chars().zip(other.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum();
@@ -443,7 +449,7 @@ pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> 
     if written.is_err() {
         let _ = fs::remove_file(&temp);
     }
-    written.with_context(|| t("The note could not be saved.", "Die Notiz ließ sich nicht speichern."))?;
+    written.with_context(|| t("The note could not be saved", "Die Notiz ließ sich nicht speichern"))?;
     Ok(true)
 }
 
@@ -789,7 +795,7 @@ pub fn rename(path: &Path, title: &str) -> Result<PathBuf> {
     }
     // A change of case only is the same file on Windows and macOS: rename it as it is.
     let target = if same { target } else { unique(target) };
-    fs::rename(path, &target).with_context(|| t("The note could not be renamed. Is it open in another program?", "Die Notiz ließ sich nicht umbenennen. Ist sie noch in einem anderen Programm geöffnet?"))?;
+    fs::rename(path, &target).with_context(|| t("The note could not be renamed, perhaps it is open in another program", "Die Notiz ließ sich nicht umbenennen, vielleicht ist sie in einem anderen Programm offen"))?;
     Ok(target)
 }
 
@@ -940,6 +946,10 @@ mod tests {
         assert!(merge(old, &clash, &redone).is_none());
         // Umlauts at the edges of a change keep their bytes whole.
         assert_eq!(merge("aäb", "aäXb", "Yaäb").unwrap(), "YaäXb");
+        // The title typed while the summary goes into the head and below the title.
+        let (typed, summed) = ("---\ndate: 1\n---\n# Budget\n\nHallo.\n", "---\ndate: 1\nmodel: Qwen\n---\n# Call\n\n## Summary\n\nHallo.\n");
+        let both = "---\ndate: 1\nmodel: Qwen\n---\n# Budget\n\n## Summary\n\nHallo.\n";
+        assert_eq!(merge("---\ndate: 1\n---\n# Call\n\nHallo.\n", typed, summed).unwrap(), both);
     }
 
     #[test]

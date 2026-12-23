@@ -408,8 +408,6 @@ pub fn logo(size: f32) -> impl IntoElement {
         .child(bar(0.24))
 }
 
-/// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.
-#[track_caller]
 /// Markdown from a note or a model. Its links open pages and mails and nothing else: what somebody wrote or said must
 /// not start a program here or sign in at a stranger's file server.
 pub fn markdown(id: String, text: String) -> TextView {
@@ -422,6 +420,8 @@ pub fn markdown(id: String, text: String) -> TextView {
     })
 }
 
+/// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.
+#[track_caller]
 pub fn badge(text: &str, cx: &App) -> impl IntoElement {
     div().px(px(7.)).py(px(1.)).rounded_full().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium().text_color(Brand::accent(cx)))
 }
@@ -461,7 +461,6 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
     }))
 }
 
-/// "Aufnahme verwerfen?": the answer that is easy to give by accident is the safe one.
 /// The questions that something outside this window wants asked.
 fn ask_what_waits(window: &mut Window, cx: &mut App) {
     let (discard, quit) = rec::state(cx).update(cx, |c, _| (std::mem::take(&mut c.discard_dialog), std::mem::take(&mut c.quit_dialog)));
@@ -473,6 +472,7 @@ fn ask_what_waits(window: &mut Window, cx: &mut App) {
     }
 }
 
+/// "Aufnahme verwerfen?": the answer that is easy to give by accident is the safe one.
 fn confirm_discard(window: &mut Window, cx: &mut App) {
     window.open_alert_dialog(cx, |dialog, _, _| {
         dialog

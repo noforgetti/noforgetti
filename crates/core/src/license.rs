@@ -511,7 +511,7 @@ impl Store {
         };
         let license = parse(&text, &self.key, false).map_err(anyhow::Error::msg)?;
         // The file is kept exactly as signed; it is the proof of licence.
-        write_atomic(&self.user, &text).context(t("The licence could not be saved.", "Die Lizenz ließ sich nicht speichern."))?;
+        write_atomic(&self.user, &text).context(t("The licence could not be saved", "Die Lizenz ließ sich nicht speichern"))?;
         log::info!("licence loaded, valid until {}", license.valid_until);
         Ok(license)
     }
