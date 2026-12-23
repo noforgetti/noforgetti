@@ -25,6 +25,29 @@ pub struct Segment {
     pub words: Vec<f32>,
 }
 
+impl Segment {
+    /// Whether it is known of every word when it begins.
+    fn timed(&self) -> bool {
+        !self.words.is_empty() && self.words.len() == self.text.split_whitespace().count()
+    }
+
+    /// Puts the words of a line that was heard later where they belong by their times. A single word there is mostly an
+    /// "um", and words that stand beside it already were heard twice.
+    fn take_in(&mut self, line: Segment) {
+        let at = self.words.partition_point(|time| *time < line.words[0]);
+        let mut text: Vec<&str> = self.text.split_whitespace().collect();
+        let more: Vec<&str> = line.text.split_whitespace().collect();
+        let bare = |word: &str| word.to_lowercase().replace(|c: char| !c.is_alphanumeric(), "");
+        let beside: HashSet<String> = text[at.saturating_sub(more.len())..(at + more.len()).min(text.len())].iter().map(|word| bare(word)).collect();
+        if more.len() < 2 || more.iter().filter(|word| beside.contains(&bare(word))).count() * 2 >= more.len() {
+            return;
+        }
+        text.splice(at..at, more);
+        self.text = text.join(" ");
+        self.words.splice(at..at, line.words);
+    }
+}
+
 /// The error a job returns when `cancel` was set; find it with `err.downcast_ref::<Cancelled>()`.
 #[derive(Debug)]
 pub struct Cancelled;
@@ -177,25 +200,70 @@ impl Transcriber {
 
     /// One track of 16 kHz mono samples. `progress` gets 0..=1; setting `cancel` stops with `Cancelled`.
     pub fn transcribe_samples(&self, samples: &[f32], progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Vec<Segment>> {
-        Ok(self.run(samples, progress, cancel)?.0)
+        Ok(self.run(samples, true, progress, cancel)?.0)
     }
 
-    /// The segments and the language each passage was heard in (empty where the model does not say).
-    fn run(&self, samples: &[f32], progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(Vec<Segment>, Vec<String>)> {
-        let vad = self.new_vad()?;
-        let (mut out, mut langs) = (Vec::new(), Vec::new());
+    /// The segments and the language each passage was heard in (empty where the model does not say). Where the speech model
+    /// skipped something inside a passage it listens once more; `closely`: between the passages too, for people far from
+    /// the microphone and quiet ones beside loud ones.
+    fn run(&self, samples: &[f32], closely: bool, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(Vec<Segment>, Vec<String>)> {
+        let vad = self.new_vad(SPEECH)?;
+        let faint = closely.then(|| self.new_vad(FAINT)).transpose()?;
+        let (mut out, mut langs, mut maybe) = (Vec::new(), Vec::new(), Vec::new());
+        let mut collect = |faint: &VoiceActivityDetector| {
+            while let Some(speech) = faint.front() {
+                let start = speech.start().max(0) as usize;
+                maybe.push((start, start + speech.samples().len()));
+                drop(speech);
+                faint.pop();
+            }
+        };
         for (i, chunk) in samples.chunks(WINDOW).enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Cancelled.into());
             }
             vad.accept_waveform(chunk);
             self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
+            if let Some(faint) = &faint {
+                faint.accept_waveform(chunk);
+                collect(faint);
+            }
             if i % 32 == 0 {
                 progress((i * WINDOW) as f32 / samples.len() as f32);
             }
         }
         vad.flush();
         self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
+        if let Some(faint) = &faint {
+            faint.flush();
+            collect(faint);
+        } else {
+            let at = |s: f32| (s * RATE as f32) as usize;
+            maybe = out.iter().map(|line| (at(line.start), at(line.end))).collect();
+        }
+        // Mostly it is noise after all: what is not understood here is no speech that went missing.
+        let (sure, unheard) = (out.len(), self.unheard.get());
+        for (start, end) in between(&maybe, &heard(&out), samples.len()) {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Cancelled.into());
+            }
+            let (mut more, mut in_language) = (Vec::new(), Vec::new());
+            self.passage(samples, 0, (start, start, end, end), &mut more, &mut in_language);
+            for (line, lang) in more.into_iter().zip(in_language) {
+                match out[..sure].iter_mut().find(|around| around.start - 0.5 < line.start && line.start < around.end) {
+                    Some(around) if around.timed() && line.timed() => around.take_in(line),
+                    _ => {
+                        out.push(line);
+                        langs.push(lang);
+                    }
+                }
+            }
+        }
+        self.unheard.set(unheard);
+        log::info!("{} more passage(s) on listening closely", out.len() - sure);
+        let mut both: Vec<_> = out.into_iter().zip(langs).collect();
+        both.sort_by(|a, b| a.0.start.total_cmp(&b.0.start));
+        (out, langs) = both.into_iter().unzip();
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
@@ -209,11 +277,13 @@ impl Transcriber {
 
     /// Live text during a call, one per track.
     pub fn live(&self) -> Result<Live> {
-        Ok(Live { vad: self.new_vad()?, recent: Vec::new(), kept_from: 0, pending: Vec::new() })
+        Ok(Live { vad: self.new_vad(SPEECH)?, recent: Vec::new(), kept_from: 0, pending: Vec::new() })
     }
 
-    fn new_vad(&self) -> Result<VoiceActivityDetector> {
-        VoiceActivityDetector::create(&self.vad, 60.0).ok_or_else(|| {
+    fn new_vad(&self, speech: f32) -> Result<VoiceActivityDetector> {
+        let mut config = self.vad.clone();
+        config.silero_vad.threshold = speech;
+        VoiceActivityDetector::create(&config, 60.0).ok_or_else(|| {
             log::error!("could not load the voice detector");
             anyhow!(not_loaded())
         })
@@ -241,15 +311,26 @@ impl Transcriber {
             }
             // Silero reports speech a little late, which swallowed first words ("Guten Morgen" -> "Morgen"):
             // decode with 0.3 s lead-in and 0.2 s tail from the track instead of the detector's own samples.
-            let from = start.saturating_sub(SECOND * 3 / 10).max(base);
-            let passage = &audio[at(from)..at(end + SECOND / 5)];
-            if let Some((text, lang, words)) = self.decode(passage) {
-                let (first, start, end) = (from as f32 / RATE as f32, start as f32 / RATE as f32, end as f32 / RATE as f32);
+            self.passage(audio, base, (start.saturating_sub(LEAD_IN), start, end, end + TAIL), out, langs);
+        }
+    }
+
+    /// Hears the speech from `start` to `end` with the sound around it (`from`, `to`), in several pieces if it is long.
+    fn passage(&self, audio: &[f32], base: usize, (from, start, end, to): (usize, usize, usize, usize), out: &mut Vec<Segment>, langs: &mut Vec<String>) {
+        let at = |sample: usize| sample.clamp(base, base + audio.len()) - base;
+        let mut edges = vec![start];
+        edges.extend(cuts(&audio[at(start)..at(end)]).iter().map(|cut| start + cut));
+        edges.push(end);
+        for (i, edge) in edges.windows(2).enumerate() {
+            let from = if i == 0 { from.max(base) } else { edge[0] };
+            let to = if edge[1] == end { to } else { edge[1] };
+            let (first, start, end) = (from as f32 / RATE as f32, edge[0] as f32 / RATE as f32, edge[1] as f32 / RATE as f32);
+            if let Some((text, lang, words)) = self.decode(&audio[at(from)..at(to)]) {
                 let words = words.iter().map(|t| (first + t).clamp(start, end)).collect();
                 out.push(Segment { start, end, text, words });
                 langs.push(lang);
             } else {
-                self.unheard.set(self.unheard.get() + (end - start) as f32 / RATE as f32);
+                self.unheard.set(self.unheard.get() + end - start);
             }
         }
     }
@@ -288,16 +369,58 @@ impl Transcriber {
         if self.model.engine == Engine::Whisper {
             text = whisper_clean(&text)?;
         }
-        let mut words = word_starts(&result.tokens, result.timestamps.as_deref().unwrap_or_default());
+        let (text, mut words) = timed_words(&text, &result.tokens, result.timestamps.as_deref().unwrap_or_default());
         let text = without_inventions(&text, &mut words)?;
         let text = vocabulary::respell(&text, &self.terms);
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
     }
 }
 
-/// When each word begins. A token that begins a word has a space before it.
-fn word_starts(tokens: &[String], times: &[f32]) -> Vec<f32> {
-    tokens.iter().zip(times).enumerate().filter(|(i, (token, _))| *i == 0 || token.starts_with([' ', '\u{2581}'])).map(|(_, (_, time))| *time).collect()
+/// The text and when each of its words begins: with the token that has a space before it. sherpa-onnx drops the space
+/// before a currency sign ("a$34 job"), which spoils the text and leaves more times than words, so it is put back.
+fn timed_words(text: &str, tokens: &[String], times: &[f32]) -> (String, Vec<f32>) {
+    let mut letters = Vec::new(); // what the tokens spell: the letter, its time, whether a space comes before it
+    let mut space = true;
+    for (token, &time) in tokens.iter().zip(times) {
+        for c in token.chars() {
+            if matches!(c, ' ' | '\u{2581}') {
+                space = true;
+            } else {
+                letters.push((c, time, std::mem::take(&mut space)));
+            }
+        }
+    }
+    let (mut spelled, mut starts, mut next) = (String::with_capacity(text.len()), Vec::new(), letters.iter());
+    for word in text.split_whitespace() {
+        for (i, c) in word.chars().enumerate() {
+            let Some(&(_, time, first)) = next.next().filter(|letter| letter.0 == c) else {
+                return (text.to_string(), letters.iter().filter(|letter| letter.2).map(|letter| letter.1).collect());
+            };
+            if i == 0 || first && "$€£¥".contains(c) {
+                if !starts.is_empty() {
+                    spelled.push(' ');
+                }
+                starts.push(time);
+            }
+            spelled.push(c);
+        }
+    }
+    (spelled, starts)
+}
+
+/// Where to cut a passage that is too long to be heard in one go, each time at the quietest moment. The voice detector
+/// ends a passage at a pause, and a lively round makes none for minutes: Whisper hears no more than 30 s, and the
+/// memory the other models need grows with the length.
+fn cuts(passage: &[f32]) -> Vec<usize> {
+    const TENTH: usize = SECOND / 10;
+    let loud: Vec<f32> = loudness(passage).collect();
+    let (mut cuts, mut from) = (Vec::new(), 0);
+    while loud.len() - from > 290 {
+        let around = |i: usize| loud[i - 1] + loud[i] + loud[i + 1];
+        from = (from + 150..from + 270).min_by(|&a, &b| around(a).total_cmp(&around(b))).unwrap();
+        cuts.push(from * TENTH + TENTH / 2);
+    }
+    cuts
 }
 
 /// Live text for one track while a call runs: feed it the new samples every few seconds, it returns the
@@ -324,20 +447,71 @@ impl Live {
             transcriber.drain(&self.vad, &self.recent, self.kept_from, true, wanted, &mut out, &mut langs);
         }
         self.pending.drain(..whole);
-        // 30 s is more than the longest passage (15 s) plus lead-in, so memory stays flat over hours.
-        let excess = self.recent.len().saturating_sub(30 * SECOND);
+        // A passage still being spoken is needed from its beginning. Most are over within 15 s, a lively round can go on
+        // for minutes; the limit keeps memory flat over hours.
+        let keep = if self.vad.detected() || !self.vad.is_empty() { 180 } else { 30 };
+        let excess = self.recent.len().saturating_sub(keep * SECOND);
         self.recent.drain(..excess);
         self.kept_from += excess;
         out
     }
 }
 
+/// How sure the voice detector must be, from 0 to 1, that something is speech.
+const SPEECH: f32 = 0.4;
+
+/// The same for listening closely. Used for everything, it would run separate passages into one, and a passage in two
+/// languages loses words. The user's microphone in a call is not listened to closely: what is left there of the others
+/// from the speakers would become text (Dec 2026).
+const FAINT: f32 = 0.25;
+
+/// A passage is heard with this much of the sound before and after it, in samples.
+const LEAD_IN: usize = SECOND * 3 / 10;
+const TAIL: usize = SECOND / 5;
+
+/// When something was understood, in samples: every word as long as it takes to say it, or the whole line where the model
+/// gives no times.
+fn heard(lines: &[Segment]) -> Vec<(usize, usize)> {
+    let at = |s: f32| (s * RATE as f32) as usize;
+    let mut out = Vec::new();
+    for line in lines {
+        if !line.timed() {
+            out.push((at(line.start).saturating_sub(LEAD_IN), at(line.end) + TAIL));
+            continue;
+        }
+        for (word, &start) in line.text.split_whitespace().zip(&line.words) {
+            // A figure is a word of its own when spoken.
+            let long: f32 = word.chars().map(|c| if c.is_ascii_digit() { 0.45 } else { 0.07 }).sum();
+            out.push((at(start - 0.1), at(start + 0.2 + long)));
+        }
+    }
+    out
+}
+
+/// What of the stretches that may be speech (`maybe`) lies outside what was `heard` already, if there is room for a word or
+/// two. The speech model skips whole sentences now and then, mostly where the voice or the language changes: in lively
+/// talks a tenth of what it left out came back this way (Dec 2026).
+fn between(maybe: &[(usize, usize)], heard: &[(usize, usize)], len: usize) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for &(start, end) in maybe {
+        let (mut from, to) = (start.saturating_sub(LEAD_IN), (end + TAIL).min(len));
+        for &(a, b) in heard {
+            if b > from && a < to {
+                out.push((from, a.max(from)));
+                from = b;
+            }
+        }
+        out.push((from, to.max(from)));
+    }
+    out.retain(|(a, b)| b - a >= SECOND * 6 / 5);
+    out
+}
+
 fn vad_config(models: &Path) -> VadModelConfig {
     VadModelConfig {
         silero_vad: SileroVadModelConfig {
             model: Some(path(&models.join(models::VAD.file.path))),
-            // The first version's tuning; below the default 0.5 so quiet far-end speech is not clipped.
-            threshold: 0.4,
+            threshold: SPEECH,
             min_silence_duration: 0.5,
             min_speech_duration: 0.25,
             // Short passages keep times fine for the echo filter and the speakers; turns join them again.
@@ -557,16 +731,19 @@ pub fn transcribe_call(
     // Progress follows the audio length; telling speakers apart gets the last fifth.
     let total = (mic.len() + system.len()).max(1) as f32;
     let (mic_share, system_share) = (0.8 * mic.len() as f32 / total, 0.8 * system.len() as f32 / total);
-    let (mut me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
-    transcriber.unheard.take();
-    let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
+    let (others, heard) = transcriber.run(&system, true, &mut |p| progress(p * system_share), cancel)?;
     let unheard = transcriber.unheard.take();
-    // Nobody on the computer's side: people around a table, perhaps far from the microphone. Beside a call, a quiet
-    // microphone is a user far from it, who talks when the others do not, or one who only listens while somebody talks in
-    // the room, and that is nobody's business.
-    if raise(&mut mic) {
-        let (louder, languages) = transcriber.run(&mic, &mut |_| progress(mic_share + system_share), cancel)?;
-        if hardly_spoke(&others, &me) || in_turns(&louder, &others) {
+    // Nobody on the computer's side: people around a table, perhaps all of them far from the microphone.
+    let table = others.iter().map(|s| s.end - s.start).sum::<f32>() < 10.0;
+    if table {
+        raise(&mut mic);
+    }
+    let (mut me, mut langs) = transcriber.run(&mic, table, &mut |p| progress(system_share + p * mic_share), cancel)?;
+    // Beside a call, a quiet microphone is a user far from it, who talks when the others do not, or one who only listens
+    // while somebody talks in the room, and that is nobody's business.
+    if !table && raise(&mut mic) {
+        let (louder, languages) = transcriber.run(&mic, false, &mut |_| progress(mic_share + system_share), cancel)?;
+        if in_turns(&louder, &others) {
             (me, langs) = (louder, languages);
         }
     }
@@ -867,8 +1044,50 @@ mod tests {
     #[test]
     fn a_word_begins_with_the_token_that_has_a_space() {
         let tokens = [" Gu", "ten", " Tag", ",", " Mia", "."].map(String::from);
-        assert_eq!(word_starts(&tokens, &[0.3, 0.4, 0.8, 1.0, 1.2, 1.5]), [0.3, 0.8, 1.2]);
-        assert!(word_starts(&tokens, &[]).is_empty());
+        let text = "Guten Tag, Mia.";
+        assert_eq!(timed_words(text, &tokens, &[0.3, 0.4, 0.8, 1.0, 1.2, 1.5]), (text.to_string(), vec![0.3, 0.8, 1.2]));
+        assert_eq!(timed_words(text, &tokens, &[]), (text.to_string(), vec![]));
+        // The space before a sum of money comes back, and with it as many words as times.
+        let tokens = [" a", " ", "$", "3", "4", " job"].map(String::from);
+        assert_eq!(timed_words("a$34 job", &tokens, &[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]), ("a $34 job".to_string(), vec![0.1, 0.3, 0.6]));
+    }
+
+    #[test]
+    fn what_the_model_skipped_goes_where_it_was_said() {
+        let line = |text: &str, words: &[f32]| Segment { start: words[0], end: words[0] + 20.0, text: text.into(), words: words.to_vec() };
+        let mut around = line("So prior received", &[4.0, 4.5, 16.0]);
+        // Speech all along, and nothing between "prior" and "received" but silence of the model; a long number takes its time.
+        assert_eq!(between(&[(4 * SECOND, 17 * SECOND)], &heard(&[around.clone()]), 60 * SECOND).len(), 1);
+        assert!(between(&[(4 * SECOND, 7 * SECOND)], &heard(&[line("208735.", &[4.0])]), 60 * SECOND).is_empty());
+        around.take_in(line("to this meeting", &[5.2, 5.4, 5.6]));
+        assert_eq!((around.text.as_str(), around.words.len()), ("So prior to this meeting received", 6));
+        assert!(around.words.is_sorted());
+        // An "um" is no loss, and "received it" is the next word once more.
+        around.take_in(line("Um", &[8.0]));
+        around.take_in(line("Received it", &[15.0, 15.4]));
+        assert_eq!(around.words.len(), 6);
+    }
+
+    #[test]
+    fn only_what_lies_between_the_passages_is_listened_to_closely() {
+        let line = |start: f32, end: f32| Segment { start, end, text: "a".into(), words: vec![] };
+        let s = |seconds: f32| (seconds * SECOND as f32) as usize;
+        // A quiet voice before and between two loud ones, and one of its own; 0.8 s after the last one is no room for a word.
+        let maybe = [(s(10.0), s(40.0)), (s(50.0), s(52.0))];
+        let found = between(&maybe, &heard(&[line(12.0, 20.0), line(25.0, 39.5)]), s(60.0));
+        assert_eq!(found.iter().map(|(a, b)| (a / 1600, b / 1600)).collect::<Vec<_>>(), [(97, 117), (202, 247), (497, 522)]);
+        assert!(between(&maybe[..1], &heard(&[line(10.0, 40.0)]), s(60.0)).is_empty());
+    }
+
+    #[test]
+    fn a_passage_without_a_pause_is_cut_where_it_is_quietest() {
+        assert!(cuts(&vec![0.1; 29 * SECOND]).is_empty());
+        let mut talk = vec![0.1; 70 * SECOND];
+        talk[20 * SECOND..20 * SECOND + SECOND / 2].fill(0.01);
+        let at = cuts(&talk);
+        assert!((at[0] as f32 / SECOND as f32 - 20.25).abs() < 0.2, "{at:?}");
+        let edges: Vec<usize> = [0].into_iter().chain(at).chain([talk.len()]).collect();
+        assert!(edges.windows(2).all(|e| (2 * SECOND..=29 * SECOND).contains(&(e[1] - e[0]))), "{edges:?}");
     }
 
     #[test]
@@ -981,20 +1200,18 @@ pub(crate) mod live {
         let samples = read_wav(Path::new(&wav)).unwrap();
         let settings = config::Transcription::default();
         let only = std::env::var("NOFORGETTI_TUNE_ONLY").unwrap_or_default();
-        // name, threshold, min silence, min speech, max speech
-        for (name, threshold, silence, speech, max) in [
-            ("now", 0.4, 0.5, 0.25, 15.0),
-            ("t30", 0.3, 0.5, 0.25, 15.0),
-            ("t30-s30", 0.3, 0.3, 0.1, 15.0),
-            ("t40-max8", 0.4, 0.5, 0.25, 8.0),
-            ("t20-s30", 0.2, 0.3, 0.1, 15.0),
+        // name, min silence, min speech, max speech
+        for (name, silence, speech, max) in [
+            ("now", 0.5, 0.25, 15.0),
+            ("s30", 0.3, 0.1, 15.0),
+            ("max8", 0.5, 0.25, 8.0),
         ] {
             if !only.is_empty() && !only.split(',').any(|o| o == name) {
                 continue;
             }
             let mut t = Transcriber::new(models::selected(&settings.model), &settings).unwrap();
             let v = &mut t.vad.silero_vad;
-            (v.threshold, v.min_silence_duration, v.min_speech_duration, v.max_speech_duration) = (threshold, silence, speech, max);
+            (v.min_silence_duration, v.min_speech_duration, v.max_speech_duration) = (silence, speech, max);
             let started = std::time::Instant::now();
             let lines = t.transcribe_samples(&samples, &mut |_| {}, &AtomicBool::new(false)).unwrap();
             let text: String = lines
