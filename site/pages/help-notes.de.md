@@ -45,7 +45,7 @@ Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Cha
 
 ## Sprecher benennen
 
-Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, bis zu acht. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person.
+Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, auch in großen Runden. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person.
 
 Klick im Transkript auf einen Namen:
 

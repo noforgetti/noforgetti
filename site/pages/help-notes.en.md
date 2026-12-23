@@ -45,7 +45,7 @@ Copied text comes without Markdown signs, ready for a mail or a chat.
 
 ## Naming speakers
 
-Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, up to eight. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person.
+Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, in large rounds too. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person.
 
 Click a name in the transcript:
 
