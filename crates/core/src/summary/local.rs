@@ -267,6 +267,13 @@ pub fn stop() {
     }
 }
 
+/// Memory for something else, where there is little of it: a server that only waits for the next question goes.
+pub fn make_room() {
+    if ram_gb() < 16 && BUSY.load(Ordering::SeqCst) == 0 {
+        stop();
+    }
+}
+
 fn watch_idle() {
     WATCHER.call_once(|| {
         std::thread::spawn(|| {
@@ -324,9 +331,17 @@ fn launch(model: &'static Model, cpu_only: bool, cancel: &AtomicBool) -> Result<
         .args(["--host", "127.0.0.1", "--port", &port.to_string(), "-c", &CONTEXT_TOKENS.to_string(), "-np", "1", "-t", &threads.to_string()])
         // Summaries need no thinking out loud, and nothing may go online.
         .args(["--reasoning", "off", "--no-webui", "--offline", "--api-key", &key])
+        // Its cache of earlier requests grew by 2 GB over one long call. A few checkpoints of 50 MB are enough for the next
+        // question about the same call to be answered at once.
+        .args(["--cache-ram", "0", "--ctx-checkpoints", "3"])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if ram_gb() >= 16 {
+        // Read straight into place, the model is there three times as fast. Where memory is short it stays mapped, so that
+        // the system can drop parts of it instead of writing them to the page file.
+        command.args(["--load-mode", "none"]);
+    }
     if cpu_only {
         command.args(["--device", "none"]);
     }

@@ -77,11 +77,6 @@ impl Transcriber {
         Self::open(&paths::models_dir(), model, settings, 1)
     }
 
-    /// The desktop spike's call (Parakeet from `models`); goes once the app uses `transcribe_call`.
-    pub fn load(models: &Path) -> Result<Self> {
-        Self::open(models, &models::SPEECH[0], &config::Transcription::default(), threads())
-    }
-
     fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription, num_threads: i32) -> Result<Self> {
         if !model.installed_in(models) || !models::VAD.file.present_in(models) {
             bail!(t("The speech model is not downloaded yet.", "Das Sprachmodell ist noch nicht geladen."));
@@ -579,10 +574,15 @@ pub fn transcribe_call(
     let me = echo::remove_echo(me, &others, speakers_heard);
     let known = transcriber.ahead.as_ref().map_or(0, |a| a.borrow().len());
     log::info!("text after {:.0} s ({known} passage(s) known)", began.elapsed().as_secs_f32());
+    let language = transcriber.language.clone();
+    // Only lines without the times of their words are listened to again. Otherwise the speech model goes before the ones
+    // for voices come: 700 MB that a small computer does not have twice.
+    let timed = me.iter().chain(&others).all(|line| !line.words.is_empty());
+    let transcriber = (!timed).then_some(transcriber);
 
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
     let mut tell_apart = |track: &[f32], lines: &[Segment], label: &str, people: u8, share: (f32, f32)| {
-        let wanted = speakers::Wanted { label, recognize: &|piece| transcriber.recognize(piece), library: voices.as_ref(), people };
+        let wanted = speakers::Wanted { label, recognize: &|piece| transcriber.as_ref().map_or_else(String::new, |t| t.recognize(piece)), library: voices.as_ref(), people };
         speakers::separate(track, lines, &wanted, &mut |p| progress(share.0 + (share.1 - share.0) * p), cancel)
     };
     // (Almost) nobody spoke on the computer's side: a meeting around one table, everyone at this microphone, perhaps with
@@ -631,7 +631,7 @@ pub fn transcribe_call(
     progress(1.0);
     Ok(Transcript {
         lines: turns(lines),
-        language: transcriber.language.clone().or_else(|| most_common(langs)),
+        language: language.or_else(|| most_common(langs)),
         voiceprints: separated.voiceprints,
         room,
         told_apart: separated.told_apart,

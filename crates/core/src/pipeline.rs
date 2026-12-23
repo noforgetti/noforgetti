@@ -6,12 +6,12 @@ use crate::config::{self, Config};
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{ahead, audio_file, callnames, download, keep, models, names, note, paths, summary};
+use crate::{ahead, audio_file, callnames, download, hardware, keep, models, names, note, paths, summary};
 use anyhow::Result;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use time::PrimitiveDateTime;
@@ -153,19 +153,70 @@ impl Pipeline {
 /// How long to wait before looking at an unreachable notes folder again.
 const FOLDER_RETRY: Duration = Duration::from_secs(30);
 
-fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), inner: Arc<Inner>) {
-    for job in rx {
-        let title = match &job.source {
-            Source::Call { meta, .. } => meta.title.clone(),
-            Source::File(path) => file_title(path),
-            Source::Summary { title, .. } | Source::Redo { title, .. } => title.clone(),
+/// The next job: a note comes before the summary of an earlier call. One that `waits` stays where it is, and what
+/// arrives meanwhile is looked at first.
+fn next_job(rx: &Receiver<Job>, waiting: &mut VecDeque<Job>, waits: impl Fn(&Job) -> bool, look: Duration) -> Option<Job> {
+    loop {
+        waiting.extend(rx.try_iter());
+        let next = waiting.iter().position(|j| !matches!(j.source, Source::Summary { .. })).unwrap_or(0);
+        let came = match waiting.get(next) {
+            None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            Some(job) if waits(job) => rx.recv_timeout(look),
+            Some(_) => return waiting.remove(next),
         };
+        match came {
+            Ok(job) => waiting.push_back(job),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+    }
+}
+
+fn title(source: &Source) -> String {
+    match source {
+        Source::Call { meta, .. } => meta.title.clone(),
+        Source::File(path) => file_title(path),
+        Source::Summary { title, .. } | Source::Redo { title, .. } => title.clone(),
+    }
+}
+
+/// Memory in GB that has to be free for this job while a call runs, so that the call keeps its own.
+fn needs(source: &Source, config: &Config) -> f64 {
+    match source {
+        Source::Summary { .. } if summary::provider(config) == summary::Provider::Local => summary::local::model(&config.summary.local_model).bytes as f64 / 1e9 + 2.0,
+        Source::Summary { .. } => 0.0,
+        _ => 2.5,
+    }
+}
+
+/// Whether a call is being recorded and less than `gb` of memory is free: then the call comes first.
+fn call_needs_it(gb: f64) -> bool {
+    recorder::running() && hardware::free_ram_gb().is_some_and(|free| free < gb)
+}
+
+fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), inner: Arc<Inner>) {
+    let (mut waiting, told) = (VecDeque::new(), std::cell::Cell::new(0));
+    let waits = |job: &Job| {
+        let wait = !job.cancel.load(Ordering::Relaxed) && call_needs_it(needs(&job.source, &config.lock().unwrap()));
+        if wait && told.replace(job.id) != job.id {
+            log::info!("job {} waits for the call to end, there is little memory", job.id);
+            events(Event::Queued { id: job.id, title: title(&job.source) });
+            events(Event::Status { id: job.id, text: crate::i18n::t("Waits until your call is over …", "Wartet, bis dein Gespräch vorbei ist …").into() });
+        }
+        wait
+    };
+    while let Some(job) = next_job(&rx, &mut waiting, &waits, Duration::from_secs(2)) {
+        let title = title(&job.source);
         events(Event::Queued { id: job.id, title: title.clone() });
         // A panic in a decoder or a model must cost this job, not the queue: every later call would wait for ever.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&job, &config, &events))).unwrap_or_else(|panic| {
             let what = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_default();
             Err(anyhow::anyhow!("{} ({what})", crate::i18n::t("Something went wrong with this file. Try again, or send us feedback.", "Bei dieser Datei ist etwas schiefgegangen. Versuch es noch einmal, oder schick uns Feedback.")))
         });
+        if matches!(result, Ok(Outcome::Later)) {
+            waiting.push_front(job);
+            continue;
+        }
         inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
         let summary_job = matches!(job.source, Source::Summary { .. });
         // Done, failed or cancelled. One that the end of the app cut off is still on the list at the next start.
@@ -193,6 +244,7 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
                     inner.submit(Source::Summary { note: done.note, title: done.title });
                 }
             }
+            Ok(Outcome::Later) => unreachable!("back in the queue above"),
             Ok(Outcome::Discarded) => events(Event::Discarded { id: job.id }),
             Ok(Outcome::Summarised(note)) => events(Event::Summarised { id: job.id, note, title }),
             // "Abbrechen" on the summary line is not a failure: the line just goes.
@@ -263,6 +315,8 @@ enum Outcome {
     Note(Finished),
     Discarded,
     Summarised(PathBuf),
+    /// A call began and needs the memory: again after it.
+    Later,
 }
 
 struct Finished {
@@ -289,6 +343,9 @@ impl Polite {
 impl Drop for Polite {
     fn drop(&mut self) {
         set_background(false);
+        if !recorder::running() {
+            hardware::rest();
+        }
     }
 }
 
@@ -322,6 +379,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
         return summarise(id, note, &config, &job.cancel, events);
     }
     ensure_models(&config, &job.cancel, &mut |percent, text| events(Event::Model { id, percent, text }))?;
+    summary::local::make_room();
     let mut progress = |fraction: f32| events(Event::Progress { id, fraction });
     match &job.source {
         Source::Call { dir, meta } => {
@@ -536,8 +594,34 @@ fn summarise(id: JobId, note: &Path, config: &Config, cancel: &AtomicBool, event
     let names: Vec<&str> = crate::detect::APPS.iter().map(|a| a.name).collect();
     let options = summary::service::Options { template: None, vocabulary: &config.transcription.vocabulary, app_names: &names };
     let mut ctl = summary::Ctl::new(cancel).on_status(|text| events(Event::Status { id, text: text.to_string() }));
-    summary::service::summarize_note(config, note, &options, &mut ctl)?;
-    Ok(Outcome::Summarised(note.to_path_buf()))
+    let (over, gave_way) = (AtomicBool::new(false), AtomicBool::new(false));
+    let result = std::thread::scope(|s| {
+        // The next call began: a language model beside it would leave a small computer no memory.
+        let watch = s.spawn(|| {
+            while !over.load(Ordering::Relaxed) {
+                if summary::provider(config) == summary::Provider::Local && call_needs_it(1.0) {
+                    log::info!("job {id} makes room for the call");
+                    gave_way.store(true, Ordering::Relaxed);
+                    cancel.store(true, Ordering::Relaxed);
+                    // It reads a long call for a minute without a word; the memory is needed now.
+                    summary::local::stop();
+                    return;
+                }
+                std::thread::park_timeout(Duration::from_secs(2));
+            }
+        });
+        let result = summary::service::summarize_note(config, note, &options, &mut ctl);
+        over.store(true, Ordering::Relaxed);
+        watch.thread().unpark();
+        result
+    });
+    match result {
+        Err(_) if gave_way.load(Ordering::Relaxed) => {
+            cancel.store(false, Ordering::Relaxed);
+            Ok(Outcome::Later)
+        }
+        result => result.map(|_| Outcome::Summarised(note.to_path_buf())),
+    }
 }
 
 /// Writes the note, and while the notes folder cannot be reached (a network drive that is away, a USB stick that
@@ -777,6 +861,25 @@ mod tests {
         (both.lines[1].speaker, both.lines[2].speaker) = ("Mia Schulz".into(), "Ben Vogt".into());
         one_voice_unless_clear(&mut both);
         assert_eq!(both.lines[2].speaker, "Ben Vogt");
+    }
+
+    #[test]
+    fn a_note_comes_before_a_summary_and_both_can_wait_for_the_call() {
+        let (tx, rx) = channel();
+        let job = |id, source| Job { id, source, cancel: Default::default() };
+        let summary = |id| job(id, Source::Summary { note: "a.md".into(), title: "A".into() });
+        tx.send(summary(1)).unwrap();
+        tx.send(summary(2)).unwrap();
+        tx.send(job(3, Source::File("b.wav".into()))).unwrap();
+        let mut waiting = VecDeque::new();
+        let looks = std::cell::Cell::new(0);
+        let waits = |_: &Job| looks.replace(looks.get() + 1) < 3;
+        assert_eq!(next_job(&rx, &mut waiting, waits, Duration::from_millis(1)).unwrap().id, 3);
+        assert_eq!(looks.get(), 4, "looked again until there was room");
+        let order: Vec<_> = (0..2).map(|_| next_job(&rx, &mut waiting, |_| false, Duration::ZERO).unwrap().id).collect();
+        assert_eq!(order, [1, 2]);
+        drop(tx);
+        assert!(next_job(&rx, &mut waiting, |_| false, Duration::ZERO).is_none());
     }
 
     #[test]

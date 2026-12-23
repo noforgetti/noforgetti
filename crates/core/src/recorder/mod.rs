@@ -29,7 +29,7 @@ mod system;
 
 use anyhow::{Context, Result, anyhow, bail};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -168,7 +168,29 @@ pub struct Recording {
     receiving: Arc<AtomicBool>,
     thread: Option<JoinHandle<Result<Option<Tracks>>>>,
     /// Gone with the recording: the reader of the call window ends by it.
-    _running: Arc<()>,
+    _running: Arc<Running>,
+}
+
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+/// Whether a call is being recorded right now.
+pub fn running() -> bool {
+    RUNNING.load(Ordering::Relaxed) > 0
+}
+
+struct Running;
+
+impl Running {
+    fn new() -> Self {
+        RUNNING.fetch_add(1, Ordering::Relaxed);
+        Self
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.fetch_sub(1, Ordering::Relaxed);
+    }
 }
 
 impl Recording {
@@ -223,7 +245,7 @@ impl Recording {
             let _ = std::fs::remove_dir(dir);
             return Err(e);
         }
-        let running = Arc::new(());
+        let running = Arc::new(Running::new());
         #[cfg(windows)]
         if read_window {
             let (dir, clock, running) = (dir.to_owned(), clock.clone(), Arc::downgrade(&running));

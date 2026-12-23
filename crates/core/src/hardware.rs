@@ -68,12 +68,12 @@ impl Machine {
     }
 
     /// Minutes one hour of call takes with the default model, speakers included, as a range. Transcription runs
-    /// on half the threads (`transcribe::threads`); on a Core Ultra 7 258V four threads took 0.2 of the call's
-    /// length, two 0.31, one 0.68, so the time roughly halves with each doubling. Older processors are slower
-    /// per thread: the upper end allows twice the measured time.
+    /// on half the threads (`transcribe::threads`); on a Core Ultra 7 258V whole calls took 0.12 to 0.22 of their
+    /// length with all 8 processors, 0.35 with 4 and 0.99 with 2. Older processors are slower: the upper end allows
+    /// twice the time.
     pub fn hour_minutes(&self) -> (u32, u32) {
         let used = (self.threads / 2).max(1) as f64;
-        let factor = (0.8 / used).clamp(0.15, 0.8);
+        let factor = (0.5 / used).clamp(0.12, 0.5);
         let low = (60.0 * factor).round() as u32;
         (low, low * 2)
     }
@@ -95,6 +95,17 @@ pub fn free_ram_gb() -> Option<f64> {
     let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
     status.dwLength = size_of::<MEMORYSTATUSEX>() as u32;
     (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then(|| status.ullAvailPhys as f64 / 1e9)
+}
+
+/// The app only waits from here on: the memory it does not touch goes to the other programs. What is needed again comes
+/// back by itself.
+pub fn rest() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, SetProcessWorkingSetSize};
+        // Safety: a plain call on this process; a refusal changes nothing.
+        unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
+    }
 }
 
 /// This thread only gets what every other program leaves over.
@@ -175,10 +186,10 @@ mod tests {
 
     #[test]
     fn an_hour_takes_less_with_more_threads() {
-        assert_eq!(m(8, 32).hour_minutes(), (12, 24), "the measured laptop took 12 minutes");
-        assert_eq!(m(4, 8).hour_minutes(), (24, 48));
-        assert_eq!(m(2, 8).hour_minutes(), (48, 96));
-        assert_eq!(m(32, 64).hour_minutes(), (9, 18), "no faster than the measured speed allows");
+        assert_eq!(m(8, 32).hour_minutes(), (8, 16), "the measured laptop took 7 to 10 minutes");
+        assert_eq!(m(4, 8).hour_minutes(), (15, 30));
+        assert_eq!(m(2, 8).hour_minutes(), (30, 60));
+        assert_eq!(m(32, 64).hour_minutes(), (7, 14), "no faster than the measured speed allows");
     }
 
     #[test]

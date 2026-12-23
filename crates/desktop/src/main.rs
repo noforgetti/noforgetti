@@ -143,7 +143,9 @@ fn main() {
         if let instance::Request::Open(_) = first_request {
             handle(first_request, cx);
         }
-        if !tray_only {
+        if tray_only {
+            rest_in(Duration::from_secs(60), cx);
+        } else {
             open_main(cx);
         }
         if model.read(cx).config.damaged {
@@ -300,6 +302,7 @@ pub fn open_main(cx: &mut App) {
                 m.stop_sound_check();
                 m.set(cx, |c| c.general.window = Some(place));
             });
+            rest_in(Duration::from_secs(10), cx);
             true
         });
         cx.new(|cx| ui::MainView::new(window, cx))
@@ -309,6 +312,17 @@ pub fn open_main(cx: &mut App) {
             cx.update(|cx| cx.set_global(MainWindow(Some(h))));
         }
         OPENING.store(false, std::sync::atomic::Ordering::SeqCst);
+    })
+    .detach();
+}
+
+/// Without a window the app only waits for the next call: what the window needed is given back.
+fn rest_in(time: Duration, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(time).await;
+        if cx.update(|cx| cx.windows().is_empty()) && !noforgetti_core::recorder::running() {
+            noforgetti_core::hardware::rest();
+        }
     })
     .detach();
 }
