@@ -81,6 +81,9 @@ struct Inner {
 
 impl Inner {
     fn submit(&self, source: Source) -> JobId {
+        if let Source::Summary { note, title } = &source {
+            summary::wait(note, title);
+        }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
         self.running.lock().unwrap().push((id, cancel.clone()));
@@ -157,6 +160,10 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
         });
         inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
         let summary_job = matches!(job.source, Source::Summary { .. });
+        // Done, failed or cancelled. One that the end of the app cut off is still on the list at the next start.
+        if let Source::Summary { note, .. } = &job.source {
+            summary::waits_no_more(note);
+        }
         match result {
             Ok(Outcome::Note(done)) => {
                 events(Event::Done { id: job.id, note: done.note.clone(), title, seconds: done.seconds });
@@ -229,11 +236,13 @@ fn quiet(track: &Path) -> bool {
 }
 
 /// A call with one other person: it carries their full name ("Jahresplanung" is one word and no name), or one was invited
-/// and the window showed nobody else.
+/// and the window showed nobody else. "Contoso Nord" looks like a name too: a window with several people settles it.
 fn one_to_one(invited: &[String], title: &str, marks: &[callnames::Mark]) -> bool {
+    let one = callnames::one_other(marks);
+    let named = (one || !callnames::anyone(marks)) && names::caller_name(title).is_some_and(|name| name.contains(' '));
     match invited.len() {
-        0 => names::caller_name(title).is_some_and(|name| name.contains(' ')),
-        1 => callnames::one_other(marks) || names::caller_name(title).is_some_and(|name| name.contains(' ')),
+        0 => named,
+        1 => one || named,
         _ => false,
     }
 }
@@ -294,6 +303,10 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
     let config = shared.lock().unwrap().clone();
     let _polite = Polite::new();
     if let Source::Summary { note, .. } = &job.source {
+        // Summarised by hand while it waited here: that one stays.
+        if note::read(note).is_ok_and(|text| note::has_summary(&text)) {
+            return Ok(Outcome::Discarded);
+        }
         return summarise(id, note, &config, &job.cancel, events);
     }
     ensure_models(&config, &job.cancel, &mut |percent, text| events(Event::Model { id, percent, text }))?;
@@ -328,8 +341,10 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             let mut transcript = transcript?;
             let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
             // A call app that only waited in a lobby or rang: nobody said a word, nothing was typed, and it was short.
-            // Something in the microphone that did not become words keeps its note and its audio, though.
-            if transcript.lines.is_empty() && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL && quiet(&mic) {
+            // Something in the microphone or a voice on the other side that did not become words keeps its note and its
+            // audio, though.
+            let silent = transcript.lines.is_empty() && transcript.unheard < 5.0 && quiet(&mic);
+            if silent && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL {
                 log::info!("nobody spoke in these {seconds:.0} s, no note");
                 let _ = std::fs::remove_dir_all(dir);
                 return Ok(Outcome::Discarded);
@@ -742,6 +757,9 @@ mod tests {
         let several = ["Mia Schulz".to_string(), "Ben Vogt".to_string()];
         assert!(one_to_one(&[], "Mia Schulz", &[]) && one_to_one(&several[..1], "Mia Schulz", &[]));
         assert!(!one_to_one(&[], "Jahresplanung", &[]) && !one_to_one(&several, "Mia Schulz", &[]));
+        assert!(!one_to_one(&[], "Produkt Vorstellung", &[]));
+        let shown = [callnames::Mark { others: several.to_vec(), ..Default::default() }];
+        assert!(!one_to_one(&[], "Contoso Nord", &shown) && one_to_one(&[], "Mia Schulz", &[callnames::Mark { others: several[..1].to_vec(), ..Default::default() }]));
         let call = Transcript { lines: vec![transcribe::Line { start: 0.0, end: 5.0, speaker: transcribe::others_label().into(), text: "x".into() }], told_apart: true, ..Default::default() };
         let name = |title: &str, app: &str| one_caller(&call, title, Some(app), &[]);
         assert_eq!((name("Jahresplanung", "Teams"), name("Mia", "WhatsApp"), name("Mia Schulz", "Teams")), (None, Some("Mia".into()), Some("Mia Schulz".into())));

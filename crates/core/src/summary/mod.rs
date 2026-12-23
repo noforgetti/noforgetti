@@ -22,9 +22,10 @@ use crate::http::Offline;
 use crate::i18n::t;
 use crate::paths;
 use anyhow::{Result, bail};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub use note_text::{NOTE_LOCK, extract_transcript, has_summary, has_transcript, put_summary, read_note, summary_section, summary_text, write_note};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The user pressed "Abbrechen". Not a failure: the UI shows nothing red for it.
@@ -164,6 +165,30 @@ fn waiting_file() -> PathBuf {
 /// Notes, with their titles, that get their summary once the built-in model is there.
 pub fn waiting() -> Vec<(PathBuf, String)> {
     std::fs::read(waiting_file()).ok().and_then(|json| serde_json::from_slice(&json).ok()).unwrap_or_default()
+}
+
+/// The list is changed from the window and from the queue.
+static WAITING: Mutex<()> = Mutex::new(());
+
+fn change_waiting(change: impl FnOnce(&mut Vec<(PathBuf, String)>)) {
+    let _one_at_a_time = WAITING.lock().unwrap_or_else(|e| e.into_inner());
+    let mut notes = waiting();
+    change(&mut notes);
+    keep_waiting(&notes);
+}
+
+/// `note` is to get a summary, after a restart of the app too.
+pub fn wait(note: &Path, title: &str) {
+    change_waiting(|notes| {
+        if notes.iter().all(|(n, _)| n != note) {
+            notes.push((note.to_path_buf(), title.to_string()));
+        }
+    });
+}
+
+/// `note` was summarised, or is not going to be.
+pub fn waits_no_more(note: &Path) {
+    change_waiting(|notes| notes.retain(|(n, _)| n != note));
 }
 
 pub fn keep_waiting(notes: &[(PathBuf, String)]) {

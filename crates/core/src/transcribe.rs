@@ -10,7 +10,7 @@ use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
     OfflineTransducerModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig, VadModelConfig, VoiceActivityDetector,
 };
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -59,6 +59,8 @@ pub struct Transcriber {
     language: Option<String>,
     /// Passages of this recording that are known already, see `ahead`.
     ahead: Option<RefCell<Ahead>>,
+    /// Seconds of speech that no words came of.
+    unheard: Cell<f32>,
 }
 
 impl Transcriber {
@@ -156,7 +158,7 @@ impl Transcriber {
             log::error!("could not load the speech model {}", model.id);
             anyhow!(not_loaded())
         })?;
-        Ok(Self { model, recognizer, vad: vad_config(models), terms, language, ahead: None })
+        Ok(Self { model, recognizer, vad: vad_config(models), terms, language, ahead: None, unheard: Cell::new(0.0) })
     }
 
     /// Takes the text of passages that were transcribed while the call ran from `dir`, and keeps new ones there.
@@ -251,6 +253,8 @@ impl Transcriber {
                 let words = words.iter().map(|t| (first + t).clamp(start, end)).collect();
                 out.push(Segment { start, end, text, words });
                 langs.push(lang);
+            } else {
+                self.unheard.set(self.unheard.get() + (end - start) as f32 / RATE as f32);
             }
         }
     }
@@ -445,7 +449,7 @@ fn without_inventions(text: &str) -> Option<String> {
     let same = |a: &str, b: &str| a.trim_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case(b.trim_matches(|c: char| !c.is_alphanumeric()));
     // A dictated number may well be "null, null, null, null, null, null".
     const DIGITS: &[&str] = &[
-        "null", "eins", "zwei", "zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+        "null", "nul", "zéro", "cero", "nula", "nulla", "noll", "nolla", "nulis", "nulle", "nič", "ноль", "нуль", "нула", "μηδέν", "eins", "zwei", "zwo", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zero", "oh", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
     ];
     let digit = |w: &str| w.chars().any(|c| c.is_ascii_digit()) || DIGITS.contains(&w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().as_str());
     let mut kept: Vec<&str> = Vec::with_capacity(words.len());
@@ -498,6 +502,8 @@ pub struct Transcript {
     pub told_apart: bool,
     /// Who else spoke into the user's microphone during the call, colleagues beside them: their labels in `lines`.
     pub beside: Vec<String>,
+    /// Seconds in which the others spoke and the model wrote nothing, as with a language it does not know.
+    pub unheard: f32,
 }
 
 /// The label of the microphone track.
@@ -550,7 +556,9 @@ pub fn transcribe_call(
     let total = (mic.len() + system.len()).max(1) as f32;
     let (mic_share, system_share) = (0.8 * mic.len() as f32 / total, 0.8 * system.len() as f32 / total);
     let (mut me, mut langs) = transcriber.run(&mic, &mut |p| progress(p * mic_share), cancel)?;
+    transcriber.unheard.take();
     let (others, heard) = transcriber.run(&system, &mut |p| progress(mic_share + p * system_share), cancel)?;
+    let unheard = transcriber.unheard.take();
     // Nobody on the computer's side: people around a table, perhaps far from the microphone. Beside a call, a quiet
     // microphone is a user far from it, who talks when the others do not, or one who only listens while somebody talks in
     // the room, and that is nobody's business.
@@ -621,6 +629,7 @@ pub fn transcribe_call(
         room,
         told_apart: separated.told_apart,
         beside,
+        unheard,
     })
 }
 

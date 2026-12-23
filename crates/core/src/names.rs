@@ -180,6 +180,9 @@ pub fn caller_name(title: &str) -> Option<String> {
         "jour", "fixe", "workshop", "kickoff", "kick-off", "update", "status", "runde", "abstimmung", "projekt", "project", "demo",
         "interview", "gespräch", "anruf", "telefonat", "konferenz", "conference", "webinar", "schulung", "training", "onboarding",
         "retro", "sprint", "board", "vorstand", "sitzung", "session", "check-in", "einführung", "angebot", "quote", "offer",
+        "vorstellung", "präsentation", "presentation", "produkt", "product", "launch", "vortrag", "seminar", "vorlesung", "kurs", "course", "lecture",
+        "event", "infos", "info", "feedback", "strategie", "strategy", "budget", "design", "release", "roadmap", "intro", "introduction", "kennenlernen",
+        "übergabe", "handover", "abnahme", "quartal", "quarterly", "monthly", "townhall", "all-hands", "marketing", "kunden", "customer", "team",
     ];
     if is_generic_title(title) {
         return None;

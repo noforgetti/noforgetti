@@ -413,18 +413,18 @@ impl Model {
     /// after a restart. One that has its summary (transcribed again) keeps it.
     pub fn summarise_later(&mut self, note: PathBuf, title: String) {
         if noforgetti_core::note::read(&note).is_ok_and(|text| !noforgetti_core::note::has_summary(&text)) {
-            let mut waiting = summary::waiting();
-            waiting.push((note, title));
-            summary::keep_waiting(&waiting);
+            summary::wait(&note, &title);
         }
     }
 
     pub fn summarise_waiting(&mut self) {
-        let waiting = summary::waiting();
-        summary::keep_waiting(&[]);
-        // One the user has summarised by hand meanwhile keeps that summary.
+        // One the user has summarised by hand meanwhile keeps that summary. And nothing goes to an online service that
+        // was chosen since, unless the user agreed to that.
+        let wanted = self.config.summary.auto && summary::background_allowed(&self.config);
         let open = |note: &PathBuf| noforgetti_core::note::read(note).is_ok_and(|text| !noforgetti_core::note::has_summary(&text));
-        for (note, title) in waiting.into_iter().filter(|(note, _)| self.config.summary.auto && open(note)) {
+        let waiting: Vec<_> = summary::waiting().into_iter().filter(|(note, _)| wanted && open(note)).collect();
+        summary::keep_waiting(&waiting);
+        for (note, title) in waiting {
             self.pipeline.enqueue(noforgetti_core::pipeline::Source::Summary { note, title });
         }
     }

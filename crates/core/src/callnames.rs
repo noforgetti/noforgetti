@@ -117,7 +117,7 @@ fn tile(node: &Node) -> Option<Person> {
     // Without that text the first part of a longer label ("Mia Schulz, muted, context menu is available").
     let raw = inner.or_else(|| (fields.len() >= 3).then(|| fields[0].to_string()))?;
     let rest = node.name.get(raw.len()..).unwrap_or_default().to_lowercase();
-    let me = ["(sie)", "(du)", "(you)", "(ich)"].iter().any(|w| node.name.to_lowercase().contains(w))
+    let me = ["(sie)", "(du)", "(you)", "(ich)", "(vous)", "(toi)", "(tú)", "(tu)", "(usted)", "(você)", "(jij)", "(ty)", "(dig)", "(deg)", "(sinä)", "(вы)", "(ви)"].iter().any(|w| node.name.to_lowercase().contains(w))
         || rest.split(',').any(|f| matches!(f.trim(), "ich" | "me" | "you" | "sie" | "du"));
     let name = clean_name(&raw)?;
     // Teams in other languages marks it with other words; the name from the settings needs none.
@@ -233,6 +233,11 @@ pub struct Said<'a> {
     pub end: f32,
     /// "Participant 2", or a name a saved voice already gave.
     pub speaker: &'a mut String,
+}
+
+/// Whether the window showed anybody but the user.
+pub fn anyone(marks: &[Mark]) -> bool {
+    marks.iter().any(|m| !m.others.is_empty() || !m.speaking.is_empty())
 }
 
 /// Whether the window showed one other person at most, all through the call, and at least once.
