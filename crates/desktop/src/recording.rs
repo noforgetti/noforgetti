@@ -321,7 +321,8 @@ fn retitle(cx: &mut App) {
     let appointments = app::model(cx).read(cx).appointments().to_vec();
     change(cx, |c| {
         let Some(a) = c.active.as_mut() else { return };
-        let found = noforgetti_core::calendar::fitting(&appointments, a.began, a.window.as_deref());
+        let phone = detect::APPS.iter().any(|app| app.group == detect::Group::Phone && [app.id, app.name, app.short].contains(&a.app.as_deref().unwrap_or_default()));
+        let found = noforgetti_core::calendar::fitting(&appointments, a.began, a.window.as_deref(), phone);
         let title = found.map_or(&a.called, |f| &f.title).clone();
         if let Some(r) = &a.rec {
             r.set_people(found.map(|f| f.people.clone()).unwrap_or_default());

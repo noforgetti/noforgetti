@@ -145,6 +145,7 @@ fn split(ics: &str) -> (Vec<(String, String)>, HashMap<String, String>, Option<S
     let (mut zones, mut series, mut owner) = (Vec::new(), HashMap::<String, String>::new(), None);
     let mut addresses: HashMap<String, HashSet<String>> = HashMap::new();
     let (mut block, mut inside, mut id, mut alarm) = (String::new(), "", String::new(), false);
+    let mut here: Vec<String> = Vec::new();
     for line in ics.lines() {
         let upper = line.get(..14.min(line.len())).unwrap_or_default().to_ascii_uppercase();
         if inside.is_empty() {
@@ -152,6 +153,7 @@ fn split(ics: &str) -> (Vec<(String, String)>, HashMap<String, String>, Option<S
                 inside = if upper.starts_with("BEGIN:VEVENT") { "END:VEVENT" } else { "END:VTIMEZONE" };
                 block.clear();
                 id.clear();
+                here.clear();
             } else if let Some(name) = line.strip_prefix("X-WR-CALNAME:").map(str::trim).filter(|n| n.contains('@')) {
                 owner = Some(name.to_lowercase()); // Google calls a person's first calendar by their address
             }
@@ -167,10 +169,14 @@ fn split(ics: &str) -> (Vec<(String, String)>, HashMap<String, String>, Option<S
             } else if (upper.starts_with("ATTENDEE") || upper.starts_with("ORGANIZER"))
                 && let Some(at) = line.to_ascii_lowercase().rfind("mailto:")
             {
-                addresses.entry(line[at + 7..].trim().to_lowercase()).or_default().insert(id.clone());
+                here.push(line[at + 7..].trim().to_lowercase());
             }
             if upper.starts_with(inside) {
                 if inside == "END:VEVENT" {
+                    // Only now: the id may stand behind the people.
+                    for address in here.drain(..) {
+                        addresses.entry(address).or_default().insert(id.clone());
+                    }
                     series.entry(std::mem::take(&mut id)).or_default().push_str(&block);
                 } else {
                     zones.extend(zone(&block));
@@ -339,12 +345,24 @@ fn appointment(event: &ICalendarComponent, owner: Option<&str>, start: i64, end:
             people.push(name);
         }
     }
+    // Where nothing says whose calendar it is: with "Paul" in the settings, the only Paul who is invited is the user.
+    if owner.is_none() && let Some(me) = transcript::my_name() {
+        without_me(&mut people, &me);
+    }
     let everywhere = [text(Prop::Location), text(Prop::Description), text(Prop::Url)].join(" ").to_lowercase();
     let online = ["teams.microsoft.com", "teams.live.com", "zoom.us/", "meet.google.com", "webex.com", "whereby.com", "meet.jit.si", "gotomeeting.com", "microsoft teams"]
         .iter()
         .any(|m| everywhere.contains(m))
         || event.entries.iter().any(|e| matches!(&e.name, Prop::Conference) || matches!(&e.name, Prop::Other(n) if n.eq_ignore_ascii_case("X-GOOGLE-CONFERENCE")));
     Some(Appointment { title: title.to_string(), start, end, people, online })
+}
+
+fn without_me(people: &mut Vec<String>, me: &str) {
+    let me = format!("{} ", me.to_lowercase());
+    let mine = |name: &String| name.to_lowercase().starts_with(&me);
+    if people.iter().filter(|p| mine(p)).count() == 1 {
+        people.retain(|p| !mine(p));
+    }
 }
 
 /// The person an address belongs to, where it says so: mia.schulz@example.com is Mia Schulz, info@example.com stays.
@@ -378,8 +396,8 @@ fn names_something(title: &str) -> bool {
 // ---- Which appointment a conversation belongs to --------------------------------------------------------------------
 
 /// The appointment a conversation that starts at `at` belongs to. `window` is the call window's title, if it says one.
-/// None when it is not clear: a wrong title is worse than none.
-pub fn fitting<'a>(appointments: &'a [Appointment], at: i64, window: Option<&str>) -> Option<&'a Appointment> {
+/// `phone`: a call on the phone or in a messenger. None when it is not clear: a wrong title is worse than none.
+pub fn fitting<'a>(appointments: &'a [Appointment], at: i64, window: Option<&str>, phone: bool) -> Option<&'a Appointment> {
     let running: Vec<&Appointment> = appointments.iter().filter(|a| names_something(&a.title) && a.start - 10 * 60 <= at && at <= a.end + 5 * 60).collect();
     let only = |of: Vec<&'a Appointment>| if let [one] = of.as_slice() { Some(*one) } else { None };
     if let Some(window) = window.filter(|w| !names::is_generic_title(w)) {
@@ -388,6 +406,10 @@ pub fn fitting<'a>(appointments: &'a [Appointment], at: i64, window: Option<&str
         let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
         let window = plain(window);
         return only(running.into_iter().filter(|a| { let title = plain(&a.title); title == window || (title.len() > 5 && window.contains(&title)) || (window.len() > 5 && title.contains(&window)) }).collect());
+    }
+    // The phone rings whenever it likes, also when an appointment has just begun.
+    if phone {
+        return None;
     }
     // Later on it is as likely another call: the phone rings in the middle of a long meeting.
     let shared: Vec<&Appointment> = running.into_iter().filter(|a| (a.start - at).abs() <= 15 * 60).collect();
@@ -495,6 +517,23 @@ BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Old\r\nDTSTART:20190318T130000Z\r\nDTEND:2019
     }
 
     #[test]
+    fn the_users_own_name_is_not_among_the_invited() {
+        let left = |all: &[&str], me: &str| {
+            let mut people = all.iter().map(|p| p.to_string()).collect();
+            without_me(&mut people, me);
+            people.join(", ")
+        };
+        assert_eq!(left(&["Paul Muster", "Mia Schulz"], "Paul"), "Mia Schulz");
+        assert_eq!(left(&["Paul Muster", "Paul Vogt"], "Paul"), "Paul Muster, Paul Vogt", "which one is not clear");
+        assert_eq!(left(&["Paula Muster"], "Paul"), "Paula Muster");
+        // The id of an appointment may stand behind its people.
+        let event = |id: u8, who: &str| format!("BEGIN:VEVENT\nATTENDEE:mailto:paul.muster@example.com\nATTENDEE:mailto:{who}@example.com\nUID:{id}\nSUMMARY:Call\nDTSTART:2026030{id}T090000Z\nDTEND:2026030{id}T100000Z\nEND:VEVENT\n");
+        let ics = format!("BEGIN:VCALENDAR\n{}{}{}END:VCALENDAR", event(2, "mia.schulz"), event(3, "ben.vogt"), event(4, "mia.schulz"));
+        let all = read(ics, unix("2026-03-01 00:00"), unix("2026-04-01 00:00")).unwrap();
+        assert_eq!(all.iter().map(|a| a.people.join(",")).collect::<Vec<_>>(), ["Mia Schulz", "Ben Vogt", "Mia Schulz"]);
+    }
+
+    #[test]
     fn the_owner_is_the_one_in_nearly_all_appointments() {
         let event = |id: u8, who: &[&str]| format!("BEGIN:VEVENT\nUID:{id}\nSUMMARY:Call {id}\nDTSTART:2026030{id}T090000Z\nDTEND:2026030{id}T100000Z\n{}CONFERENCE;VALUE=URI:https://example.com/x\nEND:VEVENT\n", who.iter().map(|w| format!("ATTENDEE;PARTSTAT={}:mailto:{}@example.com\n", if w.starts_with('-') { "DECLINED" } else { "ACCEPTED" }, w.trim_start_matches('-'))).collect::<String>());
         let ics = format!("BEGIN:VCALENDAR\n{}{}{}{}END:VCALENDAR", event(2, &["paul.muster", "mia.schulz"]), event(3, &["paul.muster", "ben.vogt"]), event(4, &["Paul.Muster", "mia.schulz"]), event(5, &["-paul.muster", "ben.vogt"]));
@@ -511,13 +550,15 @@ BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Old\r\nDTSTART:20190318T130000Z\r\nDTEND:2019
     fn the_appointment_is_only_taken_when_it_is_clear() {
         let at = |title: &str, start: i64, end: i64, people: &[&str]| Appointment { title: title.into(), start: start * 60, end: end * 60, people: people.iter().map(|p| p.to_string()).collect(), online: false };
         let day = [at("Focus time", 0, 600, &[]), at("Weekly sync", 600, 630, &["Mia"]), at("Offer Miller", 630, 660, &["Ben"]), at("Busy", 700, 730, &["Ben"]), at("Lunch", 800, 860, &[]), at("Doctor", 805, 830, &[])];
-        let title = |minute: i64, window: Option<&str>| fitting(&day, minute * 60, window).map(|a| a.title.as_str());
+        let title = |minute: i64, window: Option<&str>| fitting(&day, minute * 60, window, false).map(|a| a.title.as_str());
         assert_eq!(title(598, None), Some("Weekly sync"));
         assert_eq!(title(615, Some("Teams-Gespräch")), Some("Weekly sync"), "a title that says nothing asks the calendar");
         assert_eq!(title(629, None), Some("Offer Miller"), "back to back, the next one counts");
         assert_eq!(title(615, Some("Mia Schulz")), None, "someone calls during the meeting");
         assert_eq!(title(615, Some("Weekly Sync")), Some("Weekly sync"));
-        assert_eq!(fitting(&[at("Weekly sync", 600, 660, &["Mia"])], 630 * 60, None), None, "the phone rings in the middle of it");
+        assert_eq!(fitting(&[at("Weekly sync", 600, 660, &["Mia"])], 630 * 60, None, false), None, "the phone rings in the middle of it");
+        assert_eq!(fitting(&day, 602 * 60, None, true), None, "the phone rings at its beginning");
+        assert_eq!(fitting(&day, 632 * 60, Some("Offer Miller"), true).map(|a| a.title.as_str()), Some("Offer Miller"));
         assert_eq!(title(300, None), None, "hours into a blocked day");
         assert_eq!(title(705, None), None, "busy says nothing");
         assert_eq!(title(806, None), None, "two at once are not guessed");
