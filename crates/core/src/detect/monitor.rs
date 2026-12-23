@@ -12,6 +12,12 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const POLL: Duration = Duration::from_secs(2);
+
+/// While no program that makes calls is on the microphone, the system tells when one opens it, and only this often a look
+/// is taken all the same, for the rare program it does not tell about. The app waits like this nearly all day.
+const POLL_WAITING: Duration = Duration::from_secs(10);
+/// The look after the system told: by then the microphone is surely open.
+const AFTER_CHANGE: Duration = Duration::from_secs(1);
 const START_AFTER_HITS: u32 = 2;
 
 /// A voice message or dictation is over sooner than this (a minute and a half); a call whose playback nobody finds is
@@ -55,6 +61,9 @@ pub struct Monitor {
 enum Msg {
     Rules(Recording),
     ByHand(bool),
+    /// A program began or ended using the microphone.
+    Microphone,
+    Stop,
 }
 
 impl Monitor {
@@ -62,11 +71,13 @@ impl Monitor {
     pub fn start(rules: &Recording, mut events: impl FnMut(Event) + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel();
         let mut rules = rules.clone();
+        let told = tx.clone();
         let thread = std::thread::Builder::new()
             .name("call-monitor".into())
             .spawn(move || {
                 // Created here: the probe's COM objects belong to this thread.
                 let mut probe = platform::Probe::new();
+                let mut watched = probe.watch(move || drop(told.send(Msg::Microphone)));
                 let mut detector = Detector::default();
                 let mut next = Instant::now() + POLL;
                 log::info!("call monitor started");
@@ -74,10 +85,15 @@ impl Monitor {
                     match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
                         Ok(Msg::Rules(new)) => rules = new,
                         Ok(Msg::ByHand(on)) => detector.by_hand(on),
-                        Err(RecvTimeoutError::Disconnected) => break,
+                        Ok(Msg::Microphone) => {
+                            watched = probe.watch_on();
+                            next = next.min(Instant::now() + AFTER_CHANGE);
+                        }
+                        Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
                         Err(RecvTimeoutError::Timeout) => {
-                            next = Instant::now() + POLL;
-                            if let Some(event) = detector.poll(&rules, unix_now(), &mut probe, platform::window_titles) {
+                            let event = detector.poll(&rules, unix_now(), &mut probe, platform::window_titles);
+                            next = Instant::now() + if watched && detector.waits() { POLL_WAITING } else { POLL };
+                            if let Some(event) = event {
                                 events(event);
                             }
                         }
@@ -109,7 +125,7 @@ impl Monitor {
 
 impl Drop for Monitor {
     fn drop(&mut self) {
-        self.tx = None; // ends the thread's wait at once
+        self.send(Msg::Stop); // ends the thread's wait at once
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -190,6 +206,8 @@ struct Detector {
     /// was not seen there since. They neither hide the other call nor ask again when it is over.
     aside: Vec<(Seen, u32)>,
     by_hand: bool,
+    /// A program that makes calls was on the microphone at the last look.
+    near: bool,
 }
 
 impl Detector {
@@ -198,6 +216,11 @@ impl Detector {
         if !on && let Some(call) = &mut self.call {
             call.reported = false;
         }
+    }
+
+    /// Nothing that looks like a call: the next one begins with a program opening the microphone.
+    fn waits(&self) -> bool {
+        self.call.is_none() && self.aside.is_empty() && !self.near
     }
 
     /// One poll. `titles` gives the visible window titles of a process, only asked when needed.
@@ -219,10 +242,13 @@ impl Detector {
         if self.call.is_none() && rules.automation_paused_until.is_some_and(|until| now < until) {
             self.hits = 0;
             self.misses = 0;
+            self.near = false;
             return None;
         }
 
         let users = sound.mic_users();
+        // A browser already on the microphone may open a meeting without the system telling anything new.
+        self.near = users.iter().any(|p| apps::is_browser(p) || apps::for_process(p).is_some());
         self.aside.retain_mut(|(seen, missed)| {
             *missed = if users.iter().any(|p| seen.holds(p)) { 0 } else { *missed + 1 };
             *missed < STOP_AFTER_MISSES
@@ -470,6 +496,24 @@ mod tests {
         assert_eq!(muted.polls(&mut d, &rules, 1), []);
         assert_eq!(teams().polls(&mut d, &rules, 5), [], "unmuted: still the same call");
         assert_eq!(pause.polls(&mut d, &rules, 6), [Event::Ended], "hung up");
+    }
+
+    #[test]
+    fn waits_for_the_system_only_when_no_call_is_near() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        assert!(d.waits());
+        World { mic: vec!["obs64"], ..World::default() }.poll(&mut d, &rules);
+        assert!(d.waits(), "a program that never makes calls");
+        World { mic: vec!["chrome"], ..World::default() }.poll(&mut d, &rules);
+        assert!(!d.waits(), "dictation, and a meeting may open in the next tab");
+        teams().poll(&mut d, &rules);
+        assert!(!d.waits(), "the second look decides");
+        teams().poll(&mut d, &rules);
+        World::default().poll(&mut d, &rules);
+        assert!(!d.waits(), "the call is not over after one look");
+        World::default().polls(&mut d, &rules, 6);
+        assert!(d.waits());
     }
 
     #[test]

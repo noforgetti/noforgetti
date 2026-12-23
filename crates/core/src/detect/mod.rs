@@ -1,7 +1,7 @@
 //! Knowing when a call starts and ends, which app it runs in and what it is called.
 //!
 //! A call is an app from the catalogue (`apps`) using the microphone: Teams, Zoom, 3CX, WhatsApp and the others,
-//! or a browser while one of its windows shows a meeting. `Monitor` polls every 2 s on its own thread and
+//! or a browser while one of its windows shows a meeting. `Monitor` looks on its own thread, every 2 s while one may be on, and
 //! reports `Event`s; the rules (apps switched off, start mode, remembered titles, pause) come from
 //! `config::Recording`. What only one system can see lives in `windows.rs` / `macos.rs` behind the same few
 //! functions; everything that decides is platform-neutral and tested everywhere.

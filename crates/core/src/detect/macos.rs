@@ -25,6 +25,15 @@ impl Probe {
         Probe
     }
 
+    /// Whether the system tells when a program opens the microphone (Windows).
+    pub fn watch(&mut self, _tell: impl Fn() + Send + Sync + 'static) -> bool {
+        false
+    }
+
+    pub fn watch_on(&mut self) -> bool {
+        false
+    }
+
     pub fn mic_users(&mut self) -> Vec<String> {
         Vec::new()
     }
