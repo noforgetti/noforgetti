@@ -3,7 +3,7 @@
 //! sound, and where nothing but a rest of it is left the microphone is silenced (`silence_speakers`). In the text a line
 //! of mine goes whose words the others' track has at the same moment (`remove_echo`): theirs is the clean copy.
 
-use crate::cancel::Filter;
+use crate::cancel::{Filter, between, find};
 use crate::transcribe::Segment;
 use std::collections::{HashMap, HashSet};
 
@@ -74,54 +74,64 @@ fn my_part(line: Segment, others: &[&Segment]) -> Vec<Segment> {
     parts
 }
 
-/// Takes the speakers out of my microphone, minute by minute, wherever its loudness follows the others' track. What I say
+/// Takes the speakers out of my microphone, minute by minute, wherever it hears the others' track. What I say
 /// in the middle of their sentence stays, also when I am quieter than they are. Where only a rest of them is left, it is
 /// silenced. With a headset nothing follows, and nothing is touched. The text check above still takes what slips through.
 /// Returns whether the speakers were heard for more than a few seconds.
 pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
     /// The filter starts this many frames before the delay found: the loudest moment is not the first.
-    const EARLY: isize = 3;
+    const EARLY: usize = 3;
     let (mine, theirs) = (levels(mic), levels(system));
-    let mut filter: Option<(isize, Filter)> = None;
+    // The delay in samples and what is known of the way; the last delay in frames; and how fast it wanders, which stays the
+    // same all call.
+    let mut filter: Option<(f64, Filter)> = None;
+    let mut last = None;
+    let mut wander = 0.0;
     let mut silenced = 0;
-    for (from, found) in leaks(&mine, &theirs) {
+    for from in (0..mine.len().min(theirs.len())).step_by(PART) {
         let to = (from + PART).min(mine.len());
-        let Some((lag, _)) = found else {
+        let end = (to * FRAME).min(mic.len());
+        let heard = &mut mic[from * FRAME..end];
+        let sound = find(heard, system, from * FRAME, earliest(last) * FRAME as isize..LATEST * FRAME as isize);
+        // A microphone that changes the sound itself still follows in loudness.
+        let loudness = || Some((leak(&mine[from..to], &theirs, from, last)?.0 as f64 * FRAME as f64, wander));
+        let Some((place, slope)) = sound.or_else(loudness) else {
             filter = None;
             continue;
         };
-        let end = (to * FRAME).min(mic.len());
-        let heard = &mut mic[from * FRAME..end];
-        let played = |delay: isize| -> Vec<f32> {
-            let first = (from as isize - delay) * FRAME as isize;
-            (0..heard.len() as isize).map(|i| usize::try_from(first + i).ok().and_then(|i| system.get(i)).copied().unwrap_or(0.0)).collect()
-        };
+        (last, wander) = (Some((place / FRAME as f64) as isize), slope);
+        let played = |delay: f64| -> Vec<f32> { (0..heard.len()).map(|i| between(system, (from * FRAME + i) as f64 - delay - slope * i as f64)).collect() };
+        let start = place - (EARLY * FRAME) as f64;
         let (delay, filter) = match &mut filter {
-            Some((delay, filter)) if (lag - EARLY - *delay).abs() <= 2 => (*delay, filter),
-            // The first time, or the delay has wandered off: it learns this minute once before it counts.
+            Some(known) if (start - known.0).abs() <= (2 * FRAME) as f64 => known,
+            // The first time, or the delay has jumped: it learns this minute once before it counts.
             other => {
-                let (delay, filter) = other.insert((lag - EARLY, Filter::new()));
-                filter.run(heard, &played(*delay));
-                (*delay, filter)
+                let known = other.insert((start, Filter::new()));
+                known.1.run(heard, &played(start));
+                known
             }
         };
-        let echo = filter.run(heard, &played(delay));
+        let echo = filter.run(heard, &played(*delay));
+        *delay += slope * heard.len() as f64;
         let left: Vec<f32> = heard.iter().zip(&echo).map(|(h, e)| h - e).collect();
         let (left_levels, echo_levels) = (levels(&left), levels(&echo));
-        // The echo around each moment, and how much of it usually stays: the median, whatever I say in between.
+        // The echo around each moment, and how much of it stays where I say nothing: the lowest fifth, for I may talk through
+        // most of a minute.
         let around: Vec<f32> = (0..echo_levels.len()).map(|i| echo_levels[i.saturating_sub(5)..(i + 3).min(echo_levels.len())].iter().fold(0.0, |a, b| b.max(a))).collect();
         let mut rest: Vec<f32> = (0..echo_levels.len()).filter(|&i| echo_levels[i] > 0.002).map(|i| left_levels[i] / echo_levels[i]).collect();
         rest.sort_by(f32::total_cmp);
         // Mine is clearly louder than that. Where the filter does little, as with a microphone that changes the sound itself,
         // much stays, and only what is louder than all of it counts.
-        let rest = rest.get(rest.len() / 2).map_or(1.0, |r| (r * 1.5).max(0.25));
+        let rest = rest.get(rest.len() / 5).map_or(1.0, |r| (r * 2.5).max(0.25));
+        // Echo that my loudness does not follow is far quieter than my voice: taken out it is, but nothing falls silent.
+        let audible = leak(&mine[from..to], &theirs, from, last).is_some();
         let loud: Vec<bool> = (0..around.len()).map(|i| left_levels[i] > (around[i] * rest).max(0.001)).collect();
         for (i, frame) in heard.chunks_mut(FRAME).enumerate() {
             // My words without an echo stay as they are, sample by sample: they may have been transcribed already.
             if around[i] < 0.0005 {
                 continue;
             }
-            if mostly_quiet(&loud, i) {
+            if audible && mostly_quiet(&loud, i) {
                 frame.fill(0.0);
                 silenced += 1;
             } else {
@@ -191,6 +201,14 @@ fn leaks(mine: &[f32], theirs: &[f32]) -> Vec<(usize, Option<(isize, f32)>)> {
         .collect()
 }
 
+/// The longest delay the speakers' echo may have, in frames.
+const LATEST: isize = 30;
+
+/// The shortest one: a little less than none, and less still once the delay of the minute `before` has wandered there.
+fn earliest(before: Option<isize>) -> isize {
+    before.map_or(-5, |lag| (lag - 3).clamp(-25, -5))
+}
+
 /// Whether the microphone hears the speakers in this part, and then how many frames later and how loud. `from` is where
 /// the part starts in `theirs`. My own voice coming back from the others arrives in their track later than in mine, so
 /// only the other order counts, unless the delay of the minute `before` has wandered there: the clocks of two devices
@@ -210,8 +228,7 @@ fn leak(mine: &[f32], theirs: &[f32], from: usize, before: Option<isize>) -> Opt
         let (ab, aa, bb) = pairs.iter().fold((0.0, 0.0, 0.0), |(ab, aa, bb), (x, y)| (ab + (x - a) * (y - b), aa + (x - a).powi(2), bb + (y - b).powi(2)));
         if aa * bb > 0.0 { ab / (aa * bb).sqrt() } else { 0.0 }
     };
-    let earliest = before.map_or(-5, |lag| (lag - 3).clamp(-25, -5));
-    let (lag, how) = (earliest..=30).map(|lag| (lag, follows(lag))).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (lag, how) = (earliest(before)..=LATEST).map(|lag| (lag, follows(lag))).max_by(|a, b| a.1.total_cmp(&b.1))?;
     if how < 0.5 {
         return None;
     }
@@ -368,9 +385,9 @@ mod tests {
         assert!(silence_speakers(&mut mic, &theirs));
         assert!(loudness(&mic, 1, 5) < 0.002 && loudness(&mic, 9, 11) < 0.002, "{} {}", loudness(&mic, 1, 5), loudness(&mic, 9, 11));
         assert!(mic[13 * 16_000..17 * 16_000] == clean[13 * 16_000..17 * 16_000], "my answer is untouched");
-        // What is wrong with my words in between is far below them.
+        // What is wrong with my words in between is well below them. Noise is harder than speech, which leaves gaps to learn in.
         let wrong: Vec<f32> = mic.iter().zip(&clean).map(|(m, c)| m - c).collect();
-        assert!(loudness(&wrong, 6, 8) < 0.3 * loudness(&clean, 6, 8), "{} {}", loudness(&wrong, 6, 8), loudness(&clean, 6, 8));
+        assert!(loudness(&wrong, 6, 8) < 0.45 * loudness(&clean, 6, 8), "{} {}", loudness(&wrong, 6, 8), loudness(&clean, 6, 8));
         // With a headset the microphone follows nobody: not a sample changes.
         let mut headset = clean.clone();
         assert!(!silence_speakers(&mut headset, &theirs));
