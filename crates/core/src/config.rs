@@ -18,6 +18,9 @@ pub struct Config {
     pub privacy: Privacy,
     pub updates: Updates,
     pub onboarding: Onboarding,
+    /// The file could not be read as it was, and something in it is at its default now.
+    #[serde(skip)]
+    pub damaged: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -276,18 +279,40 @@ impl Config {
                 _ => break,
             }
         }
-        let parsed = match read {
+        let parsed = match &read {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Config::default(),
             Err(e) => Err(e.to_string()),
-            Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),
+            Ok(text) => serde_json::from_str(text).map_err(|e| e.to_string()),
         };
         parsed.unwrap_or_else(|e| {
-            log::warn!("settings.json unreadable ({e}), using defaults and keeping all audio");
+            log::warn!("settings.json unreadable ({e}), using defaults for what is wrong in it and keeping all audio");
             let _ = std::fs::copy(file, file.with_extension("json.broken"));
-            let mut config = Config::default();
-            config.recording.keep_audio_days = -1;
+            let all: serde_json::Value = read.ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+            let mut config = Self::what_fits(&all);
+            if !all.pointer("/recording/keep_audio_days").is_some_and(|days| days.is_i64()) {
+                config.recording.keep_audio_days = -1;
+            }
+            // Whoever has settings has been through the first start.
+            config.onboarding.done = true;
+            config.damaged = true;
             config
         })
+    }
+
+    /// The settings of a file in which one of them has a value that cannot be: every other one as it is there.
+    fn what_fits(all: &serde_json::Value) -> Self {
+        let mut good = serde_json::json!({});
+        for (section, settings) in all.as_object().into_iter().flatten() {
+            good[section] = serde_json::json!({});
+            for (name, value) in settings.as_object().into_iter().flatten() {
+                let before = good[section].clone();
+                good[section][name] = value.clone();
+                if serde_json::from_value::<Config>(good.clone()).is_err() {
+                    good[section] = before;
+                }
+            }
+        }
+        serde_json::from_value(good).unwrap_or_default()
     }
 
     /// Writes atomically (temp file, then rename), so a crash mid-write never leaves half a file. Locked
@@ -296,7 +321,7 @@ impl Config {
         let file = paths::settings_file();
         std::fs::create_dir_all(file.parent().unwrap_or(&paths::data_dir()))?;
         let tmp = file.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(self)?).with_context(|| format!("write {}", tmp.display()))?;
+        crate::note::write_through(&tmp, serde_json::to_string_pretty(self)?.as_bytes()).with_context(|| format!("write {}", tmp.display()))?;
         std::fs::rename(&tmp, &file).with_context(|| format!("replace {}", file.display()))?;
         Ok(())
     }
@@ -333,6 +358,11 @@ mod tests {
         std::fs::write(&file, "{\"recording\":{\"keep_audio_days\":").unwrap();
         assert_eq!(Config::read(&file).recording.keep_audio_days, -1, "a broken file deletes nothing");
         assert!(file.with_extension("json.broken").exists());
+        // One wrong value costs that value, not the notes folder or the first start all over again.
+        std::fs::write(&file, r#"{"general":{"notes_folder":"D:\\Notes"},"recording":{"keep_audio_days":90,"max_hours":"six"},"summary":"on"}"#).unwrap();
+        let config = Config::read(&file);
+        assert_eq!((config.general.notes_folder.as_str(), config.recording.keep_audio_days, config.recording.max_hours), ("D:\\Notes", 90, 6.0));
+        assert!(config.damaged && config.onboarding.done);
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]

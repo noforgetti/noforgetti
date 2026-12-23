@@ -90,6 +90,10 @@ pub struct NoteView {
     /// Which opening of a note this is (`Model::note_opened`); a new opening reads the file again.
     opened: u64,
     text: Option<String>,
+    /// The file as it was read last: another program, or the summary written in the background, changes it.
+    stamp: Option<(std::time::SystemTime, u64)>,
+    /// The automatic summary is on its way.
+    coming: bool,
     title: String,
     entry: Option<Entry>,
     doc: Doc,
@@ -99,8 +103,13 @@ pub struct NoteView {
     list: ListState,
     mode: Mode,
     editor: Entity<EditorState>,
+    /// The file's own head (its frontmatter), which the editor does not show: nobody needs to read it, and a note
+    /// without it would drop out of the list.
+    head: String,
     /// The file as the editor got it, plus what was saved from the editor since: what others changed is told by it.
     base: String,
+    /// The note as it was before most of it was deleted in this editor went to the bin.
+    binned: bool,
     /// Where typed text lies that could not go into the note.
     beside: Option<PathBuf>,
     saved: bool,
@@ -177,6 +186,8 @@ impl NoteView {
             path: PathBuf::new(),
             opened: u64::MAX,
             text: None,
+            stamp: None,
+            coming: false,
             title: String::new(),
             entry: None,
             doc: Doc::default(),
@@ -186,7 +197,9 @@ impl NoteView {
             list: ListState::new(0, ListAlignment::Top, px(600.)),
             mode: Mode::Read,
             editor,
+            head: String::new(),
             base: String::new(),
+            binned: false,
             beside: None,
             saved: true,
             save_gen: 0,
@@ -243,6 +256,14 @@ impl NoteView {
             self.finding = false;
             self.load(cx);
             self.focus.focus(window, cx);
+        } else if self.mode == Mode::Read && !self.renaming && !matches!(self.summary, SummaryJob::Running { .. }) && self.stamp != stamp(path) {
+            self.reload_keeping_place(cx);
+        }
+        let coming = app::model(cx).read(cx).pipeline.summarises(path);
+        if coming != self.coming {
+            self.coming = coming;
+            self.refresh_row(|r| matches!(r, Row::Tools));
+            cx.notify();
         }
         if let Some(secs) = at {
             self.current = note_doc::turn_at(&self.doc.items, secs);
@@ -266,6 +287,7 @@ impl NoteView {
     /// Reads the file and rebuilds everything shown from it.
     fn load(&mut self, cx: &mut Context<Self>) {
         let path = self.path.clone();
+        self.stamp = stamp(&path);
         self.entry = app::model(cx).update(cx, |m, _| m.history.entry(&path));
         self.title = self
             .entry
@@ -781,7 +803,7 @@ impl NoteView {
         if matches!(self.summary, SummaryJob::Running { .. }) {
             return;
         }
-        if app::model(cx).read(cx).note_work.iter().any(|(note, work)| *note == self.path && work.strong_count() > 0) {
+        if self.coming || app::model(cx).read(cx).note_work.iter().any(|(note, work)| *note == self.path && work.strong_count() > 0) {
             return toast(cx, Tone::Info, t("This conversation is already being summarised.", "Dieses Gespräch wird gerade zusammengefasst.").to_string());
         }
         let mut config = app::model(cx).read(cx).config.clone();
@@ -1090,10 +1112,13 @@ impl NoteView {
         }
         if mode == Mode::Edit {
             let Ok(text) = note::read(&self.path) else { return };
-            self.base = text.clone();
+            let body = text[note::frontmatter(&text).len()..].trim_start_matches(['\r', '\n']).to_string();
+            self.head = text[..text.len() - body.len()].to_string();
+            self.base = text;
             self.beside = None;
+            self.binned = false;
             self.saved = true;
-            self.editor.update(cx, |e, cx| e.set_value(text, window, cx));
+            self.editor.update(cx, |e, cx| e.set_value(body, window, cx));
             self.editor.focus_handle(cx).focus(window, cx);
         } else {
             self.save(cx);
@@ -1135,8 +1160,16 @@ impl NoteView {
         if self.saved || self.mode != Mode::Edit {
             return;
         }
-        let new = self.editor.read(cx).value().to_string();
+        let new = format!("{}{}", self.head, self.editor.read(cx).value());
         let base = self.base.clone();
+        // "Select all" and one key empties a note, and leaving the editor ends "undo".
+        if !self.binned && (new.len() - self.head.len()) * 2 < base.len() - self.head.len() {
+            self.binned = true;
+            match bin_copy(&self.path, &base) {
+                Ok(()) => toast(cx, Tone::Info, t("A lot was deleted. The note as it was before is in the bin.", "Hier wurde viel gelöscht. Die Notiz von vorher liegt im Papierkorb.").to_string()),
+                Err(e) => log::warn!("the note as it was could not be put into the bin: {e:#}"),
+            }
+        }
         // A summary may have arrived while the user typed: both changes go in when they touch different places.
         // `base` stays what the editor shows plus its saved typing, so the next save merges against that again.
         let mut merged = false;
@@ -1190,6 +1223,22 @@ impl NoteView {
         }
         None
     }
+}
+
+/// When a file was changed last, and its size.
+fn stamp(path: &std::path::Path) -> Option<(std::time::SystemTime, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
+}
+
+/// Puts a copy of the note, as it was, into the bin.
+fn bin_copy(path: &std::path::Path, text: &str) -> anyhow::Result<()> {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    let copy = note::unique(path.with_file_name(format!("{name} ({}).md", t("before", "vorher"))));
+    std::fs::write(&copy, text)?;
+    note::to_bin(&copy).inspect_err(|_| {
+        let _ = std::fs::remove_file(&copy);
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -1401,6 +1450,7 @@ impl NoteView {
             Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), "my-notes", cx)),
             Row::Own(i) => {
                 let (heading, text) = &self.doc.own[i];
+                let heading = if heading.is_empty() { t("Added", "Ergänzt") } else { heading };
                 column(self.card(heading, None, text.trim().to_string(), &format!("own-{i}"), cx))
             }
             Row::TranscriptHead => column(div().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_lg().font_semibold())),
@@ -1500,7 +1550,8 @@ impl NoteView {
         } else {
             Button::new("summarise")
                 .primary()
-                .label(t("Summarise", "Zusammenfassen"))
+                .when(self.coming, |b| b.disabled(true).label(t("Being summarised …", "Wird zusammengefasst …")))
+                .when(!self.coming, |b| b.label(t("Summarise", "Zusammenfassen")))
                 .on_click(cx.listener(|this, _, _, cx| this.summarise(None, false, cx)))
                 .into_any_element()
         };

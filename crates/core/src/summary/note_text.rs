@@ -197,17 +197,23 @@ pub fn bare(answer: &str) -> String {
     }
 }
 
-/// Whether a section says no more than that there is nothing for it: "None.", "Es wurden keine offenen Fragen gestellt."
-/// "Kein Umzug im März" does say something.
+/// Whether a section says no more than that there is nothing for it: "None.", "Es wurden keine offenen Fragen gestellt.",
+/// or stands empty. "Kein Umzug im März" does say something, and so do "Offen." and a tick.
 fn says_nothing(section: &str) -> bool {
+    const NOT: &[&str] = &["none", "no", "not", "nothing", "n", "kein", "keine", "keinen", "keinerlei", "nicht", "nichts", "aucun", "aucune", "néant", "ninguna", "ninguno", "nessuna", "nessuno", "geen", "nenhum", "nenhuma", "brak", "ingen"];
     const FILLERS: &str = " a action agreed an any and applicable assigned asked call decision decisions explicitly identified in item items left made mentioned n no none not nothing of open or question questions raised recorded remain remained stated task tasks the there to unanswered was were \
         aufgabe aufgaben besprochen entscheidung entscheidungen erwähnt es explizit festgehalten frage fragen gab gibt geblieben genannt gespräch gestellt getroffen im in kein keine keinen keinerlei nicht nichts noch oder offen offene offenen offenes sind transkript übernommen und vereinbart verteilt vorhanden wurde wurden zutreffend \
         aucun aucune néant ninguna ninguno nessuna nessuno geen nenhum nenhuma brak ingen ";
-    section.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).all(|w| FILLERS.contains(&format!(" {} ", w.to_lowercase())))
+    let words: Vec<String> = section.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return section.chars().all(|c| c.is_whitespace() || "-*+_.–—[]".contains(c));
+    }
+    words.iter().all(|w| FILLERS.contains(&format!(" {w} "))) && words.iter().any(|w| NOT.contains(&w.as_str()))
 }
 
 /// Without the sections there is nothing for. Small models leave the bare heading or write "None" under it, whatever they
-/// were asked for.
+/// were asked for. A heading that says something itself stays: "### Next contact: Tuesday", or a point set as a heading of
+/// its own below a section.
 fn without_empty_sections(summary: &str) -> String {
     let level = |line: &str| line.split_once(' ').map_or(0, |(mark, _)| if mark.bytes().all(|b| b == b'#') { mark.len() } else { 0 });
     let lines: Vec<&str> = summary.split('\n').collect();
@@ -216,7 +222,9 @@ fn without_empty_sections(summary: &str) -> String {
     while i < lines.len() {
         let depth = level(lines[i]);
         let end = lines[i + 1..].iter().position(|l| (1..=depth).contains(&level(l))).map_or(lines.len(), |n| i + 1 + n);
-        if depth > 0 && says_nothing(&lines[i + 1..end].join("\n")) {
+        let body = lines[i + 1..end].join("\n");
+        let speaks = lines[i].split_once(": ").is_some_and(|(_, rest)| !rest.trim().is_empty()) || depth > 3 && body.trim().is_empty();
+        if depth > 0 && !speaks && says_nothing(&body) {
             i = end;
         } else {
             kept.push(lines[i]);
@@ -226,8 +234,9 @@ fn without_empty_sections(summary: &str) -> String {
     kept.join("\n")
 }
 
-/// What a summary needs before it goes into a note.
-pub fn clean(summary: &str) -> String {
+/// What a summary needs before it goes into a note. The sections of the user's `own` template stay as the model filled
+/// them: "Signed? No." is an answer there.
+pub fn clean(summary: &str, own: bool) -> String {
     let mut tasks = false;
     let fixed: Vec<String> = bare(summary)
         .split('\n')
@@ -256,7 +265,8 @@ pub fn clean(summary: &str) -> String {
         })
         .collect();
     // A bullet inside the checkbox ("- [ ] - Mia: …") is the same slip the other way round.
-    without_empty_sections(&fixed.join("\n").replace("- [ ] - ", "- [ ] ")).trim().to_string()
+    let fixed = fixed.join("\n").replace("- [ ] - ", "- [ ] ");
+    if own { fixed } else { without_empty_sections(&fixed) }.trim().to_string()
 }
 
 /// The user's own section, heading included, up to the next one.
@@ -452,13 +462,18 @@ mod tests {
     #[test]
     fn model_answers_are_cleaned_before_they_enter_the_note() {
         let raw = "<think>hmm\nlet me see</think>\n# Big\n## Medium\n### Small\n* - [ ] Mia: Angebot\n  + - [x] done\n- normal\n";
-        assert_eq!(clean(raw), "### Small\n- [ ] Mia: Angebot\n- [x] done\n- normal");
-        assert_eq!(clean("lost opening</think>Answer"), "Answer");
+        assert_eq!(clean(raw, false), "### Small\n- [ ] Mia: Angebot\n- [x] done\n- normal");
+        assert_eq!(clean("lost opening</think>Answer", false), "Answer");
         let raw = "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- Offen: Schlüssel abholen\n- - Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n* **Ich**: Strom\n\n### Offene Fragen\n*   Keine offenen Fragen wurden gestellt.\n";
-        assert_eq!(clean(raw), "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- [ ] Offen: Schlüssel abholen\n- [ ] Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n- [ ] **Ich**: Strom");
+        assert_eq!(clean(raw, false), "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- [ ] Offen: Schlüssel abholen\n- [ ] Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n- [ ] **Ich**: Strom");
         // Nothing under it, or nothing said; a heading over smaller headings stays.
-        assert_eq!(clean("### Short summary\nA key.\n### Decisions\n\n### Action items\n- None.\n### Topics\n#### Price\n#1 is fine\n#### Date\nN/A"), "### Short summary\nA key.\n### Topics\n#### Price\n#1 is fine");
-        assert_eq!(clean("   "), "");
+        assert_eq!(clean("### Short summary\nA key.\n### Decisions\n\n### Action items\n- None.\n### Topics\n#### Price\n#1 is fine\n#### Date\nN/A", false), "### Short summary\nA key.\n### Topics\n#### Price\n#1 is fine");
+        assert_eq!(clean("   ", false), "");
+        // What says something stays, in a heading too; and what the user's own template asks is answered with "No." as well.
+        for said in ["### Next contact: Tuesday\n### Agreed\n- A key", "### Offer\nOpen.", "### Themen\n#### Preise ab März", "### Aufgaben\n- [ ] Open: call", "### Stand\n✅"] {
+            assert_eq!(clean(said, false), said);
+        }
+        assert_eq!(clean("### Signed?\nNo.", true), "### Signed?\nNo.");
     }
 
     #[test]

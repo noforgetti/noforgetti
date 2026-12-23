@@ -37,40 +37,31 @@ fn blocks(body: &str) -> Vec<Block> {
     static CALLOUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[![a-z]+\]\s*").unwrap());
 
     let mut blocks = Vec::new();
-    let mut pending: Vec<&str> = Vec::new();
-    let flush = |blocks: &mut Vec<Block>, pending: &mut Vec<&str>| {
-        if !pending.is_empty() {
-            blocks.push(Block { kind: Kind::Paragraph, text: pending.join(" ") });
-            pending.clear();
-        }
-    };
     for line in body.lines().map(str::trim_end) {
         // "---" separates the parts of a call; a break is all it needs.
         if line.is_empty() || line == "---" {
-            flush(&mut blocks, &mut pending);
         } else if let Some(c) = HEADING.captures(line) {
-            flush(&mut blocks, &mut pending);
             let kind = match c[1].len() {
                 1 => Kind::Title,
                 n => Kind::Heading(n as u8 - 1),
             };
             blocks.push(Block { kind, text: c[2].to_string() });
         } else if line.starts_with('>') {
-            flush(&mut blocks, &mut pending);
             blocks.push(Block { kind: Kind::Quote, text: CALLOUT.replace(line.trim_start_matches(['>', ' ']), "").into_owned() });
         } else if let Some(c) = ITEM.captures(line) {
-            flush(&mut blocks, &mut pending);
             let checked = c.get(2).map(|m| m.as_str().trim() != "[ ]");
             blocks.push(Block { kind: Kind::Item { indent: c[1].len() / 2, checked }, text: c[3].to_string() });
-        } else {
-            // A transcript line starts a paragraph of its own; plain lines that follow belong to it.
-            if line.starts_with("**") {
-                flush(&mut blocks, &mut pending);
+        } else if let Some(row) = line.strip_prefix('|').and_then(|row| row.strip_suffix('|')) {
+            // A table keeps its rows; the line under its head only draws.
+            if row.chars().any(|c| !"|-: ".contains(c)) {
+                let cells: Vec<&str> = row.split('|').map(str::trim).collect();
+                blocks.push(Block { kind: Kind::Paragraph, text: cells.join(" | ") });
             }
-            pending.push(line);
+        } else {
+            // Every line is its own, as it was typed: "Price: 4000" and "Delivery: March", or a name under a greeting.
+            blocks.push(Block { kind: Kind::Paragraph, text: line.to_string() });
         }
     }
-    flush(&mut blocks, &mut pending);
     blocks
 }
 
@@ -335,7 +326,9 @@ fn obfuscated(font: &[u8], key: &str) -> Vec<u8> {
     out
 }
 
+/// Text pasted from slides or a PDF can hold control characters, and a document with one does not open.
 fn xml(text: &str) -> String {
+    let text = text.replace(|c: char| c.is_control() && c != '\t' && c != '\n' || matches!(c, '\u{FFFE}' | '\u{FFFF}'), " ");
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
 }
 

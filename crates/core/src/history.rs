@@ -121,23 +121,24 @@ impl History {
         self.entries().into_iter().find(|e| same_path(&e.path, path))
     }
 
-    /// Calls whose title, summary, own notes or transcript contain `query` (ignoring case), newest first;
-    /// all of them for an empty query.
+    /// Calls whose title, summary, own notes or transcript contain every word of `query` (ignoring case), newest first;
+    /// all of them for an empty query. Words in quotation marks belong together.
     pub fn search(&mut self, query: &str) -> Vec<Hit> {
-        let query = query.trim();
+        let terms = wanted(query);
         let entries = self.entries();
         let known: std::collections::HashSet<&PathBuf> = entries.iter().map(|e| &e.path).collect();
         self.texts.retain(|path, _| known.contains(path));
         let mut hits = Vec::new();
         for entry in entries {
-            let title_marks = find_all(&entry.title, query);
+            let title_marks = find_terms(&entry.title, &terms);
             let mut excerpt = entry.excerpt.clone();
-            let mut excerpt_marks = find_all(&excerpt, query);
-            if !query.is_empty() && title_marks.is_empty() && excerpt_marks.is_empty() {
+            let mut excerpt_marks = find_terms(&excerpt, &terms);
+            let shown = |term: &String| !find_all(&entry.title, term).is_empty() || !find_all(&entry.excerpt, term).is_empty();
+            if !terms.iter().all(shown) {
                 let Some(text) = self.text(&entry.path) else { continue };
-                let Some(found) = passage(&text, query) else { continue };
+                let Some(found) = passage(&entry.title, &text, &terms) else { continue };
                 excerpt = found;
-                excerpt_marks = find_all(&excerpt, query);
+                excerpt_marks = find_terms(&excerpt, &terms);
             }
             hits.push(Hit { entry, title_marks, excerpt, excerpt_marks });
         }
@@ -382,9 +383,31 @@ pub fn transcript_text(text: &str) -> String {
     SPEAKER_LINE.captures_iter(text).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
 }
 
+/// The words of a search; what stands in quotation marks is one.
+fn wanted(query: &str) -> Vec<String> {
+    let parts = query.split(['"', '„', '“', '”']).enumerate();
+    let words = parts.flat_map(|(i, part)| if i % 2 == 1 { vec![part.trim()] } else { part.split_whitespace().collect() });
+    words.filter(|w| !w.is_empty()).map(String::from).collect()
+}
+
+/// Where any of the `terms` occurs, in order and without overlaps.
+fn find_terms(haystack: &str, terms: &[String]) -> Vec<Range<usize>> {
+    let mut marks: Vec<Range<usize>> = terms.iter().flat_map(|term| find_all(haystack, term)).collect();
+    marks.sort_by_key(|m| (m.start, std::cmp::Reverse(m.end)));
+    let mut end = 0;
+    marks.retain(|m| m.start >= end && { end = m.end; true });
+    marks
+}
+
+/// Lower case, and "ß" as "ss": people type either.
+fn folded(c: char) -> impl Iterator<Item = char> {
+    let (first, second) = if matches!(c, 'ß' | 'ẞ') { (Some('s'), Some('s')) } else { (None, None) };
+    first.into_iter().chain(second).chain(c.to_lowercase().filter(move |_| first.is_none()))
+}
+
 /// Where `needle` occurs in `haystack`, ignoring case, as byte ranges of `haystack` (for marking hits).
 pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
-    let needle: String = needle.trim().chars().flat_map(char::to_lowercase).collect();
+    let needle: String = needle.trim().chars().flat_map(folded).collect();
     if needle.is_empty() {
         return Vec::new();
     }
@@ -392,7 +415,7 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     let mut lower = String::with_capacity(haystack.len());
     let mut origin = Vec::with_capacity(haystack.len() + 1);
     for (at, c) in haystack.char_indices() {
-        for l in c.to_lowercase() {
+        for l in folded(c) {
             lower.push(l);
             origin.resize(lower.len(), at);
         }
@@ -401,10 +424,25 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
     lower.match_indices(&needle).map(|(at, m)| origin[at]..origin[at + m.len()]).filter(|r| !r.is_empty()).collect()
 }
 
-/// The first line of the note's text with `query`, as plain text around the match.
-fn passage(text: &str, query: &str) -> Option<String> {
-    let line = note::body(text).lines().filter(|l| !l.starts_with("> [!info]")).map(plain).find(|l| !find_all(l, query).is_empty())?;
-    let at = find_all(&line, query)[0].start;
+/// The line of the note's text with the most of `terms`, the first of them, as plain text around the match. None unless
+/// every term is in the title or the text.
+fn passage(title: &str, text: &str, terms: &[String]) -> Option<String> {
+    let mut missing: Vec<&String> = terms.iter().filter(|term| find_all(title, term).is_empty()).collect();
+    let mut best: Option<(usize, String)> = None;
+    for line in note::body(text).lines().filter(|l| !l.starts_with("> [!info]")).map(plain) {
+        let here = terms.iter().filter(|term| !find_all(&line, term).is_empty()).count();
+        if here > 0 {
+            missing.retain(|term| find_all(&line, term).is_empty());
+        }
+        if here > best.as_ref().map_or(0, |(most, _)| *most) {
+            best = Some((here, line));
+        }
+        if missing.is_empty() && best.as_ref().is_some_and(|(most, _)| *most == terms.len()) {
+            break;
+        }
+    }
+    let (_, line) = best.filter(|_| missing.is_empty())?;
+    let at = find_terms(&line, terms)[0].start;
     // Start a few words before the match: the row shows one line, and the match must be in it.
     let from = line[..at].char_indices().rev().nth(40).map_or(0, |(i, _)| i);
     let start = line[from..].find(' ').filter(|_| from > 0).map_or(from, |space| from + space + 1).min(at);
@@ -652,6 +690,12 @@ mod tests {
         assert_eq!(&hits[1].excerpt[hits[1].excerpt_marks[0].clone()], "BUDGET");
         assert_eq!(history.search("").len(), 2);
         assert!(history.search("Parakeet").is_empty()); // the info line is no content
+        // Words may stand anywhere in the note, in quotation marks only side by side; "ß" is found as "ss".
+        assert_eq!(history.search("freitag frist weekly").len(), 1);
+        assert_eq!(history.search("„Frist für“").len(), 1);
+        assert!(history.search("\"Frist Freitag\"").is_empty() && history.search("Frist Montag").is_empty());
+        assert_eq!(find_all("Große Straße", "strasse"), [7..14]);
+        assert_eq!(find_all("Strasse", "straße"), [0..7]);
 
         assert_eq!(find_all("Äpfel und äPFEL", "äpfel"), [0..6, 11..17]);
         assert_eq!(find_all("İstanbul", "stan"), [2..6]);

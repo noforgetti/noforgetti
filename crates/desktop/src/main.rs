@@ -145,6 +145,14 @@ fn main() {
         if !tray_only {
             open_main(cx);
         }
+        if model.read(cx).config.damaged {
+            use noforgetti_core::i18n::t;
+            let title = t("Some settings are at their default again", "Einige Einstellungen sind wieder auf Standard");
+            let file = noforgetti_core::paths::settings_file().with_extension("json.broken");
+            let text = format!("{} {}", t("The settings file was damaged. It is kept as", "Die Datei mit den Einstellungen war beschädigt. Sie liegt noch hier:"), file.display());
+            model.update(cx, |m, _| m.say(app::Tone::Warning, format!("{title}. {text}")));
+            notify::system(cx, "nf:history", title, &text);
+        }
         // For screenshots and tests: `--route feedback` opens the feedback form.
         if arg_value("--route").as_deref() == Some("feedback") {
             ui::feedback::open(cx);

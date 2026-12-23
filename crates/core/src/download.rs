@@ -19,6 +19,9 @@ static BUSY: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<Path
 /// Tries per download; each one continues where the last stopped, so they are cheap.
 const TRIES: u32 = 4;
 
+/// A try that brought this much more was no failure: the count begins again.
+const PIECE: u64 = 1_000_000;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Progress {
     pub done: u64,
@@ -167,14 +170,20 @@ fn whole(url: &str, dest: &Path, expected_sha256: Option<&str>, expected_size: O
     }
     log::info!("Downloading {}", http::loggable(url));
     let mut tries = 0;
+    let there = || fs::metadata(&part).map_or(0, |m| m.len());
     let fetched = loop {
         tries += 1;
+        let before = there();
         match fetch(url, &part, expected_size, &mut progress, cancel) {
             Ok(()) => break Ok(()),
             Err(_) if cancel.load(Ordering::Relaxed) => return Err(cancelled()),
             Err(e) if e.is::<http::Offline>() => return Err(e),
-            Err(e) if e.is::<Final>() || tries == TRIES => break Err(e),
+            // A weak connection that gets a piece further each time gets there.
+            Err(e) if e.is::<Final>() || tries == TRIES && there() < before + PIECE => break Err(e),
             Err(e) => {
+                if there() >= before + PIECE {
+                    tries = 1;
+                }
                 log::warn!("Download try {tries} of {} failed, trying again: {e:#}", http::loggable(url));
                 // 1 s, 3 s, 9 s: long enough for a Wi-Fi hand-over, short enough that nobody gives up waiting.
                 if !pause(Duration::from_secs(3u64.pow(tries - 1)), cancel) {

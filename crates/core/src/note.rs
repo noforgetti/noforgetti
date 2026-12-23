@@ -375,6 +375,19 @@ pub fn find_moved(path: &Path, text: &str) -> Option<PathBuf> {
     if found.len() == 1 { found.into_iter().next() } else { None }
 }
 
+/// Writes a file and waits until it is on the disk. Swapped in before that, a power cut can leave an empty file under
+/// the name of the good one.
+pub fn write_through(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = fs::File::create(path)?;
+    std::io::Write::write_all(&mut file, bytes)?;
+    file.sync_all()
+}
+
+/// Moves a file to the bin.
+pub fn to_bin(path: &Path) -> Result<()> {
+    Ok(trash::delete(path)?)
+}
+
 /// Two changes to the same note put together: the user's in the editor (`mine`) and what the app wrote meanwhile
 /// (`theirs`, a summary arriving), both made to `base`. Works when they touch different places, the usual case;
 /// None when they overlap.
@@ -426,7 +439,7 @@ pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> 
         }
         tried
     };
-    let written = fs::write(&temp, [bom, changed.as_bytes()].concat()).and_then(|_| replace());
+    let written = write_through(&temp, &[bom, changed.as_bytes()].concat()).and_then(|_| replace());
     if written.is_err() {
         let _ = fs::remove_file(&temp);
     }
@@ -736,14 +749,17 @@ pub fn title(text: &str) -> Option<String> {
 }
 
 /// The note with heading and frontmatter title set to `title`. The first title stays as `recorded-as`:
-/// the recordings on disk are named after it and found by it. Unchanged when the heading is no longer
-/// `old` (renamed by hand meanwhile).
+/// the recordings on disk are named after it and found by it. Unchanged when the title is no longer
+/// `old` (renamed by hand meanwhile). A note whose heading was deleted is named by its frontmatter alone.
 pub fn retitle(text: &str, old: &str, title: &str) -> String {
-    let Some(heading) = HEADING.captures(text).filter(|c| c[1].trim() == old).and_then(|c| c.get(0)) else {
+    if self::title(text).as_deref() != Some(old) {
         return text.to_string();
-    };
+    }
     let title = one_line(title);
-    let text = format!("{}# {title}{}", &text[..heading.start()], &text[heading.end()..]);
+    let text = match HEADING.find(text) {
+        Some(heading) => format!("{}# {title}{}", &text[..heading.start()], &text[heading.end()..]),
+        None => text.to_string(),
+    };
 
     static FRONT_TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^title: .*$").unwrap());
     let front = frontmatter(&text);
@@ -1129,6 +1145,8 @@ mod tests {
 
         let by_hand = note.replace("# Teams Meeting", "# Mein Titel");
         assert_eq!(retitle(&by_hand, "Teams Meeting", "Server-Umzug"), by_hand);
+        let headless = retitle("---\ntitle: \"Teams Meeting\"\n---\n\nText\n", "Teams Meeting", "Umzug");
+        assert_eq!((title(&headless).as_deref(), headless.contains("# ")), (Some("Umzug"), false));
     }
 
     #[test]

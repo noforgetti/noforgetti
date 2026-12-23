@@ -221,7 +221,7 @@ fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Opt
     let watch = Instant::now();
     log::info!("Summarising {} characters ({}) with {:?} using template {}", plan.transcript.chars().count(), if plan.german { "de" } else { plan.language.unwrap_or("en") }, super::provider(config), plan.template.id);
     let Answer { text: raw, source } = summarize_in_parts(config, &plan, options.vocabulary, ctl)?;
-    let summary = nt::clean(&raw);
+    let summary = nt::clean(&raw, !plan.template.built_in);
     if summary.is_empty() {
         bail!(t("The model returned an empty summary.", "Das Modell hat eine leere Zusammenfassung geliefert."));
     }

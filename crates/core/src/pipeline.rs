@@ -75,6 +75,8 @@ struct Inner {
     tx: Sender<Job>,
     next: AtomicU64,
     running: Mutex<Vec<(JobId, Arc<AtomicBool>)>>,
+    /// The notes whose summary is being written or waits its turn.
+    summaries: Mutex<Vec<PathBuf>>,
     /// What failed (or was cancelled) stays here, so "Erneut versuchen" has something to run again.
     failed: Mutex<HashMap<JobId, Source>>,
 }
@@ -83,6 +85,7 @@ impl Inner {
     fn submit(&self, source: Source) -> JobId {
         if let Source::Summary { note, title } = &source {
             summary::wait(note, title);
+            self.summaries.lock().unwrap().push(note.clone());
         }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
@@ -100,7 +103,7 @@ impl Pipeline {
     /// `events` is called on the worker thread.
     pub fn start(config: Arc<Mutex<Config>>, events: impl Fn(Event) + Send + 'static) -> Self {
         let (tx, rx) = channel::<Job>();
-        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), running: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
+        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), running: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
         let worker = inner.clone();
         std::thread::Builder::new().name("pipeline".into()).spawn(move || work(rx, config, events, worker)).expect("start the pipeline thread");
         Self(inner)
@@ -108,6 +111,11 @@ impl Pipeline {
 
     pub fn enqueue(&self, source: Source) -> JobId {
         self.0.submit(source)
+    }
+
+    /// Whether the automatic summary of this note is on its way.
+    pub fn summarises(&self, note: &Path) -> bool {
+        self.0.summaries.lock().unwrap().iter().any(|n| n == note)
     }
 
     /// Stops a waiting or running job (the X on its line). A cancelled recording keeps its audio and its line
@@ -163,6 +171,10 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
         // Done, failed or cancelled. One that the end of the app cut off is still on the list at the next start.
         if let Source::Summary { note, .. } = &job.source {
             summary::waits_no_more(note);
+            let mut summaries = inner.summaries.lock().unwrap();
+            if let Some(i) = summaries.iter().position(|n| n == note) {
+                summaries.remove(i);
+            }
         }
         match result {
             Ok(Outcome::Note(done)) => {
@@ -339,12 +351,13 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             );
             let_go();
             let mut transcript = transcript?;
-            let typed = std::fs::read_to_string(dir.join("notes.txt")).unwrap_or_default();
+            let notes = typed_notes(dir);
+            let typed = notes.as_deref().unwrap_or_default();
             // A call app that only waited in a lobby or rang: nobody said a word, nothing was typed, and it was short.
             // Something in the microphone or a voice on the other side that did not become words keeps its note and its
             // audio, though.
             let silent = transcript.lines.is_empty() && transcript.unheard < 5.0 && quiet(&mic);
-            if silent && typed.trim().is_empty() && meta.app.is_some() && seconds < SILENT_CALL {
+            if silent && notes.as_ref().is_ok_and(|typed| typed.trim().is_empty()) && meta.app.is_some() && seconds < SILENT_CALL {
                 log::info!("nobody spoke in these {seconds:.0} s, no note");
                 let _ = std::fs::remove_dir_all(dir);
                 return Ok(Outcome::Discarded);
@@ -368,7 +381,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
             // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
-            let typed_kept = typed.trim().is_empty() || add_typed_notes(&path, &typed);
+            let typed_kept = notes.is_ok() && (typed.trim().is_empty() || add_typed_notes(&path, typed));
             if !invited.is_empty() && let Err(e) = note::update(&path, |text| note::with_invited(text, &invited)) {
                 log::warn!("the invited people were not added to the note: {e:#}");
             }
@@ -540,6 +553,20 @@ fn keep_voices(path: &Path, prints: HashMap<String, Vec<f32>>, config: &Config) 
     if let Err(e) = crate::speakers::VoiceLibrary::update(|lib| lib.keep_recent(path, prints)) {
         log::warn!("the voices of the note were not kept: {e:#}");
     }
+}
+
+/// What the user typed during the call. A virus scanner can hold the file for a moment, and "cannot be read" is not
+/// "nothing typed": then an error, and the file stays.
+fn typed_notes(dir: &Path) -> std::io::Result<String> {
+    let file = dir.join("notes.txt");
+    for _ in 0..5 {
+        match std::fs::read_to_string(&file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => log::warn!("the typed notes cannot be read: {e}"),
+            read => return Ok(read.unwrap_or_default()),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    std::fs::read_to_string(&file)
 }
 
 /// The notes typed during the call, into the note. A note that was just created can be held for a moment by a
@@ -832,7 +859,7 @@ mod tests {
     fn a_failed_recording_can_be_retried_or_discarded() {
         // No worker: the test plays the worker's part, so nothing depends on timing or on models.
         let (tx, rx) = channel();
-        let pipeline = Pipeline(Arc::new(Inner { tx, next: AtomicU64::new(10), running: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) }));
+        let pipeline = Pipeline(Arc::new(Inner { tx, next: AtomicU64::new(10), running: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) }));
         let dir = tempfile::tempdir().unwrap();
         let call = dir.path().join("1");
         std::fs::create_dir_all(&call).unwrap();

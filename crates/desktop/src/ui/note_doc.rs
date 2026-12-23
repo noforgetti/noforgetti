@@ -88,9 +88,23 @@ pub fn parse(text: &str, part_starts: &[f64]) -> Doc {
                     doc.items.push(Item::Turn(Turn { secs, clock, stamp, who: c[4].to_string(), text: c[5].to_string() }));
                 } else if let Some(c) = MARKER.captures(line) {
                     doc.items.push(Item::Marker(c[1].to_string()));
+                } else if !line.trim().is_empty() && line.trim() != "---" {
+                    // Added by hand below a line: it belongs to what was said there.
+                    match doc.items.last_mut() {
+                        Some(Item::Turn(turn)) => turn.text = format!("{}\n{}", turn.text, line.trim()),
+                        _ => doc.items.push(Item::Marker(line.trim().to_string())),
+                    }
                 }
             }
-            _ => {}
+            // Written by hand under the title. The title and the line about the recording are shown elsewhere.
+            Section::Other => {
+                if !line.trim().is_empty() && !line.starts_with("# ") && !line.starts_with("> [!info]") && line.trim() != "---" {
+                    if doc.own.is_empty() {
+                        doc.own.push((String::new(), String::new()));
+                    }
+                    doc.own[0].1 += &format!("{line}\n");
+                }
+            }
         }
     }
     let mine = notes.join("\n");
@@ -198,6 +212,12 @@ mod tests {
         let own: Vec<(&str, &str)> = doc.own.iter().map(|(heading, text)| (heading.as_str(), text.trim())).collect();
         assert_eq!(own, [("Offene Punkte", "- Vertrag"), ("Zusammenfassung", "Von Hand.")]);
         assert_eq!((doc.summary.as_deref(), doc.my_notes.as_deref()), (Some("Mia braucht die Zahlen."), Some("- Preis")));
+
+        // Under the title, and between two lines of the transcript.
+        let note = NOTE.replace("# 1:1 mit Mia\n\n## Zus", "# 1:1 mit Mia\n\nNicht weitergeben.\n\n## Zus").replace("Hallo zusammen.\n", "Hallo zusammen.\n(lacht)\n");
+        let doc = parse(&note, &[0.0, 3600.0]);
+        assert_eq!(doc.own, [(String::new(), "Nicht weitergeben.\n".to_string())]);
+        assert!(doc.items.iter().any(|i| matches!(i, Item::Turn(t) if t.text == "Hallo zusammen.\n(lacht)")));
     }
 
     #[test]

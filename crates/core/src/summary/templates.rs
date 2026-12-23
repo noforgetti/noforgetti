@@ -35,7 +35,13 @@ fn file() -> PathBuf {
 }
 
 pub fn load_custom() -> Vec<Custom> {
-    std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    let Ok(text) = paths::read_text(&file()) else { return Vec::new() };
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        // The next change writes the file anew: what somebody typed into it by hand stays beside it.
+        log::warn!("templates.json unreadable: {e}");
+        let _ = std::fs::copy(file(), file().with_extension("json.broken"));
+        Vec::new()
+    })
 }
 
 pub fn save_custom(templates: &[Custom]) -> Result<()> {
