@@ -37,7 +37,7 @@ const SAME_VOICE: f32 = 0.5;
 /// stretches of one person measured 0.45 and more in 95 of 100 pairs, those of two people 0.40 at most in 99.
 const ONE_VOICE: f32 = 0.45;
 
-/// The same for a large round, where the model's voices are no help any more: 23 people in a hearing came apart as 23.
+/// The same for a large round, where the model's voices are no help any more: 23 people in a hearing came apart as 24.
 const ONE_OF_MANY: f32 = 0.55;
 
 /// How long another voice must be heard alone before a line changes over to it, in steps. In and out again takes twice
