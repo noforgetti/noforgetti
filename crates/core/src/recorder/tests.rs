@@ -102,7 +102,7 @@ fn a_crash_loses_only_the_last_moments() {
     rec.crash_for_test();
 
     // Exactly what a killed app leaves: a session still saying "recording" and files nobody finalised.
-    let found = find_unfinished(out.parent().unwrap());
+    let found = find_waiting(folders(out.parent().unwrap()));
     let ours = found.iter().find(|u| u.dir == out).expect("the crashed recording is not found");
     assert_eq!((ours.session.title.as_str(), ours.session.state), ("Crashy", State::Recording));
     assert!(hound::WavReader::open(out.join("mic.wav")).unwrap().duration() == 0, "header unexpectedly final");
@@ -111,7 +111,7 @@ fn a_crash_loses_only_the_last_moments() {
     assert!(tracks.duration > 1.5, "{}", tracks.duration);
     assert!((seconds(&tracks.mic) - seconds(&tracks.system)).abs() < 1e-6);
     assert!((seconds(&tracks.mic) - tracks.duration).abs() < 1e-6);
-    assert!(find_unfinished(out.parent().unwrap()).iter().all(|u| u.dir != out));
+    assert!(find_waiting(folders(out.parent().unwrap())).iter().all(|u| u.dir != out || u.session.state == State::Stopped));
     let _ = std::fs::remove_dir_all(&src);
     let _ = std::fs::remove_dir_all(&out);
 }

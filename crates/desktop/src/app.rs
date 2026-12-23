@@ -6,6 +6,7 @@ use noforgetti_core::config::Config;
 use noforgetti_core::history::{Entry, Hit, History};
 use noforgetti_core::pipeline::{Event, JobId, Pipeline, Source};
 use noforgetti_core::policy::Policy;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// What kind of in-window message it is: the kind picks the message's icon and its quiet tint.
@@ -140,10 +141,22 @@ pub struct Model {
     pub watched: Option<noforgetti_core::audio_file::Watched>,
     /// Jobs for files from the watched folder: the file counts as done once its job ends.
     watched_jobs: Vec<(JobId, std::path::PathBuf)>,
-    pub history: History,
+    /// Reads the notes, always beside the window (`look`).
+    history: Arc<Mutex<History>>,
+    /// Counts the looks into the notes folder: only the newest one's answer is shown.
+    looks: Arc<AtomicU64>,
+    /// Whether the whole notes folder has been read once: until then the list holds the newest calls at most.
+    pub history_read: bool,
+    /// Whether it is being read again right now.
+    reading: bool,
     pub entries: Vec<Entry>,
+    /// How many rows the list draws. It grows as the user scrolls: drawing years of calls at every tick of the recording's
+    /// clock costs.
+    pub rows: usize,
     pub query: String,
-    pub hits: Vec<Hit>,
+    /// What the search found, once it has, and for which words: `query` may be a letter further.
+    pub hits: Option<Vec<Hit>>,
+    pub hits_for: String,
     /// Shown in the window as a short in-window message (top right, five seconds), with its kind.
     pub toast: Option<(Tone, SharedString)>,
     /// What the settings pages keep: running downloads, sign-in, test results (ui/settings_state.rs).
@@ -166,25 +179,69 @@ pub struct Model {
     pub shell: crate::shell::Shell,
 }
 
+/// Rows the list of conversations begins with, and how many more it draws each time its end comes near.
+pub const ROWS: usize = 100;
+
 impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
-        let mut history = History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir());
-        let entries = history.entries();
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, entries, query: String::new(), hits: Vec::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        let history = Arc::new(Mutex::new(History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
-    /// Reads the notes folder again (cheap: unchanged notes come from the cache).
+    /// Asks the notes something beside the window: there can be years of them, or the folder lies on a slow network drive.
+    pub fn look<T: Send + 'static>(&self, cx: &App, ask: impl FnOnce(&mut History) -> T + Send + 'static) -> Task<T> {
+        let history = self.history.clone();
+        cx.background_executor().spawn(async move { ask(&mut history.lock().unwrap_or_else(|e| e.into_inner())) })
+    }
+
+    /// The first look into a notes folder: the newest calls at once, then all of them.
+    pub fn open_history(&mut self, cx: &mut Context<Self>) {
+        self.reading = true;
+        let newest = self.look(cx, |history| history.newest(ROWS));
+        cx.spawn(async move |this, cx| {
+            let newest = newest.await;
+            let _ = this.update(cx, |m, cx| {
+                if !m.history_read {
+                    m.entries = newest;
+                    cx.notify();
+                }
+                m.refresh_history(cx);
+            });
+        })
+        .detach();
+    }
+
+    /// Reads the notes folder again (cheap: unchanged notes come from the cache), and an open search with it: a deleted
+    /// note must not stay among the hits, a new one belongs there.
     pub fn refresh_history(&mut self, cx: &mut Context<Self>) {
-        self.read_history();
-        cx.notify();
+        self.read_history(true, cx);
     }
 
-    /// The list, and an open search with it: a deleted note must not stay among the hits, a new one belongs there.
-    fn read_history(&mut self) {
-        self.entries = self.history.entries();
-        if !self.query.trim().is_empty() {
-            self.hits = self.history.search(self.query.trim());
-        }
+    /// Without `again` only the search, in the calls known. While the folder is being read again it is read with this one
+    /// too, whose answer replaces that one's.
+    fn read_history(&mut self, again: bool, cx: &mut Context<Self>) {
+        self.reading |= again;
+        let known = (!self.reading).then(|| self.entries.clone());
+        let (looks, query) = (self.looks.clone(), self.query.trim().to_string());
+        let this_one = looks.fetch_add(1, Ordering::Relaxed) + 1;
+        let look = self.look(cx, move |history| {
+            // Typed on meanwhile: the next one is already waiting.
+            (looks.load(Ordering::Relaxed) == this_one).then(|| {
+                let entries = known.unwrap_or_else(|| history.entries());
+                let hits = (!query.is_empty()).then(|| history.search_in(entries.clone(), &query));
+                (entries, hits, query)
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            let Some((entries, hits, query)) = look.await else { return };
+            let _ = this.update(cx, |m, cx| {
+                if m.looks.load(Ordering::Relaxed) == this_one {
+                    (m.entries, m.hits, m.hits_for, m.history_read, m.reading) = (entries, hits, query, true, false);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
@@ -214,7 +271,7 @@ impl Model {
                 }
                 self.watched_job_ended(id);
                 self.jobs.retain(|j| j.id != id);
-                self.read_history();
+                self.refresh_history(cx);
             }
             Event::Failed { id, error } => {
                 self.watched_job_ended(id);
@@ -238,8 +295,12 @@ impl Model {
     }
 
     pub fn search(&mut self, query: String, cx: &mut Context<Self>) {
-        self.hits = if query.trim().is_empty() { Vec::new() } else { self.history.search(query.trim()) };
-        self.query = query;
+        // What was found so far stays until the new answer is there, a moment later.
+        if query.trim().is_empty() {
+            self.hits = None;
+        }
+        (self.query, self.rows) = (query, ROWS);
+        self.read_history(false, cx);
         cx.notify();
     }
 
@@ -346,8 +407,9 @@ impl Model {
             *self.shared.lock().unwrap() = self.config.clone();
             noforgetti_core::http::set_offline(self.config.privacy.offline);
             if before.general.notes_folder != self.config.general.notes_folder {
-                self.history = History::new(&self.config.notes_dir(), &noforgetti_core::paths::recordings_dir());
-                self.entries = self.history.entries();
+                self.history = Arc::new(Mutex::new(History::new(&self.config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
+                (self.entries, self.history_read) = (Vec::new(), false);
+                self.open_history(cx);
             }
             if let Err(e) = self.config.save() {
                 log::warn!("settings not saved: {e:#}");

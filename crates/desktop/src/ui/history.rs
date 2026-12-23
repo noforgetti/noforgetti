@@ -19,10 +19,10 @@ use noforgetti_core::i18n::{duration, t};
 
 pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let query = m.query.trim();
-    let hits = if query.is_empty() { None } else { Some(&m.hits) };
+    let hits = m.hits.as_ref();
     let count = hits.map_or(m.entries.len(), |h| h.len());
     // Nothing yet: no count, no search and no second "Transcribe a file" beside the one the empty page offers.
-    let nothing_yet = query.is_empty() && m.entries.is_empty() && m.jobs.is_empty();
+    let nothing_yet = query.is_empty() && m.entries.is_empty() && m.jobs.is_empty() && m.history_read;
     // One line on top: the page's name with its icon, how many there are, and the way to bring in a file.
     let header = h_flex()
         .w_full()
@@ -31,7 +31,12 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .child(Icon::empty().path(crate::MARK_ICON).size(px(20.)).text_color(cx.theme().muted_foreground))
         .child(Label::new(t("Conversations", "Gespräche")).text_size(px(24.)).line_height(px(32.)).font_semibold())
         // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
-        .when(!nothing_yet, |el| el.child(muted(if query.is_empty() { count.to_string() } else { history::count_label(count, query) }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0()))
+        .when(!nothing_yet, |el| el.child(muted(match hits {
+            _ if !m.history_read => t("Reading them …", "Werden gelesen …").to_string(),
+            _ if query.is_empty() => count.to_string(),
+            None => t("Searching …", "Wird gesucht …").to_string(),
+            Some(_) => history::count_label(count, &m.hits_for),
+        }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0()))
         .child(div().flex_1())
         .when(!nothing_yet, |el| el.child(
             Button::new("transcribe-file")
@@ -107,23 +112,23 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                     .gap_3()
                     .py(px(24.))
                     .items_center()
-                    .child(muted(format!("{} „{query}“", t("Nothing found for", "Nichts gefunden für")), cx))
+                    .child(muted(format!("{} „{}“", t("Nothing found for", "Nichts gefunden für"), m.hits_for), cx))
                     .child(Button::new("clear-search").ghost().label(t("Clear search", "Suche löschen")).on_click(|_, _, cx| {
                         app::model(cx).update(cx, |m, cx| m.search(String::new(), cx))
                     })),
             )
         }
         Some(hits) => {
-            let entries: Vec<(Entry, String)> = hits.iter().map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
+            let entries: Vec<(Entry, String)> = hits.iter().take(m.rows).map(|h| (h.entry.clone(), h.excerpt.clone())).collect();
             body = body.child(rows(vec![section(None, entries.iter().map(|(e, ex)| entry_row(e, Some(ex), today, &list, cx)).collect(), cx).into_any_element()], m));
         }
         // A folder the user chose that is gone (a network drive away, a USB stick out) says so instead of looking empty.
         None if m.entries.is_empty() && m.jobs.is_empty() && !m.config.general.notes_folder.trim().is_empty() && !m.config.notes_dir().is_dir() => {
             body = body.child(unreachable(&m.config.notes_dir(), cx))
         }
-        None if m.entries.is_empty() && m.jobs.is_empty() => body = body.child(empty(cx)),
+        None if nothing_yet => body = body.child(empty(cx)),
         None => {
-            let days = history::groups(&m.entries, today, |e| e.start.date())
+            let days = history::groups(&m.entries[..m.rows.min(count)], today, |e| e.start.date())
                 .into_iter()
                 .map(|(label, items)| section(Some(&label), items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx).into_any_element())
                 .collect();
@@ -156,6 +161,25 @@ fn rows(days: Vec<AnyElement>, m: &Model) -> impl IntoElement {
         .role(Role::ListBox)
         .aria_label(t("Conversations", "Gespräche"))
         .children(days)
+        .when(m.rows < m.hits.as_ref().map_or(m.entries.len(), Vec::len), |el| el.child(more()))
+}
+
+/// The end of the rows drawn so far: once it comes near while scrolling, the next ones are drawn too.
+fn more() -> impl IntoElement {
+    canvas(
+        |end, window, _| {
+            if end.top() < window.viewport_size().height * 2. {
+                window.on_next_frame(|_, cx| {
+                    app::model(cx).update(cx, |m, cx| {
+                        m.rows += app::ROWS;
+                        cx.notify();
+                    })
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .h(px(1.))
 }
 
 /// The column of the conversations; a little wider than the settings.

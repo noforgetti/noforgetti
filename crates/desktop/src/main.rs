@@ -81,8 +81,9 @@ fn main() {
         let pipeline = noforgetti_core::pipeline::Pipeline::start(shared.clone(), move |e| {
             let _ = events_tx.send_blocking(e);
         });
-        let model = cx.new(|_| {
+        let model = cx.new(|cx| {
             let mut m = app::Model::new(config, pipeline, shared);
+            m.open_history(cx);
             if let Some(r) = start_route {
                 m.route = r;
             }

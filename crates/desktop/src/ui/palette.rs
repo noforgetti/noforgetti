@@ -64,11 +64,25 @@ impl Palette {
     fn set_query(&mut self, query: &str, cx: &mut Context<Self>) {
         self.query = query.to_string();
         let q = query.trim().to_string();
-        self.hits = if q.is_empty() {
-            Vec::new()
+        if q.is_empty() {
+            self.hits.clear();
         } else {
-            app::model(cx).update(cx, |m, _| m.history.search(&q)).into_iter().take(8).collect()
-        };
+            let asked = q.clone();
+            let m = app::model(cx).read(cx);
+            let entries = m.entries.clone();
+            let look = m.look(cx, move |history| history.search_in(entries, &q));
+            cx.spawn(async move |this, cx| {
+                let hits = look.await;
+                let _ = this.update(cx, |p, cx| {
+                    // Typed on meanwhile: that answer is still to come.
+                    if p.query.trim() == asked {
+                        p.hits = hits.into_iter().take(8).collect();
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
         cx.notify();
     }
 

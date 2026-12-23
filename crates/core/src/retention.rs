@@ -1,7 +1,7 @@
 //! The daily audio clean-up: "Keep audio" (Recording settings) says how many days the recordings stay after
 //! the note is written. Notes are never touched, and neither is audio Noforgetti did not record itself
 //! (a transcribed voice message in Downloads): as with deleting a call, only files inside the recordings
-//! folder go (`History::deletes_audio`). Audio of a call that is still being transcribed has no note yet,
+//! folder go (`history::deletes_audio`). Audio of a call that is still being transcribed has no note yet,
 //! so it is never listed here and never deleted.
 
 use crate::history::Entry;
@@ -35,6 +35,11 @@ pub fn delete_old_audio(entries: &[Entry], recordings: &Path, days: i32, now: Sy
     deleted
 }
 
+/// A work folder of an import or a "transcribe again", not a recorded call.
+pub(crate) fn is_scratch(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|n| ["import-", "redo-"].iter().any(|p| n.to_string_lossy().starts_with(p)))
+}
+
 /// Clears what notes cannot point at: leftovers of imports (older than a day: a running import works in one), and call folders that are finished (their note is
 /// written or the call was thrown away) but hold no audio any more, or hold audio nobody asked to keep longer than
 /// `days` (-1: kept for ever; 0, never keeping audio, also clears what an earlier setting kept). A folder that still
@@ -44,7 +49,7 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
     for dir in std::fs::read_dir(recordings).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
         let age = std::fs::metadata(&dir).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| now_unix.saturating_sub(t.as_secs()));
         // Work folders of an import or a "transcribe again" (left behind when the app ended in the middle).
-        let import = age > 86_400 && dir.file_name().is_some_and(|n| ["import-", "redo-"].iter().any(|p| n.to_string_lossy().starts_with(p)));
+        let import = age > 86_400 && is_scratch(&dir);
         let finished = crate::recorder::Session::load(&dir).ok().filter(|s| s.done);
         let has_audio = std::fs::read_dir(&dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
         // "Never" (0) also clears audio kept under an earlier setting: who switches to never keeping audio means it.

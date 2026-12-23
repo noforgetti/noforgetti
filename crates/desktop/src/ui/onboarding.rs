@@ -63,10 +63,13 @@ pub fn init(cx: &mut App) {
     super::license::init(cx);
     app::model(cx).update(cx, |m, cx| {
         if m.config.onboarding.done {
-            // Not over a connection that costs money without having asked again.
-            if !download::metered() {
-                m.fetch_llm_if_wanted(cx);
-            }
+            // Not over a connection that costs money without having asked again. Windows can take its time to say.
+            cx.spawn(async move |this, cx| {
+                if !cx.background_executor().spawn(async { download::metered() }).await {
+                    let _ = this.update(cx, |m, cx| m.fetch_llm_if_wanted(cx));
+                }
+            })
+            .detach();
             if !noforgetti_core::summary::model_missing(&m.config) {
                 m.summarise_waiting();
             }
@@ -223,7 +226,7 @@ impl Model {
         if self.start.checking {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("{}{}", crate::recording::SOUND_CHECK, std::process::id()));
+        let dir = crate::recording::sound_check_dir();
         let options = recorder::Options::from_config(&self.config.recording);
         let recording = match Recording::start_with(&dir, options) {
             Ok(r) => r,

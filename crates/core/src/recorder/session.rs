@@ -23,7 +23,7 @@ pub enum Decision {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
-    /// Still being recorded, or the app died while it was. This is what `find_unfinished` looks for.
+    /// Still being recorded, or the app died while it was. Without a note either way: `find_waiting` looks for both.
     #[default]
     Recording,
     /// Finished cleanly or recovered; the files are valid and wait for the note.
@@ -130,31 +130,21 @@ fn load_or_guess(dir: &Path) -> Option<Session> {
     Some(Session::new("", None, Decision::Kept, began))
 }
 
-/// Folders under `recordings_dir` whose session says "still recording". Call it at start-up, before a new
-/// recording begins: only then can nothing in there be live. Oldest first.
-pub fn find_unfinished(recordings_dir: &Path) -> Vec<Unfinished> {
-    let mut found: Vec<Unfinished> = std::fs::read_dir(recordings_dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| Some(Unfinished { session: load_or_guess(&e.path())?, dir: e.path() }))
-        .filter(|u| u.session.state == State::Recording)
-        .collect();
-    found.sort_by_key(|u| u.session.started);
-    found
+/// The folders of all calls recorded so far. "Transcribe again" cut off in the middle leaves both tracks in its work
+/// folder: that is not a call nobody has written up.
+pub fn folders(recordings_dir: &Path) -> Vec<PathBuf> {
+    let items = std::fs::read_dir(recordings_dir).into_iter().flatten().flatten();
+    items.filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).filter(|dir| !crate::retention::is_scratch(dir)).collect()
 }
 
-/// Every folder that has not become a note yet: crashed ones (state `Recording`) and finished ones whose
+/// Every one of `folders` that has not become a note yet: crashed ones (state `Recording`) and finished ones whose
 /// transcription failed, was cut off by the app ending, or could not write the note. Oldest first. Run
-/// `recover` on each before using the audio.
-pub fn find_waiting(recordings_dir: &Path) -> Vec<Unfinished> {
-    let mut found: Vec<Unfinished> = std::fs::read_dir(recordings_dir)
+/// `recover` on each before using the audio. The folders are listed at start-up, before a new recording begins: only then
+/// can none of them be live. Reading them may take its time after that (years of calls, a virus scanner).
+pub fn find_waiting(folders: Vec<PathBuf>) -> Vec<Unfinished> {
+    let mut found: Vec<Unfinished> = folders
         .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| Some(Unfinished { session: load_or_guess(&e.path())?, dir: e.path() }))
+        .filter_map(|dir| Some(Unfinished { session: load_or_guess(&dir)?, dir }))
         .filter(|u| !u.session.done)
         .collect();
     found.sort_by_key(|u| u.session.started);
@@ -286,13 +276,18 @@ mod tests {
             w.append(&vec![100i16; (secs * RATE as f64) as usize]).unwrap();
         }
 
-        let found = find_unfinished(&root);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].session.title, "Call");
+        // What "Transcribe again" leaves when the app ends in the middle of it: both tracks, no session.
+        let again = root.join("redo-3");
+        std::fs::create_dir_all(&again).unwrap();
+        for name in ["mic.wav", "system.wav"] {
+            std::fs::copy(crashed.join(name), again.join(name)).unwrap();
+        }
+
         // `done` is the only thing that ends the wait: a stopped recording without a note is still waiting.
-        assert_eq!(find_waiting(&root).len(), 2);
+        let found = find_waiting(folders(&root));
+        assert_eq!(found.iter().map(|u| (u.session.title.as_str(), u.session.state)).collect::<Vec<_>>(), [("Done", State::Stopped), ("Call", State::Recording)]);
         mark_done(&done);
-        assert_eq!(find_waiting(&root).len(), 1);
+        assert_eq!(find_waiting(folders(&root)).len(), 1);
 
         let tracks = recover(&crashed).unwrap();
         assert!((tracks.duration - 3.0).abs() < 1e-6);
@@ -300,7 +295,7 @@ mod tests {
         for p in [&tracks.mic, &tracks.system] {
             assert_eq!(hound::WavReader::open(p).unwrap().duration(), 3 * RATE, "{}", p.display());
         }
-        assert!(find_unfinished(&root).is_empty(), "recovered folders are not unfinished any more");
+        assert_eq!(find_waiting(folders(&root))[0].session.state, State::Stopped, "a recovered folder no longer counts as crashed");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

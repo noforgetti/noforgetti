@@ -87,14 +87,31 @@ impl History {
     pub fn entries(&mut self) -> Vec<Entry> {
         let mut files = Vec::new();
         markdown_files(&self.folder, &mut files);
+        self.read(files)
+    }
+
+    /// The newest calls by the names of their notes, which begin with the date: what a first look shows while the rest is
+    /// still to be read. That can take a while after years of calls, with a virus scanner that looks at each note first.
+    pub fn newest(&mut self, count: usize) -> Vec<Entry> {
+        let mut files = Vec::new();
+        markdown_files(&self.folder, &mut files);
+        // Other notes in the same folder ("Shopping list.md") would come before every date.
+        files.retain(|f| f.file_name().is_some_and(|n| n.to_string_lossy().starts_with(|c: char| c.is_ascii_digit())));
+        files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
+        files.truncate(count);
+        self.read(files)
+    }
+
+    fn read(&mut self, files: Vec<PathBuf>) -> Vec<Entry> {
         let mut cache = HashMap::with_capacity(files.len());
+        let mut loose = None;
         for path in files {
             let Ok(meta) = fs::metadata(&path) else { continue };
             let stamp = (meta.modified().ok(), meta.len());
             let entry = match self.cache.remove(&path) {
                 Some((known, entry)) if known == stamp => entry,
                 _ => match read_head(&path) {
-                    Ok(text) => parse(&path, &text, &self.recordings),
+                    Ok(text) => parse(&path, &text, &self.recordings, loose.get_or_insert_with(|| loose_audio(&self.recordings))),
                     Err(e) => {
                         // Not remembered: a sync client or a virus scanner may hold the file for a moment, and the
                         // note must show again at the next look, not only once the file changes.
@@ -108,10 +125,7 @@ impl History {
         self.cache = cache;
 
         let mut list: Vec<Entry> = self.cache.values().filter_map(|(_, e)| e.clone()).collect();
-        // Kept audio is deleted after some days while the note stays.
-        for part in list.iter_mut().flat_map(|e| e.parts.iter_mut()) {
-            part.audio.retain(|f| f.is_file());
-        }
+        list.iter_mut().for_each(only_kept_audio);
         list.sort_by(|a, b| b.start.cmp(&a.start).then_with(|| a.path.cmp(&b.path)));
         list
     }
@@ -124,8 +138,13 @@ impl History {
     /// Calls whose title, summary, own notes or transcript contain every word of `query` (ignoring case), newest first;
     /// all of them for an empty query. Words in quotation marks belong together.
     pub fn search(&mut self, query: &str) -> Vec<Hit> {
-        let terms = wanted(query);
         let entries = self.entries();
+        self.search_in(entries, query)
+    }
+
+    /// `search` in the calls just read, without going through the folder again: for every key typed.
+    pub fn search_in(&mut self, entries: Vec<Entry>, query: &str) -> Vec<Hit> {
+        let terms = wanted(query);
         let known: std::collections::HashSet<&PathBuf> = entries.iter().map(|e| &e.path).collect();
         self.texts.retain(|path, _| known.contains(path));
         let mut hits = Vec::new();
@@ -200,29 +219,46 @@ impl History {
             })
             .collect()
     }
+}
 
-    /// Whether deleting the call also deletes audio (only what Noforgetti recorded, never a transcribed file).
-    pub fn deletes_audio(&self, entry: &Entry) -> bool {
-        self.trash_list(entry).len() > 1
-    }
+/// One call by itself, read from its note alone: opening a note waits for no other. None for a note of another tool.
+pub fn entry(path: &Path, recordings: &Path) -> Option<Entry> {
+    let mut entry = parse(path, &read_head(path).ok()?, recordings, &loose_audio(recordings))?;
+    only_kept_audio(&mut entry);
+    Some(entry)
+}
 
-    /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
-    /// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
-    pub fn delete(&mut self, entry: &Entry) -> Result<()> {
-        trash::delete_all(self.trash_list(entry))
-            .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
-        self.cache.remove(&entry.path);
-        log::info!("Deleted a call from the history.");
-        Ok(())
-    }
+/// Whether deleting the call also deletes audio (only what Noforgetti recorded, never a transcribed file). `all` are the
+/// calls of the history.
+pub fn deletes_audio(entry: &Entry, all: &[Entry], recordings: &Path) -> bool {
+    trash_list(entry, all, recordings).len() > 1
+}
 
-    fn trash_list(&self, entry: &Entry) -> Vec<PathBuf> {
-        // A copy of the note (OneDrive makes one on a conflict) names the same audio: it stays for the other one.
-        let others: Vec<&Entry> = self.cache.values().filter_map(|(_, e)| e.as_ref()).filter(|e| !same_path(&e.path, &entry.path) && e.path.is_file()).collect();
-        let needed = |f: &Path| others.iter().flat_map(|e| &e.parts).flat_map(|p| &p.audio).any(|a| same_path(a, f));
-        let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, &self.recordings) && !needed(f));
-        std::iter::once(&entry.path).chain(own).filter(|f| f.is_file()).cloned().collect()
-    }
+/// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
+/// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
+pub fn delete(entry: &Entry, all: &[Entry], recordings: &Path) -> Result<()> {
+    trash::delete_all(trash_list(entry, all, recordings))
+        .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
+    log::info!("Deleted a call from the history.");
+    Ok(())
+}
+
+fn trash_list(entry: &Entry, all: &[Entry], recordings: &Path) -> Vec<PathBuf> {
+    // A copy of the note (OneDrive makes one on a conflict) names the same audio: it stays for the other one.
+    let needed = |f: &Path| all.iter().filter(|e| e.parts.iter().flat_map(|p| &p.audio).any(|a| same_path(a, f))).any(|e| !same_path(&e.path, &entry.path) && e.path.is_file());
+    let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, recordings) && !needed(f));
+    std::iter::once(&entry.path).chain(own).filter(|f| f.is_file()).cloned().collect()
+}
+
+/// Kept audio is deleted after some days while the note stays.
+fn only_kept_audio(entry: &mut Entry) {
+    entry.parts.iter_mut().for_each(|part| part.audio.retain(|f| f.is_file()));
+}
+
+/// The audio files that lie in the recordings folder itself, where every call now has a folder of its own.
+fn loose_audio(recordings: &Path) -> Vec<PathBuf> {
+    let audio = |p: &PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("m4a") || e.eq_ignore_ascii_case("wav"));
+    fs::read_dir(recordings).into_iter().flatten().flatten().map(|item| item.path()).filter(audio).collect()
 }
 
 /// True when `file` lies in `dir`. A path with ".." in it never does: a note edited by hand must not
@@ -292,8 +328,8 @@ pub fn listed_audio(path: &Path, text: &str, recordings: &Path) -> Vec<PathBuf> 
     note::front_list(text, "audio").iter().map(|name| note::full_path(name)).filter(|f| !remote(f) || own(f)).collect()
 }
 
-/// The list item for one note, or none when Noforgetti did not write it. Public for tests and tools.
-pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
+/// The list item for one note, or none when Noforgetti did not write it.
+fn parse(path: &Path, text: &str, recordings: &Path, loose: &[PathBuf]) -> Option<Entry> {
     let text = &*note::ours(path, text);
     // Notes from earlier builds carry these sources too and stay in the history.
     let source = note::front_value(text, "source")?;
@@ -317,7 +353,7 @@ pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
         if model.is_empty() {
             model = info.get(3).map_or(String::new(), |m| m.as_str().to_string());
         }
-        let mut audio = find_audio(recordings, start, &recorded_as);
+        let mut audio = find_audio(loose, start, &recorded_as);
         if audio.is_empty() && parts.is_empty() {
             audio = front_audio.clone();
         }
@@ -344,17 +380,16 @@ pub fn parse(path: &Path, text: &str, recordings: &Path) -> Option<Entry> {
 }
 
 /// Audio named the way the recorder names it: `yyyy-MM-dd_HHmmss_<title>_(system|mic).(wav|m4a)`.
-fn find_audio(dir: &Path, start: PrimitiveDateTime, title: &str) -> Vec<PathBuf> {
-    let Ok(items) = fs::read_dir(dir) else { return Vec::new() };
+fn find_audio(loose: &[PathBuf], start: PrimitiveDateTime, title: &str) -> Vec<PathBuf> {
     let prefix = format!("{}_{:02}{:02}", note::date(start.date()), start.hour(), start.minute());
     let infix = format!("_{}_", note::safe_file_name(title, 80)).to_lowercase();
-    let mut found: Vec<PathBuf> = items
-        .flatten()
-        .map(|item| item.path())
+    let mut found: Vec<PathBuf> = loose
+        .iter()
         .filter(|path| {
             let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-            name.starts_with(&prefix) && name.contains(&infix) && (name.ends_with(".m4a") || name.ends_with(".wav"))
+            name.starts_with(&prefix) && name.contains(&infix)
         })
+        .cloned()
         .collect();
     found.sort();
     found
@@ -611,6 +646,7 @@ mod tests {
         assert_eq!((weekly.duration, weekly.app.as_deref(), weekly.model.as_str()), (Duration::minutes(24), Some("Zoom"), "Parakeet"));
         assert!(weekly.excerpt.ends_with(": Hallo zusammen.") && !weekly.has_summary && !weekly.recovered);
         assert!(entries[0].recovered);
+        assert_eq!(History::new(dir.path(), &dir.path().join("rec")).newest(1), entries[..1]);
 
         note::update(&first, |t| note::apply_summary(t, "Gut.", "Qwen", datetime!(2026-12-14 11:00), None)).unwrap();
         assert!(history.entry(&first).unwrap().has_summary);
@@ -620,7 +656,7 @@ mod tests {
     fn notes_from_the_former_names_stay_in_the_history() {
         for (source, listed) in [("noforgetti", true), ("meetingwave", true), ("meeting-scribe", true), ("some-other-tool", false)] {
             let text = format!("---\r\ntype: meeting\r\ntitle: \"Weekly\"\r\ndate: 2026-12-14\r\nstart: 10:00\r\nsource: {source}\r\n---\r\n\r\n# Weekly\r\n");
-            assert_eq!(parse(Path::new("w.md"), &text, Path::new("rec")).is_some(), listed, "{source}");
+            assert_eq!(parse(Path::new("w.md"), &text, Path::new("rec"), &[]).is_some(), listed, "{source}");
         }
     }
 
@@ -632,7 +668,7 @@ mod tests {
             > [!info] Aufgenommen 2026-12-14 10:00–10:30 (30m) · lokal transkribiert mit `Parakeet`\n\n**[00:00:01] Ich:** Hallo.\n\n---\n\n\
             ## 23:50 — Teams Meeting\n\n> [!info] Aufgenommen 2026-12-14 23:50–00:10 (20m)\n\n**[00:00:01] Ich:** Weiter.\n";
         let renamed = note::retitle(text, "Teams Meeting", "Server-Umzug");
-        let entry = parse(Path::new("n.md"), &renamed, rec.path()).unwrap();
+        let entry = parse(Path::new("n.md"), &renamed, rec.path(), &loose_audio(rec.path())).unwrap();
         assert_eq!(entry.title, "Server-Umzug");
         assert_eq!(entry.parts[0].audio.len(), 1);
         assert_eq!(entry.parts[1].duration, Duration::minutes(20)); // past midnight
@@ -661,16 +697,16 @@ mod tests {
         let path = note::write(dir.path(), &m, &[said(Speaker::Others, "Hello.")]).unwrap();
 
         let mut history = History::new(dir.path(), &rec);
-        let entry = history.entry(&path).unwrap();
-        assert_eq!(history.trash_list(&entry), [path.clone(), own]);
-        assert!(history.deletes_audio(&entry));
+        let one = entry(&path, &rec).unwrap();
+        assert_eq!([one.clone()], history.entries()[..], "a note read by itself is the same");
+        assert_eq!(trash_list(&one, &history.entries(), &rec), [path.clone(), own]);
+        assert!(deletes_audio(&one, &history.entries(), &rec));
 
         // A second note with the same audio keeps it.
         let copy = path.with_file_name("copy.md");
         fs::copy(&path, &copy).unwrap();
-        history.entry(&copy).unwrap();
-        assert_eq!(history.trash_list(&entry), [path]);
-        assert!(!history.deletes_audio(&entry));
+        assert_eq!(trash_list(&one, &history.entries(), &rec), [path]);
+        assert!(!deletes_audio(&one, &history.entries(), &rec));
     }
 
     #[test]

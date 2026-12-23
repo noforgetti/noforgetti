@@ -20,6 +20,7 @@ use gpui_kit::component::sidebar::{Sidebar, SidebarCollapsible, SidebarGroup, Si
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use noforgetti_core::history;
 use noforgetti_core::i18n::{german, t};
 
 /// Below this window width the sidebar shows only its icons.
@@ -528,12 +529,9 @@ impl MainView {
     /// Del in the history: the same question as in the open note.
     fn confirm_delete_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.model.read(cx).selected_note() else { return };
-        let (entry, with_audio) = self.model.update(cx, |m, _| {
-            let e = m.history.entry(&path);
-            let audio = e.as_ref().is_some_and(|e| m.history.deletes_audio(e));
-            (e, audio)
-        });
-        let Some(entry) = entry else { return };
+        let recordings = noforgetti_core::paths::recordings_dir();
+        let Some(entry) = history::entry(&path, &recordings) else { return };
+        let with_audio = history::deletes_audio(&entry, &self.model.read(cx).entries, &recordings);
         let text = if with_audio {
             t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else if entry.app.is_some() {
@@ -543,7 +541,7 @@ impl MainView {
         };
         super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
             let entry = entry.clone();
-            app::model(cx).update(cx, |m, cx| match m.history.delete(&entry) {
+            app::model(cx).update(cx, |m, cx| match history::delete(&entry, &m.entries, &noforgetti_core::paths::recordings_dir()) {
                 Ok(()) => {
                     let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
                     m.shell.selected = None;

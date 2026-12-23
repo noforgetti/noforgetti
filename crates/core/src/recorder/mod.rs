@@ -5,7 +5,7 @@
 //!
 //! How a call survives trouble:
 //! - the WAV headers are rewritten every 5 s and `session.json` sits next to them, so after a crash
-//!   `find_unfinished` + `recover` turn the folder back into two valid tracks (module `session`);
+//!   `find_waiting` + `recover` turn the folder back into two valid tracks (module `session`);
 //! - both tracks follow the wall clock: a device that delivers nothing is padded with silence, so the two
 //!   files always have the same length (module `track`);
 //! - if the headset is unplugged or the default device changes, the recording moves to the new device and
@@ -38,7 +38,7 @@ use track::{Clock, Source, Track};
 
 pub use devices::list as list_devices;
 pub use monitor::Warning;
-pub use session::{Decision, Pause, Session, State, Unfinished, find_unfinished, find_waiting, mark_done, recover, unix_now};
+pub use session::{Decision, Pause, Session, State, Unfinished, find_waiting, folders, mark_done, recover, unix_now};
 pub use wav::Tail;
 #[cfg(test)]
 pub(crate) use wav::WavWriter;

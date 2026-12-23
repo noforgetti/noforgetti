@@ -25,7 +25,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use noforgetti_core::history::Entry;
+use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::speakers::VoiceLibrary;
 use noforgetti_core::summary::{self, service, templates, translate};
@@ -288,7 +288,7 @@ impl NoteView {
     fn load(&mut self, cx: &mut Context<Self>) {
         let path = self.path.clone();
         self.stamp = stamp(&path);
-        self.entry = app::model(cx).update(cx, |m, _| m.history.entry(&path));
+        self.entry = history::entry(&path, &noforgetti_core::paths::recordings_dir());
         self.title = self
             .entry
             .as_ref()
@@ -1054,12 +1054,9 @@ impl NoteView {
 
     fn confirm_delete(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let path = self.path.clone();
-        let (entry, with_audio) = app::model(cx).update(cx, |m, _| {
-            let e = m.history.entry(&path);
-            let audio = e.as_ref().is_some_and(|e| m.history.deletes_audio(e));
-            (e, audio)
-        });
-        let Some(entry) = entry else { return };
+        let recordings = noforgetti_core::paths::recordings_dir();
+        let Some(entry) = history::entry(&path, &recordings) else { return };
+        let with_audio = history::deletes_audio(&entry, &app::model(cx).read(cx).entries, &recordings);
         let description = if with_audio {
             t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else if entry.app.is_some() {
@@ -1089,7 +1086,7 @@ impl NoteView {
 
     fn delete(&mut self, entry: &Entry, cx: &mut Context<Self>) {
         self.player = None;
-        let result = app::model(cx).update(cx, |m, _| m.history.delete(entry));
+        let result = history::delete(entry, &app::model(cx).read(cx).entries, &noforgetti_core::paths::recordings_dir());
         match result {
             Ok(()) => {
                 let path = entry.path.clone();

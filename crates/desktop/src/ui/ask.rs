@@ -167,7 +167,7 @@ impl Render for AskView {
         ];
         let result: AnyElement = match &m.ask.phase {
             // Nothing to ask yet: say so first; setting up a model can wait until there are calls.
-            Phase::Idle if m.entries.is_empty() => card(cx)
+            Phase::Idle if m.entries.is_empty() && m.history_read => card(cx)
                 .child(Label::new(t("No conversations yet", "Noch keine Gespräche")).font_semibold())
                 .child(muted(t("As soon as you have some, you can ask them here.", "Sobald du welche hast, kannst du sie hier fragen."), cx))
                 .into_any_element(),

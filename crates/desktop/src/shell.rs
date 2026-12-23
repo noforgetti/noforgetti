@@ -175,10 +175,9 @@ impl Model {
 
     /// The notes the history shows now, in the order shown.
     pub fn visible_notes(&self) -> Vec<PathBuf> {
-        if self.query.trim().is_empty() {
-            self.entries.iter().map(|e| e.path.clone()).collect()
-        } else {
-            self.hits.iter().map(|h| h.entry.path.clone()).collect()
+        match &self.hits {
+            None => self.entries.iter().map(|e| e.path.clone()).collect(),
+            Some(hits) => hits.iter().map(|h| h.entry.path.clone()).collect(),
         }
     }
 
@@ -196,6 +195,7 @@ impl Model {
             (Step::Up, Some(i)) => i.saturating_sub(1),
         };
         self.shell.selected = Some(notes[to].clone());
+        self.rows = self.rows.max(to + crate::app::ROWS / 2);
         self.shell.reveal.set(3);
         cx.notify();
     }

@@ -864,32 +864,42 @@ pub fn quit_now(cx: &mut App) {
     cx.quit();
 }
 
-/// What the folders of a sound check are called in the temporary folder.
-pub const SOUND_CHECK: &str = "noforgetti-soundcheck-";
+/// Where a sound check records its few seconds. One place of our own, so that clearing up after one that was cut off
+/// needs no search through a temporary folder with tens of thousands of files.
+pub fn sound_check_dir() -> PathBuf {
+    noforgetti_core::paths::data_dir().join("sound-check")
+}
 
 /// Every recording that has no note yet becomes one: calls the app did not finish (crash, power loss, quit while
 /// recording), and finished calls whose transcription failed or was cut off by the app ending, or whose notes
 /// folder could not be reached. Nothing a person recorded stays in the recordings folder without a note.
 fn recover_unfinished(cx: &mut App) {
-    let recordings = noforgetti_core::paths::recordings_dir();
-    noforgetti_core::retention::sweep(&recordings, config(cx).recording.keep_audio_days, unix_now());
     // A sound check that the app did not live to finish leaves its few seconds behind.
-    for old in std::fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
-        if old.file_name().to_string_lossy().starts_with(SOUND_CHECK) {
-            let _ = std::fs::remove_dir_all(old.path());
-        }
-    }
-    let mut titles = Vec::new();
-    for u in recorder::find_waiting(&recordings) {
-        let crashed = u.session.state == recorder::State::Recording;
-        let tracks = match recorder::recover(&u.dir) {
-            Ok(tracks) => tracks,
+    let _ = std::fs::remove_dir_all(sound_check_dir());
+    // What is there now: a call that begins while they are read is not among them.
+    let folders = recorder::folders(&noforgetti_core::paths::recordings_dir());
+    let rescue = cx.background_executor().spawn(async move {
+        let rescued = |u: recorder::Unfinished| match recorder::recover(&u.dir) {
+            Ok(tracks) => Some((u, tracks)),
             Err(e) => {
                 log::warn!("a recording could not be rescued: {e:#}");
-                continue;
+                None
             }
         };
+        recorder::find_waiting(folders).into_iter().filter_map(rescued).collect::<Vec<_>>()
+    });
+    cx.spawn(async move |cx| {
+        let waiting = rescue.await;
+        cx.update(|cx| write_up(waiting, cx));
+    })
+    .detach();
+}
+
+fn write_up(waiting: Vec<(recorder::Unfinished, recorder::Tracks)>, cx: &mut App) {
+    let mut titles = Vec::new();
+    for (u, tracks) in waiting {
         let s = &u.session;
+        let crashed = s.state == recorder::State::Recording;
         let paused: u64 = tracks.pauses.iter().map(|p| p.to.unwrap_or(p.from).saturating_sub(p.from)).sum();
         let title = if s.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { s.title.clone() };
         let start = local_from_unix(s.started);

@@ -643,7 +643,7 @@ impl Model {
         run_job(
             cx,
             move |report: &dyn Fn((f32, f32))| -> Result<(), String> {
-                let dir = std::env::temp_dir().join(format!("{}{}", crate::recording::SOUND_CHECK, std::process::id()));
+                let dir = crate::recording::sound_check_dir();
                 let rec = recorder::Recording::start_with(&dir, options).map_err(|e| fail(&e))?;
                 while !stop.load(Ordering::Relaxed) {
                     match rec.events.recv_timeout(Duration::from_millis(100)) {

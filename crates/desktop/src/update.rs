@@ -202,7 +202,8 @@ impl Model {
                 self.check_updates(cx);
             }
         }
-        if due(self.updates.last_cleanup) {
+        // Which audio is old, the notes say: not before they are read.
+        if self.history_read && due(self.updates.last_cleanup) {
             self.updates.last_cleanup = Some(Instant::now());
             self.clean_up_audio(cx);
         }
@@ -223,7 +224,6 @@ impl Model {
         cx.spawn(async move |this, cx| {
             if task.await > 0 {
                 this.update(cx, |m, cx| {
-                    m.history = noforgetti_core::history::History::new(&m.config.notes_dir(), &noforgetti_core::paths::recordings_dir());
                     m.refresh_history(cx);
                 })
                 .ok();
