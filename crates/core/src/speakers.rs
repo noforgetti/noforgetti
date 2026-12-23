@@ -31,8 +31,11 @@ const SPEAKS: f32 = 0.5;
 
 /// How alike the prints of two voices must be to count as one person: someone who changed the microphone. In real
 /// meetings two samples of one person measured 0.57 and more. Two people mostly stay below 0.42, but on a bad line they
-/// reached 0.63: they are kept apart by having talked at the same time (`together`) (Dec 2026).
+/// reached 0.70: they are kept apart by how they talked (`join`) (Dec 2026).
 const SAME_VOICE: f32 = 0.5;
+
+/// More changes from one voice to the other than this are two people in a conversation, not one with two microphones.
+const TURNS: usize = 6;
 
 /// Stretches the model gave to one voice are two people when their prints are less alike than this on average. Single
 /// stretches of one person measured 0.45 and more in 95 of 100 pairs, those of two people 0.40 at most in 99.
@@ -216,6 +219,8 @@ type Stretch = (usize, usize);
 struct Voices {
     /// How likely each voice speaks at every step.
     voices: Vec<Vec<f32>>,
+    /// The model's voice each of them was part of.
+    part_of: Vec<usize>,
     people: Vec<Person>,
     /// More people than the model has voices: they were already told apart by how they sound.
     large: bool,
@@ -233,6 +238,7 @@ impl Voices {
         // Whose each stretch is, first by the model's voices.
         let mut whose: Vec<usize> = alone.iter().map(|(v, _)| *v).collect();
         let (mut count, mut mixed) = (MOST, 0);
+        let mut part_of: Vec<usize> = (0..MOST).collect();
         for v in 0..MOST {
             let (places, own): (Vec<usize>, Vec<(usize, Stretch)>) = alone.iter().copied().enumerate().filter(|(_, (voice, _))| *voice == v).unzip();
             let parts = split(&own, ONE_VOICE, full, &sound);
@@ -241,6 +247,7 @@ impl Voices {
                 log::info!("one voice is {people} people");
                 places.iter().zip(&parts).filter(|(_, part)| **part > 0).for_each(|(&i, part)| whose[i] = count + part - 1);
                 count += people - 1;
+                part_of.resize(count, v);
                 mixed += 1;
             }
         }
@@ -272,25 +279,59 @@ impl Voices {
         // Somebody did speak, though: then the one heard most stays.
         let mut most = true;
         people.retain(|p| std::mem::take(&mut most) || p.print.is_some());
-        Self { voices, people, large }
+        Self { voices, part_of, people, large }
     }
 
-    /// Whether two people were ever heard at the same moment for longer than the edge of a turn: then they are two.
-    fn together(&self, a: &Person, b: &Person) -> bool {
-        let steps = self.voices[0].len();
-        (0..steps).filter(|&step| self.likely(a, step) > SPEAKS && self.likely(b, step) > SPEAKS).count() as f32 / STEPS > 0.5
+    /// How long two people were heard at the same moment, in seconds, and how often they took turns. Somebody who changes
+    /// the microphone does so once or twice.
+    fn beside(&self, a: &Person, b: &Person) -> (f32, usize) {
+        let (mut both, mut turns, mut last, mut now, mut long) = (0, 0, None, None, 0);
+        for step in 0..self.voices[0].len() {
+            let speaks = (self.likely(a, step) > SPEAKS, self.likely(b, step) > SPEAKS);
+            both += usize::from(speaks == (true, true));
+            if speaks.0 != speaks.1 {
+                long = if now == Some(speaks.0) { long + 1 } else { 1 };
+                now = Some(speaks.0);
+                // A second makes a turn.
+                if long == STEPS as usize && last != now {
+                    turns += usize::from(last.is_some());
+                    last = now;
+                }
+            }
+        }
+        (both as f32 / STEPS, turns)
+    }
+
+    /// Whether both come from what the model took for one voice.
+    fn of_one(&self, a: &Person, b: &Person) -> bool {
+        a.voices.iter().any(|&a| b.voices.iter().any(|&b| self.part_of[a] == self.part_of[b]))
     }
 
     /// Joins voices that sound like one person, the closest pair first. With a known number of `people`, those heard
     /// least go until no more are left.
     fn join(&mut self, people: usize) {
+        // On a telephone line everybody sounds alike: two people reached 0.70. Those who take turns show how much.
+        let mut same = SAME_VOICE;
+        for (i, a) in self.people.iter().enumerate() {
+            for b in &self.people[..i] {
+                let (Some(pa), Some(pb)) = (&a.print, &b.print) else { continue };
+                if !self.of_one(a, b) && self.beside(a, b).1 > TURNS {
+                    same = same.max(cosine(pa, pb) + 0.05);
+                }
+            }
+        }
+        // More than the edge of a turn at the same moment, or many turns: two people.
+        let two = |voices: &Self, a: &Person, b: &Person| {
+            let (both, turns) = voices.beside(a, b);
+            both > 0.5 || turns > TURNS && !voices.of_one(a, b)
+        };
         loop {
             let mut best: Option<(usize, usize, f32)> = None;
             for a in 0..self.people.len() {
                 for b in a + 1..self.people.len() {
                     let (Some(pa), Some(pb)) = (&self.people[a].print, &self.people[b].print) else { continue };
                     let alike = cosine(pa, pb);
-                    if !self.large && alike >= SAME_VOICE && best.is_none_or(|(.., most)| alike > most) && !self.together(&self.people[a], &self.people[b]) {
+                    if !self.large && alike >= same && best.is_none_or(|(.., most)| alike > most) && !two(self, &self.people[a], &self.people[b]) {
                         best = Some((a, b, alike));
                     }
                 }
@@ -340,26 +381,38 @@ impl Voices {
             [(person, ..)] => return whole(person),
             _ => {}
         }
-        let last = runs.len() - 1;
-        let pieces: Vec<(Segment, usize)> = runs
-            .iter()
-            .enumerate()
-            .map(|(i, &(person, a, b))| {
-                let (start, end) = (if i == 0 { line.start } else { starts[a] }, if i == last { line.end } else { ends[b] });
-                let (text, words) = if timed {
-                    (words[a..=b].join(" "), line.words[a..=b].to_vec())
-                } else {
-                    // The first and last word reach a little beyond the line.
-                    (recognize(if i == 0 { start - 0.3 } else { start }, if i == last { end + 0.2 } else { end }), Vec::new())
-                };
-                (Segment { start, end, text, words }, voice(person))
-            })
-            .collect();
-        if pieces.iter().all(|(piece, _)| !piece.text.is_empty()) {
-            return pieces;
+        let span = |runs: &[(usize, usize, usize)], i: usize| (if i == 0 { line.start } else { starts[runs[i].1] }, if i + 1 == runs.len() { line.end } else { ends[runs[i].2] });
+        let mut texts: Vec<String> = Vec::new();
+        if timed {
+            texts.extend(runs.iter().map(|&(_, a, b)| words[a..=b].join(" ")));
+        } else {
+            let hear = |runs: &[(usize, usize, usize)], i: usize| {
+                let (start, end) = span(runs, i);
+                // The first and last word reach a little beyond the line.
+                recognize(if i == 0 { start - 0.3 } else { start }, if i + 1 == runs.len() { end + 0.2 } else { end })
+            };
+            texts.extend((0..runs.len()).map(|i| hear(&runs, i)));
+            // A piece nobody understands would lose words: it goes with the longer one beside it, and both are heard again.
+            while let Some(i) = texts.iter().position(String::is_empty) {
+                let long = |i: usize| runs[i].2 - runs[i].1;
+                let other = if i == 0 || i + 1 < runs.len() && long(i + 1) > long(i - 1) { i + 1 } else { i - 1 };
+                let person = runs[if long(i) > long(other) { i } else { other }].0;
+                let first = i.min(other);
+                runs[first] = (person, runs[first].1, runs[first + 1].2);
+                runs.remove(first + 1);
+                texts.remove(first + 1);
+                if runs.len() == 1 {
+                    return whole(person);
+                }
+                texts[first] = hear(&runs, first);
+            }
         }
-        // A piece nobody understands would lose words: the line stays whole, with whoever says most of it.
-        whole((0..self.people.len()).max_by_key(|&p| runs.iter().filter(|r| r.0 == p).map(|r| r.2 + 1 - r.1).sum::<usize>()).unwrap_or(0))
+        let piece = |(i, text): (usize, String)| {
+            let (person, a, b) = runs[i];
+            let (start, end) = span(&runs, i);
+            (Segment { start, end, text, words: if timed { line.words[a..=b].to_vec() } else { Vec::new() } }, voice(person))
+        };
+        texts.into_iter().enumerate().map(piece).collect()
     }
 
     /// The most likely person for each unit of a line, where every change costs `CHANGE`, and less after a unit that ends
@@ -842,6 +895,10 @@ mod tests {
         assert_eq!(said(voices.pieces(&long, &again)), [("Wer macht das?".into(), 0), ("Ich.".into(), 1)]);
         // A piece nobody understands: no word is lost.
         assert_eq!(said(voices.pieces(&long, &|from, _| if from < 1.0 { "Wer".into() } else { String::new() })), [("Wer macht das? Ich.".into(), 1)]);
+        // It takes only the piece beside it along, not the whole line.
+        let voices = self::voices(&heard(&[(0, 0.0, 4.0), (1, 4.0, 9.0), (0, 9.0, 12.0)]));
+        let again = |from: f32, to: f32| match (from < 1.0, to > 10.0) { (true, _) => "Wer macht das?".to_string(), (_, false) => "Ich.".into(), _ if from > 8.0 => String::new(), _ => "Ich. Gut.".into() };
+        assert_eq!(said(voices.pieces(&line(0.5, 11.0, "Wer macht das? Ich. Gut.", &[]), &again)), [("Wer macht das?".into(), 0), ("Ich. Gut.".into(), 1)]);
     }
 
     #[test]
@@ -858,6 +915,17 @@ mod tests {
         // Someone knows that there were two.
         voices.join(2);
         assert_eq!(voices.people.len(), 2);
+    }
+
+    #[test]
+    fn people_who_take_turns_on_a_bad_line_stay_two() {
+        // Voices 0 and 1 sound alike and take turns all the time. 2 and 3 are as alike and come one after the other.
+        let turns: Vec<_> = (0..10).map(|i| (i % 2, i as f32 * 10.0, i as f32 * 10.0 + 9.0)).chain([(2, 100.0, 110.0), (3, 110.0, 120.0)]).collect();
+        let activity = heard(&turns);
+        let sounds = |v: usize, _: f32| Some(match v { 0 => [1.0, 0.0], 1 => [0.7, 0.7], 2 => [0.0, 1.0], _ => [-0.7, 0.7] });
+        let mut voices = Voices::new(&activity, &prints(&activity, &sounds));
+        voices.join(0);
+        assert_eq!(voices.people.len(), 4);
     }
 
     #[test]
