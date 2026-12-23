@@ -288,7 +288,7 @@ pub fn listed_audio(path: &Path, text: &str, recordings: &Path) -> Vec<PathBuf> 
         cfg!(windows) && f.starts_with(r"\\") && !f.strip_prefix(r"\\?\").is_some_and(|rest| rest.as_bytes().get(1) == Some(&b':'))
     };
     let own = |f: &Path| inside(f, recordings) || path.parent().is_some_and(|dir| inside(f, dir));
-    note::front_list(text, "audio").into_iter().map(PathBuf::from).filter(|f| !remote(f) || own(f)).collect()
+    note::front_list(text, "audio").iter().map(|name| note::full_path(name)).filter(|f| !remote(f) || own(f)).collect()
 }
 
 /// The list item for one note, or none when Noforgetti did not write it. Public for tests and tools.

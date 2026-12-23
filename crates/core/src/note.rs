@@ -121,7 +121,7 @@ pub(crate) fn new_note(m: &Meeting, lines: &[Line]) -> String {
     if !m.audio.is_empty() {
         s.push_str("audio:\n");
         for file in &m.audio {
-            let _ = writeln!(s, "  - {}", yaml(&file.to_string_lossy()));
+            let _ = writeln!(s, "  - {}", yaml(&short_path(file)));
         }
     }
     s.push_str(&speakers_yaml(lines));
@@ -444,6 +444,19 @@ pub fn frontmatter(text: &str) -> &str {
 /// The note without its frontmatter.
 pub fn body(text: &str) -> &str {
     &text[frontmatter(text).len()..]
+}
+
+/// A file as a note names it, with `~` for the home folder: a note that is passed on does not carry the name of its
+/// writer's account.
+pub fn short_path(file: &Path) -> String {
+    let short = dirs::home_dir().and_then(|home| Some(Path::new("~").join(file.strip_prefix(home).ok()?)));
+    short.as_deref().unwrap_or(file).to_string_lossy().into_owned()
+}
+
+/// The file behind a name from `short_path`; older notes carry the whole path.
+pub fn full_path(name: &str) -> PathBuf {
+    let below_home = name.strip_prefix("~/").or_else(|| name.strip_prefix("~\\"));
+    below_home.and_then(|rest| Some(dirs::home_dir()?.join(rest))).unwrap_or_else(|| PathBuf::from(name))
 }
 
 /// A plain `key: value` from the frontmatter, quotes removed.
@@ -985,6 +998,18 @@ mod tests {
         let text = fs::read_to_string(write(dir.path(), &m, &lines).unwrap()).unwrap();
         let (a, b, c) = (text.find("Vorher").unwrap(), text.find("(Aufnahme pausiert 14:40–14:44)").unwrap(), text.find("Nachher").unwrap());
         assert!(a < b && b < c, "{text}");
+    }
+
+    #[test]
+    fn a_note_does_not_carry_the_name_of_the_account() {
+        let home = dirs::home_dir().unwrap();
+        let file = home.join("rec").join("mic.flac");
+        let dir = tempfile::tempdir().unwrap();
+        let text = fs::read_to_string(write(dir.path(), &Meeting { audio: vec![file.clone()], ..meeting("x") }, &[]).unwrap()).unwrap();
+        assert!(!text.contains(yaml(&home.to_string_lossy()).trim_matches('"')), "{text}");
+        assert_eq!(full_path(&front_list(&text, "audio")[0]), file);
+        // Notes from before carry the whole path.
+        assert_eq!(full_path(&file.to_string_lossy()), file);
     }
 
     #[test]
