@@ -229,8 +229,17 @@ const MARK_SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2
 pub const TRAY_PIN_DARK: &str = "images/tray-pin-dark.gif";
 pub const TRAY_PIN_LIGHT: &str = "images/tray-pin-light.gif";
 
+/// A filled icon, as play, pause and stop are on every player: the one of the library with its inside in the same colour.
+pub fn filled(name: &str) -> gpui_kit::component::Icon {
+    gpui_kit::component::Icon::empty().path(format!("filled/{name}.svg"))
+}
+
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        if let Some(name) = path.strip_prefix("filled/") {
+            let outline = self.load(&format!("icons/{name}"))?;
+            return Ok(outline.map(|svg| String::from_utf8_lossy(&svg).replace("fill=\"none\"", "fill=\"currentColor\"").into_bytes().into()));
+        }
         match path {
             MARK_ICON => return Ok(Some(std::borrow::Cow::Borrowed(MARK_SVG.as_bytes()))),
             TRAY_PIN_DARK => return Ok(Some(std::borrow::Cow::Borrowed(include_bytes!("../assets/tray-pin-dark.gif")))),

@@ -1962,7 +1962,7 @@ impl NoteView {
                             .child(
                                 Button::new("play")
                                     .ghost()
-                                    .icon(if playing { IconName::Pause } else { IconName::Play })
+                                    .icon(crate::filled(if playing { "pause" } else { "play" }))
                                     .accessibility_label(if playing { t("Pause", "Pause") } else { t("Play", "Abspielen") })
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),
                             )

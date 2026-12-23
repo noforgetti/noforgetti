@@ -237,7 +237,7 @@ fn actions(cx: &App) -> Vec<Row> {
     let recording = rec::read(cx, |c| c.active.is_some());
     vec![
         Row {
-            icon: if recording { Icon::new(Lucide::Square) } else { Icon::new(IconName::Mic) },
+            icon: if recording { crate::filled("square") } else { Icon::new(IconName::Mic) },
             label: if recording { t("Stop recording", "Aufnahme beenden") } else { t("Start recording", "Aufnahme starten") }.into(),
             keywords: "record aufnehmen aufnahme start stop stopp beenden live",
             detail: None,

@@ -430,11 +430,11 @@ impl Pill {
 }
 
 /// A small round button on the pill: an icon, a name for the screen reader and the driver.
-fn pill_button(id: &'static str, icon: IconName, label: &'static str, cx: &App, on: impl Fn(&mut App) + 'static) -> impl IntoElement {
+fn pill_button(id: &'static str, icon: impl Into<Icon>, label: &'static str, cx: &App, on: impl Fn(&mut App) + 'static) -> impl IntoElement {
     let style = ButtonCustomVariant::new(cx).foreground(rgb(PILL_TEXT).into()).hover(rgba(0xFFFFFF1F).into()).active(rgba(0xFFFFFF33).into());
     Button::new(id)
         .custom(style)
-        .icon(Icon::new(icon).small())
+        .icon(icon.into().small())
         .rounded_full()
         .compact()
         // No target is smaller than 28 x 28 px.
@@ -499,7 +499,7 @@ impl Render for Pill {
             Mode::Starting => shell
                 .child(dot(amber))
                 .child(text(format!("{} {}", t("Starting …", "Starte …"), title).into(), white))
-                .child(group(vec![pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
+                .child(group(vec![pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
                 .into_any_element(),
             Mode::Running | Mode::Warning => {
                 let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Festplatte voll?").to_string())));
@@ -514,8 +514,8 @@ impl Render for Pill {
                             crate::open_main(cx);
                         })
                         .into_any_element(),
-                        pill_button("pause", IconName::Pause, t("Pause", "Pause"), cx, rec::pause_or_resume).into_any_element(),
-                        pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                        pill_button("pause", crate::filled("pause"), t("Pause", "Pause"), cx, rec::pause_or_resume).into_any_element(),
+                        pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
                     ]))
                     .into_any_element()
             }
@@ -523,8 +523,8 @@ impl Render for Pill {
                 .child(dot(amber))
                 .child(text(format!("{} {}", t("Paused", "Pausiert"), clock(secs)).into(), white))
                 .child(group(vec![
-                    pill_button("resume", IconName::Play, t("Resume", "Weiter"), cx, rec::pause_or_resume).into_any_element(),
-                    pill_button("stop", IconName::Square, t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
+                    pill_button("resume", crate::filled("play"), t("Resume", "Weiter"), cx, rec::pause_or_resume).into_any_element(),
+                    pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
                 ]))
                 .into_any_element(),
             Mode::Writing => {
