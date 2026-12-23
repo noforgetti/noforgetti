@@ -49,8 +49,8 @@ impl MainView {
         }
     }
 
-    /// The window's own title bar: on the left, in the sidebar's colour, the button for the command palette, or in the
-    /// settings the way back; in the settings their name in the middle; on the right the caption buttons. It moves the
+    /// The window's own title bar: on the left, in the sidebar's colour, the search over everything, or in the settings
+    /// the way back; in the settings their name in the middle; on the right the caption buttons. It moves the
     /// window, a double click maximises it, closing goes to the tray as before (the close button sends WM_CLOSE).
     pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
         let settings = matches!(m.route, Route::Settings { .. });
@@ -66,9 +66,7 @@ impl MainView {
             .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
             // The title bar is the window's drag area; a button has to cover it, or Windows takes the click to move
             // the window and the button never hears it.
-            // The conversations have their own search field; the command search stays on Ctrl+K without a second
-            // magnifier up here.
-            .when(settings, |d| d.child(div().occlude().child(back_button(narrow))));
+            .child(div().occlude().when(!settings, |d| d.flex_1()).child(if settings { back_button(narrow) } else { search_button(narrow, cx) }));
         // The settings' name over their page. Centred over the page column: the caption buttons on the right take room
         // the page does not, so the same room is left free on the left.
         let middle = h_flex()
@@ -121,7 +119,7 @@ impl MainView {
                     .gap(px(10.))
                     .children(download.map(|d| download_card(&d, cx)))
                     .children(super::license::pill(m, cx))
-                    // Where most people look for them: a gear at the bottom, not only inside the app menu.
+                    // Where most people look for them: a gear at the bottom.
                     .child(
                         Button::new("sidebar-settings")
                             .ghost()
@@ -279,8 +277,28 @@ fn back_button(narrow: bool) -> Button {
         .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx)))
 }
 
+/// "Suchen" at the very top of the sidebar, on every page: conversations, places and commands in one field.
+fn search_button(narrow: bool, cx: &App) -> Button {
+    let label = t("Search", "Suchen");
+    let muted = cx.theme().muted_foreground;
+    Button::new("search-all")
+        .ghost()
+        .accessibility_label(label)
+        .tooltip(format!("{} ({}+K)", t("Search conversations and commands", "Gespräche und Befehle durchsuchen"), super::palette::modifier()))
+        .on_click(|_, window, cx| super::palette::open(window, cx))
+        .map(|b| {
+            let icon = Icon::new(IconName::Search).size_4().text_color(muted);
+            if narrow {
+                b.size(px(32.)).child(icon)
+            } else {
+                b.w_full().h(px(32.)).px(px(10.)).child(h_flex().w_full().gap(px(10.)).items_center().child(icon).child(Label::new(label).text_sm().text_color(muted)))
+            }
+        })
+}
+
 /// The row at the foot of the sidebar: logo, name and a dot when an update waits. It opens the app menu above it:
-/// version and update, templates, transcribing a file, the notes folder, the guide, feedback, the settings.
+/// version and update, templates, transcribing a file, the notes folder, the guide, feedback. The settings have their
+/// own place in the sidebar, right above.
 fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
     use crate::update::State;
     let ready = match &m.updates.state {
@@ -342,8 +360,6 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
             .item(PopupMenuItem::separator())
             .item(PopupMenuItem::link(t("Guide", "Anleitung"), guide).icon(IconName::BookOpen))
             .item(PopupMenuItem::new(t("Send feedback…", "Feedback senden…")).icon(Lucide::MessageSquare).on_click(|_, window, cx| super::feedback::show(window, cx)))
-            .item(PopupMenuItem::separator())
-            .item(PopupMenuItem::new(t("Settings", "Einstellungen")).icon(IconName::Settings).action(Box::new(OpenSettings)))
     })
 }
 

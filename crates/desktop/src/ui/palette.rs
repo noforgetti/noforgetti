@@ -174,8 +174,13 @@ fn item(r: Row) -> CommandItem {
 }
 
 /// "Strg" and the key as two small keycaps, as the shortcut reads on this system.
+/// The key the window's shortcuts are held with, as it is printed on the keyboard.
+pub fn modifier() -> &'static str {
+    if cfg!(target_os = "macos") { "⌘" } else if german() { "Strg" } else { "Ctrl" }
+}
+
 fn keys(key: &'static str, cx: &App) -> impl IntoElement {
-    let modifier = if cfg!(target_os = "macos") { "⌘" } else if german() { "Strg" } else { "Ctrl" };
+    let modifier = modifier();
     let cap = |text: &str| {
         div()
             .id(SharedString::from(text.to_string()))
