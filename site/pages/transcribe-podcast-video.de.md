@@ -26,7 +26,7 @@ Noforgetti macht aus einer Podcast-Folge oder einem Video ein Transkript, auf de
 
 ## Wo du nacharbeiten musst
 
-Lies das Transkript vor dem Veröffentlichen einmal gegen. Namen, Fachbegriffe und Musik unter der Sprache führen zu Fehlern. Untertitel aus einer automatischen Transkription brauchen meist noch Feinschliff bei Zeilenlänge und Timing. Bei Aufnahmen über drei Stunden trennt Noforgetti die Stimmen nicht.
+Lies das Transkript vor dem Veröffentlichen einmal gegen. Namen, Fachbegriffe und Musik unter der Sprache führen zu Fehlern. Untertitel aus einer automatischen Transkription brauchen meist noch Feinschliff bei Zeilenlänge und Timing.
 
 ## Häufige Fragen
 

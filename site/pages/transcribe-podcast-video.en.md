@@ -26,7 +26,7 @@ Noforgetti turns a podcast episode or a video into a transcript on your own comp
 
 ## Where you'll need to tidy up
 
-Read the transcript against the audio once before you publish. Names, jargon and music under speech cause mistakes. Subtitles from automatic transcription usually need some polish on line length and timing. Recordings longer than three hours are not separated by speaker.
+Read the transcript against the audio once before you publish. Names, jargon and music under speech cause mistakes. Subtitles from automatic transcription usually need some polish on line length and timing.
 
 ## Frequently asked questions
 

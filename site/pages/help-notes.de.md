@@ -45,9 +45,16 @@ Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Cha
 
 ## Sprecher benennen
 
-Auf der Spur der anderen unterscheidet Noforgetti die Stimmen und nennt sie „Teilnehmer 1“, „Teilnehmer 2“ und so weiter. Klick auf einen Namen und gib „Name in dieser Notiz“ ein. Ist „Stimmen wiedererkennen“ unter Einstellungen → Transkription an, bietet ein Häkchen an, die Stimme in künftigen Gesprächen zu erkennen, aber nur, wenn die Person einverstanden ist. Der Stimmabdruck bleibt auf deinem Rechner und verschwindet mit „Vergessen“. Schlägt Noforgetti selbst einen Namen vor („‚Sprecher 1‘ ist laut Gespräch vermutlich Mia“), übernimmst du ihn mit einem Klick oder verwirfst ihn.
+Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, bis zu acht. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person.
 
-Stimmen die Sprecher nicht, zum Beispiel weil zwei Personen als eine gelten, wähle „Neu transkribieren“ und gib an, wie viele gesprochen haben. Dafür braucht es die aufbewahrte Aufnahme.
+Klick im Transkript auf einen Namen:
+
+- „Überall umbenennen…“ ändert ihn in der ganzen Notiz, auch in der Zusammenfassung. Gibst du einen Namen ein, den es in der Notiz schon gibt, legt Noforgetti beide zu einer Person zusammen.
+- Unter „Nur diese Zeile“ gibst du eine einzelne Zeile jemand anderem, auch jemandem, der noch nicht in der Notiz steht.
+
+Ist „Stimmen wiedererkennen“ unter Einstellungen → Transkription an, bietet ein Häkchen an, die Stimme in künftigen Gesprächen zu erkennen, aber nur, wenn die Person einverstanden ist. Der Stimmabdruck bleibt auf deinem Rechner und verschwindet mit „Vergessen“. Schlägt Noforgetti selbst einen Namen vor („‚Sprecher 1‘ ist laut Gespräch vermutlich Mia“), übernimmst du ihn mit einem Klick oder verwirfst ihn.
+
+Gelten zwei Personen als eine, wähle „Neu transkribieren“ und gib an, wie viele gesprochen haben. Die Namen, die du vergeben hast, bleiben. Dafür braucht es die aufbewahrte Aufnahme.
 
 ## Bearbeiten, übersetzen und exportieren
 

@@ -56,7 +56,7 @@ If the *Documents* folder is redirected to OneDrive, the default notes folder is
 
 | When | Where to | What |
 |---|---|---|
-| When a speech model is needed for the first time, and after switching it | `huggingface.co`, `github.com` and their download servers | Download of the model files, the speech detector and, with *Tell speakers apart* on (the default), two speaker models (about 32 MB) |
+| When a speech model is needed for the first time, and after switching it | `huggingface.co`, `github.com` and their download servers | Download of the model files, the speech detector and, with *Tell speakers apart* on (the default), two speaker models (about 94 MB) |
 | When the user switches on summaries on the computer, or clicks **Download** for the built-in AI model | `github.com`, `huggingface.co` | Download of the runtime and the model |
 | Once a day, while the update check is on | `github.com`, with beta versions also `api.github.com` | Check for a new version, with the user agent `Noforgetti/<version>` and no personal data |
 | When an update is installed | `github.com` | Download of the new version |

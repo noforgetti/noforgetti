@@ -56,7 +56,7 @@ Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Noti
 
 | Wann | Wohin | Was |
 |---|---|---|
-| Wenn ein Sprachmodell zum ersten Mal gebraucht wird, und nach dem Wechsel des Sprachmodells | `huggingface.co`, `github.com` und deren Download-Server | Abruf der Modelldateien, der Spracherkennung und, bei eingeschaltetem *Sprecher unterscheiden* (Standard), von zwei Sprechermodellen (etwa 32 MB) |
+| Wenn ein Sprachmodell zum ersten Mal gebraucht wird, und nach dem Wechsel des Sprachmodells | `huggingface.co`, `github.com` und deren Download-Server | Abruf der Modelldateien, der Spracherkennung und, bei eingeschaltetem *Sprecher unterscheiden* (Standard), von zwei Sprechermodellen (etwa 94 MB) |
 | Wenn der Benutzer Zusammenfassungen auf dem Rechner einschaltet oder beim eingebauten KI-Modell auf **Herunterladen** klickt | `github.com`, `huggingface.co` | Abruf von Laufzeit und Modell |
 | Einmal am Tag, solange die Update-Prüfung an ist | `github.com`, mit Beta-Versionen auch `api.github.com` | Prüfung auf eine neue Version, mit dem User-Agent `Noforgetti/<Version>` und ohne persönliche Daten |
 | Bei der Installation eines Updates | `github.com` | Abruf der neuen Version |

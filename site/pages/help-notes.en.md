@@ -45,9 +45,16 @@ Copied text comes without Markdown signs, ready for a mail or a chat.
 
 ## Naming speakers
 
-On the others' track, Noforgetti tells voices apart and calls them "Participant 1", "Participant 2" and so on. Click a name and enter "Name in this note". If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
+Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, up to eight. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person.
 
-If the voices came out wrong, for example two people as one, choose **Transcribe again** and say how many people spoke. That needs the kept recording.
+Click a name in the transcript:
+
+- **Rename everywhere…** changes it in the whole note, the summary included. If you enter a name that is already in the note, Noforgetti joins the two into one person.
+- Under **Only this line** you give a single line to somebody else, also to someone who is not in the note yet.
+
+If **Recognise voices** is on in Settings → Transcription, a tick offers to recognise this voice in future calls, only if the person agrees. The voiceprint stays on your computer and is deleted with **Forget**. If a name is suggested ("Speaker 1" is probably Mia), you take it with one click or dismiss it.
+
+If two people came out as one, choose **Transcribe again** and say how many people spoke. The names you gave stay. That needs the kept recording.
 
 ## Editing, translating and exporting
 
