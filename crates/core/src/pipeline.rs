@@ -387,6 +387,11 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             // A detected call is held to the minimum, which catches a ringing that never became a call. A recording
             // started by hand is the user's (a first test, a short voice memo): only a slip of the finger goes.
             let minimum = if meta.app.is_some() { f64::from(config.recording.minimum_seconds) } else { 3.0 };
+            // A track that cannot be read counts as empty, but it may hold the whole call: that is nobody's to delete but the user's.
+            let damaged = ["mic.broken.wav", "system.broken.wav"].iter().any(|f| dir.join(f).exists());
+            if seconds < minimum && damaged {
+                anyhow::bail!("{} {}", crate::i18n::t("The recording is damaged and cannot be read. It is still there:", "Die Aufnahme ist beschädigt und lässt sich nicht lesen. Sie liegt noch hier:"), dir.display());
+            }
             if seconds < minimum {
                 log::info!("recording shorter than {minimum} s, discarded");
                 let _ = std::fs::remove_dir_all(dir);
@@ -414,7 +419,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             // A call app that only waited in a lobby or rang: nobody said a word, nothing was typed, and it was short.
             // Something in the microphone or a voice on the other side that did not become words keeps its note and its
             // audio, though.
-            let silent = transcript.lines.is_empty() && transcript.unheard < 5.0 && quiet(&mic);
+            let silent = !damaged && transcript.lines.is_empty() && transcript.unheard < 5.0 && quiet(&mic);
             if silent && notes.as_ref().is_ok_and(|typed| typed.trim().is_empty()) && meta.app.is_some() && seconds < SILENT_CALL {
                 log::info!("nobody spoke in these {seconds:.0} s, no note");
                 let _ = std::fs::remove_dir_all(dir);
