@@ -14,6 +14,12 @@ use std::time::{Duration, Instant};
 const CHECK_EVERY: Duration = Duration::from_secs(1);
 const LOOK: Duration = Duration::from_millis(100);
 
+/// How long the start of a recording waits for a second device while one is open, and for any at all.
+const OPEN_WITH_ONE: Duration = Duration::from_secs(3);
+const OPEN_AT_ALL: Duration = Duration::from_secs(10);
+/// How long the end of a recording waits for the devices.
+const CLOSE: Duration = Duration::from_secs(2);
+
 /// How much sound Windows keeps for us. The default is 20 ms: a computer that is busy for a moment (a note being
 /// written, a build, an update) then loses words. The size costs nothing, sound still comes every 10 ms.
 const BUFFER_SECONDS: u32 = 1;
@@ -38,60 +44,49 @@ pub enum Want {
     CallOutput(String),
 }
 
-/// Keeps the devices open on a thread of its own: a driver that hangs while a headset connects again holds up neither
-/// the writing nor the end of the recording.
+/// Keeps each device open on a thread of its own: a driver that hangs while a headset connects holds up neither the
+/// other device nor the writing nor the end of the recording.
 pub struct Devices {
-    /// Dropped, it ends the thread.
-    stop: Option<Sender<()>>,
+    /// Dropped, they end the threads.
+    stop: Vec<Sender<()>>,
     closed: Receiver<()>,
 }
 
 impl Devices {
     /// Opens the devices. None when not a single one is there; one that shows up later is still taken.
-    pub fn open(mut slots: Vec<Slot>, events: Sender<Event>) -> Result<Option<Self>> {
-        let ((stop, stopped), (ready_tx, ready), (closed_tx, closed)) = (channel::<()>(), channel(), channel());
-        std::thread::Builder::new().name("audio devices".into()).spawn(move || {
-            let host = cpal::default_host();
-            for slot in &mut slots {
-                slot.refresh(&host, 0.0);
+    pub fn open(slots: Vec<Slot>, events: &Sender<Event>) -> Result<Option<Self>> {
+        let ((ready_tx, ready), (closed_tx, closed)) = (channel(), channel());
+        let mut stop = Vec::new();
+        for slot in slots {
+            let (stop_tx, stopped) = channel();
+            let (ready, closed, events) = (ready_tx.clone(), closed_tx.clone(), events.clone());
+            std::thread::Builder::new().name("audio device".into()).spawn(move || {
+                slot.run(&stopped, &ready, &events);
+                let _ = closed.send(());
+            })?;
+            stop.push(stop_tx);
+        }
+        drop(ready_tx);
+        // The slower one (a webcam takes seconds) joins the recording when it is there.
+        let (began, mut any, mut answers) = (Instant::now(), false, 0);
+        while answers < stop.len() && began.elapsed() < if any { OPEN_WITH_ONE } else { OPEN_AT_ALL } {
+            match ready.recv_timeout(LOOK) {
+                Ok(open) => (any, answers) = (any | open, answers + 1),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
             }
-            let any = slots.iter().any(|s| s.open.is_some());
-            let _ = ready_tx.send(any);
-            let began = Instant::now();
-            let mut looked = began;
-            while any && matches!(stopped.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {
-                let now = began.elapsed().as_secs_f64();
-                if looked.elapsed() < CHECK_EVERY && !slots.iter().any(|s| s.is_urgent(now)) {
-                    continue;
-                }
-                looked = Instant::now();
-                for slot in &mut slots {
-                    // A driver that panics while its device comes or goes must not end the recording: the other track
-                    // goes on, and this device is opened again.
-                    let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| slot.refresh(&host, now)));
-                    if let Some(s) = found.unwrap_or_else(|_| slot.crashed(now)) {
-                        log::info!("recording continues on another device ({:?})", s.side);
-                        let _ = events.send(Event::DeviceSwitched { side: s.side, name: s.name });
-                    }
-                }
-            }
-            // Per device: the glitches it reported and the silence put in where it delivered nothing, so the log of
-            // every call shows whether sound went missing (a microphone fills nothing; a loopback only while the
-            // PC plays nothing).
-            for slot in &slots {
-                log::info!("audio ({:?}): {} glitches, {:.1} s filled with silence", slot.side, slot.glitches.load(Ordering::Relaxed), slot.source.filled_seconds());
-            }
-            drop(slots); // stops the devices
-            let _ = closed_tx.send(());
-        })?;
-        Ok(ready.recv()?.then_some(Self { stop: Some(stop), closed }))
+        }
+        Ok(any.then_some(Self { stop, closed }))
     }
 
     /// Closes them; one that hangs is left to itself after a moment.
     pub fn close(mut self) {
-        self.stop = None;
-        if self.closed.recv_timeout(Duration::from_secs(2)).is_err() {
-            log::warn!("an audio device does not close");
+        let (began, devices) = (Instant::now(), std::mem::take(&mut self.stop).len());
+        for _ in 0..devices {
+            if self.closed.recv_timeout(CLOSE.saturating_sub(began.elapsed())).is_err() {
+                log::warn!("an audio device does not close");
+                return;
+            }
         }
     }
 }
@@ -154,6 +149,34 @@ struct Switched {
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
         Self { side, want, source, open: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
+    }
+
+    /// Opens the device, says whether that worked, and looks after it until `stopped`.
+    fn run(mut self, stopped: &Receiver<()>, ready: &Sender<bool>, events: &Sender<Event>) {
+        let host = cpal::default_host();
+        let began = Instant::now();
+        let mut looked = None::<Instant>;
+        loop {
+            let now = began.elapsed().as_secs_f64();
+            if looked.is_none_or(|l| l.elapsed() >= CHECK_EVERY) || self.is_urgent(now) {
+                // A driver that panics while its device comes or goes must not end the recording: this device is opened
+                // again.
+                let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.refresh(&host, now)));
+                if let Some(s) = found.unwrap_or_else(|_| self.crashed(now)) {
+                    log::info!("recording continues on another device ({:?})", s.side);
+                    let _ = events.send(Event::DeviceSwitched { side: s.side, name: s.name });
+                }
+                if looked.replace(Instant::now()).is_none() {
+                    let _ = ready.send(self.open.is_some());
+                }
+            }
+            if !matches!(stopped.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {
+                break;
+            }
+        }
+        // The glitches it reported and the silence put in where it delivered nothing, so the log of every call shows
+        // whether sound went missing (a microphone fills nothing; a loopback only while the PC plays nothing).
+        log::info!("audio ({:?}): {} glitches, {:.1} s filled with silence", self.side, self.glitches.load(Ordering::Relaxed), self.source.filled_seconds());
     }
 
     /// The device just broke, or another one is due after that: look now instead of at the next regular check.

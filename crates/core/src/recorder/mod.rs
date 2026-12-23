@@ -378,7 +378,7 @@ impl Engine {
                 system.sources.push(src.clone());
                 slots.push(devices::Slot::new(Side::System, want, src));
             }
-            devices = devices::Devices::open(slots, events.clone())?;
+            devices = devices::Devices::open(slots, &events)?;
             // A recording without any device is an error now, not an hour of silence.
             if devices.is_none() {
                 bail!(crate::i18n::t(
