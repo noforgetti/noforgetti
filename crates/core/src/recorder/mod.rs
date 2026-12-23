@@ -53,7 +53,10 @@ pub const FAKE_AUDIO_VAR: &str = "NOFORGETTI_FAKE_AUDIO";
 /// How often the WAV headers are rewritten: a crash costs at most this much audio (plus a moment).
 const FLUSH_EVERY: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(100);
-const DEVICE_CHECK_EVERY: Duration = Duration::from_secs(1);
+
+/// Whoever opens the computer after this long is not in the recorded call any more: a recording started by hand and
+/// forgotten must not go on the next morning.
+const OVER_AFTER_SLEEP: f64 = 3.0 * 3600.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -339,16 +342,14 @@ struct Engine {
     announced: bool,
     mic: Track,
     system: Track,
-    slots: Vec<devices::Slot>,
-    host: Option<cpal::Host>,
+    devices: Option<devices::Devices>,
     fake: Option<Fake>,
     monitor: monitor::SilenceMonitor,
     session: Session,
     max_seconds: f64,
-    write_failed: bool,
+    /// When writing failed last.
+    write_failed: Option<Instant>,
     last_flush: Instant,
-    last_device_check: Instant,
-    wall: Instant,
 }
 
 impl Engine {
@@ -357,7 +358,7 @@ impl Engine {
         let (mut mic, mut system) = (Track::new(open("mic.wav")?), Track::new(open("system.wav")?));
         let session = Session::new(&o.title, o.app.clone(), o.decision, session::unix_now());
         session.save(dir)?;
-        let (mut slots, mut host, mut fake) = (Vec::new(), None, None);
+        let (mut devices, mut fake) = (None, None);
         if let Some(source) = &o.fake_audio {
             let mut inputs = Vec::new();
             for (track, name) in [(&mut mic, "mic.wav"), (&mut system, "system.wav")] {
@@ -369,27 +370,22 @@ impl Engine {
             }
             fake = Some(Fake { pos: vec![0; inputs.len()], inputs });
         } else {
-            let h = cpal::default_host();
             let mic_src = Source::new(clock.clone(), RATE);
             mic.sources.push(mic_src.clone());
-            slots.push(devices::Slot::new(Side::Mic, devices::Want::Mic(o.microphone.clone()), mic_src));
+            let mut slots = vec![devices::Slot::new(Side::Mic, devices::Want::Mic(o.microphone.clone()), mic_src)];
             for want in system::wants(&o.playback) {
                 let src = Source::new(clock.clone(), RATE);
                 system.sources.push(src.clone());
                 slots.push(devices::Slot::new(Side::System, want, src));
             }
-            for slot in &mut slots {
-                slot.refresh(&h, 0.0);
-            }
-            // Like the first version: a recording without any device is an error now, not an hour of silence.
-            // A device that shows up later is still taken (see `tick`).
-            if !slots.iter().any(|s| s.is_open()) {
+            devices = devices::Devices::open(slots, events.clone())?;
+            // A recording without any device is an error now, not an hour of silence.
+            if devices.is_none() {
                 bail!(crate::i18n::t(
                     "No microphone and no speaker found. Plug one in and start the recording again.",
                     "Kein Mikrofon und kein Lautsprecher gefunden. Schließ eins an und starte die Aufnahme noch einmal."
                 ));
             }
-            host = Some(h);
             clock.restart();
             // What the first device delivered while the others were still opening predates the clock.
             for src in mic.sources.iter().chain(&system.sources) {
@@ -405,16 +401,13 @@ impl Engine {
             announced: false,
             mic,
             system,
-            slots,
-            host,
+            devices,
             fake,
             monitor: Default::default(),
             session,
             max_seconds: o.max_hours.clamp(0.0, 24.0) as f64 * 3600.0,
-            write_failed: false,
+            write_failed: None,
             last_flush: now,
-            last_device_check: now,
-            wall: now,
         })
     }
 
@@ -448,6 +441,10 @@ impl Engine {
                 Ok(Cmd::Abort) => return Ok(None),
                 Err(RecvTimeoutError::Timeout) => {
                     self.tick();
+                    if self.note_sleep() > OVER_AFTER_SLEEP {
+                        log::info!("recording ended: the computer slept for hours");
+                        return self.finish().map(Some);
+                    }
                     if self.clock.active() >= self.max_seconds {
                         log::info!("recording stopped by itself after the maximum length");
                         let tracks = self.finish()?;
@@ -477,11 +474,6 @@ impl Engine {
         let active = self.clock.active();
         if let Some(fake) = &mut self.fake {
             fake.feed(active);
-        }
-        let now = self.wall.elapsed().as_secs_f64();
-        if self.last_device_check.elapsed() >= DEVICE_CHECK_EVERY || self.slots.iter().any(|s| s.is_urgent(now)) {
-            self.last_device_check = Instant::now();
-            self.check_devices();
         }
         self.write(false);
 
@@ -517,25 +509,22 @@ impl Engine {
         }
     }
 
-    fn check_devices(&mut self) {
-        let Some(host) = &self.host else { return };
-        let now = self.wall.elapsed().as_secs_f64();
-        for slot in &mut self.slots {
-            // A driver that panics while its device comes or goes must not end the recording: the other track goes on,
-            // and this device is opened again.
-            let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| slot.refresh(host, now)));
-            if let Some(s) = found.unwrap_or_else(|_| slot.crashed(now)) {
-                log::info!("recording continues on another device ({:?})", s.side);
-                let _ = self.events.send(Event::DeviceSwitched { side: s.side, name: s.name });
-            }
+    /// Puts the time the computer slept into the session as a pause; returns the longest one in seconds.
+    fn note_sleep(&mut self) -> f64 {
+        let slept = self.clock.take_sleep();
+        for &(at, seconds) in &slept {
+            self.session.slept(at, seconds, session::unix_now());
+            self.save_session();
         }
+        slept.iter().fold(0.0, |longest, &(_, seconds)| longest.max(seconds))
     }
 
     fn write(&mut self, finish: bool) {
         for t in [&mut self.mic, &mut self.system] {
             if let Err(e) = t.advance(&self.clock, finish) {
                 log::warn!("writing audio failed: {e}");
-                if !std::mem::replace(&mut self.write_failed, true) {
+                // Said once, and again when it had worked for a while in between.
+                if self.write_failed.replace(Instant::now()).is_none_or(|last| last.elapsed() > Duration::from_secs(60)) {
                     let _ = self.events.send(Event::WriteFailed(e.to_string()));
                 }
             }
@@ -544,15 +533,11 @@ impl Engine {
 
     /// Closes the devices, pads both tracks to the end of the clock, finalises the files.
     fn finish(&mut self) -> Result<Tracks> {
-        // Per device: the glitches it reported and the silence put in where it delivered nothing, so the log of
-        // every call shows whether sound went missing (a microphone fills nothing; a loopback only while the
-        // PC plays nothing).
-        let length = self.clock.active();
-        for slot in &self.slots {
-            log::info!("audio ({:?}): {} glitches, {:.1} s of {length:.0} s filled with silence", slot.side, slot.glitches(), slot.filled_seconds());
+        if let Some(devices) = self.devices.take() {
+            devices.close();
         }
-        self.slots.clear(); // dropping the streams stops the devices
         let duration = self.clock.active();
+        self.note_sleep();
         self.write(true);
         for t in [&mut self.mic, &mut self.system] {
             t.flush_header()?;

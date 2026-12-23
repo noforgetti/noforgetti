@@ -2,11 +2,17 @@
 //! device changes in the middle of a call, the recording goes on on the new device.
 
 use super::track::Source;
-use super::{Side, system};
+use super::{Event, Side, system};
 use anyhow::{Result, anyhow};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, Instant};
+
+/// How often the devices are looked at: whether the default changed, or a device went. One that broke is seen at `LOOK`.
+const CHECK_EVERY: Duration = Duration::from_secs(1);
+const LOOK: Duration = Duration::from_millis(100);
 
 /// How much sound Windows keeps for us. The default is 20 ms: a computer that is busy for a moment (a note being
 /// written, a build, an update) then loses words. The size costs nothing, sound still comes every 10 ms.
@@ -32,11 +38,71 @@ pub enum Want {
     CallOutput(String),
 }
 
+/// Keeps the devices open on a thread of its own: a driver that hangs while a headset connects again holds up neither
+/// the writing nor the end of the recording.
+pub struct Devices {
+    /// Dropped, it ends the thread.
+    stop: Option<Sender<()>>,
+    closed: Receiver<()>,
+}
+
+impl Devices {
+    /// Opens the devices. None when not a single one is there; one that shows up later is still taken.
+    pub fn open(mut slots: Vec<Slot>, events: Sender<Event>) -> Result<Option<Self>> {
+        let ((stop, stopped), (ready_tx, ready), (closed_tx, closed)) = (channel::<()>(), channel(), channel());
+        std::thread::Builder::new().name("audio devices".into()).spawn(move || {
+            let host = cpal::default_host();
+            for slot in &mut slots {
+                slot.refresh(&host, 0.0);
+            }
+            let any = slots.iter().any(|s| s.open.is_some());
+            let _ = ready_tx.send(any);
+            let began = Instant::now();
+            let mut looked = began;
+            while any && matches!(stopped.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {
+                let now = began.elapsed().as_secs_f64();
+                if looked.elapsed() < CHECK_EVERY && !slots.iter().any(|s| s.is_urgent(now)) {
+                    continue;
+                }
+                looked = Instant::now();
+                for slot in &mut slots {
+                    // A driver that panics while its device comes or goes must not end the recording: the other track
+                    // goes on, and this device is opened again.
+                    let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| slot.refresh(&host, now)));
+                    if let Some(s) = found.unwrap_or_else(|_| slot.crashed(now)) {
+                        log::info!("recording continues on another device ({:?})", s.side);
+                        let _ = events.send(Event::DeviceSwitched { side: s.side, name: s.name });
+                    }
+                }
+            }
+            // Per device: the glitches it reported and the silence put in where it delivered nothing, so the log of
+            // every call shows whether sound went missing (a microphone fills nothing; a loopback only while the
+            // PC plays nothing).
+            for slot in &slots {
+                log::info!("audio ({:?}): {} glitches, {:.1} s filled with silence", slot.side, slot.glitches.load(Ordering::Relaxed), slot.source.filled_seconds());
+            }
+            drop(slots); // stops the devices
+            let _ = closed_tx.send(());
+        })?;
+        Ok(ready.recv()?.then_some(Self { stop: Some(stop), closed }))
+    }
+
+    /// Closes them; one that hangs is left to itself after a moment.
+    pub fn close(mut self) {
+        self.stop = None;
+        if self.closed.recv_timeout(Duration::from_secs(2)).is_err() {
+            log::warn!("an audio device does not close");
+        }
+    }
+}
+
 pub struct Slot {
-    pub side: Side,
+    side: Side,
     want: Want,
     source: Arc<Source>,
     open: Option<(cpal::Stream, String)>,
+    /// Samples a second and channels of a playback device when it was opened.
+    format: Option<(u32, u16)>,
     /// The number of the stream whose sound counts. While another device opens, the old one keeps recording.
     live: Arc<AtomicU32>,
     opened: u32,
@@ -80,37 +146,24 @@ impl Pulse {
 }
 
 /// What `refresh` found.
-pub struct Switched {
-    pub side: Side,
-    pub name: String,
+struct Switched {
+    side: Side,
+    name: String,
 }
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
-    }
-
-    pub fn glitches(&self) -> u32 {
-        self.glitches.load(Ordering::Relaxed)
-    }
-
-    /// Seconds of silence the recording added for this device after it first delivered sound.
-    pub fn filled_seconds(&self) -> f64 {
-        self.source.filled_seconds()
-    }
-
-    pub fn is_open(&self) -> bool {
-        self.open.is_some()
+        Self { side, want, source, open: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
     }
 
     /// The device just broke, or another one is due after that: look now instead of at the next regular check.
-    pub fn is_urgent(&self, now: f64) -> bool {
+    fn is_urgent(&self, now: f64) -> bool {
         self.errored.load(Ordering::Relaxed) || (self.open.is_none() && self.ever_opened && now >= self.retry_at)
     }
 
     /// A driver panicked in `refresh`. It may have been that of another device that was only looked at, so what runs goes
     /// on; a stream that died with it reports that itself.
-    pub fn crashed(&mut self, now: f64) -> Option<Switched> {
+    fn crashed(&mut self, now: f64) -> Option<Switched> {
         log::warn!("an audio driver crashed ({:?})", self.side);
         self.retry_at = now + 2.0;
         None
@@ -118,7 +171,7 @@ impl Slot {
 
     /// Looks at the devices again (call about once a second, with wall-clock seconds): opens the wanted
     /// device, or moves to another one when the old is gone, broke, or is no longer the default.
-    pub fn refresh(&mut self, host: &cpal::Host, now: f64) -> Option<Switched> {
+    fn refresh(&mut self, host: &cpal::Host, now: f64) -> Option<Switched> {
         if self.errored.swap(false, Ordering::Relaxed) && self.open.take().is_some() {
             self.retry_at = now + REOPEN_AFTER;
         }
@@ -134,17 +187,18 @@ impl Slot {
         let (desired, following) = resolve(host, &self.want, held);
         self.following = following;
         match (&self.open, desired) {
-            (Some((_, current)), Some((_, name))) if *current == name => None,
+            (Some((_, current)), Some((device, name))) if *current == name && !self.has_changed(&device) => None,
             (_, Some((device, name))) => {
                 // The old device goes on until the new one runs (a webcam takes seconds to open), and stays when the
                 // new one does not open.
                 match self.open_device(&device) {
                     Ok(stream) => {
                         log::info!("audio device opened ({:?})", self.side);
+                        let same = self.open.as_ref().is_some_and(|(_, current)| *current == name);
                         self.open = Some((stream, name.clone()));
                         // Whatever the replaced device reported last is not about this one.
                         self.errored.store(false, Ordering::Relaxed);
-                        let switched = self.ever_opened.then(|| Switched { side: self.side, name });
+                        let switched = (self.ever_opened && !same).then(|| Switched { side: self.side, name });
                         self.ever_opened = true;
                         self.pulse.since = now;
                         switched
@@ -167,6 +221,17 @@ impl Slot {
                 None
             }
         }
+    }
+
+    /// The playback device runs in another format than it was opened in (a headset that went over to telephone sound, the
+    /// setting in Windows): what it plays may no longer arrive, and nothing says so. A microphone is noticed by its pulse.
+    fn has_changed(&self, device: &cpal::Device) -> bool {
+        let Some(format) = self.format.filter(|_| !matches!(self.want, Want::Mic(_))) else { return false };
+        let changed = device.default_output_config().is_ok_and(|now| (now.sample_rate(), now.channels()) != format);
+        if changed {
+            log::info!("the playback device changed its format, opening it again");
+        }
+        changed
     }
 
     /// With the long buffer, or with the driver's own if it refuses that.
@@ -232,6 +297,7 @@ impl Slot {
         stream.play()?;
         self.source.set_rate(rate);
         self.live.store(id, Ordering::Relaxed);
+        self.format = Some((rate, cfg.channels()));
         Ok(stream)
     }
 }

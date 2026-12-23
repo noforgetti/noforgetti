@@ -45,6 +45,7 @@ mod imp {
     use anyhow::{Context, Result, bail};
     use noforgetti_core::i18n::{size, t};
     use noforgetti_core::paths;
+    use noforgetti_core::update::Version;
     use std::os::windows::process::CommandExt as _;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -75,14 +76,22 @@ mod imp {
         install_dir().join("Noforgetti.update.exe")
     }
 
-    pub fn staged_update() -> Option<PathBuf> {
-        Some(staged_path()).filter(|p| p.is_file() && is_installed_copy())
+    /// Which version it is. Without this note, or with one that is older than the running app, it is not installed.
+    fn staged_version() -> PathBuf {
+        install_dir().join("Noforgetti.update.version")
     }
 
-    /// Deletes a staged update once the new version is running (it cannot while it is still the installer).
+    pub fn staged_update() -> Option<PathBuf> {
+        let wanted = std::fs::read_to_string(staged_version()).ok().and_then(|v| Version::parse(&v)).is_some_and(|v| v >= Version::current());
+        Some(staged_path()).filter(|p| wanted && p.is_file() && is_installed_copy())
+    }
+
+    /// Deletes a staged update once the new version is running (it cannot while it is still the installer). One that the
+    /// app was closed on stays and is installed now.
     pub fn clean_staged() {
-        if !same(&current(), &staged_path()) {
+        if staged_update().is_none() && !same(&current(), &staged_path()) {
             let _ = std::fs::remove_file(staged_path());
+            let _ = std::fs::remove_file(staged_version());
         }
     }
 
@@ -249,6 +258,7 @@ mod imp {
             // the running app installs it as soon as it is idle.
             if !same(&exe, &staged_path()) {
                 std::fs::copy(&exe, staged_path()).context("stage the update")?;
+                std::fs::write(staged_version(), env!("CARGO_PKG_VERSION")).context("stage the update")?;
             }
             log::info!("Noforgetti is busy; staged the update as {}", staged_path().display());
             return Ok(t(
@@ -257,21 +267,34 @@ mod imp {
             )
             .into());
         }
-        if !same(&exe, &target) {
-            copy_with_retry(&exe, &target)?;
-        }
-        shortcut(&start_menu_link(), &target)?;
-        register_uninstaller(&target)?;
-        register_association(&target)?;
-        // The setting decides; the app also keeps the entry in line when it is changed.
-        let autostart = noforgetti_core::config::Config::load().general.autostart;
-        crate::autostart::register(&keys().run, &target, autostart);
-        notify_shell();
+        // From here on nothing runs. If it goes wrong, the version that was there must run again, or no call is recorded
+        // until somebody notices; and a staged one is not tried over and over.
+        let _ = std::fs::remove_file(staged_version());
+        put_in_place(&exe, &target).inspect_err(|e| {
+            log::warn!("the installation failed: {e:#}");
+            if launch && target.is_file() {
+                let _ = start(&target);
+            }
+        })?;
         log::info!("Installed Noforgetti {} to {}", env!("CARGO_PKG_VERSION"), install_dir().display());
         if launch {
             start(&target)?;
         }
         Ok(t("Noforgetti {v} is installed.", "Noforgetti {v} ist installiert.").replace("{v}", env!("CARGO_PKG_VERSION")))
+    }
+
+    fn put_in_place(exe: &Path, target: &Path) -> Result<()> {
+        if !same(exe, target) {
+            copy_with_retry(exe, target)?;
+        }
+        shortcut(&start_menu_link(), target)?;
+        register_uninstaller(target)?;
+        register_association(target)?;
+        // The setting decides; the app also keeps the entry in line when it is changed.
+        let autostart = noforgetti_core::config::Config::load().general.autostart;
+        crate::autostart::register(&keys().run, target, autostart);
+        notify_shell();
+        Ok(())
     }
 
     /// Removes everything the installer created. Notes are never touched.
@@ -286,6 +309,7 @@ mod imp {
         crate::autostart::register(&keys.run, &installed_exe(), false);
         let _ = std::fs::remove_file(start_menu_link());
         let _ = std::fs::remove_file(staged_path());
+        let _ = std::fs::remove_file(staged_version());
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let _ = hkcu.delete_subkey_all(&keys.uninstall);
         unregister_association(&hkcu, &keys);

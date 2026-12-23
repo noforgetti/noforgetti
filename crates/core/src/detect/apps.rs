@@ -93,6 +93,11 @@ impl App {
         matches!(self.id, "Teams" | "Webex" | "GoogleMeet")
     }
 
+    /// Whether people also record voice messages in it, which use the microphone as a call does.
+    pub fn has_voice_messages(&self) -> bool {
+        matches!(self.id, "WhatsApp" | "Slack" | "Signal" | "Telegram" | "Discord")
+    }
+
     pub fn is_on(&self, disabled_apps: &[String]) -> bool {
         !disabled_apps.iter().any(|id| id.eq_ignore_ascii_case(self.id))
     }

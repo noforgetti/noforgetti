@@ -890,6 +890,7 @@ fn recover_unfinished(cx: &mut App) {
             }
         };
         let s = &u.session;
+        let paused: u64 = tracks.pauses.iter().map(|p| p.to.unwrap_or(p.from).saturating_sub(p.from)).sum();
         let title = if s.title.trim().is_empty() { t("Conversation", "Gespräch").to_string() } else { s.title.clone() };
         let start = local_from_unix(s.started);
         let meta = CallMeta {
@@ -897,7 +898,7 @@ fn recover_unfinished(cx: &mut App) {
             app: s.app.clone(),
             call_start: start,
             start,
-            end: start + time::Duration::seconds_f64(tracks.duration.max(1.0)),
+            end: start + time::Duration::seconds_f64(tracks.duration.max(1.0) + paused as f64),
             recovered: crashed,
             pauses: tracks.pauses.iter().map(|p| (local_from_unix(p.from), local_from_unix(p.to.unwrap_or(p.from)))).collect(),
         };
@@ -1024,7 +1025,11 @@ pub fn set_notes(cx: &mut App, text: &str) {
     change(cx, |c| {
         c.live.notes = text.to_string();
         if let Some(a) = &c.active {
-            let _ = std::fs::write(a.dir.join("notes.txt"), text);
+            // Beside it first: on a full disk what was typed before stays.
+            let (file, fresh) = (a.dir.join("notes.txt"), a.dir.join("notes.tmp"));
+            if let Err(e) = std::fs::write(&fresh, text).and_then(|()| std::fs::rename(&fresh, &file)) {
+                log::warn!("the typed notes were not saved: {e}");
+            }
         }
     });
 }

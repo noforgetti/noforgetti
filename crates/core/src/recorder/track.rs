@@ -39,6 +39,8 @@ struct PauseState {
     since: Option<f64>,
     /// The clock at the last look, to notice that the computer slept.
     last: Option<f64>,
+    /// How long it slept, and where in the recording, until `take_sleep` fetches it.
+    slept: Vec<(f64, f64)>,
 }
 
 /// The recorder looks at the clock several times a second; a jump this big between two looks means the
@@ -83,7 +85,9 @@ impl Clock {
         let mut s = self.state.lock().unwrap();
         if let Some(last) = s.last.filter(|&last| now - last > ASLEEP && s.since.is_none()) {
             log::info!("the computer slept for {:.0} s during the recording; that time is left out", now - last);
+            let at = last - s.total;
             s.total += now - last;
+            s.slept.push((at, now - last));
         }
         s.last = Some(now);
         now - s.total - s.since.map_or(0.0, |p| now - p)
@@ -100,6 +104,11 @@ impl Clock {
         if let Some(p) = s.since.take() {
             s.total += now - p;
         }
+    }
+
+    /// Where in the recording the computer slept since the last question, and for how long, in seconds.
+    pub fn take_sleep(&self) -> Vec<(f64, f64)> {
+        std::mem::take(&mut self.state.lock().unwrap().slept)
     }
 
     pub fn is_paused(&self) -> bool {
@@ -384,6 +393,8 @@ mod tests {
         assert_eq!(clock.active(), 10.0);
         clock.advance(2.0);
         assert_eq!(clock.active(), 12.0);
+        assert_eq!(clock.take_sleep(), [(10.0, 3600.0)]);
+        assert!(clock.take_sleep().is_empty());
     }
 
     fn track(name: &str, clock: &Arc<Clock>, rates: &[u32]) -> Track {

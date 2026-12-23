@@ -4,7 +4,7 @@
 //! after one, in the same app or in another, gets its own recording. The decision logic (`Detector`) is plain data in,
 //! events out, and is tested on every system; `Monitor` runs it on its own thread against the platform probe.
 
-use super::apps::{self, App};
+use super::apps::{self, App, Group};
 use super::{platform, title};
 use crate::config::Recording;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -13,6 +13,11 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const POLL: Duration = Duration::from_secs(2);
 const START_AFTER_HITS: u32 = 2;
+
+/// A voice message or dictation is over sooner than this (a minute and a half); a call whose playback nobody finds is
+/// recorded from then on.
+const SURELY_A_CALL: u32 = 45;
+
 const STOP_AFTER_MISSES: u32 = 6;
 
 /// Some apps let go of the microphone while the user is muted. An app heard this many times without it is still in the
@@ -22,6 +27,10 @@ const STOP_AFTER_MISSES_LISTENING: u32 = 30;
 
 /// Five minutes of sound without the microphone and without the call's window: that is a video, not a call.
 const NO_CALL_AFTER: u32 = 150;
+
+/// This many seconds without a look the computer slept: no call lasts through that, and whoever is in one again after
+/// it is in the next.
+const SLEPT: u64 = 300;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -148,6 +157,8 @@ trait Sound {
     fn mic_users(&mut self) -> Vec<String>;
     /// Whether this program plays something that can be heard now.
     fn is_heard(&mut self, process: &str) -> bool;
+    /// Whether this program has a playback running, silent or not.
+    fn plays(&mut self, process: &str) -> bool;
 }
 
 impl Sound for platform::Probe {
@@ -158,6 +169,10 @@ impl Sound for platform::Probe {
     fn is_heard(&mut self, process: &str) -> bool {
         platform::Probe::is_heard(self, process)
     }
+
+    fn plays(&mut self, process: &str) -> bool {
+        platform::Probe::plays(self, process)
+    }
 }
 
 #[derive(Default)]
@@ -166,6 +181,10 @@ struct Detector {
     misses: u32,
     /// How often the call's app was heard since it let go of the microphone.
     heard: u32,
+    /// Looks since the call's app let go of the microphone.
+    away: u32,
+    /// When the last look was, in Unix seconds.
+    looked: u64,
     call: Option<Call>,
     /// Calls that are not recorded and still hold the microphone while another one is followed, each with how often it
     /// was not seen there since. They neither hide the other call nor ask again when it is over.
@@ -189,6 +208,13 @@ impl Detector {
         sound: &mut impl Sound,
         titles: impl Fn(&str) -> Vec<String>,
     ) -> Option<Event> {
+        let slept = now.saturating_sub(std::mem::replace(&mut self.looked, now)) > SLEPT;
+        if slept && let Some(call) = self.call.take() {
+            log::info!("the computer slept, the call is over ({})", call.seen.app.id);
+            (self.hits, self.misses, self.heard, self.away) = (0, 0, 0, 0);
+            return call.reported.then_some(Event::Ended);
+        }
+
         // Paused: nothing new starts, but a call that is already running still ends.
         if self.call.is_none() && rules.automation_paused_until.is_some_and(|until| now < until) {
             self.hits = 0;
@@ -219,8 +245,13 @@ impl Detector {
             if let Some(call) = &mut self.call {
                 call.gap = true;
             }
-            let long = self.heard >= NO_CALL_AFTER;
-            if self.call.as_ref().is_some_and(|call| still_heard(call, sound, &titles) && !(long && !call.stand_in && !shows(&call.seen, &call.title, &titles))) {
+            self.away += 1;
+            // A messenger or phone app shows no call in its windows, and a chat that beeps now and then is no call either.
+            let over = |call: &Call| match call.seen.app.group {
+                Group::Phone => self.away >= NO_CALL_AFTER,
+                Group::Meetings => self.heard >= NO_CALL_AFTER && !call.stand_in && !shows(&call.seen, &call.title, &titles),
+            };
+            if self.call.as_ref().is_some_and(|call| !over(call) && still_heard(call, sound, &titles)) {
                 self.heard += 1;
                 self.misses = 0;
                 return None;
@@ -228,14 +259,13 @@ impl Detector {
             self.misses += 1;
             let patience = if self.heard >= LISTENING_AFTER { STOP_AFTER_MISSES_LISTENING } else { STOP_AFTER_MISSES };
             if self.misses >= patience && let Some(call) = self.call.take() {
-                self.heard = 0;
+                (self.heard, self.away) = (0, 0);
                 log::info!("call ended ({})", call.seen.app.id);
                 return call.reported.then_some(Event::Ended);
             }
             return None;
         };
-        self.misses = 0;
-        self.heard = 0;
+        (self.misses, self.heard, self.away) = (0, 0, 0);
         self.hits += 1;
 
         if let Some(call) = &mut self.call {
@@ -261,6 +291,10 @@ impl Detector {
             return Some(if unwanted { Event::Unwanted { title } } else { Event::TitleChanged { title } });
         }
         if self.hits < START_AFTER_HITS {
+            return None;
+        }
+        // Talking to a messenger may be a voice message, and to a browser with a chat open dictation.
+        if self.hits < SURELY_A_CALL && (seen.browser || seen.app.has_voice_messages()) && !sound.plays(&seen.process) {
             return None;
         }
 
@@ -378,6 +412,8 @@ mod tests {
     struct World {
         mic: Vec<&'static str>,
         plays: Vec<&'static str>,
+        /// Programs that only listen: no playback runs.
+        dictated: Vec<&'static str>,
         windows: Vec<(&'static str, &'static str)>,
     }
 
@@ -388,6 +424,10 @@ mod tests {
 
         fn is_heard(&mut self, process: &str) -> bool {
             self.plays.contains(&process)
+        }
+
+        fn plays(&mut self, process: &str) -> bool {
+            !self.dictated.contains(&process)
         }
     }
 
@@ -460,6 +500,41 @@ mod tests {
         let video = World { plays: vec!["ms-teams"], windows: vec![("ms-teams", "Chat | Microsoft Teams")], ..World::default() };
         assert_eq!(video.polls(&mut d, &rules, 100), [], "three minutes: perhaps only another window in front");
         assert_eq!(video.polls(&mut d, &rules, 100), [Event::Ended]);
+    }
+
+    #[test]
+    fn a_chat_that_beeps_after_the_call_does_not_keep_it_open() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        let call = World { mic: vec!["Discord"], ..World::default() };
+        assert!(started(&call.polls(&mut d, &rules, 3)).is_some());
+        let (beep, still) = (World { plays: vec!["Discord"], ..World::default() }, World::default());
+        let ended = (0..200).position(|i| if i % 10 == 0 { &beep } else { &still }.poll(&mut d, &rules) == Some(Event::Ended));
+        assert!(ended.is_some_and(|at| at < 185), "{ended:?}");
+    }
+
+    #[test]
+    fn a_voice_message_and_dictation_beside_a_chat_are_no_calls() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        let message = World { mic: vec!["WhatsApp.Root"], dictated: vec!["WhatsApp.Root"], ..World::default() };
+        assert_eq!(message.polls(&mut d, &rules, 40), []);
+        assert_eq!(World::default().polls(&mut d, &rules, 10), []);
+        let call = World { mic: vec!["WhatsApp.Root"], ..World::default() };
+        assert!(started(&call.polls(&mut d, &rules, 2)).is_some(), "it rings");
+        let dictation = World { mic: vec!["msedge"], dictated: vec!["msedge"], windows: vec![("msedge", "Chat | Microsoft Teams - Microsoft Edge")], ..World::default() };
+        assert_eq!(dictation.polls(&mut Detector::default(), &rules, 20), []);
+        assert!(started(&dictation.polls(&mut Detector::default(), &rules, 60)).is_some(), "nobody dictates for so long");
+    }
+
+    #[test]
+    fn a_call_ends_when_the_computer_slept() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        teams().polls(&mut d, &rules, 3);
+        assert_eq!(teams().poll_at(&mut d, &rules, 1_100), None, "a moment");
+        assert_eq!(teams().poll_at(&mut d, &rules, 4_000), Some(Event::Ended));
+        assert!(started(&[teams().poll_at(&mut d, &rules, 4_002), teams().poll_at(&mut d, &rules, 4_004)].into_iter().flatten().collect::<Vec<_>>()).is_some());
     }
 
     #[test]

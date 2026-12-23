@@ -5,6 +5,7 @@ use super::wav;
 use super::{RATE, Tracks};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "session.json";
@@ -74,6 +75,11 @@ impl Session {
         if self.pauses.last().is_none_or(|p| p.to.is_some()) {
             self.pauses.push(Pause { at, from: now, to: None });
         }
+    }
+
+    /// The computer slept for `seconds` until `now`: a pause nobody pressed.
+    pub fn slept(&mut self, at: f64, seconds: f64, now: u64) {
+        self.pauses.push(Pause { at, from: now.saturating_sub(seconds as u64), to: Some(now) });
     }
 
     pub fn end_pause(&mut self, now: u64) {
@@ -171,16 +177,25 @@ pub fn mark_done(dir: &Path) {
 
 /// Makes a crashed recording usable: repairs both WAV headers from the file lengths, pads the shorter
 /// track so both are equally long, and marks the session stopped. Nothing but the last second or so is lost.
+/// An error, with everything left as it is, when a file is held by another program: the next start tries again.
 pub fn recover(dir: &Path) -> Result<Tracks> {
     let mut session = Session::load(dir).unwrap_or_else(|_| Session::new("", None, Decision::Kept, unix_now()));
     let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
-    // A track that cannot be read counts as empty (it is recreated), so the other one is still saved.
+    // A track that is missing or damaged counts as empty, so the other one is still saved; the damaged file stays beside it.
     let mut lengths = Vec::new();
     for path in [&mic, &system] {
-        lengths.push(wav::repair(path).unwrap_or_else(|e| {
-            log::warn!("track {} could not be repaired ({e}); starting it empty", path.display());
-            wav::WavWriter::create(path).and_then(|w| w.finalize()).map(|()| 0).unwrap_or(0)
-        }));
+        lengths.push(match wav::repair(path) {
+            Ok(len) => len,
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData) => {
+                log::warn!("track {} could not be repaired ({e}); starting it empty", path.display());
+                if e.kind() == ErrorKind::InvalidData {
+                    std::fs::rename(path, path.with_extension("broken.wav"))?;
+                }
+                wav::WavWriter::create(path)?.finalize()?;
+                0
+            }
+            Err(e) => return Err(e).with_context(|| format!("open {}", path.display())),
+        });
     }
     let longest = lengths.iter().copied().max().unwrap_or(0);
     for (path, &len) in [&mic, &system].into_iter().zip(&lengths) {
@@ -213,6 +228,25 @@ mod tests {
         s.end_pause(1015); // not paused: ignored
         s.begin_pause(30.0, 1040);
         assert_eq!(s.pauses, vec![Pause { at: 10.0, from: 1010, to: Some(1014) }, Pause { at: 30.0, from: 1040, to: None }]);
+    }
+
+    #[test]
+    fn a_damaged_track_is_kept_beside_the_rescued_call() {
+        let dir = tempfile::tempdir().unwrap();
+        let dir = dir.path();
+        Session::new("Call", None, Decision::Kept, 5).save(dir).unwrap();
+        let mut good = wav::WavWriter::create(&dir.join("system.wav")).unwrap();
+        good.append(&[1; 1600]).unwrap();
+        // Written to by a recording that runs: hands off, whatever its session says.
+        #[cfg(windows)]
+        assert!(recover(dir).is_err());
+        good.finalize().unwrap();
+        std::fs::write(dir.join("mic.wav"), [7; 5000]).unwrap();
+        assert_eq!(recover(dir).unwrap().duration, 0.1);
+        assert_eq!(std::fs::metadata(dir.join("mic.broken.wav")).unwrap().len(), 5000);
+        // Only the first bytes are gone: the sound is still there.
+        std::fs::write(dir.join("mic.wav"), [vec![0; 44], vec![7; 6400]].concat()).unwrap();
+        assert_eq!(recover(dir).unwrap().duration, 0.2);
     }
 
     #[test]

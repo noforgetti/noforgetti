@@ -104,6 +104,14 @@ impl Probe {
         self.loudest(process) > AUDIBLE
     }
 
+    /// Whether this program, or a helper it started, has a playback running, silent or not: a call has one as soon as
+    /// it rings, dictation and a voice message do not.
+    pub fn plays(&mut self, process: &str) -> bool {
+        let Some(devices) = self.devices.clone() else { return true };
+        let running = Processes::now();
+        meters(&devices, |pid| running.call_app(pid).is_some_and(|name| name.eq_ignore_ascii_case(process))).map_or(true, |m| !m.is_empty())
+    }
+
     /// The loudest moment of this program's sound within a quarter of a second; 0 when it plays nothing.
     fn loudest(&mut self, process: &str) -> f32 {
         let Some(devices) = self.devices.clone() else { return 0.0 };

@@ -29,6 +29,17 @@ fn header(data_len: u32) -> [u8; HEADER as usize] {
     h
 }
 
+/// Others may read the file while it is written, but not write or delete it: a second Noforgetti that finds the
+/// recording must not take it for one that was left behind.
+fn own(options: &mut OpenOptions) -> &mut OpenOptions {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.share_mode(1); // FILE_SHARE_READ
+    }
+    options
+}
+
 pub struct WavWriter {
     file: File,
     /// Bytes of audio so far.
@@ -39,14 +50,14 @@ pub struct WavWriter {
 
 impl WavWriter {
     pub fn create(path: &Path) -> io::Result<Self> {
-        let mut file = File::create(path)?;
+        let mut file = own(OpenOptions::new().write(true).create(true).truncate(true)).open(path)?;
         file.write_all(&header(0))?;
         Ok(Self { file, data: 0, owed: 0 })
     }
 
     /// Continues a file after `repair`, to append silence to the shorter of two recovered tracks.
     pub fn open_existing(path: &Path) -> io::Result<Self> {
-        let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+        let mut file = own(OpenOptions::new().read(true).write(true)).open(path)?;
         let data = file.metadata()?.len().saturating_sub(HEADER);
         file.seek(SeekFrom::End(0))?;
         Ok(Self { file, data, owed: 0 })
@@ -116,7 +127,9 @@ pub fn repair(path: &Path) -> io::Result<u64> {
     file.read_exact(&mut head)?;
     // Everything but the two sizes must be what `header` writes.
     let expected = header(0);
-    if head[0..4] != expected[0..4] || head[8..36] != expected[8..36] || head[36..40] != expected[36..40] {
+    // After a power cut the start of a file can be nothing but zeros while the sound behind it is there.
+    let wiped = head.iter().all(|&b| b == 0);
+    if !wiped && (head[0..4] != expected[0..4] || head[8..36] != expected[8..36] || head[36..40] != expected[36..40]) {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "not a Noforgetti recording track"));
     }
     let data = (len - HEADER) & !1;

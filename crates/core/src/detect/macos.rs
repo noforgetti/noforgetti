@@ -29,6 +29,11 @@ impl Probe {
         Vec::new()
     }
 
+    /// Whether this app has a playback running, silent or not (`kAudioProcessPropertyIsRunningOutput`).
+    pub fn plays(&mut self, _process: &str) -> bool {
+        true
+    }
+
     /// Whether this app plays something that can be heard now (`kAudioProcessPropertyIsRunningOutput`, and a level).
     pub fn is_heard(&mut self, _process: &str) -> bool {
         false
