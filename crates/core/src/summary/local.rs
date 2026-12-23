@@ -331,7 +331,8 @@ fn launch(model: &'static Model, cpu_only: bool, cancel: &AtomicBool) -> Result<
         command.args(["--device", "none"]);
     }
     #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
+    // CREATE_NO_WINDOW and BELOW_NORMAL_PRIORITY_CLASS: whatever the user does meanwhile, a call above all, comes first.
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x4000);
     let mut child = command.spawn().map_err(|e| {
         log::warn!("Could not start the local model: {e}");
         anyhow!(t("The built-in model could not start.", "Das eingebaute Modell ließ sich nicht starten."))
@@ -467,7 +468,8 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
 /// The answer has no thinking part: `--reasoning off`, and the service strips a stray `<think>` block anyway.
 fn chat_once(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let (endpoint, key) = ensure_started(model, cancel)?;
-    let body = json!({"model": "local", "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
+    // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
+    let body = json!({"model": "local", "temperature": 0.2, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
     let auth = format!("Bearer {key}");
     let could_not = || t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string();
     let response = http::post_json(&format!("{endpoint}/v1/chat/completions"), &[("Authorization", &auth)], &body).map_err(|e| unreachable_or(e, could_not()))?;

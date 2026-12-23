@@ -197,8 +197,38 @@ pub fn bare(answer: &str) -> String {
     }
 }
 
+/// Whether a section says no more than that there is nothing for it: "None.", "Es wurden keine offenen Fragen gestellt."
+/// "Kein Umzug im März" does say something.
+fn says_nothing(section: &str) -> bool {
+    const FILLERS: &str = " a action agreed an any and applicable assigned asked call decision decisions explicitly identified in item items left made mentioned n no none not nothing of open or question questions raised recorded remain remained stated task tasks the there to unanswered was were \
+        aufgabe aufgaben besprochen entscheidung entscheidungen erwähnt es explizit festgehalten frage fragen gab gibt geblieben genannt gespräch gestellt getroffen im in kein keine keinen keinerlei nicht nichts noch oder offen offene offenen offenes sind transkript übernommen und vereinbart verteilt vorhanden wurde wurden zutreffend \
+        aucun aucune néant ninguna ninguno nessuna nessuno geen nenhum nenhuma brak ingen ";
+    section.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).all(|w| FILLERS.contains(&format!(" {} ", w.to_lowercase())))
+}
+
+/// Without the sections there is nothing for. Small models leave the bare heading or write "None" under it, whatever they
+/// were asked for.
+fn without_empty_sections(summary: &str) -> String {
+    let level = |line: &str| line.split_once(' ').map_or(0, |(mark, _)| if mark.bytes().all(|b| b == b'#') { mark.len() } else { 0 });
+    let lines: Vec<&str> = summary.split('\n').collect();
+    let mut kept = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let depth = level(lines[i]);
+        let end = lines[i + 1..].iter().position(|l| (1..=depth).contains(&level(l))).map_or(lines.len(), |n| i + 1 + n);
+        if depth > 0 && says_nothing(&lines[i + 1..end].join("\n")) {
+            i = end;
+        } else {
+            kept.push(lines[i]);
+            i += 1;
+        }
+    }
+    kept.join("\n")
+}
+
 /// What a summary needs before it goes into a note.
 pub fn clean(summary: &str) -> String {
+    let mut tasks = false;
     let fixed: Vec<String> = bare(summary)
         .split('\n')
         .map(|line| {
@@ -207,6 +237,9 @@ pub fn clean(summary: &str) -> String {
             if let Some(rest) = line.strip_prefix("## ").or_else(|| line.strip_prefix("# ")) {
                 return format!("### {rest}");
             }
+            if line.starts_with("### ") {
+                tasks = ["### Aufgaben", "### Action items"].contains(&line.trim_end());
+            }
             // Small models sometimes wrap a checkbox in a bullet ("* - [ ] …"); Markdown then shows no checkbox.
             let bare = line.trim_start_matches([' ', '\t']);
             if let Some(rest) = bare.strip_prefix(['*', '+', '-']).map(|r| r.trim_start_matches([' ', '\t'])) {
@@ -214,11 +247,16 @@ pub fn clean(summary: &str) -> String {
                 if checkbox && bare.len() > rest.len() {
                     return rest.to_string();
                 }
+                // … or leave it out.
+                if tasks && bare.len() == line.len() && line[1..].starts_with(' ') && !rest.starts_with('[') && !says_nothing(rest) {
+                    return format!("- [ ] {rest}");
+                }
             }
             line.to_string()
         })
         .collect();
-    fixed.join("\n").trim().to_string()
+    // A bullet inside the checkbox ("- [ ] - Mia: …") is the same slip the other way round.
+    without_empty_sections(&fixed.join("\n").replace("- [ ] - ", "- [ ] ")).trim().to_string()
 }
 
 /// The user's own section, heading included, up to the next one.
@@ -414,8 +452,12 @@ mod tests {
     #[test]
     fn model_answers_are_cleaned_before_they_enter_the_note() {
         let raw = "<think>hmm\nlet me see</think>\n# Big\n## Medium\n### Small\n* - [ ] Mia: Angebot\n  + - [x] done\n- normal\n";
-        assert_eq!(clean(raw), "### Big\n### Medium\n### Small\n- [ ] Mia: Angebot\n- [x] done\n- normal");
+        assert_eq!(clean(raw), "### Small\n- [ ] Mia: Angebot\n- [x] done\n- normal");
         assert_eq!(clean("lost opening</think>Answer"), "Answer");
+        let raw = "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- Offen: Schlüssel abholen\n- - Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n* **Ich**: Strom\n\n### Offene Fragen\n*   Keine offenen Fragen wurden gestellt.\n";
+        assert_eq!(clean(raw), "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- [ ] Offen: Schlüssel abholen\n- [ ] Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n- [ ] **Ich**: Strom");
+        // Nothing under it, or nothing said; a heading over smaller headings stays.
+        assert_eq!(clean("### Short summary\nA key.\n### Decisions\n\n### Action items\n- None.\n### Topics\n#### Price\n#1 is fine\n#### Date\nN/A"), "### Short summary\nA key.\n### Topics\n#### Price\n#1 is fine");
         assert_eq!(clean("   "), "");
     }
 

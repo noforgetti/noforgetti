@@ -116,13 +116,13 @@ fn common(sections: &str, german: bool) -> String {
         (
             "Höchstens 4 Sätze; bei einem kurzen Gespräch reicht einer.",
             "Ein Stichpunkt je Entscheidung, nur wenn jemand zugestimmt hat.",
-            "Nur was jemand selbst übernommen hat („ich mache das“) oder was ihm aufgetragen wurde und er nicht abgelehnt hat.\nForm: \"- [ ] Name: Was (bis wann)\". Name ist die Sprecherbezeichnung genau wie im Transkript; bei „ich mache das“ ist es der Sprecher dieser Zeile. Ist unklar, wer es macht, schreib \"- [ ] Offen: Was\". Ohne genannten Termin keine Klammer.",
+            "Was jemand selbst übernommen hat („ich mache das“), was ihm aufgetragen wurde und er nicht abgelehnt hat, und was ausdrücklich noch jemand übernehmen muss. Eine Idee („man könnte mal …“) ist keine Aufgabe.\nForm: \"- [ ] Name: Was (bis wann)\". Name ist die Sprecherbezeichnung genau wie im Transkript; bei „ich mache das“ ist es der Sprecher dieser Zeile. Ist unklar, wer es macht, schreib \"- [ ] Offen: Was\". Ohne genannten Termin keine Klammer.",
         )
     } else {
         (
             "At most 4 sentences; one is enough for a short call.",
             "One bullet per decision, only where someone agreed.",
-            "Only what someone took on (\"I'll do it\") or was asked to do and did not refuse.\nFormat: \"- [ ] Name: What (by when)\". Name is the speaker label exactly as in the transcript; for \"I'll do it\" it is the speaker of that line. If it is unclear who does it, write \"- [ ] Open: What\". No brackets without a stated date.",
+            "What someone took on (\"I'll do it\"), what someone was asked to do and did not refuse, and what was said to still need someone. An idea (\"we could …\") is no action item.\nFormat: \"- [ ] Name: What (by when)\". Name is the speaker label exactly as in the transcript; for \"I'll do it\" it is the speaker of that line. If it is unclear who does it, write \"- [ ] Open: What\". No brackets without a stated date.",
         )
     };
     sections.replace("{short}", short).replace("{decisions}", decisions).replace("{tasks}", tasks)
@@ -135,8 +135,8 @@ fn built_in(german: bool) -> Vec<Template> {
             STANDARD,
             "Standard",
             "Standard",
-            "### Short summary\n{short}\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
-            "### Kurzfassung\n{short}\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "### Short summary\n{short}\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
+            "### Kurzfassung\n{short}\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
             "",
         ),
         (
@@ -151,8 +151,8 @@ fn built_in(german: bool) -> Vec<Template> {
             "customer",
             "Customer call",
             "Kundengespräch",
-            "### Short summary\n{short}\n### What the customer needs\nTheir request, problem or wishes, in their words where possible.\n### Agreed\nOffers, prices, dates and promises from both sides.\n### Action items\n{tasks}\n### Next contact\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
-            "### Kurzfassung\n{short}\n### Anliegen des Kunden\nWunsch, Problem oder Bedarf, möglichst in seinen Worten.\n### Vereinbart\nAngebote, Preise, Termine und Zusagen beider Seiten.\n### Aufgaben\n{tasks}\n### Nächster Kontakt\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "### Short summary\n{short}\n### What the customer needs\nTheir request, problem or wishes, in their words where possible.\n### Agreed\nOffers, prices, dates and promises from both sides.\n### Action items\n{tasks}\n### Next contact\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
+            "### Kurzfassung\n{short}\n### Anliegen des Kunden\nWunsch, Problem oder Bedarf, möglichst in seinen Worten.\n### Vereinbart\nAngebote, Preise, Termine und Zusagen beider Seiten.\n### Aufgaben\n{tasks}\n### Nächster Kontakt\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
             "kunde, kundin, kundentermin, angebot, vertrieb, customer, client, sales, demo, prospect",
         ),
         (
@@ -175,8 +175,8 @@ fn built_in(german: bool) -> Vec<Template> {
             "workshop",
             "Workshop",
             "Workshop",
-            "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly questions that were asked in the call or explicitly left open; none of your own.",
-            "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur Fragen, die im Gespräch gestellt wurden oder ausdrücklich offen blieben; keine eigenen.",
+            "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
+            "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
             "workshop, brainstorming, retro, retrospektive, planning, kickoff, kick-off",
         ),
         // Never picked by a title: it is for "Summarise again" when a mail to the others is due.

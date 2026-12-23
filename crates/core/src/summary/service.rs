@@ -168,7 +168,8 @@ fn suggest_title(config: &Config, summary: &str, plan: &Plan, app_names: &[&str]
         "You give calls a short, factual title. Reply with the title only: at most six words, no quotes, no date. Answer in English."
     };
     let system = &answer_in(system, plan.language);
-    let excerpt: String = summary.chars().take(3000).collect();
+    // Without the headings: a small model made a title of them ("Summary, decisions and tasks").
+    let excerpt: String = summary.lines().filter(|l| !l.starts_with('#')).collect::<Vec<_>>().join("\n").chars().take(3000).collect();
     match ctl.chat(config, system, &excerpt, false) {
         Ok(answer) => {
             let title = titles::clean(&answer.text, app_names);
