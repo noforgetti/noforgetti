@@ -4,7 +4,7 @@ slug: audiodatei-transkribieren
 title: Audiodatei offline transkribieren, kostenlos
 description: MP3, M4A, WAV oder MP4 in Text umwandeln, direkt auf deinem Rechner und auch offline. Ohne Upload, ohne Anmeldung, kostenlos für dich.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 Mit Noforgetti wandelst du Audio- und Videodateien auf deinem eigenen Rechner ({{os}}) in Text um. Du ziehst eine Datei oder einen ganzen Ordner ins Fenster oder klickst in den Gesprächen auf **Datei transkribieren…**, und Noforgetti schreibt daraus eine Notiz mit Zeitstempeln, in der die Sprecher unterschieden sind. Es liest MP3, M4A, WAV, FLAC, OGG, Sprachnachrichten aus WhatsApp und Telegram, MP4, MOV, MKV und die weiteren Formate unten in der Tabelle. Die Spracherkennung läuft lokal auf dem Rechner. Die Datei wird also nirgends hochgeladen, und anmelden musst du dich auch nicht. Für dich ist Noforgetti kostenlos, privat und im Job.
@@ -46,7 +46,7 @@ Zwei ähnliche Stimmen auf einer schlechten Telefonleitung können bei kurzen An
 
 Pro Datei eine Notiz in deinem Notizen-Ordner (standardmäßig `Dokumente\Noforgetti`) unter `Meetings\<Jahr-Monat>\`. Die Notiz trägt den Dateinamen als Titel und das Änderungsdatum der Datei als Datum, hat an jeder Zeile einen Zeitstempel und nennt das Modell, das transkribiert hat. Du öffnest sie im Fenster oder in jedem Editor, etwa in Obsidian.
 
-In der Notiz kannst du das Transkript kopieren, bearbeiten, übersetzen oder als Word-Dokument, PDF oder Untertitel exportieren und mit **Zusammenfassen** eine Zusammenfassung ergänzen. Die ist freiwillig und in der Notiz als KI-erstellt gekennzeichnet. Das eingebaute Modell und Ollama schreiben sie auf deinem Rechner. Wählst du stattdessen ChatGPT oder einen Anbieter per API-Schlüssel, geht das Transkript an diesen Anbieter. Später findet die Suche die Notiz zusammen mit all deinen Gesprächen.
+Ein Klick auf ein Wort spielt die Aufnahme ab dort, ein Doppelklick auf eine Zeile öffnet sie zum Korrigieren. Du kannst das Transkript kopieren, übersetzen, als Word-Dokument, PDF, Untertitel oder Interview-Transkript exportieren und mit **Zusammenfassen** eine Zusammenfassung ergänzen. Die ist freiwillig und in der Notiz als KI-erstellt gekennzeichnet. Das eingebaute Modell und Ollama schreiben sie auf deinem Rechner. Wählst du stattdessen ChatGPT oder einen Anbieter per API-Schlüssel, geht das Transkript an diesen Anbieter. Später findet die Suche die Notiz zusammen mit all deinen Gesprächen.
 
 ## Wo deine Datei bleibt
 

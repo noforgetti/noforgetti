@@ -4,7 +4,7 @@ slug: transcribe-audio-files
 title: Transcribe audio files offline, free
 description: Turn MP3, M4A, WAV or MP4 into text, right on your computer and offline too. No upload, no sign-up, free for you.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-24
 ---
 
 Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the Conversations page, and you get a note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
@@ -46,7 +46,7 @@ Two similar voices on a poor phone line can still be mixed up in short replies.
 
 One note per file in your notes folder (by default `Documents\Noforgetti`), under `Meetings\<year-month>\`. The note takes the file name as its title and the file's last-changed date as its date, has a timestamp on every line and names the model that did the work. You can open it in the window or in any editor, for example Obsidian.
 
-In the note you can copy the transcript, edit it, translate it, export it to Word, PDF or subtitles, and add a summary with **Summarise**. Summaries are optional and marked as AI-generated in the note. The built-in model and Ollama write them on your computer; if you pick ChatGPT or an API-key provider instead, the transcript goes to that provider. Later, the search box finds the note together with all your calls.
+A click on a word plays the recording from there, a double-click on a line opens it for correcting. You can copy the transcript, translate it, export it to Word, PDF, subtitles or an interview transcript, and add a summary with **Summarise**. Summaries are optional and marked as AI-generated in the note. The built-in model and Ollama write them on your computer; if you pick ChatGPT or an API-key provider instead, the transcript goes to that provider. Later, the search box finds the note together with all your calls.
 
 ## Where your file stays
 

@@ -26,14 +26,17 @@ The workspace (`Cargo.toml`) has two crates.
 |---|---|
 | `config`, `policy`, `paths` | Settings as one JSON file with defaults for everything; the organisation's rules (registry, `policy.json`) laid over it and marking settings as locked; where data, models, notes and the machine folder live (each movable by an environment variable for tests). |
 | `i18n` | `t("English", "Deutsch")`, plus plural, duration, clock and size formats. |
-| `detect` | `apps` (the catalogue of 23 call apps with process names, bundle ids and browser window titles), `monitor` (polls every 2 s, applies start mode, remembered titles and pause), `windows` and `macos` (what each system can see: which app uses the microphone), `title` (the call's name from the window). |
+| `detect` | `apps` (the catalogue of 23 call apps with process names, bundle ids and browser window titles), `monitor` (told by Windows when a program opens the microphone, looks every 2 s during a call; applies start mode, remembered titles and pause), `windows` and `macos` (what each system can see: which app uses the microphone), `title` (the call's name from the window). |
 | `recorder` | `devices` (cpal input and output, follows device changes), `track` (one 16 kHz WAV track, padded by wall clock so both stay equally long), `session` (the `session.json` and header rewrites that make crash recovery possible), `monitor` (levels, muted microphone, silence from the call), `system_windows` / `system_macos` (what the computer plays: WASAPI loopback, Core Audio tap). |
 | `pipeline` | One queue for recorded calls and imported files, one job at a time so only one speech model is in memory. Downloads missing models first, reports every step as an event. |
 | `models`, `download` | The speech models (Parakeet, Cohere Transcribe, Canary, Omnilingual, Whisper) and helper models (Silero VAD, Nemotron 3 Diarization, WeSpeaker), each pinned with SHA-256 and size; resumable, verified downloads and archive unpacking that never leaves half a model. |
 | `audio_file`, `resample` | Opening audio and video from outside (symphonia, Opus, AMR) and resampling to 16 kHz mono. |
-| `transcribe`, `echo`, `vocabulary` | Silero VAD finds speech, the chosen sherpa-onnx model decodes each passage; echo from loudspeakers is removed from the microphone track in the text; the word list steers Parakeet and fixes spellings. |
+| `transcribe`, `ahead`, `vocabulary` | Silero VAD finds speech, the chosen sherpa-onnx model decodes each passage, one track in memory at a time; on a strong computer the passages are decoded while the call still runs; the word list steers Parakeet and fixes spellings. |
+| `echo`, `cancel` | What the loudspeakers put into the microphone track: a filter takes it out of the sound, a check takes the rest out of the text. |
 | `diarize`, `speakers`, `names`, `transcript` | Who speaks when (Nemotron 3 Diarization through the ONNX Runtime of sherpa-onnx), each line or part of a line given to its voice, the optional saved voices, guessing names and call titles; the timed lines with a speaker. |
-| `note`, `history`, `export` | The Markdown note: written once, then changed in place (summary, own notes, renaming); the history read back from the notes folder; Word, PDF and subtitle export. |
+| `note`, `history`, `export` | The Markdown note: written once, then changed in place (summary, own notes, renaming, a corrected line); the history read back from the notes folder; Word, PDF, subtitles and the interview transcript. |
+| `spoken` | When each word was said, kept beside the audio: play from any word, cut a line in two, exact subtitles. |
+| `foreign`, `yogurt` | Transcripts and notes that other programs wrote, taken over without transcribing again. |
 | `summary` | One entry point (`chat`) for summaries, "Ask" and translation, over the built-in model (`local`, a llama.cpp server), Ollama, the ChatGPT plan (`chatgpt`) or an API key (`api`); `secrets` keeps keys encrypted per user. The provider never changes by itself. |
 | `keep`, `retention` | Packing kept audio as FLAC after the note is written, and the daily clean-up by the user's *keep audio* setting. |
 | `update`, `license`, `feedback` | Finding, downloading and verifying updates; the offline check of the licence file (organisation package or supporter) and the one-time support hint; feedback and crash reports as one envelope to Sentry (EU) without the Sentry SDK. |
@@ -56,7 +59,7 @@ The workspace (`Cargo.toml`) has two crates.
 
 ```
 detect::Monitor ──(call starts)──▶ desktop::recording ──▶ recorder::Recording
-  polls every 2 s                   start mode: Ask / Always / Manual      mic.wav + system.wav, 16 kHz mono,
+  told by the system, or every 2 s  start mode: Ask / Always / Manual      mic.wav + system.wav, 16 kHz mono,
   app uses the microphone                                                  session.json, headers every 5 s
                                                                                 │ stop
                                                                                 ▼
