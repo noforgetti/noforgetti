@@ -51,6 +51,9 @@ const ONE_OF_MANY: f32 = 0.55;
 /// goes to whoever is nearest: in large rounds these were scraps of people who had a voice already.
 const A_PERSON: f32 = 10.0;
 
+/// The same where there are more people than the model has voices, and many of them say little.
+const ONE_IN_A_ROUND: f32 = 6.0;
+
 /// How long another voice must be heard alone before a line changes over to it, in steps. In and out again takes twice
 /// that; between two sentences it is a fifth. Tried on 60 recordings of real meetings (Dec 2026).
 const CHANGE: f32 = 7.0;
@@ -533,8 +536,8 @@ fn stretches(activity: &Activity) -> Vec<(usize, Stretch)> {
 }
 
 /// Which person each stretch belongs to, by how it sounds: 0 for all of them when it is one, as nearly always within one
-/// voice of the model. That knows eight voices, and once in a while takes two people for one. `thorough` looks at every
-/// stretch and not only at some.
+/// voice of the model. That knows eight voices, and once in a while takes two people for one. `thorough`, for when there may
+/// be more people than that, looks at every stretch and not only at some, and lets people count who say less.
 fn split(stretches: &[(usize, Stretch)], alike: f32, thorough: bool, sound: &dyn Fn(Stretch) -> Option<Vec<f32>>) -> Vec<usize> {
     /// So many stretches show whether there are two.
     const SOME: usize = 30;
@@ -551,7 +554,8 @@ fn split(stretches: &[(usize, Stretch)], alike: f32, thorough: bool, sound: &dyn
     let group = groups(&known.iter().map(|(_, print)| print.as_slice()).collect::<Vec<_>>(), alike);
     let mut heard = vec![0.0; group.iter().max().map_or(0, |most| most + 1)];
     known.iter().zip(&group).for_each(|((i, _), &group)| heard[group] += seconds(*i));
-    let people: Vec<usize> = (0..heard.len()).filter(|&group| heard[group] >= A_PERSON).collect();
+    let least = if thorough { ONE_IN_A_ROUND } else { A_PERSON };
+    let people: Vec<usize> = (0..heard.len()).filter(|&group| heard[group] >= least).collect();
     if people.len() < 2 {
         return vec![0; stretches.len()];
     }
