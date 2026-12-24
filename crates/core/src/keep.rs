@@ -6,12 +6,12 @@
 //! then the WAV goes. A failure or a crash at any point leaves a note whose audio exists.
 
 use crate::{audio_file, note};
-use anyhow::{Context, Result, bail};
-use flacenc::component::BitRepr as _;
+use anyhow::{Context as _, Result, bail};
+use flacenc::component::{BitRepr, Stream};
 use flacenc::error::{SourceError, Verify as _};
-use flacenc::source::{Fill, Source};
+use flacenc::source::{Context, Fill, FrameBuf, Source};
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, BufWriter, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 
 /// Streams a 16-bit WAV into the encoder block by block, so an hour of audio is never held twice in memory.
@@ -59,7 +59,8 @@ pub fn compress(wav: &Path) -> Result<PathBuf> {
     packed.map(|()| flac)
 }
 
-/// Encodes `wav` into `out`; returns the length in seconds.
+/// Encodes `wav` into `out`; returns the length in seconds. Each block goes to the disk as soon as it is packed: the
+/// library's own way keeps every block until the end, 2 GB for a meeting of five and a half hours.
 fn pack(wav: &Path, out: &Path) -> Result<f64> {
     let reader = hound::WavReader::open(wav).with_context(|| format!("open {}", wav.display()))?;
     let spec = reader.spec();
@@ -68,13 +69,36 @@ fn pack(wav: &Path, out: &Path) -> Result<f64> {
     }
     let seconds = reader.duration() as f64 / spec.sample_rate as f64;
     let config = flacenc::config::Encoder::default().into_verified().map_err(|e| anyhow::anyhow!("{e:?}"))?;
-    let mut stream = flacenc::encode_with_fixed_block_size(&config, Wav { reader, spec }, config.block_size).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let (size, channels) = (config.block_size, spec.channels as usize);
+    let mut source = Wav { reader, spec };
+    // A stream without blocks is the head of the file. It is written twice: now to keep its place, and at the end with
+    // what is only known then (length, checksum).
+    let mut stream = Stream::new(spec.sample_rate as usize, channels, 16).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    stream.stream_info_mut().set_block_sizes(size, size).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let mut block = (FrameBuf::with_size(channels, size).map_err(|e| anyhow::anyhow!("{e:?}"))?, Context::new(16, channels));
+    let mut file = BufWriter::new(File::create(out).with_context(|| format!("create {}", out.display()))?);
+    file.write_all(&bytes(&stream)?)?;
+    while source.read_samples(size, &mut block).map_err(|e| anyhow::anyhow!("{e}"))? > 0 {
+        let number = block.1.current_frame_number().context("no block")?;
+        let frame = flacenc::encode_fixed_size_frame(&config, &block.0, number, stream.stream_info()).map_err(|e| anyhow::anyhow!("{e}"))?;
+        stream.stream_info_mut().update_frame_info(&frame);
+        file.write_all(&bytes(&frame)?)?;
+    }
+    let info = stream.stream_info_mut();
     // The encoder counts the short last block in, and then players that follow the format's rules read nothing at all.
-    stream.stream_info_mut().set_block_sizes(config.block_size, config.block_size).map_err(|e| anyhow::anyhow!("{e:?}"))?;
-    let mut sink = flacenc::bitsink::ByteSink::new();
-    stream.write(&mut sink).map_err(|e| anyhow::anyhow!("{e:?}"))?;
-    std::fs::write(out, sink.as_slice()).with_context(|| format!("write {}", out.display()))?;
+    info.set_block_sizes(size, size).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    info.set_md5_digest(&block.1.md5_digest());
+    info.set_total_samples(block.1.total_samples());
+    file.seek(SeekFrom::Start(0))?;
+    file.write_all(&bytes(&stream)?)?;
+    file.flush().with_context(|| format!("write {}", out.display()))?;
     Ok(seconds)
+}
+
+fn bytes(part: &impl BitRepr) -> Result<Vec<u8>> {
+    let mut sink = flacenc::bitsink::ByteSink::new();
+    part.write(&mut sink).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    Ok(sink.as_slice().to_vec())
 }
 
 /// After a call's note is written: packs `mic.wav` and `system.wav` in `dir`, points the note at the FLAC
@@ -144,6 +168,21 @@ mod tests {
         for (a, b) in back.iter().zip(&samples) {
             assert!((a * 32767.0 - *b as f32).abs() <= 1.0);
         }
+    }
+
+    /// Block by block onto the disk, the file is the one the library builds in memory, byte for byte.
+    #[test]
+    fn writing_block_by_block_changes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let (wav, out) = (dir.path().join("mic.wav"), dir.path().join("mic.flac"));
+        write_wav(&wav, 3.1);
+        pack(&wav, &out).unwrap();
+        let reader = hound::WavReader::open(&wav).unwrap();
+        let spec = reader.spec();
+        let config = flacenc::config::Encoder::default().into_verified().unwrap();
+        let mut whole = flacenc::encode_with_fixed_block_size(&config, Wav { reader, spec }, config.block_size).unwrap();
+        whole.stream_info_mut().set_block_sizes(config.block_size, config.block_size).unwrap();
+        assert_eq!(std::fs::read(&out).unwrap(), bytes(&whole).unwrap());
     }
 
     #[test]
