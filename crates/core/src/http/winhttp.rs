@@ -60,6 +60,12 @@ pub(super) fn send(method: &str, target: &Target, headers: &[(&str, &str)], body
     if unsafe { WinHttpSetOption(request.0, WINHTTP_OPTION_REDIRECT_POLICY, (&raw const never).cast(), size_of::<u32>() as u32) } == 0 {
         return Err(last_error().into());
     }
+    if target.loopback {
+        // A server on this computer may close a kept connection in the very moment the next request goes out on it, and
+        // WinHTTP does not repeat a POST by itself. A new one costs nothing here.
+        let off = WINHTTP_DISABLE_KEEP_ALIVE;
+        unsafe { WinHttpSetOption(request.0, WINHTTP_OPTION_DISABLE_FEATURE, (&raw const off).cast(), size_of::<u32>() as u32) };
+    }
     unsafe { WinHttpSetTimeouts(request.0, 0, ms(CONNECT_TIMEOUT), ms(CONNECT_TIMEOUT), ms(idle)) };
     if !headers.is_empty() {
         // Added once to the handle: headers passed to WinHttpSendRequest would be added again on every resend.
