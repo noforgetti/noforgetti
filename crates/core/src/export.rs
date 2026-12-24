@@ -401,8 +401,8 @@ pub fn subtitles(body: &str, part_lengths: &[f64], heard: &[spoken::Turn], vtt: 
 }
 
 /// The transcript alone in the form that programs for qualitative research read (MAXQDA, ATLAS.ti, f4, QualCoder) and that
-/// the usual rules for transcripts ask for: a paragraph per turn that starts with the speaker and ends with the time, and
-/// the seconds of a pause in brackets. Markdown for `docx`.
+/// the usual rules for transcripts ask for: a paragraph per turn that starts with the speaker and ends with the time.
+/// Pauses are not marked: in noise, words nobody understood look the same. Markdown for `docx`.
 pub fn interview(body: &str, part_lengths: &[f64], heard: &[spoken::Turn]) -> Result<String> {
     let turns = turns(body, part_lengths)?;
     let mut out = String::new();
@@ -413,20 +413,11 @@ pub fn interview(body: &str, part_lengths: &[f64], heard: &[spoken::Turn]) -> Re
         // Without a colon: those programs take what stands before one for a speaker.
         let _ = write!(out, "> {}\n\n", info.replace(':', "."));
     }
-    let mut over = turns[0].0;
     for (i, (start, speaker, text)) in turns.iter().enumerate() {
         let next = turns.get(i + 1).map_or(start + 90.0, |(next, ..)| *next);
-        let _ = write!(out, "**{speaker}:** ");
-        for (word, at) in text.split_whitespace().zip(spoken::times(text, *start, next, heard)) {
-            // Shorter ones cannot be told from a word that was drawn out, and without the times of the words none can.
-            if at - over >= 3.0 && !heard.is_empty() {
-                let _ = write!(out, "({}) ", (at - over) as u64);
-            }
-            let _ = write!(out, "{word} ");
-            over = over.max(at + spoken::length(word));
-        }
-        let secs = over as u64;
-        let _ = write!(out, "[{:02}:{:02}:{:02}]\n\n", secs / 3600, secs / 60 % 60, secs % 60);
+        let last = text.split_whitespace().last().unwrap_or_default();
+        let over = spoken::times(text, *start, next, heard).last().map_or(*start, |at| at + spoken::length(last)) as u64;
+        let _ = write!(out, "**{speaker}:** {text} [{:02}:{:02}:{:02}]\n\n", over / 3600, over / 60 % 60, over % 60);
     }
     Ok(out)
 }
@@ -918,10 +909,8 @@ mod tests {
         let heard = [spoken::Turn { text: "Wie wohnen Sie?".into(), words: vec![1.0, 1.3, 1.8] }, spoken::Turn { text: "Ich wohne allein.".into(), words: vec![7.1, 7.4, 9.8] }];
         assert_eq!(
             interview(note, &[], &heard).unwrap(),
-            "# Interview\n\n> Aufgenommen 2026-12-15 10.00\u{2013}10.01 (1m) \u{b7} lokal transkribiert mit `Parakeet`\n\n**I:** Wie wohnen Sie? [00:00:02]\n\n**B1:** (5) Ich wohne allein. [00:00:10]\n\n"
+            "# Interview\n\n> Aufgenommen 2026-12-15 10.00\u{2013}10.01 (1m) \u{b7} lokal transkribiert mit `Parakeet`\n\n**I:** Wie wohnen Sie? [00:00:02]\n\n**B1:** Ich wohne allein. [00:00:10]\n\n"
         );
-        // Without the times of the words nothing is said about pauses.
-        assert!(!interview(note, &[], &[]).unwrap().contains("(5)"));
         assert!(interview("# Nichts\n", &[], &[]).is_err());
     }
 
