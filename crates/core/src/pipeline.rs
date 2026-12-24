@@ -6,7 +6,7 @@ use crate::config::{self, Config};
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{ahead, audio_file, callnames, download, hardware, keep, models, names, note, paths, spoken, summary};
+use crate::{ahead, audio_file, callnames, download, foreign, hardware, keep, models, names, note, paths, spoken, summary};
 use anyhow::Result;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -572,9 +572,27 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     Ok((seconds, day))
 }
 
-/// Transcribes an audio or video file into what a note is made of (the command line's `--transcribe` calls this too).
+/// Turns an audio or video file into what a note is made of, or takes over the transcript another program made of it (the
+/// command line's `--transcribe` calls this too).
 /// `work` names the scratch folder in the recordings folder, which is gone again when this returns.
 pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(note::Meeting, Transcript, f64)> {
+    if let Some(brought) = foreign::read(file)? {
+        let start = file_time(brought.audio.as_deref().unwrap_or(file));
+        let spoken = brought.lines.iter().fold(0.0, |end: f64, line| end.max(line.end.into()));
+        let seconds = brought.audio.as_deref().and_then(audio_file::stated_duration).unwrap_or(spoken);
+        let meeting = note::Meeting {
+            title: file_title(file),
+            app: None,
+            call_start: start,
+            start,
+            end: start + time::Duration::seconds_f64(seconds),
+            model: brought.by.into(),
+            audio: brought.audio.into_iter().collect(),
+            recovered: false,
+            pauses: Vec::new(),
+        };
+        return Ok((meeting, Transcript { lines: brought.lines, told_apart: true, ..Default::default() }, seconds));
+    }
     let work = paths::recordings_dir().join(work);
     std::fs::create_dir_all(&work)?;
     let wav = work.join("audio.wav");

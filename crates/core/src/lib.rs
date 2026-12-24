@@ -17,6 +17,7 @@ pub mod download;
 pub mod echo;
 pub mod export;
 pub mod feedback;
+pub mod foreign;
 pub mod hardware;
 pub mod history;
 pub mod http;
