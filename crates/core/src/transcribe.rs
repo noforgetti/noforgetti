@@ -372,15 +372,33 @@ impl Transcriber {
         stream.accept_waveform(RATE as i32, samples);
         self.recognizer.decode(&stream);
         let result = stream.get_result()?;
-        let mut text = result.text.trim().to_string();
+        let (text, tokens) = without_unknown(&result.text, &result.tokens);
+        let mut text = text.trim().to_string();
         if self.model.engine == Engine::Whisper {
             text = whisper_clean(&text)?;
         }
-        let (text, mut words) = timed_words(&text, &result.tokens, result.timestamps.as_deref().unwrap_or_default());
+        let (text, mut words) = timed_words(&text, &tokens, result.timestamps.as_deref().unwrap_or_default());
         let text = without_inventions(&text, &mut words)?;
         let text = vocabulary::respell(&text, &self.terms);
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
     }
+}
+
+/// Parakeet writes "<unk>" for a sign it has no letter for. Before a number that is the paragraph sign ("in<unk> 70
+/// Absatz 6"), elsewhere a quotation mark that nobody misses.
+fn without_unknown(text: &str, tokens: &[String]) -> (String, Vec<String>) {
+    const UNKNOWN: &str = "<unk>";
+    let (mut out, mut signs) = (String::with_capacity(text.len()), Vec::new());
+    for (i, part) in text.split(UNKNOWN).enumerate() {
+        if i > 0 {
+            signs.push(if part.trim_start().starts_with(|c: char| c.is_ascii_digit()) { " §" } else { "" });
+            out.push_str(signs[i - 1]);
+        }
+        out.push_str(part);
+    }
+    let mut signs = signs.into_iter();
+    let tokens = tokens.iter().map(|token| if token == UNKNOWN { signs.next().unwrap_or_default().to_string() } else { token.clone() }).collect();
+    (out, tokens)
 }
 
 /// The text and when each of its words begins: with the token that has a space before it. sherpa-onnx drops the space
@@ -1123,6 +1141,17 @@ mod tests {
         pieces.push((Segment { start: moved[1].start + 2.0, ..moved[1].clone() }, String::new()));
         move_back(&mut pieces, &moved, &lines);
         assert!((pieces[0].0.start - 10.0).abs() < 0.01 && (pieces[1].0.end - 44.0).abs() < 0.01 && (pieces[2].0.start - 42.0).abs() < 0.01 && (pieces[1].0.words[1] - 42.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_sign_the_model_does_not_know_leaves_no_trace() {
+        let tokens = |s: &str| s.split('|').map(String::from).collect::<Vec<_>>();
+        let (text, heard) = without_unknown("in<unk> 70 Absatz", &tokens(" in|<unk>| |7|0| Absatz"));
+        assert_eq!(text, "in § 70 Absatz");
+        assert_eq!(timed_words(&text, &heard, &[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]), (text.clone(), vec![0.1, 0.2, 0.4, 0.6]));
+        let (text, heard) = without_unknown("intitulé<unk> Reprendre<unk>.", &tokens(" intitulé|<unk>| Reprendre|<unk>|."));
+        assert_eq!(text, "intitulé Reprendre.");
+        assert_eq!(timed_words(&text, &heard, &[0.1, 0.2, 0.3, 0.4, 0.5]), (text.clone(), vec![0.1, 0.3]));
     }
 
     #[test]
