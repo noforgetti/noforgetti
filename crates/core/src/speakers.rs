@@ -39,11 +39,17 @@ const SAME_VOICE: f32 = 0.5;
 const TURNS: usize = 6;
 
 /// Stretches the model gave to one voice are two people when their prints are less alike than this on average. Single
-/// stretches of one person measured 0.45 and more in 95 of 100 pairs, those of two people 0.40 at most in 99.
-const ONE_VOICE: f32 = 0.45;
+/// stretches of two people measured 0.40 at most in 99 of 100 pairs, those of one person 0.45 and more in 95, but less in
+/// noise: at 0.45 a loud party of five came out as seven, at 0.30 people in a large round stayed one (Dec 2026).
+const ONE_VOICE: f32 = 0.35;
 
-/// The same for a large round, where the model's voices are no help any more: 23 people in a hearing came apart as 24.
+/// The same for a large round, where the model's voices are no help any more. Tried on six of 5 to 22 people; 0.50 puts
+/// two people into one there, 0.60 makes two out of one (Dec 2026).
 const ONE_OF_MANY: f32 = 0.55;
+
+/// Who is told apart by sound must have been heard this long, in seconds. A single sentence that sounds like nobody else
+/// goes to whoever is nearest: in large rounds these were scraps of people who had a voice already.
+const A_PERSON: f32 = 6.0;
 
 /// How long another voice must be heard alone before a line changes over to it, in steps. In and out again takes twice
 /// that; between two sentences it is a fifth. Tried on 60 recordings of real meetings (Dec 2026).
@@ -158,7 +164,12 @@ pub fn separate(samples: &[f32], lines: &[Segment], wanted: &Wanted, progress: &
         return Ok(Separated::single(lines, wanted.label));
     }
     // A mistake in here must not cost the text of a whole call.
-    let told = AssertUnwindSafe(|| hear(samples, progress, cancel).and_then(|activity| assign(&activity, samples, lines, wanted)));
+    let told = AssertUnwindSafe(|| {
+        // Lines without the times of their words are heard again where the speaker changes. That takes longer than the voices.
+        let voices = if lines.iter().any(|line| line.words.is_empty()) { 0.3 } else { 1.0 };
+        let activity = hear(samples, &mut |p| progress(voices * p), cancel)?;
+        assign(&activity, samples, lines, wanted, &mut |p| progress(voices + (1.0 - voices) * p), cancel)
+    });
     match std::panic::catch_unwind(told).unwrap_or_else(|_| Err(anyhow!("panic"))) {
         Ok(separated) => Ok(separated),
         Err(e) if e.is::<Cancelled>() => Err(e),
@@ -176,7 +187,7 @@ fn extractor() -> Result<SpeakerEmbeddingExtractor> {
 }
 
 /// Gives every line, or its parts, the voice that `activity` hears there.
-pub fn assign(activity: &Activity, samples: &[f32], lines: &[Segment], wanted: &Wanted) -> Result<Separated> {
+fn assign(activity: &Activity, samples: &[f32], lines: &[Segment], wanted: &Wanted, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Separated> {
     let extractor = extractor()?;
     let mut voices = Voices::new(activity, &|stretches| voiceprint(&extractor, samples, stretches));
     voices.join(usize::from(wanted.people));
@@ -186,7 +197,11 @@ pub fn assign(activity: &Activity, samples: &[f32], lines: &[Segment], wanted: &
 
     let mut out: Vec<(Segment, usize)> = Vec::with_capacity(lines.len());
     let mut cut = 0;
-    for line in lines {
+    for (i, line) in lines.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled.into());
+        }
+        progress(i as f32 / lines.len() as f32);
         let pieces = voices.pieces(line, &|from, to| (wanted.recognize)(slice(samples, from, to)));
         cut += usize::from(pieces.len() > 1);
         out.extend(pieces);
@@ -257,7 +272,8 @@ impl Voices {
                 mixed += 1;
             }
         }
-        let large = full && mixed > 1;
+        // Two of the model's voices with several people each: then the others are not to be trusted either.
+        let large = mixed > 1;
         if large {
             whose = split(&alone, ONE_OF_MANY, true, &sound);
             count = whose.iter().max().map_or(1, |most| most + 1).max(MOST);
@@ -532,16 +548,25 @@ fn split(stretches: &[(usize, Stretch)], alike: f32, thorough: bool, sound: &dyn
     let long: Vec<usize> = (0..stretches.len()).filter(|&i| seconds(i) >= 3.0).collect();
     let every = if thorough { 1 } else { long.len().div_ceil(SOME).max(1) };
     let mut known: Vec<(usize, Vec<f32>)> = long.iter().step_by(every).filter_map(|&i| Some((i, sound(i)?))).collect();
-    let mut parts = groups(&known.iter().map(|(_, print)| print.as_slice()).collect::<Vec<_>>(), alike);
-    let people = parts.iter().max().map_or(0, |most| most + 1);
-    if people < 2 {
+    let group = groups(&known.iter().map(|(_, print)| print.as_slice()).collect::<Vec<_>>(), alike);
+    let mut heard = vec![0.0; group.iter().max().map_or(0, |most| most + 1)];
+    known.iter().zip(&group).for_each(|((i, _), &group)| heard[group] += seconds(*i));
+    let people: Vec<usize> = (0..heard.len()).filter(|&group| heard[group] >= A_PERSON).collect();
+    if people.len() < 2 {
         return vec![0; stretches.len()];
     }
-    let mut middle = vec![vec![0.0; known[0].1.len()]; people];
-    known.iter().zip(&parts).for_each(|((_, print), &part)| middle[part].iter_mut().zip(print).for_each(|(sum, x)| *sum += x));
+    let person = |group: usize| people.iter().position(|&p| p == group);
+    let mut middle = vec![vec![0.0; known[0].1.len()]; people.len()];
+    for ((_, print), &group) in known.iter().zip(&group) {
+        if let Some(person) = person(group) {
+            middle[person].iter_mut().zip(print).for_each(|(sum, x)| *sum += x);
+        }
+    }
+    let nearest = |print: &[f32]| (0..middle.len()).max_by(|&a, &b| cosine(&middle[a], print).total_cmp(&cosine(&middle[b], print))).unwrap_or(0);
+    let mut parts: Vec<usize> = known.iter().zip(&group).map(|((_, print), &group)| person(group).unwrap_or_else(|| nearest(print))).collect();
     for i in (0..stretches.len()).filter(|&i| seconds(i) >= 2.0) {
         if known.iter().all(|(k, _)| *k != i) && let Some(print) = sound(i) {
-            parts.push((0..people).max_by(|&a, &b| cosine(&middle[a], &print).total_cmp(&cosine(&middle[b], &print))).unwrap_or(0));
+            parts.push(nearest(&print));
             known.push((i, print));
         }
     }
@@ -942,7 +967,7 @@ mod tests {
     fn two_people_in_one_voice_come_apart() {
         // Somebody else speaks from 20 to 30 and from 60 to 64, and the model hears the same voice.
         let activity = heard(&[(0, 0.0, 10.0), (0, 20.0, 30.0), (0, 40.0, 50.0), (0, 51.0, 52.0), (0, 60.0, 64.0), (1, 65.0, 75.0)]);
-        let sounds = |v: usize, at: f32| (v == 0).then(|| if (20.0..30.0).contains(&at) || at > 59.0 { [0.2, 1.0] } else { [1.0, 0.2] });
+        let sounds = |v: usize, at: f32| (v == 0).then(|| if (20.0..30.0).contains(&at) || at > 59.0 { [0.1, 1.0] } else { [1.0, 0.1] });
         let voices = Voices::new(&activity, &prints(&activity, &sounds));
         assert_eq!(voices.people.len(), 3);
         let who = |from: f32| voices.pieces(&line(from, from + 1.0, "Ja.", &[from + 0.1]), &unheard)[0].1;
@@ -952,12 +977,16 @@ mod tests {
 
     #[test]
     fn a_large_round_has_more_people_than_the_model_has_voices() {
-        // Each of the eight voices is two people who sound a little alike, and in the first two there is a third.
-        let turns: Vec<_> = (0..18).map(|i| (i % MOST, i as f32 * 10.0, i as f32 * 10.0 + 4.0)).collect();
+        // Each of the eight voices is two people who sound a little alike, and in the first two there is a third. The last
+        // sentence sounds like nobody, and most like the second.
+        let turns: Vec<_> = (0..19).map(|i| (i % MOST, i as f32 * 10.0, i as f32 * 10.0 + if i < 18 { 9.0 } else { 4.0 })).collect();
         let sound = |stretches: &[Stretch]| {
             let who = (stretches.first()?.0 as f32 / STEPS / 10.0) as usize;
-            let mut print = vec![0.0; 18];
+            let mut print = vec![0.0; 19];
             print[who] = 1.0;
+            if who == 18 {
+                print[1] = 0.3;
+            }
             if (MOST..2 * MOST).contains(&who) {
                 print[who - MOST] = 0.58; // 0.5 alike
             }
@@ -969,6 +998,7 @@ mod tests {
         assert_eq!(voices.people.len(), 18);
         let who = |from: f32| voices.pieces(&line(from + 1.0, from + 2.0, "Ja.", &[from + 1.1]), &unheard)[0].1;
         assert_eq!(turns.iter().map(|(_, from, _)| who(*from)).collect::<std::collections::HashSet<_>>().len(), 18);
+        assert_eq!(who(180.0), who(10.0));
     }
 
     #[test]
