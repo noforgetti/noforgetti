@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-19
+updated: 2026-12-24
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -32,8 +32,8 @@ From top to bottom, a note holds:
 2. A summary card, marked "AI-generated" with the name of the model.
 3. The speaking shares as a thin bar with names and percent.
 4. "My notes", if you wrote some during the call.
-5. The transcript: time, name, text. A click on a time plays from there. The line being played is highlighted.
-6. The player at the bottom: play, position, tempo and "Skip silence".
+5. The transcript: time, name, text. A click on a time plays from there, a click on a word jumps to it. While it plays, the word you hear is highlighted.
+6. The player at the bottom: play, position and speed (half to double).
 
 The main button depends on the state. With a summary it is **Copy summary**, next to it **Summarise again**. Without one it is **Summarise**. A note that is still being transcribed shows the progress, and you can close the window meanwhile. An hour of call takes about 8 to 16 minutes on a current laptop; plugged in, Noforgetti writes much of it during the call already.
 
@@ -56,9 +56,13 @@ If **Recognise voices** is on in Settings → Transcription, a tick offers to re
 
 If two people came out as one, choose **Transcribe again** and say how many people spoke. The names you gave stay. That needs the kept recording.
 
+## Correcting the transcript
+
+Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` starts and stops the audio while you type. A line you empty disappears. `Ctrl + Z` takes the last correction back.
+
 ## Editing, translating and exporting
 
-**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF or subtitles (.srt). Subtitles need a transcript with times.
+**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF, subtitles (.srt, .vtt) or an interview transcript (.docx): one paragraph per turn, the name first and the time last, the way programs such as MAXQDA read it.
 
 ## Your notes folder and the text file
 
@@ -71,6 +75,8 @@ You can bring your notes from Yogurt: put them into the `Meetings` folder and th
 ## Dropping in audio and video files
 
 Drag a file or a folder onto the window, or use **Transcribe a file…** (`Ctrl + O`). A folder gives its audio files, without subfolders. Noforgetti reads MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV and more. WMA, WMV, ASF and AVI also work on Windows. The original stays where it is, and the note points to it. [Transcribe audio files](/transcribe-audio-files/) goes into detail.
+
+You can drop finished transcripts too: files from noScribe (HTML) and subtitles (.vtt, .srt) become notes with speakers and times. If the audio still lies beside them, the note plays it.
 
 ## Deleting and the bin
 

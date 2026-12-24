@@ -4,7 +4,7 @@ slug: noscribe-alternative
 title: noScribe alternative: record calls and transcribe them locally
 description: noScribe and Noforgetti both transcribe on your computer. Noforgetti also records your calls. Compared, every statement with its source.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-24
 ---
 
 noScribe and Noforgetti share what matters most: both transcribe on your own computer and nothing goes to a cloud. noScribe is a free program for research interviews that works on audio and video files you already have. Noforgetti records your calls itself, notices Teams, Zoom and other apps, and turns them into notes with tasks and a summary.
@@ -22,11 +22,12 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free, open source under the GPL-3.0; donations welcome [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Nothing leaves the computer [1][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | Around 60 languages through Whisper, without a published list. There is a Whisper model tuned for German [1][5]. |
-| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | HTML (opens in Word), TXT and WebVTT, with timestamps that suit MAXQDA [3][4]. |
+| Correcting | A click on a word jumps there in the audio. A double-click opens the line, `Ctrl + Space` plays the audio while you type, and `Ctrl + Z` takes a change back. | An editor of its own that plays the audio while you correct [3][7]. |
+| Export | A text file in your folder, plus Word, PDF, subtitles (SRT, WebVTT) and an interview transcript for programs such as MAXQDA. | HTML (opens in Word), TXT and WebVTT, with timestamps that suit MAXQDA [3][4]. |
 
 ## Where noScribe is better
 
-- **Made for research.** noScribe marks pauses and overlapping speech, sets timestamps by fixed rules and has an editor that plays the audio while you correct [3][7]. Noforgetti writes call notes, not transcripts by research conventions.
+- **Pauses and overlaps.** noScribe writes them into the transcript [3]. Noforgetti tells the voices apart and gives times, but marks neither pauses nor people talking at once.
 - **Linux and servers.** noScribe runs on Linux and without a window in Docker for many files at once [1][6].
 - **Your own models.** You can plug in your own faster-whisper models [5].
 
@@ -34,11 +35,11 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 
 Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
 
-Pick noScribe if you transcribe interviews for academic work and need pauses, overlaps and timestamps for MAXQDA, or if you work on Linux.
+Pick noScribe if your transcript has to show pauses and overlaps, or if you work on Linux.
 
 ## Switching from noScribe
 
-Drop your audio files into the Noforgetti window and each becomes a note, see [Transcribe audio files](@transcribe-audio-files). Noforgetti records calls on your computer itself, which noScribe does not do [4]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+Drop your finished transcripts (HTML or VTT) into the Noforgetti window. They become notes with speakers and times without being transcribed again, and play the audio if it is still there. Audio files dropped the same way each become a new note, see [Transcribe audio files](@transcribe-audio-files). Noforgetti records calls on your computer itself, which noScribe does not do [4]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-19
+updated: 2026-12-24
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -32,8 +32,8 @@ Von oben nach unten enthält eine Notiz:
 2. eine Karte mit der Zusammenfassung, gekennzeichnet als „KI-erstellt“ mit dem Namen des Modells,
 3. die Redeanteile als schmalen Balken mit Namen und Prozent,
 4. „Meine Notizen“, falls du während des Gesprächs welche gemacht hast,
-5. das Transkript mit Zeit, Name und Text. Ein Klick auf die Zeit spielt ab dieser Stelle. Die gerade gespielte Stelle ist hinterlegt,
-6. unten den Player mit Abspielen, Position, Tempo und „Stille überspringen“.
+5. das Transkript mit Zeit, Name und Text. Ein Klick auf die Zeit spielt ab dieser Stelle, ein Klick auf ein Wort springt dorthin. Beim Abspielen ist das Wort hinterlegt, das du gerade hörst,
+6. unten den Player mit Abspielen, Position und Tempo (halb bis doppelt so schnell).
 
 Der Hauptknopf hängt vom Zustand ab. Mit Zusammenfassung heißt er „Zusammenfassung kopieren“, daneben steht „Neu zusammenfassen“. Ohne Zusammenfassung heißt er „Zusammenfassen“. Wird die Notiz noch transkribiert, siehst du den Fortschritt und kannst das Fenster schließen. Eine Stunde Gespräch dauert auf einem aktuellen Laptop etwa 8 bis 16 Minuten; am Netzteil schreibt Noforgetti vieles davon schon während des Gesprächs.
 
@@ -56,9 +56,13 @@ Ist „Stimmen wiedererkennen“ unter Einstellungen → Transkription an, biete
 
 Gelten zwei Personen als eine, wähle „Neu transkribieren“ und gib an, wie viele gesprochen haben. Die Namen, die du vergeben hast, bleiben. Dafür braucht es die aufbewahrte Aufnahme.
 
+## Das Transkript korrigieren
+
+Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. `Strg + Z` nimmt die letzte Korrektur zurück.
+
 ## Bearbeiten, übersetzen und exportieren
 
-„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF oder Untertitel (.srt). Untertitel brauchen ein Transkript mit Zeiten.
+„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF, Untertitel (.srt, .vtt) oder ein Interview-Transkript (.docx): ein Absatz je Beitrag, vorn der Name, hinten die Zeit, so wie es Auswertungsprogramme wie MAXQDA einlesen.
 
 ## Dein Notizen-Ordner und die Textdatei
 
@@ -71,6 +75,8 @@ Notizen aus Yogurt kannst du mitnehmen: Leg sie in den Ordner `Meetings`, dann s
 ## Audio- und Videodateien hineinziehen
 
 Zieh eine Datei oder einen Ordner ins Fenster, oder nutze „Datei transkribieren…“ (`Strg + O`). Aus einem Ordner nimmt Noforgetti die Audiodateien, ohne Unterordner. Es liest MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV und weitere. WMA, WMV, ASF und AVI gehen zusätzlich unter Windows. Das Original bleibt, wo es ist, die Notiz verweist darauf. Mehr dazu steht unter [Audiodatei transkribieren](/de/audiodatei-transkribieren/).
+
+Auch fertige Transkripte kannst du hineinziehen: Dateien aus noScribe (HTML) und Untertitel (.vtt, .srt) werden zu Notizen mit Sprechern und Zeiten. Liegt der Ton noch daneben, spielt die Notiz ihn ab.
 
 ## Löschen und der Papierkorb
 
