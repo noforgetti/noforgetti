@@ -42,7 +42,7 @@ No. Noforgetti uses neither Webex's recording nor its AI Assistant. It records t
 
 ### How well does German work?
 
-The default model Parakeet recognises German and 24 other European languages by itself, also when a meeting switches. For the most accurate German wording there is Cohere Transcribe, which needs 16 GB of memory.
+The default model Parakeet recognises German and 24 other European languages by itself, also when a meeting switches. Cohere Transcribe writes the most accurate wording; it uses the graphics chip and needs 16 GB of memory.
 
 ### Does the host see that I take notes?
 

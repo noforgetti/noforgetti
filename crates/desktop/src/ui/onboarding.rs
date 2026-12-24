@@ -19,7 +19,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::download::{self, Progress};
 use noforgetti_core::i18n::{self, t};
-use noforgetti_core::models;
+use noforgetti_core::{mend, models};
 use noforgetti_core::summary::local;
 use noforgetti_core::recorder::{self, Recording};
 use std::sync::Arc;
@@ -191,7 +191,7 @@ impl Model {
             let total: u64 = files.iter().map(|f| f.size).sum();
             let mut before = 0;
             for file in files {
-                let result = download::download(file.url, &file.local(), Some(file.sha256), Some(file.size), |p| {
+                let result = mend::fetch(file, |p| {
                     let _ = tx.send_blocking(Msg::Progress(Progress { done: before + p.done.min(file.size), total: Some(total), speed: p.speed }));
                 }, &cancel);
                 if let Err(e) = result {

@@ -34,7 +34,7 @@ Noforgetti treats a video like an audio file. The note holds the spoken text wit
 
 ## How long it takes
 
-It depends on the computer and the model. As a guide, an hour of audio takes about twelve minutes on a current laptop with Parakeet, and the app tells you so itself while it works. Cohere Transcribe, the model with the most accurate wording, takes about four times as long. You can close the window meanwhile, Noforgetti keeps working in the background.
+It depends on the computer and the model. As a guide, an hour of audio takes about twelve minutes on a current laptop with Parakeet, and the app tells you so itself while it works. Cohere Transcribe, the model with the most accurate wording, takes about twice as long with the graphics chip of a current laptop, and much longer without one. You can close the window meanwhile, Noforgetti keeps working in the background.
 
 ## Who said what
 
@@ -73,7 +73,7 @@ Once, to download the speech model. After that, transcribing files works offline
 
 ### Which languages does it understand?
 
-Parakeet, the default, covers 25 European languages and detects the language as it goes. For other languages, pick a different model under *Settings → Transcription → Speech model*: Cohere Transcribe knows 14 languages, including Chinese, Japanese, Korean and Arabic, Whisper knows 99, and Omnilingual covers more than 1,600. With Cohere you set the language yourself.
+Parakeet, the default, covers 25 European languages and detects the language as it goes. For other languages, pick a different model under *Settings → Transcription → Speech model*: Cohere Transcribe knows 14 languages, including Chinese, Japanese, Korean and Arabic, Whisper knows 99, and Omnilingual covers more than 1,600.
 
 ### Can I transcribe many files at once?
 

@@ -14,7 +14,7 @@
 
     Run it with PowerShell 7: pwsh -File scripts\e2e.ps1
 
-    Needs the Parakeet model and silero_vad.onnx (taken from Noforgetti 1.x's model folder, or
+    Needs the Parakeet model (taken from the normal model folder, or
     -Models <folder>), Rust, and the MSVC build tools. Exit code 0 = passed.
     The build goes to $env:CARGO_TARGET_DIR when it is set.
 #>

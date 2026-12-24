@@ -54,7 +54,7 @@ Parakeet, the default model, covers 25 European languages and detects the langua
 | Language of the message | Model |
 |---|---|
 | English, German, French, Spanish and other European languages | Parakeet (default) |
-| Chinese, Japanese, Korean, Vietnamese, Arabic | Cohere Transcribe (you set the language under *Language of your meetings*, needs 16 GB of memory) or Whisper |
+| Chinese, Japanese, Korean, Vietnamese, Arabic | Cohere Transcribe (needs 16 GB of memory) or Whisper |
 | Hindi, Turkish and many more | Omnilingual (more than 1,600 languages) or Whisper (99 languages) |
 
 Omnilingual writes in lower case without punctuation. Whisper is slow and can invent text on a poor recording.

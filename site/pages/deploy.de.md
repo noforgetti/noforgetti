@@ -125,6 +125,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen |
+| `transcription.verbatim` | `0`, `1` | `0` | Schreibt auch „äh“ und doppelte Wörter mit (nur `cohere`) |
 | `summary.provider` | `local`, `chatgpt`, `api`, `ollama` | nicht eingerichtet | Wer Zusammenfassungen schreibt, *Fragen* beantwortet und übersetzt. `local` ist das eingebaute Modell |
 | `summary.api_provider` | `anthropic`, `openrouter`, `openai`, `gemini`, `mistral`, `groq`, `deepseek`, `xai`, `custom` | `anthropic` | Anbieter, wenn `summary.provider` `api` ist. `custom` ist euer eigener OpenAI-kompatibler Server |
 | `summary.custom_endpoint`, `summary.ollama_url` | Adresse | leer, `http://localhost:11434` | Euer eigener Server für Zusammenfassungen und die Ollama-Adresse |
@@ -179,7 +180,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 | Adresse | Wann | Was gesendet wird | Vermeiden |
 |---|---|---|---|
 | `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für das Modell, das Stimmen wiedererkennt, und für das eingebaute KI-Modell, sobald ein Benutzer Zusammenfassungen damit einschaltet | Abruf von Modelldateien | Modellordner kopieren (unten) |
-| `github.com` und die Download-Server von GitHub | `silero_vad.onnx` (Spracherkennung) zu jedem Sprachmodell, das Modell, das Sprecher unterscheidet, und mit dem eingebauten KI-Modell dessen Laufzeit | Abruf von Dateien | Modellordner kopieren |
+| `github.com` und die Download-Server von GitHub | Das Modell, das Sprecher unterscheidet, und mit dem eingebauten KI-Modell oder dem Sprachmodell `cohere` deren Laufzeit | Abruf von Dateien | Modellordner kopieren |
 | `github.com` und die Download-Server von GitHub, mit `updates.beta` auch `api.github.com` | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit einer Lizenz mit Enddatum, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
 | `ingest.de.sentry.io` (Sentry, EU) | Wenn ein Benutzer im Feedback bei einem Problem oder Lob auf **Senden** klickt. Ein Absturzbericht geht beim nächsten Start raus, nur wenn `privacy.crash_reports` an ist | Die Nachricht, dazu Version, System (Windows-Version und Build), Architektur, Sprachmodell und App-Sprache. Bei einem Problem auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehler, dieselben Angaben und die bereinigten letzten 300 Protokollzeilen | Offline-Modus oder sperren; Absturzberichte sind standardmäßig aus |
@@ -190,7 +191,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 
 Einen Ollama oder eigenen Server auf einem anderen Rechner behandelt Noforgetti wie einen Cloud-Anbieter. Im Offline-Modus erreicht es nur Adressen auf diesem Rechner.
 
-Auf dem Rechner selbst lauscht Noforgetti nur auf `127.0.0.1`: bis zu fünf Minuten während einer ChatGPT-Anmeldung (Port 1455, wenn er frei ist, sonst ein anderer freier Port) und für das eingebaute KI-Modell auf einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet. Ein zweiter Start von Noforgetti erreicht die laufende Kopie über einen lokalen Kanal, nicht über einen Netzwerkport. Links im Fenster, etwa zur Website, zum Lizenz-Shop, zum Kundenportal oder zur Schlüsselseite eines Anbieters, öffnen sich im Browser und sind keine Verbindungen der App.
+Auf dem Rechner selbst lauscht Noforgetti nur auf `127.0.0.1`: bis zu fünf Minuten während einer ChatGPT-Anmeldung (Port 1455, wenn er frei ist, sonst ein anderer freier Port) und für das eingebaute KI-Modell und das Sprachmodell Cohere Transcribe auf je einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet. Ein zweiter Start von Noforgetti erreicht die laufende Kopie über einen lokalen Kanal, nicht über einen Netzwerkport. Links im Fenster, etwa zur Website, zum Lizenz-Shop, zum Kundenportal oder zur Schlüsselseite eines Anbieters, öffnen sich im Browser und sind keine Verbindungen der App.
 
 ### Ohne Zugang zu den Modell-Downloads
 

@@ -160,7 +160,7 @@ mod tests {
         let cases = [
             ("huggingface.co", "/csukuangfj/x/resolve/abc/model.onnx", "Download a speech or AI model"),
             ("github.com", "/ggml-org/llama.cpp/releases/download/b1/llama.zip", "Download the runtime of the AI model"),
-            ("github.com", "/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx", "Download a speech model"),
+            ("github.com", "/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/voices.tar.bz2", "Download a speech model"),
             ("github.com", "/noforgetti/noforgetti/releases/latest/download/latest.json", "Check for updates"),
             ("api.github.com", "/repos/noforgetti/noforgetti/releases", "Check for updates"),
             ("github.com", "/noforgetti/noforgetti/releases/download/v1.0.1/Noforgetti-1.0.1-x64.exe", "Download the update"),

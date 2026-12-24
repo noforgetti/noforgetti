@@ -17,7 +17,7 @@ Noforgetti has several models. Pick one under *Settings → Transcription → Sp
 |---|---|---|
 | Parakeet (default) | 25 European languages, detects the language itself | English, German and the other European languages. Fast and reliable. |
 | Whisper | 99 languages | Languages Parakeet doesn't cover. Slower, and with poor audio it can make up text or switch language. |
-| Cohere Transcribe | 14 languages, including Chinese, Japanese, Korean | The most accurate wording. Needs 16 GB of RAM and takes about four times as long as Parakeet. |
+| Cohere Transcribe | 14 languages, including Chinese, Japanese, Korean | The most accurate wording. Runs on the graphics chip, needs 16 GB of RAM and takes about twice as long as Parakeet. |
 | Omnilingual | more than 1,600 languages | Rare languages. Writes everything lower case and without punctuation. |
 
 For European languages Parakeet is the better choice than Whisper: it is faster and stays in the right language even when the audio is choppy. As a rule of thumb an hour of audio takes about twelve minutes on a current laptop with Parakeet.

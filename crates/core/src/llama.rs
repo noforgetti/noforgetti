@@ -1,0 +1,334 @@
+//! llama.cpp's server on this computer. It runs what sherpa-onnx cannot: the built-in language model (`summary::local`)
+//! and Cohere's speech model (`cohere`), each in a server of its own. The download is pinned and checked against SHA-256.
+//! A server listens on 127.0.0.1 only and ends together with the app.
+//!
+//! Windows only for now (the Vulkan build uses any graphics chip and falls back to the processor). The Mac side adds
+//! llama.cpp's Metal build, a `.tar.gz` that `download::extract` does not read yet.
+
+use crate::i18n::t;
+use crate::models::ModelFile;
+use crate::summary::Cancelled;
+use crate::{download, http, paths};
+use anyhow::{Result, anyhow, bail};
+use std::collections::VecDeque;
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+pub const BUILD: &str = "b13335";
+
+/// Loading 3 GB takes a few seconds from an SSD, longer from a busy disk.
+const START_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+static X64: ModelFile = ModelFile {
+    path: "llm/llama-b13335-x64.zip",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-win-vulkan-x64.zip",
+    sha256: "fa8d292503cb37e6962828649550eeef45418c5ebb31a8503a1fef11199174cf",
+    size: 30_545_104,
+};
+static ARM64: ModelFile = ModelFile {
+    path: "llm/llama-b13335-arm64.zip",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-win-vulkan-arm64.zip",
+    sha256: "781bd1f6e7d79cbfc8d0f6359e8e781b9da235dce3172700c8630de85b802ff7",
+    size: 18_840_618,
+};
+
+/// The pinned llama.cpp release for this system; None where it does not run yet.
+fn runtime() -> Option<&'static ModelFile> {
+    cfg!(windows).then(|| if crate::arch::arm64() { &ARM64 } else { &X64 })
+}
+
+pub fn supported() -> bool {
+    runtime().is_some()
+}
+
+/// What has to be downloaded before a server can start. It is unpacked at its first start.
+pub fn missing() -> Option<&'static ModelFile> {
+    runtime().filter(|zip| !server_exe().exists() && !zip.present_in(&paths::models_dir()))
+}
+
+/// Whether a server can start, apart from its model.
+pub fn installed() -> bool {
+    supported() && missing().is_none()
+}
+
+fn dir() -> PathBuf {
+    paths::models_dir().join("llm")
+}
+
+fn runtime_dir() -> PathBuf {
+    dir().join(format!("llama-{BUILD}-{}", if crate::arch::arm64() { "arm64" } else { "x64" }))
+}
+
+fn server_exe() -> PathBuf {
+    runtime_dir().join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" })
+}
+
+/// Unpacks the download, once. What an update of Noforgetti left behind goes with it.
+fn unpack() -> Result<()> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    if server_exe().exists() {
+        return Ok(());
+    }
+    let Some(zip) = runtime() else { bail!(t("The built-in model is not available on this system yet.", "Das eingebaute Modell gibt es auf diesem System noch nicht.")) };
+    download::extract(&zip.local(), &runtime_dir())?;
+    let _ = std::fs::remove_file(zip.local());
+    for old in std::fs::read_dir(dir())?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("llama-") && e.path() != runtime_dir()) {
+        let _ = std::fs::remove_dir_all(old.path());
+    }
+    Ok(())
+}
+
+/// Deletes llama.cpp once no model is left that needs it.
+pub fn remove_if_unused() {
+    let language = crate::summary::local::MODELS.iter().any(|m| dir().join(m.file).exists());
+    let speech = crate::models::SPEECH.iter().any(|m| m.engine == crate::models::Engine::Cohere && m.installed());
+    if !language && !speech {
+        let _ = std::fs::remove_dir_all(dir());
+    }
+}
+
+struct Running {
+    child: Child,
+    endpoint: String,
+    key: String,
+    model: &'static str,
+    last_used: Instant,
+    output: Arc<Mutex<VecDeque<String>>>,
+}
+
+/// One server at a time with one model.
+pub struct Server {
+    running: Mutex<Option<Running>>,
+    /// One start at a time; requests that find a running server do not wait for it.
+    starting: Mutex<()>,
+    busy: AtomicUsize,
+    /// A broken graphics driver can crash the server while it loads; the processor always works, and is remembered.
+    cpu_only: AtomicBool,
+}
+
+/// Counts whoever needs the server, so that nobody stops it meanwhile, and restarts the countdown at the end.
+pub struct Busy(&'static Server);
+
+impl Drop for Busy {
+    fn drop(&mut self) {
+        self.0.busy.fetch_sub(1, Ordering::SeqCst);
+        if let Some(r) = self.0.running().as_mut() {
+            r.last_used = Instant::now();
+        }
+    }
+}
+
+impl Server {
+    pub const fn new() -> Self {
+        Self { running: Mutex::new(None), starting: Mutex::new(()), busy: AtomicUsize::new(0), cpu_only: AtomicBool::new(false) }
+    }
+
+    fn running(&self) -> MutexGuard<'_, Option<Running>> {
+        self.running.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[cfg(test)]
+    pub fn is_running(&self) -> bool {
+        self.running().is_some()
+    }
+
+    pub fn busy(&'static self) -> Busy {
+        self.busy.fetch_add(1, Ordering::SeqCst);
+        Busy(self)
+    }
+
+    /// How many need it right now.
+    pub fn users(&self) -> usize {
+        self.busy.load(Ordering::SeqCst)
+    }
+
+    pub fn cpu_only(&self) -> bool {
+        self.cpu_only.load(Ordering::Relaxed)
+    }
+
+    /// Whether its next start leaves the graphics chip alone.
+    pub fn use_cpu_only(&self, on: bool) {
+        self.cpu_only.store(on, Ordering::Relaxed);
+    }
+
+    /// Stops the server. A crash of the app is covered by the job object (Windows).
+    pub fn stop(&self) {
+        if let Some(mut r) = self.running().take() {
+            let _ = r.child.kill();
+            let _ = r.child.wait();
+        }
+    }
+
+    /// Stops it if nobody needs it, and waits for a start that is under way.
+    pub fn stop_unless_used(&self) {
+        let _start = self.starting.lock().unwrap_or_else(|e| e.into_inner());
+        if self.users() == 0 {
+            self.stop();
+        }
+    }
+
+    /// Whether nobody has asked it anything for this long.
+    pub fn idle(&self, time: Duration) -> bool {
+        self.users() == 0 && self.running().as_ref().is_some_and(|r| r.last_used.elapsed() > time)
+    }
+
+    /// Endpoint and API key of the running server for `model`, starting one with `args` if needed.
+    pub fn ensure_started(&self, model: &'static str, args: &[OsString], cancel: &AtomicBool) -> Result<(String, String)> {
+        let _start = self.starting.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(r) = self.running().as_mut()
+            && r.model == model
+        {
+            match r.child.try_wait().ok().flatten() {
+                None => {
+                    r.last_used = Instant::now();
+                    return Ok((r.endpoint.clone(), r.key.clone()));
+                }
+                Some(status) => log::warn!("{model} ended by itself ({status}):\n{}", last_lines(&r.output)),
+            }
+        }
+        self.stop(); // another model was chosen meanwhile, or the server died
+        unpack()?;
+        let cpu_first = self.cpu_only();
+        if let Some(found) = self.launch(model, args, cpu_first, cancel)? {
+            return Ok(found);
+        }
+        if !cpu_first {
+            log::warn!("{model} failed on the graphics chip; trying the processor only.");
+            self.use_cpu_only(true);
+            if let Some(found) = self.launch(model, args, true, cancel)? {
+                return Ok(found);
+            }
+        }
+        bail!(t("The built-in model could not start. Details are in the log.", "Das eingebaute Modell ließ sich nicht starten. Details stehen im Protokoll."))
+    }
+
+    /// Starts the server and waits until it answers; None when it stopped while loading.
+    fn launch(&self, model: &'static str, args: &[OsString], cpu_only: bool, cancel: &AtomicBool) -> Result<Option<(String, String)>> {
+        let port = free_port()?;
+        // The server allows any web page to call it (CORS), so it only answers with this per-start key.
+        let key = crate::summary::secrets::hex(&crate::summary::secrets::random_bytes(16));
+        let threads = (std::thread::available_parallelism().map_or(2, |n| n.get()) / 2).max(1);
+        let mut command = Command::new(server_exe());
+        command
+            .current_dir(runtime_dir())
+            .args(args)
+            .args(["--host", "127.0.0.1", "--port", &port.to_string(), "-np", "1", "-t", &threads.to_string()])
+            // Nothing may go online.
+            .args(["--no-webui", "--offline", "--api-key", &key])
+            // Its cache of earlier requests grew by 2 GB over one long call.
+            .args(["--cache-ram", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if crate::summary::local::ram_gb() >= 16 {
+            // Read straight into place, the model is there three times as fast. Where memory is short it stays mapped, so that
+            // the system can drop parts of it instead of writing them to the page file.
+            command.args(["--load-mode", "none"]);
+        }
+        if cpu_only {
+            command.args(["--device", "none"]);
+        }
+        #[cfg(windows)]
+        // CREATE_NO_WINDOW and BELOW_NORMAL_PRIORITY_CLASS: whatever the user does meanwhile, a call above all, comes first.
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x4000);
+        let mut child = command.spawn().map_err(|e| {
+            log::warn!("Could not start {model}: {e}");
+            anyhow!(t("The built-in model could not start.", "Das eingebaute Modell ließ sich nicht starten."))
+        })?;
+        keep_with_us(&child);
+        let output = Arc::new(Mutex::new(VecDeque::new()));
+        // Unread pipes fill up and stall the server, so both are drained into a short ring.
+        if let Some(out) = child.stdout.take() {
+            drain(out, output.clone());
+        }
+        if let Some(err) = child.stderr.take() {
+            drain(err, output.clone());
+        }
+        let endpoint = format!("http://127.0.0.1:{port}");
+        *self.running() = Some(Running { child, endpoint: endpoint.clone(), key: key.clone(), model, last_used: Instant::now(), output: output.clone() });
+
+        let started = Instant::now();
+        while started.elapsed() < START_WITHIN {
+            if cancel.load(Ordering::Relaxed) {
+                self.stop();
+                return Err(Cancelled.into());
+            }
+            {
+                let mut guard = self.running();
+                let Some(r) = guard.as_mut().filter(|r| r.endpoint == endpoint) else {
+                    bail!(t("The built-in model was stopped while it started.", "Das eingebaute Modell wurde beim Starten angehalten."));
+                };
+                if r.child.try_wait().ok().flatten().is_some() {
+                    log::warn!("{model} stopped while loading ({}):\n{}", if cpu_only { "processor" } else { "graphics chip" }, last_lines(&output));
+                    *guard = None;
+                    return Ok(None);
+                }
+            }
+            // 503 while it loads, 200 when it is ready.
+            if http::get(&format!("{endpoint}/health"), &[]).is_ok_and(|r| r.status == 200) {
+                let note: Vec<String> = output.lock().map(|o| o.iter().filter(|l| l.contains("Vulkan") || l.contains("offloaded")).take(3).cloned().collect()).unwrap_or_default();
+                log::info!("{model} loaded in {:.1} s ({threads} threads). {}", started.elapsed().as_secs_f32(), note.join(" | "));
+                return Ok(Some((endpoint, key)));
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        self.stop();
+        bail!(t("The built-in model took too long to start.", "Das eingebaute Modell hat zu lange zum Starten gebraucht."))
+    }
+}
+
+fn last_lines(output: &Mutex<VecDeque<String>>) -> String {
+    output.lock().map(|o| o.iter().rev().take(15).rev().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default()
+}
+
+fn drain(pipe: impl std::io::Read + Send + 'static, output: Arc<Mutex<VecDeque<String>>>) {
+    std::thread::spawn(move || {
+        for line in BufReader::new(pipe).lines().map_while(|l| l.ok()) {
+            if let Ok(mut o) = output.lock() {
+                o.push_back(line);
+                if o.len() > 200 {
+                    o.pop_front();
+                }
+            }
+        }
+    });
+}
+
+fn free_port() -> Result<u16> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
+/// Puts the server into a job that Windows closes with Noforgetti, so a crash never leaves 3 GB of model in memory.
+fn keep_with_us(child: &Child) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use std::sync::OnceLock;
+        use windows_sys::Win32::System::JobObjects::*;
+        static JOB: OnceLock<usize> = OnceLock::new();
+        unsafe {
+            let job = *JOB.get_or_init(|| {
+                let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if job.is_null() {
+                    return 0;
+                }
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                SetInformationJobObject(job, JobObjectExtendedLimitInformation, std::ptr::from_ref(&info).cast(), size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32);
+                job as usize
+            });
+            if job != 0 && AssignProcessToJobObject(job as _, child.as_raw_handle() as _) == 0 {
+                log::warn!("Could not tie the local model to Noforgetti.");
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = child;
+}

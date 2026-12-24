@@ -85,6 +85,6 @@ Fehler, Idee oder Übersetzung? [CONTRIBUTING.md](CONTRIBUTING.md) erklärt, wie
 
 ## Dank
 
-Noforgetti ist aus [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) von [Ed Andersen](https://github.com/edandersen) entstanden. Die Spracherkennung läuft auf [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) mit Modellen von NVIDIA, Cohere, Meta und OpenAI. Jede Bibliothek, jedes Modell und jede Lizenz steht in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Noforgetti ist aus [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) von [Ed Andersen](https://github.com/edandersen) entstanden. Die Spracherkennung läuft auf [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) und [llama.cpp](https://github.com/ggml-org/llama.cpp) mit Modellen von NVIDIA, Cohere, Meta und OpenAI. Jede Bibliothek, jedes Modell und jede Lizenz steht in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Copyright (c) 2026 der Betreiber von Noforgetti; Teile aus teams-meeting-scribe (c) 2026 Ed Andersen, MIT.

@@ -6,7 +6,7 @@ use crate::config::{self, Config};
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{ahead, audio_file, callnames, download, foreign, hardware, keep, models, names, note, paths, spoken, summary};
+use crate::{ahead, audio_file, callnames, foreign, hardware, keep, mend, models, names, note, paths, spoken, summary};
 use anyhow::Result;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -185,7 +185,7 @@ fn needs(source: &Source, config: &Config) -> f64 {
     match source {
         Source::Summary { .. } if summary::provider(config) == summary::Provider::Local => summary::local::model(&config.summary.local_model).bytes as f64 / 1e9 + 2.0,
         Source::Summary { .. } => 0.0,
-        _ => 2.5,
+        _ => 1.8 + models::selected(&config.transcription.model).size() as f64 / 1e9,
     }
 }
 
@@ -723,7 +723,7 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
         log::info!("downloading model file {}", file.name());
         // The cause goes into the one line the window shows ("offline mode", "no connection", a proxy refusing):
         // the file name alone tells the user nothing to do.
-        download::download(file.url, &file.local(), Some(file.sha256), Some(file.size), |p| progress(p.percent(), p.text()), cancel).map_err(|e| {
+        mend::fetch(file, |p| progress(p.percent(), p.text()), cancel).map_err(|e| {
             if cancel.load(Ordering::Relaxed) || e.is::<crate::http::Offline>() {
                 e
             } else {

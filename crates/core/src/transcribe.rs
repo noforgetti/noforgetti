@@ -4,10 +4,10 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{ahead::{self, Ahead, Heard}, callnames, config, echo, i18n::t, paths, speakers, spoken, vocabulary};
+use crate::{ahead::{self, Ahead, Heard}, callnames, cohere::Cohere, config, echo, i18n::t, paths, speakers, spoken, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
-    OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
+    OfflineCanaryModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
     OfflineTransducerModelConfig, OfflineWhisperModelConfig, SileroVadModelConfig, VadModelConfig, VoiceActivityDetector,
 };
 use std::cell::{Cell, RefCell};
@@ -80,16 +80,25 @@ pub fn threads() -> i32 {
     (std::thread::available_parallelism().map_or(4, |n| n.get()) / 2).max(1) as i32
 }
 
+enum Recognizer {
+    Onnx(OfflineRecognizer),
+    Cohere(Cohere),
+}
+
 pub struct Transcriber {
     model: &'static SpeechModel,
-    recognizer: OfflineRecognizer,
+    recognizer: Recognizer,
     vad: VadModelConfig,
     terms: Vec<String>,
     language: Option<String>,
+    /// Every "um" and every word said twice stays, for models that can do either.
+    verbatim: bool,
     /// Passages of this recording that are known already, see `ahead`.
     ahead: Option<RefCell<Ahead>>,
     /// Seconds of speech that no words came of.
     unheard: Cell<f32>,
+    /// Why the model stopped hearing. The job fails with it: a note with a hole in it would pass for a whole one.
+    broken: RefCell<Option<anyhow::Error>>,
 }
 
 impl Transcriber {
@@ -107,83 +116,17 @@ impl Transcriber {
     }
 
     fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription, num_threads: i32) -> Result<Self> {
-        if !model.installed_in(models) || !models::VAD.file.present_in(models) {
+        if !model.installed_in(models) {
             bail!(t("The speech model is not downloaded yet.", "Das Sprachmodell ist noch nicht geladen."));
         }
-        let file = |part: &str, ext: &str| {
-            model.files.iter().find(|f| f.name().contains(part) && f.name().ends_with(ext)).map(|f| path(&models.join(f.path)))
-        };
-        let onnx = |part: &str| file(part, ".onnx");
         let language = model.language_for(&settings.language);
         let terms = vocabulary::terms(&settings.vocabulary);
-
-        let mut cfg = OfflineRecognizerConfig::default();
-        let m = &mut cfg.model_config;
-        match model.engine {
-            Engine::Transducer => {
-                m.transducer = OfflineTransducerModelConfig { encoder: onnx("encoder"), decoder: onnx("decoder"), joiner: onnx("joiner") };
-                m.model_type = Some("nemo_transducer".into());
-            }
-            Engine::Canary => {
-                m.canary = OfflineCanaryModelConfig {
-                    encoder: onnx("encoder"),
-                    decoder: onnx("decoder"),
-                    src_lang: language.clone(),
-                    tgt_lang: language.clone(),
-                    use_pnc: true,
-                }
-            }
-            Engine::Cohere => {
-                m.cohere_transcribe = OfflineCohereTranscribeModelConfig {
-                    encoder: onnx("encoder"),
-                    decoder: onnx("decoder"),
-                    language: language.clone(),
-                    use_punct: true,
-                    use_itn: true,
-                }
-            }
-            Engine::Omnilingual => m.omnilingual.model = onnx("model"),
-            Engine::Whisper => {
-                m.whisper = OfflineWhisperModelConfig {
-                    encoder: onnx("encoder"),
-                    decoder: onnx("decoder"),
-                    // Empty lets Whisper detect the language.
-                    language: Some(language.clone().unwrap_or_default()),
-                    task: Some("transcribe".into()),
-                    ..Default::default()
-                }
-            }
-        }
-        m.tokens = file("tokens", ".txt");
-        m.num_threads = num_threads;
-        m.provider = Some("cpu".into());
-        cfg.decoding_method = Some("greedy_search".into());
-
-        // Steering needs beam search. Without a word list it makes about 3 % fewer mistakes for half as much processor
-        // time again, which nobody notices in the text but everybody hears in the fan.
-        let hotwords = match (&m.tokens, model.takes_vocabulary() && !terms.is_empty()) {
-            (Some(tokens), true) => write_hotwords(Path::new(tokens), &terms)?,
-            _ => None,
+        let recognizer = if model.engine == Engine::Cohere {
+            Recognizer::Cohere(Cohere::start(models, model, language.as_deref(), settings.verbatim)?)
+        } else {
+            Recognizer::Onnx(onnx_recognizer(models, model, language.as_deref(), &terms, num_threads)?)
         };
-        if let Some(file) = &hotwords {
-            cfg.decoding_method = Some("modified_beam_search".into());
-            cfg.max_active_paths = 4;
-            cfg.hotwords_file = Some(path(file));
-            cfg.hotwords_score = vocabulary::BOOST;
-        }
-
-        log::info!("loading {} ({}, {} threads)", model.id, language.as_deref().unwrap_or("language detected"), m.num_threads);
-        crate::diarize::runtime();
-        let recognizer = OfflineRecognizer::create(&cfg);
-        // Read while loading; it holds the user's names, so it does not stay on disk.
-        if let Some(file) = hotwords {
-            let _ = std::fs::remove_file(file);
-        }
-        let recognizer = recognizer.ok_or_else(|| {
-            log::error!("could not load the speech model {}", model.id);
-            anyhow!(not_loaded())
-        })?;
-        Ok(Self { model, recognizer, vad: vad_config(models), terms, language, ahead: None, unheard: Cell::new(0.0) })
+        Ok(Self { model, recognizer, vad: vad_config(&models::vad_in(models)?), terms, language, verbatim: settings.verbatim, ahead: None, unheard: Cell::new(0.0), broken: RefCell::new(None) })
     }
 
     /// Takes the text of passages that were transcribed while the call ran from `dir`, and keeps new ones there.
@@ -235,6 +178,7 @@ impl Transcriber {
                 faint.accept_waveform(chunk);
                 collect(faint);
             }
+            self.whole()?;
             if i % 32 == 0 {
                 progress((i * WINDOW) as f32 / samples.len() as f32);
             }
@@ -267,6 +211,7 @@ impl Transcriber {
             }
         }
         self.unheard.set(unheard);
+        self.whole()?;
         log::info!("{} more passage(s) on listening closely", out.len() - sure);
         let mut both: Vec<_> = out.into_iter().zip(langs).collect();
         both.sort_by(|a, b| a.0.start.total_cmp(&b.0.start));
@@ -274,6 +219,11 @@ impl Transcriber {
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
+    }
+
+    /// Fails if the model could not hear something since the last time.
+    fn whole(&self) -> Result<()> {
+        self.broken.take().map_or(Ok(()), Err)
     }
 
     /// One passage of 16 kHz speech to text, e.g. a piece of a line cut where the speaker changes. Empty
@@ -308,10 +258,6 @@ impl Transcriber {
                 break;
             }
             vad.pop();
-            // Cohere makes up stock phrases for sub-second noise (this also drops a lone short "ja").
-            if self.model.engine == Engine::Cohere && end - start < SECOND * 8 / 10 {
-                continue;
-            }
             let at = |sample: usize| sample.clamp(base, base + audio.len()) - base;
             if peak_rms(&audio[at(start)..at(end)]) < SILENCE_RMS || !wanted(start, end) {
                 continue;
@@ -344,33 +290,34 @@ impl Transcriber {
 
     fn decode(&self, samples: &[f32]) -> Heard {
         let Some(ahead) = &self.ahead else { return self.hear(samples) };
-        let setup = format!("{} {:?} {:?}", self.model.id, self.language, self.terms);
+        let setup = format!("{} {:?} {:?}{}", self.model.dir, self.language, self.terms, if self.verbatim { " verbatim" } else { "" });
         let key = ahead::key(&setup, samples);
         if let Some(known) = ahead.borrow().get(key) {
             return known.clone();
         }
         let heard = self.hear(samples);
-        ahead.borrow_mut().keep(key, &heard);
+        if self.broken.borrow().is_none() {
+            ahead.borrow_mut().keep(key, &heard);
+        }
         heard
     }
 
     fn hear(&self, samples: &[f32]) -> Heard {
-        // sherpa-onnx caps Cohere at 6 tokens per second of audio, which cut fast speech mid-word;
-        // trailing silence raises the cap without adding text.
-        let padded: Vec<f32>;
-        let samples = if self.model.engine == Engine::Cohere {
-            padded = [&[0.0; SECOND / 5][..], samples, &vec![0.0; SECOND * 2]].concat();
-            &padded
-        } else {
-            samples
+        let recognizer = match &self.recognizer {
+            Recognizer::Onnx(recognizer) => recognizer,
+            Recognizer::Cohere(cohere) => {
+                let text = cohere.hear(samples).map_err(|e| *self.broken.borrow_mut() = Some(e)).ok()?;
+                let text = vocabulary::respell(&without_inventions(&text, &mut Vec::new())?, &self.terms);
+                return (!text.is_empty()).then(|| (text, String::new(), Vec::new()));
+            }
         };
-        let stream = self.recognizer.create_stream();
+        let stream = recognizer.create_stream();
         if self.model.takes_vocabulary() && !self.terms.is_empty() {
             // The search that knows the word list prefers short answers and drops words, unless each one counts.
             stream.set_option("length_reward", "0.5");
         }
         stream.accept_waveform(RATE as i32, samples);
-        self.recognizer.decode(&stream);
+        recognizer.decode(&stream);
         let result = stream.get_result()?;
         let (text, tokens) = without_unknown(&result.text, &result.tokens);
         let mut text = text.trim().to_string();
@@ -382,6 +329,73 @@ impl Transcriber {
         let text = vocabulary::respell(&text, &self.terms);
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
     }
+}
+
+/// The model as sherpa-onnx runs it, on the processor.
+fn onnx_recognizer(models: &Path, model: &SpeechModel, language: Option<&str>, terms: &[String], num_threads: i32) -> Result<OfflineRecognizer> {
+    let file = |part: &str, ext: &str| {
+        model.files.iter().find(|f| f.name().contains(part) && f.name().ends_with(ext)).map(|f| path(&models.join(f.path)))
+    };
+    let onnx = |part: &str| file(part, ".onnx");
+
+    let mut cfg = OfflineRecognizerConfig::default();
+    let m = &mut cfg.model_config;
+    match model.engine {
+        Engine::Transducer => {
+            m.transducer = OfflineTransducerModelConfig { encoder: onnx("encoder"), decoder: onnx("decoder"), joiner: onnx("joiner") };
+            m.model_type = Some("nemo_transducer".into());
+        }
+        Engine::Canary => {
+            m.canary = OfflineCanaryModelConfig {
+                encoder: onnx("encoder"),
+                decoder: onnx("decoder"),
+                src_lang: language.map(String::from),
+                tgt_lang: language.map(String::from),
+                use_pnc: true,
+            }
+        }
+        Engine::Cohere => unreachable!("it has a server of its own"),
+        Engine::Omnilingual => m.omnilingual.model = onnx("model"),
+        Engine::Whisper => {
+            m.whisper = OfflineWhisperModelConfig {
+                encoder: onnx("encoder"),
+                decoder: onnx("decoder"),
+                // Empty lets Whisper detect the language.
+                language: Some(language.unwrap_or_default().into()),
+                task: Some("transcribe".into()),
+                ..Default::default()
+            }
+        }
+    }
+    m.tokens = file("tokens", ".txt");
+    m.num_threads = num_threads;
+    m.provider = Some("cpu".into());
+    cfg.decoding_method = Some("greedy_search".into());
+
+    // Steering needs beam search. Without a word list it makes about 3 % fewer mistakes for half as much processor
+    // time again, which nobody notices in the text but everybody hears in the fan.
+    let hotwords = match (&m.tokens, model.takes_vocabulary() && !terms.is_empty()) {
+        (Some(tokens), true) => write_hotwords(Path::new(tokens), terms)?,
+        _ => None,
+    };
+    if let Some(file) = &hotwords {
+        cfg.decoding_method = Some("modified_beam_search".into());
+        cfg.max_active_paths = 4;
+        cfg.hotwords_file = Some(path(file));
+        cfg.hotwords_score = vocabulary::BOOST;
+    }
+
+    log::info!("loading {} ({}, {} threads)", model.id, language.unwrap_or("language detected"), m.num_threads);
+    crate::diarize::runtime();
+    let recognizer = OfflineRecognizer::create(&cfg);
+    // Read while loading; it holds the user's names, so it does not stay on disk.
+    if let Some(file) = hotwords {
+        let _ = std::fs::remove_file(file);
+    }
+    recognizer.ok_or_else(|| {
+        log::error!("could not load the speech model {}", model.id);
+        anyhow!(not_loaded())
+    })
 }
 
 /// Parakeet writes "<unk>" for a sign it has no letter for. Before a number that is the paragraph sign ("in<unk> 70
@@ -488,7 +502,7 @@ const SPEECH: f32 = 0.4;
 /// The same for listening closely. Used for everything, it would run separate passages into one, and a passage in two
 /// languages loses words. The user's microphone in a call is not listened to closely: what is left there of the others
 /// from the speakers would become text (Dec 2026).
-const FAINT: f32 = 0.25;
+const FAINT: f32 = 0.15;
 
 /// A passage is heard with this much of the sound before and after it, in samples.
 const LEAD_IN: usize = SECOND * 3 / 10;
@@ -532,10 +546,10 @@ fn between(maybe: &[(usize, usize)], heard: &[(usize, usize)], len: usize) -> Ve
     out
 }
 
-fn vad_config(models: &Path) -> VadModelConfig {
+fn vad_config(file: &Path) -> VadModelConfig {
     VadModelConfig {
         silero_vad: SileroVadModelConfig {
-            model: Some(path(&models.join(models::VAD.file.path))),
+            model: Some(path(file)),
             threshold: SPEECH,
             min_silence_duration: 0.5,
             min_speech_duration: 0.25,
@@ -797,12 +811,15 @@ pub fn transcribe_call(
     let mut system = played()?;
     let speakers_heard = echo::silence_speakers(&mut mic, &system);
 
-    // Progress follows the audio length; telling speakers apart gets the last fifth.
+    // Progress follows the audio length; telling speakers apart gets the last fifth, and more where it means hearing
+    // lines again.
+    let model = models::selected(&settings.model);
+    let text = if model.engine == Engine::Cohere { 0.6 } else { 0.8 };
     let total = (mic.len() + system.len()).max(1) as f32;
-    let (mic_share, system_share) = (0.8 * mic.len() as f32 / total, 0.8 * system.len() as f32 / total);
+    let (mic_share, system_share) = (text * mic.len() as f32 / total, text * system.len() as f32 / total);
     // One track at a time from here on, and the speech model only now: together they are too much for a small computer.
     let aside = place.map(|file| Aside::new(std::mem::take(&mut mic), file));
-    let mut transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
+    let mut transcriber = Transcriber::new(model, settings)?;
     // What was transcribed while the call ran lies beside the recording.
     if let Some(dir) = folder.filter(|d| d.join(ahead::FILE).is_file()) {
         transcriber = transcriber.with_ahead(dir);
@@ -840,7 +857,7 @@ pub fn transcribe_call(
     let voices = settings.remember_voices.then(speakers::VoiceLibrary::load);
     let mut tell_apart = |track: &[f32], lines: &[Segment], label: &str, people: u8, share: (f32, f32)| {
         let wanted = speakers::Wanted { label, recognize: &|piece| transcriber.as_ref().map_or_else(String::new, |t| t.recognize(piece)), library: voices.as_ref(), people };
-        speakers::separate(track, lines, &wanted, &mut |p| progress(share.0 + (share.1 - share.0) * p), cancel)
+        speakers::separate(track, lines, &wanted, &mut |p| progress(text + (1.0 - text) * (share.0 + (share.1 - share.0) * p)), cancel)
     };
     // (Almost) nobody spoke on the computer's side: a meeting around one table, everyone at this microphone, perhaps with
     // a short video in between. Which of the voices is the user's cannot be heard, so all get a number; with one voice it
@@ -848,11 +865,11 @@ pub fn transcribe_call(
     let mut around_table = speakers::Separated::default();
     let mut at_mine = speakers::Separated::default();
     if settings.separate_speakers && hardly_spoke(&others, &me) {
-        around_table = tell_apart(&mic, &me, me_label(), settings.people, (0.8, 0.9))?;
+        around_table = tell_apart(&mic, &me, me_label(), settings.people, (0.0, 0.5))?;
     } else if settings.separate_speakers {
         // Several people may share the user's microphone in a call. Only what was said there needs listening to.
         let (said, moved) = only_lines(&mic, &me);
-        at_mine = tell_apart(&said, &moved, me_label(), 0, (0.8, 0.85))?;
+        at_mine = tell_apart(&said, &moved, me_label(), 0, (0.0, 0.25))?;
         beside_me(&mut at_mine, &said);
         move_back(&mut at_mine.lines, &moved, &me);
     }
@@ -862,11 +879,14 @@ pub fn transcribe_call(
         if system.is_empty() {
             system = played()?;
         }
-        tell_apart(&system, &others, others_label(), settings.people, (0.85, 1.0))?
+        tell_apart(&system, &others, others_label(), settings.people, (0.25, 1.0))?
     } else {
         speakers::Separated::single(&others, others_label())
     };
     log::info!("voices after {:.0} s", began.elapsed().as_secs_f32());
+    if let Some(transcriber) = &transcriber {
+        transcriber.whole()?;
+    }
     if cancel.load(Ordering::Relaxed) {
         return Err(Cancelled.into());
     }

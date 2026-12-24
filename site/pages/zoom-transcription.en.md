@@ -42,7 +42,7 @@ Zoom calls are often international. Pick the model under *Settings → Transcrip
 | Model | Languages | Good to know |
 |---|---|---|
 | Parakeet (default) | 25 European languages, detected as it goes | Fast on any computer and does not invent text. |
-| Cohere Transcribe | 14, you set the language | Most accurate wording, especially in German. Needs 16 GB of memory and takes about four times as long as Parakeet. |
+| Cohere Transcribe | 14, detected by itself | Most accurate wording. Runs on the graphics chip, needs 16 GB of memory and takes about twice as long as Parakeet. |
 | Canary | German, English, Spanish, French, you set the language | Smooths over unclear passages instead of leaving gaps. |
 | Whisper | 99 | Slow. On a bad line it can invent text. It is more reliable when you set the language. |
 | Omnilingual | more than 1,600 | Writes lower case without punctuation. |

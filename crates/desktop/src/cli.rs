@@ -133,10 +133,10 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
     let mut config = Config::load();
     noforgetti_core::http::set_offline(config.privacy.offline);
     if let Some(wanted) = model {
-        match models::SPEECH.iter().find(|m| m.id.eq_ignore_ascii_case(&wanted) || m.name.eq_ignore_ascii_case(&wanted)) {
+        match models::offered().find(|m| m.id.eq_ignore_ascii_case(&wanted) || m.name.eq_ignore_ascii_case(&wanted)) {
             Some(m) => config.transcription.model = m.id.to_string(),
             None => {
-                eprintln!("{}: {}", t("Unknown model", "Unbekanntes Modell"), models::SPEECH.iter().map(|m| m.id).collect::<Vec<_>>().join(", "));
+                eprintln!("{}: {}", t("Unknown model", "Unbekanntes Modell"), models::offered().map(|m| m.id).collect::<Vec<_>>().join(", "));
                 return 2;
             }
         }

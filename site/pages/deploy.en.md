@@ -125,6 +125,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |
 | `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people |
+| `transcription.verbatim` | `0`, `1` | `0` | Also writes "um" and words said twice (`cohere` only) |
 | `summary.provider` | `local`, `chatgpt`, `api`, `ollama` | not set | Who writes summaries, answers *Ask* and translates. `local` is the built-in model |
 | `summary.api_provider` | `anthropic`, `openrouter`, `openai`, `gemini`, `mistral`, `groq`, `deepseek`, `xai`, `custom` | `anthropic` | Provider when `summary.provider` is `api`. `custom` is your own OpenAI-compatible server |
 | `summary.custom_endpoint`, `summary.ollama_url` | address | empty, `http://localhost:11434` | Your own server for summaries, and the Ollama address |
@@ -179,7 +180,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 | Host | When | What is sent | To avoid it |
 |---|---|---|---|
 | `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after switching the speech model, for the model that recognises voices, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | Copy the models folder (below) |
-| `github.com` and GitHub's download servers | `silero_vad.onnx` (speech detection) with every speech model, the model that tells speakers apart, and the runtime of the built-in AI model along with it | Download requests | Copy the models folder |
+| `github.com` and GitHub's download servers | The model that tells speakers apart, and the runtime of the built-in AI model and of the speech model `cohere` along with them | Download requests | Copy the models folder |
 | `github.com` and GitHub's download servers, with `updates.beta` also `api.github.com` | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
 | `license.noforgetti.com` | Only with a licence that has an end date, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
 | `ingest.de.sentry.io` (Sentry, EU) | When a user clicks **Send** in the feedback window for a problem or praise. A crash report goes at the next start, only if `privacy.crash_reports` is on | The message, then version, system (Windows version and build), architecture, speech model and app language. For a problem, optionally the last 300 log lines, cleaned. A crash report: the cleaned error, the same facts and the cleaned last 300 log lines | Offline mode, or block it; crash reports are off by default |
@@ -190,7 +191,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 
 Noforgetti treats an Ollama or own server on another computer like a cloud provider. In offline mode it reaches only addresses on this computer.
 
-Locally, Noforgetti listens only on `127.0.0.1`: for up to five minutes during a ChatGPT sign-in (port 1455 if free, else any free port) and for the built-in AI model on a random port, which answers only with a key made at each start. A second start of Noforgetti reaches the running one through a local channel, not a network port. Links in the window, such as the website, the licence shop, the customer portal or a provider's key page, open in the browser and are not connections of the app.
+Locally, Noforgetti listens only on `127.0.0.1`: for up to five minutes during a ChatGPT sign-in (port 1455 if free, else any free port) and for the built-in AI model and the speech model Cohere Transcribe on a random port each, which answers only with a key made at each start. A second start of Noforgetti reaches the running one through a local channel, not a network port. Links in the window, such as the website, the licence shop, the customer portal or a provider's key page, open in the browser and are not connections of the app.
 
 ### Without access to the model downloads
 

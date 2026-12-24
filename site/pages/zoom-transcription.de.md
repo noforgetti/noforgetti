@@ -42,7 +42,7 @@ Zoom-Gespräche sind oft international. Das Modell wählst du unter *Einstellung
 | Modell | Sprachen | Gut zu wissen |
 |---|---|---|
 | Parakeet (Standard) | 25 europäische Sprachen, erkennt sie selbst | Schnell auf jedem Rechner und erfindet keinen Text. |
-| Cohere Transcribe | 14, du stellst die Sprache ein | Genauester Wortlaut, gerade auf Deutsch. Braucht 16 GB Arbeitsspeicher und etwa viermal so lange wie Parakeet. |
+| Cohere Transcribe | 14, von selbst erkannt | Genauester Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
 | Canary | Deutsch, Englisch, Spanisch, Französisch, du stellst die Sprache ein | Glättet undeutliche Stellen, statt Lücken zu lassen. |
 | Whisper | 99 | Langsam. Erfindet bei schlechter Leitung manchmal Text. Mit eingestellter Sprache arbeitet es verlässlicher. |
 | Omnilingual | über 1.600 | Schreibt alles klein und ohne Satzzeichen. |

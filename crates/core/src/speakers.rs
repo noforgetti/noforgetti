@@ -49,6 +49,9 @@ const ONE_OF_MANY: f32 = 0.55;
 /// that; between two sentences it is a fifth. Tried on 60 recordings of real meetings (Dec 2026).
 const CHANGE: f32 = 7.0;
 
+/// A shorter piece of a line is not heard on its own, in seconds: a model makes a "Yeah" of any scrap.
+const HEARABLE: f32 = 0.5;
+
 /// So much of a word tells who says it, in seconds. Up to the next word there may be a pause, or somebody else already.
 const WORD: f32 = 0.4;
 
@@ -392,6 +395,9 @@ impl Voices {
         } else {
             let hear = |runs: &[(usize, usize, usize)], i: usize| {
                 let (start, end) = span(runs, i);
+                if end - start < HEARABLE {
+                    return String::new();
+                }
                 // The first and last word reach a little beyond the line.
                 recognize(if i == 0 { start - 0.3 } else { start }, if i + 1 == runs.len() { end + 0.2 } else { end })
             };

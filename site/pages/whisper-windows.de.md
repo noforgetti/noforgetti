@@ -17,7 +17,7 @@ Noforgetti hat mehrere Modelle. Du wählst sie unter *Einstellungen → Transkri
 |---|---|---|
 | Parakeet (Standard) | 25 europäische Sprachen, erkennt die Sprache selbst | Deutsch, Englisch und die anderen europäischen Sprachen. Schnell und zuverlässig. |
 | Whisper | 99 Sprachen | Sprachen, die Parakeet nicht kann. Langsamer, und bei schlechtem Ton kann es Text erfinden oder die Sprache wechseln. |
-| Cohere Transcribe | 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch | Der genaueste Wortlaut. Braucht 16 GB Arbeitsspeicher und etwa viermal so lange wie Parakeet. |
+| Cohere Transcribe | 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch | Der genaueste Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
 | Omnilingual | über 1.600 Sprachen | Seltene Sprachen. Schreibt alles klein und ohne Satzzeichen. |
 
 Für Deutsch ist Parakeet die bessere Wahl als Whisper: Es ist schneller und bleibt auch bei abgehacktem Ton in der richtigen Sprache. Als Richtwert braucht eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten.

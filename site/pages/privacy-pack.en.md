@@ -83,7 +83,7 @@ These paths lie outside Noforgetti and belong in your own rules:
 ### In the product
 
 - Recording, transcription and speaker separation run on the computer. With the built-in AI model, Ollama on the same computer or your own server on it, so do summaries.
-- We, the vendor, have no access to your computers or data. Noforgetti has no remote maintenance access and accepts no connections from outside. It listens on `127.0.0.1` only: for up to five minutes during a ChatGPT sign-in, to receive the browser's return, and for the built-in AI model, which answers only with a key made at each start. A second start reaches the running copy through a local channel, not a network port.
+- We, the vendor, have no access to your computers or data. Noforgetti has no remote maintenance access and accepts no connections from outside. It listens on `127.0.0.1` only: for up to five minutes during a ChatGPT sign-in, to receive the browser's return, and for the built-in AI model and the speech model Cohere Transcribe, which answer only with a key made at each start. A second start reaches the running copy through a local channel, not a network port.
 - Offline mode (under *Privacy*, also by rule) makes Noforgetti open no connection at all except to the computer itself: no update check, no model download, no licence renewal, no feedback, no online summary.
 - Noforgetti installs an update only if its signature matches the public key built into the app. Otherwise it discards the download. An update waits until a recording is done. The automatic update check can be switched off.
 - The licence file is signed with ECDSA (P-256) as well and checked on the computer. No feature is locked without a licence.

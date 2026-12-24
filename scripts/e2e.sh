@@ -14,15 +14,13 @@ models="${1:-$HOME/Library/Application Support/Noforgetti/models}"
 out="${TMPDIR:-/tmp}/noforgetti-e2e"
 rm -rf "$out"; mkdir -p "$out/call" "$out/data"
 
-# --- the speech model and VAD, downloaded once from the commits Noforgetti pins
+# --- the speech model, downloaded once from the commit Noforgetti pins; the app mends it when it needs it
 parakeet="$models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8"
 if [ ! -f "$parakeet/encoder.int8.onnx" ]; then
   mkdir -p "$parakeet"
   base="https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db"
   for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do curl -fL --retry 3 -o "$parakeet/$f" "$base/$f"; done
 fi
-[ -f "$models/silero_vad.onnx" ] || curl -fL --retry 3 -o "$models/silero_vad.onnx" \
-  "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx"
 
 # --- a synthetic call: "me" on the microphone, "the others" on the speakers (German voices)
 say -v Anna -o "$out/call/mic.wav" --file-format=WAVE --data-format=LEI16@16000 \

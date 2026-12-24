@@ -1,16 +1,15 @@
-//! The speech models Noforgetti offers, and the small helper models every transcription needs (voice
-//! detection, telling speakers apart). Every file is pinned: a URL at a fixed commit plus SHA-256 and size,
-//! so a changed upload never reaches anyone unnoticed. Fetching is `download`'s job; this only says *what*.
+//! The speech models Noforgetti offers, and the small helper models for finding speech and telling speakers apart. Every file is pinned: a URL at a fixed commit plus SHA-256 and size,
+//! so a changed upload never reaches anyone unnoticed. Fetching is `download`'s job (`mend` for the one file that
+//! needs a repair afterwards); this only says *what*.
 //!
 //! Only models whose licence allows business use are offered, and everyone sees the same list. Each licence was
 //! checked:
 //! - SenseVoice is left out: its FunASR licence calls the model "for reference and learning purposes only",
 //!   Alibaba may change it at will, and it ends on "disparagement". Too shaky for something people rely on at work.
-//! - Cohere Transcribe is in: Apache-2.0, and the Hugging Face gate adds no terms (the model card has no
-//!   `extra_gated_prompt` or fields and is approved automatically, checked 18.12.2026), only contact details.
+//! - Cohere Transcribe 2 is in: Apache-2.0, published without a gate (checked 24.12.2026).
 //! - Omnilingual is in: Meta publishes code and models under Apache-2.0.
 
-use crate::{i18n, paths};
+use crate::{i18n, llama, paths};
 use std::path::{Path, PathBuf};
 
 /// One file to fetch: where it goes under the models folder, where it comes from, and what it must be.
@@ -19,6 +18,7 @@ pub struct ModelFile {
     /// Relative to `paths::models_dir()`, with `/`.
     pub path: &'static str,
     pub url: &'static str,
+    /// Of the file as the app uses it, so after `mend` where that applies.
     pub sha256: &'static str,
     pub size: u64,
 }
@@ -39,7 +39,7 @@ impl ModelFile {
     }
 }
 
-/// How sherpa-onnx runs a model.
+/// How a model runs: Cohere with llama.cpp (`cohere`), all others with sherpa-onnx.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Engine {
     Transducer,
@@ -54,9 +54,9 @@ pub enum Engine {
 pub enum Languages {
     /// Hears the language itself and ignores the setting (Parakeet, Omnilingual).
     Detects,
-    /// Must be told one of its languages; it never switches (Canary, Cohere).
+    /// Must be told one of its languages; it never switches (Canary).
     Fixed,
-    /// Detects it, but a set language is more reliable (Whisper).
+    /// Detects it, but a set language is more reliable (Whisper, Cohere).
     Either,
 }
 
@@ -86,7 +86,7 @@ pub struct SpeechModel {
     pub files: &'static [ModelFile],
 }
 
-/// A model that is not picked by anyone but needed for transcription (`VAD`) or speaker separation.
+/// A model that nobody picks but speaker separation needs.
 #[derive(Debug)]
 pub struct Helper {
     pub name: &'static str,
@@ -103,6 +103,11 @@ impl SpeechModel {
     /// Download size in bytes.
     pub fn size(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
+    }
+
+    /// Whether it runs on this system.
+    pub fn available(&self) -> bool {
+        self.engine != Engine::Cohere || llama::supported()
     }
 
     pub fn installed(&self) -> bool {
@@ -130,6 +135,9 @@ impl SpeechModel {
                     "in" => "id",
                     other => other,
                 };
+                if !self.languages.is_empty() {
+                    return self.languages.iter().find(|l| **l == code).map(|l| l.to_string());
+                }
                 WHISPER_LANGUAGES.split(' ').find(|l| *l == code).map(String::from)
             }
             Languages::Fixed if self.languages.contains(&configured.as_str()) => Some(configured),
@@ -138,6 +146,11 @@ impl SpeechModel {
                 Some(if self.languages.contains(&app) { app } else { self.languages[0] }.to_string())
             }
         }
+    }
+
+    /// Whether it can write either a clean text or every "um" too.
+    pub fn takes_verbatim(&self) -> bool {
+        self.engine == Engine::Cohere
     }
 
     /// Only transducers can be steered towards the word list; the others get their spelling fixed afterwards.
@@ -170,14 +183,14 @@ pub static SPEECH: &[SpeechModel] = &[
         languages: PARAKEET_LANGUAGES,
         licence: "CC-BY-4.0",
         business_use: true,
-        credit: "Parakeet TDT 0.6B v3 by NVIDIA, refined by Moondream (parakeet-ultra), converted to ONNX (int8) by sherpa-onnx",
+        credit: "Parakeet TDT 0.6B v3 by NVIDIA, refined by Moondream (parakeet-ultra), converted to ONNX (int8) by sherpa-onnx, mended by Noforgetti",
         dir: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
         files: &[
             ModelFile {
                 path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/encoder.int8.onnx",
                 url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/resolve/402e1190ce85b9793118ee223db21fb0d12f52db/encoder.int8.onnx",
-                sha256: "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3",
-                size: 652_282_345,
+                sha256: "61edf8908fbe5ef19a25e0b2bee725722c60931115bf2c6a34617655f2dcf745",
+                size: 653_312_951,
             },
             ModelFile {
                 path: "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8/decoder.int8.onnx",
@@ -204,42 +217,30 @@ pub static SPEECH: &[SpeechModel] = &[
         name: "Cohere Transcribe",
         engine: Engine::Cohere,
         about: [
-            "The most faithful wording, especially in German, but about four times slower and needs 16 GB of memory.",
-            "Die genaueste Wortwahl, gerade auf Deutsch, aber etwa viermal langsamer und braucht 16 GB Arbeitsspeicher.",
+            "The most faithful wording, also with several people, accents and noise. Uses the graphics chip and needs 16 GB of memory.",
+            "Die genaueste Wortwahl, auch bei Durcheinander, Akzent und Lärm. Nutzt den Grafikchip und braucht 16 GB Arbeitsspeicher.",
         ],
         accuracy: 5,
-        speed: 2,
+        speed: 4,
         ram_gb: 16,
-        languages_mode: Languages::Fixed,
+        languages_mode: Languages::Either,
         languages: &["de", "en", "fr", "es", "it", "nl", "pl", "pt", "el", "zh", "ja", "ko", "vi", "ar"],
         licence: "Apache-2.0",
         business_use: true,
-        credit: "Cohere Transcribe 03-2026 by Cohere Labs, converted to ONNX (int8) by sherpa-onnx",
-        dir: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+        credit: "Cohere Transcribe 2 by Cohere Labs, converted to GGUF by ggml-org",
+        dir: "cohere-transcribe-2.0",
         files: &[
             ModelFile {
-                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx",
-                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/encoder.int8.onnx",
-                sha256: "cf704f8cfa90e3f0a76f9ffc05998bdf00ba9ae983192c14a85a3a5eb008b367",
-                size: 3_090_822,
+                path: "cohere-transcribe-2.0/cohere-transcribe-2.0-Q8_0.gguf",
+                url: "https://huggingface.co/ggml-org/cohere-transcribe-2.0-GGUF/resolve/b26fe47af11efd31155c56ae45299a56840fcfb8/cohere-transcribe-2.0-Q8_0.gguf",
+                sha256: "5f116bff673ecc27741874ee67d1a21e81afac19ea6bdf0444a49d91dbf1077b",
+                size: 160_930_880,
             },
             ModelFile {
-                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/encoder.int8.onnx.data",
-                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/encoder.int8.onnx.data",
-                sha256: "bcf1b7148c8518ae52df1ad2d2fc2b4e89261ea23e6c874eef1d9f55bcbaa4a3",
-                size: 2_731_503_072,
-            },
-            ModelFile {
-                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/decoder.int8.onnx",
-                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/decoder.int8.onnx",
-                sha256: "8372ca6c8ff4db8b916ca3592f5c757a715e691b9edec751ba19b29fc854baf9",
-                size: 153_250_705,
-            },
-            ModelFile {
-                path: "sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/tokens.txt",
-                url: "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01/resolve/156a470cf08eefe706a0004f3c52d9ee567ca7a0/tokens.txt",
-                sha256: "013ede043ae2480e3a9205cc34550d9686100cc682bacc90f702facdfbb93035",
-                size: 207_437,
+                path: "cohere-transcribe-2.0/mmproj-cohere-transcribe-2.0-Q8_0.gguf",
+                url: "https://huggingface.co/ggml-org/cohere-transcribe-2.0-GGUF/resolve/b26fe47af11efd31155c56ae45299a56840fcfb8/mmproj-cohere-transcribe-2.0-Q8_0.gguf",
+                sha256: "0e454afa0be67a1bd0b9bd9ee04ddd3edaec613a0ba709d0ef9b067000b94a7a",
+                size: 2_105_130_240,
             },
         ],
     },
@@ -356,19 +357,23 @@ pub static SPEECH: &[SpeechModel] = &[
     },
 ];
 
-/// Silero VAD finds the speech in a track; every model decodes only those parts.
-pub static VAD: Helper = Helper {
-    name: "Silero VAD",
-    licence: "MIT",
-    credit: "Silero VAD by the Silero Team",
-    // A release asset without a commit pin, so the hash is what guards it.
-    file: ModelFile {
-        path: "silero_vad.onnx",
-        url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
-        sha256: "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
-        size: 643_854,
-    },
-};
+/// Silero VAD 6.3 by the Silero Team (MIT), for 16 kHz: finds the speech in a track, every model decodes only that.
+static VAD: &[u8] = include_bytes!("../models/silero-vad.onnx");
+
+/// Where the voice detector lies. It is part of the app, but sherpa-onnx reads only files.
+pub fn vad_in(models: &Path) -> std::io::Result<PathBuf> {
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let file = models.join("silero_vad.onnx");
+    if std::fs::read(&file).is_ok_and(|there| there == VAD) {
+        return Ok(file);
+    }
+    std::fs::create_dir_all(models)?;
+    let part = crate::download::part_path(&file);
+    std::fs::write(&part, VAD)?;
+    std::fs::rename(&part, &file)?;
+    Ok(file)
+}
 
 /// Hears who speaks when, up to eight voices at once (`diarize`).
 pub static VOICES: Helper = Helper {
@@ -398,7 +403,12 @@ pub static EMBEDDING: Helper = Helper {
 };
 
 pub fn get(id: &str) -> Option<&'static SpeechModel> {
-    SPEECH.iter().find(|m| m.id.eq_ignore_ascii_case(id))
+    offered().find(|m| m.id.eq_ignore_ascii_case(id))
+}
+
+/// The models to choose from on this system.
+pub fn offered() -> impl Iterator<Item = &'static SpeechModel> {
+    SPEECH.iter().filter(|m| m.available())
 }
 
 /// The configured model; an unknown id (hand-edited file, a model that was dropped) falls back to the default.
@@ -414,7 +424,7 @@ pub fn selected(id: &str) -> &'static SpeechModel {
 /// still be damaged (a disk error, an antivirus quarantine that left a stub). Returns how many went.
 pub fn remove_damaged(model: &'static SpeechModel) -> usize {
     let models = paths::models_dir();
-    model.files.iter().chain([&VAD.file, &VOICES.file, &EMBEDDING.file])
+    model.files.iter().chain([&VOICES.file, &EMBEDDING.file])
         .filter(|f| f.present_in(&models))
         .filter(|f| crate::download::sha256(&models.join(f.path)).is_ok_and(|hash| !hash.eq_ignore_ascii_case(f.sha256)))
         .filter(|f| {
@@ -445,15 +455,15 @@ pub fn recommended_here() -> (&'static SpeechModel, String) {
     recommended(&i18n::system_languages(), crate::hardware::machine().ram_gb)
 }
 
-/// What is still missing for transcribing with `model`, for the downloader: the model, the VAD and, when
-/// speakers are told apart, the two speaker models.
+/// What is still missing for transcribing with `model`, for the downloader: the model and what runs it, and,
+/// when speakers are told apart, the two speaker models.
 pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {
     let models = paths::models_dir();
     let speakers = [&VOICES.file, &EMBEDDING.file];
     model.files.iter()
-        .chain([&VAD.file])
         .chain(speakers.into_iter().filter(|_| separate_speakers))
         .filter(|f| !f.present_in(&models))
+        .chain(llama::missing().filter(|_| model.engine == Engine::Cohere))
         .collect()
 }
 
@@ -479,6 +489,7 @@ pub fn size_on_disk(model: &SpeechModel) -> u64 {
 /// on Windows (files in use) and stays.
 pub fn delete(model: &SpeechModel) -> std::io::Result<()> {
     std::fs::remove_dir_all(paths::models_dir().join(model.dir))?;
+    llama::remove_if_unused();
     log::info!("deleted speech model {}", model.id);
     Ok(())
 }
@@ -489,7 +500,7 @@ mod tests {
     use std::collections::HashSet;
 
     fn all_files() -> impl Iterator<Item = &'static ModelFile> {
-        SPEECH.iter().flat_map(|m| m.files).chain([&VAD.file, &VOICES.file, &EMBEDDING.file])
+        SPEECH.iter().flat_map(|m| m.files).chain([&VOICES.file, &EMBEDDING.file])
     }
 
     #[test]
@@ -500,7 +511,7 @@ mod tests {
         };
         assert_eq!(pick("de", 8), ("parakeet", "auto".into()));
         assert_eq!(pick("en", 64), ("parakeet", "auto".into()));
-        assert_eq!(pick("ja", 32), ("cohere", "ja".into()));
+        assert_eq!(pick("ja", 32), (if llama::supported() { "cohere" } else { "whisper" }, "ja".into()));
         assert_eq!(pick("ja", 8), ("whisper", "ja".into()));
         assert_eq!(pick("tr", 32), ("whisper", "tr".into()));
         assert_eq!(recommended(&[], 0).0.id, "parakeet");
@@ -520,6 +531,16 @@ mod tests {
         }
         let paths: HashSet<_> = all_files().map(|f| f.path).collect();
         assert_eq!(paths.len(), all_files().count(), "no two files share a path");
+    }
+
+    #[test]
+    fn the_voice_detector_is_written_once_and_mended() {
+        let dir = std::env::temp_dir().join(format!("nf-vad-{}", std::process::id()));
+        let file = vad_in(&dir).unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), VAD);
+        std::fs::write(&file, b"half").unwrap();
+        assert_eq!(std::fs::metadata(vad_in(&dir).unwrap()).unwrap().len(), VAD.len() as u64);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -548,5 +569,7 @@ mod tests {
         assert_eq!(get("whisper").unwrap().language_for("nb").as_deref(), Some("no"));
         assert_eq!(get("whisper").unwrap().language_for("xx"), None, "a code it does not know is left to detection");
         assert_eq!(selected("sensevoice").id, "parakeet");
+        let cohere = SPEECH.iter().find(|m| m.id == "cohere").unwrap();
+        assert_eq!((cohere.language_for("ja").as_deref(), cohere.language_for("auto"), cohere.language_for("tr")), (Some("ja"), None, None));
     }
 }

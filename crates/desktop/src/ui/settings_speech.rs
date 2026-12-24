@@ -67,7 +67,7 @@ fn language_name(code: &str) -> String {
 
 /// Which languages a model lets one choose between.
 fn languages_of(model: &SpeechModel) -> Vec<&'static str> {
-    if model.languages.is_empty() || model.languages_mode == Languages::Either {
+    if model.languages.is_empty() {
         LANGUAGES.iter().map(|(c, ..)| *c).collect()
     } else {
         model.languages.to_vec()
@@ -128,7 +128,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // The model list. A model that is being fetched shows the radio as chosen, the active one says so.
     let mut models_rows = Vec::new();
     let recommended = models::recommended_here().0.id;
-    for model in models::SPEECH {
+    for model in models::offered() {
         let is_active = model.id == active.id;
         let loading = s.speech.as_ref().filter(|j| j.id == model.id);
         let failed = s.speech_failed.as_ref().filter(|(id, _)| *id == model.id);
@@ -201,6 +201,13 @@ pub fn render(m: &Model, cx: &App) -> Div {
         models_rows.push(wide_row(v_flex().gap_2().child(head).child(div().pl(px(24.)).child(state))));
     }
 
+    let mut language_rows = vec![language_row];
+    if active.takes_verbatim() {
+        language_rows.push(switch_row(Lucide::Quote, t("Every word as spoken", "Jedes Wort wie gesprochen"),
+            Some(t("Also writes “um” and words said twice, for interviews in research. Off: a text that reads well.", "Schreibt auch „äh“ und doppelte Wörter mit, etwa für Interviews in der Forschung. Aus: ein Text, der sich gut liest.").into()),
+            switch(m, "transcription.verbatim", c.verbatim, |c, v| c.transcription.verbatim = v), cx));
+    }
+
     // Speakers.
     let voices_open = s.is_open("voices");
     let mut speaker_rows = vec![
@@ -253,7 +260,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     page(t("Transcription", "Transkription"),
         Some(t("The recording becomes text. This always happens on this computer, without the internet too.",
                "Aus der Aufnahme wird Text. Das passiert immer auf diesem Rechner, auch ohne Internet.")), cx)
-        .child(group(Some(t("Language", "Sprache")), m.policy.locked("transcription.language"), vec![language_row], cx))
+        .child(group(Some(t("Language", "Sprache")), m.policy.locked("transcription.language"), language_rows, cx))
         .child(group(Some(t("Speech model", "Sprachmodell")), locked_model, models_rows, cx))
         .child(group(Some(t("Speakers", "Sprecher")), false, speaker_rows, cx))
         .child(group(Some(t("Word list", "Wortliste")), m.policy.locked("transcription.vocabulary"), vec![

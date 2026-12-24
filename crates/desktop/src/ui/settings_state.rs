@@ -8,10 +8,10 @@ use crate::app::{self, Model, Tone};
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use noforgetti_core::download::{self, Progress};
+use noforgetti_core::download::Progress;
 use noforgetti_core::i18n::t;
 use noforgetti_core::summary::{self, api, chatgpt, local, ollama};
-use noforgetti_core::{models, recorder};
+use noforgetti_core::{mend, models, recorder};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -318,8 +318,7 @@ impl Model {
                 let mut before = 0;
                 for f in missing {
                     let at = before;
-                    download::download(f.url, &f.local(), Some(f.sha256), Some(f.size), |p| report(Progress { done: at + p.done, total: Some(total), speed: p.speed }), &stop)
-                        .map_err(|e| fail(&e))?;
+                    mend::fetch(f, |p| report(Progress { done: at + p.done, total: Some(total), speed: p.speed }), &stop).map_err(|e| fail(&e))?;
                     before += f.size;
                 }
                 Ok(())

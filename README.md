@@ -85,6 +85,6 @@ Bug, idea or translation? [CONTRIBUTING.md](CONTRIBUTING.md) explains how. Secur
 
 ## Thanks
 
-Noforgetti grew out of [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) by [Ed Andersen](https://github.com/edandersen). Speech recognition runs on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with models by NVIDIA, Cohere, Meta and OpenAI. Every library, model and licence is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Noforgetti grew out of [teams-meeting-scribe](https://github.com/edandersen/teams-meeting-scribe) by [Ed Andersen](https://github.com/edandersen). Speech recognition runs on [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and [llama.cpp](https://github.com/ggml-org/llama.cpp) with models by NVIDIA, Cohere, Meta and OpenAI. Every library, model and licence is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Copyright (c) 2026 the operator of Noforgetti; parts from teams-meeting-scribe (c) 2026 Ed Andersen, MIT.

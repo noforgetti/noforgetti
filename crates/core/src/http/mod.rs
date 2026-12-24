@@ -113,10 +113,15 @@ pub fn get_secret(url: &str, headers: &[(&str, &str)], shown: &str) -> Result<Re
 /// POSTs `body` as JSON. Read the answer whole, or stream it with [`events`] (server-sent events, the LLM APIs)
 /// or line by line (Ollama's NDJSON).
 pub fn post_json(url: &str, headers: &[(&str, &str)], body: &impl serde::Serialize) -> Result<Response> {
+    post_json_within(url, headers, body, POST_IDLE)
+}
+
+/// `post_json` for a server that answers sooner, or not at all.
+pub fn post_json_within(url: &str, headers: &[(&str, &str)], body: &impl serde::Serialize, idle: Duration) -> Result<Response> {
     let body = serde_json::to_vec(body)?;
     let mut all = headers.to_vec();
     all.push(("Content-Type", "application/json"));
-    send("POST", url, &all, &body, POST_IDLE)
+    send("POST", url, &all, &body, idle)
 }
 
 /// POSTs raw bytes with the caller's own Content-Type (Sentry envelopes).

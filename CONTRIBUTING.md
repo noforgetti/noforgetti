@@ -43,7 +43,7 @@ pwsh -File scripts\e2e-update.ps1     # install, signed update, forged update, u
 scripts/e2e.sh                         # macOS: the same call
 ```
 
-The scripts need the Parakeet model and `silero_vad.onnx` (taken from the normal model folder, or `-Models <folder>`). They write to a temp folder, never to your real notes. The built app also checks itself:
+The scripts need the Parakeet model (taken from the normal model folder, or `-Models <folder>`). They write to a temp folder, never to your real notes. The built app also checks itself:
 
 ```powershell
 noforgetti.exe --selftest 10           # devices, call detection, a 10 s two-track recording

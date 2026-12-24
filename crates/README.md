@@ -28,7 +28,7 @@ pwsh -File scripts\e2e-update.ps1       # Windows: install, signed update, forge
 scripts/e2e.sh                          # macOS: the synthetic call
 ```
 
-The e2e scripts need no microphone and no person: two text-to-speech voices are the call (`NOFORGETTI_FAKE_AUDIO`), [GPUI Kit's driver](https://gpui-kit.com) clicks through the window, and the script checks the status line and the note. They need the Parakeet model and `silero_vad.onnx` in the normal model folder or in the one named by `-Models`.
+The e2e scripts need no microphone and no person: two text-to-speech voices are the call (`NOFORGETTI_FAKE_AUDIO`), [GPUI Kit's driver](https://gpui-kit.com) clicks through the window, and the script checks the status line and the note. They need the Parakeet model in the normal model folder or in the one named by `-Models`.
 
 ## Environment variables for tests
 

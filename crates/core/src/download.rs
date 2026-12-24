@@ -126,7 +126,7 @@ pub fn download(
 
 /// Two downloads of the same file (the first start and the first recording, say) must not write one `.part` together:
 /// the second waits here, then finds the file there and is done.
-fn gate(dest: &Path) -> std::sync::Arc<std::sync::Mutex<()>> {
+pub(crate) fn gate(dest: &Path) -> std::sync::Arc<std::sync::Mutex<()>> {
     BUSY.lock().unwrap_or_else(|e| e.into_inner()).entry(dest.to_path_buf()).or_default().clone()
 }
 
@@ -272,7 +272,7 @@ fn cancelled() -> anyhow::Error {
     anyhow!(t("Download cancelled.", "Download abgebrochen."))
 }
 
-fn not_expected() -> &'static str {
+pub(crate) fn not_expected() -> &'static str {
     t("The download went wrong, nothing was installed. Please try again.", "Beim Laden ging etwas schief, nichts wurde installiert. Versuch es bitte noch einmal.")
 }
 
@@ -466,7 +466,7 @@ fn single_folder(dir: &Path) -> Result<Option<PathBuf>> {
 
 /// Virus scanners hold fresh .exe and .dll files open for a moment, and renaming their folder then fails with
 /// "access denied" (rustup retries for the same reason). A few short waits get past it.
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn rename(from: &Path, to: &Path) -> io::Result<()> {
     for _ in 0..10 {
         match fs::rename(from, to) {
             Err(e) if e.kind() == io::ErrorKind::PermissionDenied => std::thread::sleep(Duration::from_millis(200)),
@@ -476,7 +476,7 @@ fn rename(from: &Path, to: &Path) -> io::Result<()> {
     fs::rename(from, to)
 }
 
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()

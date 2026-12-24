@@ -34,7 +34,7 @@ Ein Video behandelt Noforgetti wie eine Audiodatei. Die Notiz enthält den gespr
 
 ## Wie lange es dauert
 
-Das hängt vom Rechner und vom Modell ab. Als Richtwert dauert eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten, die App sagt es dir auch selbst, während sie arbeitet. Cohere Transcribe, das Modell mit dem genauesten Wortlaut, braucht etwa viermal so lange. Du kannst das Fenster währenddessen schließen, Noforgetti arbeitet im Hintergrund weiter.
+Das hängt vom Rechner und vom Modell ab. Als Richtwert dauert eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten, die App sagt es dir auch selbst, während sie arbeitet. Cohere Transcribe, das Modell mit dem genauesten Wortlaut, braucht mit dem Grafikchip eines aktuellen Laptops etwa doppelt so lange, ohne ihn deutlich länger. Du kannst das Fenster währenddessen schließen, Noforgetti arbeitet im Hintergrund weiter.
 
 ## Wer was gesagt hat
 
@@ -73,7 +73,7 @@ Einmal, für den Download des Sprachmodells. Danach transkribiert Noforgetti Dat
 
 ### Welche Sprachen versteht es?
 
-Parakeet, der Standard, kann 25 europäische Sprachen und erkennt die Sprache beim Transkribieren selbst. Für andere Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* ein anderes Modell: Cohere Transcribe kennt 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch und Arabisch, Whisper 99 Sprachen und Omnilingual mehr als 1.600 Sprachen. Bei Cohere stellst du die Sprache selbst ein.
+Parakeet, der Standard, kann 25 europäische Sprachen und erkennt die Sprache beim Transkribieren selbst. Für andere Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* ein anderes Modell: Cohere Transcribe kennt 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch und Arabisch, Whisper 99 Sprachen und Omnilingual mehr als 1.600 Sprachen.
 
 ### Kann ich viele Dateien auf einmal transkribieren?
 

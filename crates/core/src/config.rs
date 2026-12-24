@@ -113,6 +113,9 @@ pub struct Transcription {
     pub separate_speakers: bool,
     pub remember_voices: bool,
     pub vocabulary: Vec<String>,
+    /// Keep every "um" and every word said twice, as interviews for research need it. Only some models can do either
+    /// (`SpeechModel::takes_verbatim`).
+    pub verbatim: bool,
     /// How many voices the others' track holds, when the user said so for this one note; 0 = found out. Never saved.
     #[serde(skip)]
     pub people: u8,
@@ -213,7 +216,7 @@ impl Default for Recording {
 
 impl Default for Transcription {
     fn default() -> Self {
-        Self { model: "parakeet".into(), language: "auto".into(), separate_speakers: true, remember_voices: false, vocabulary: Vec::new(), people: 0 }
+        Self { model: "parakeet".into(), language: "auto".into(), separate_speakers: true, remember_voices: false, vocabulary: Vec::new(), people: 0, verbatim: false }
     }
 }
 

@@ -73,9 +73,13 @@ pub fn key(setup: &str, samples: &[f32]) -> u64 {
     hasher.finish()
 }
 
-/// Whether this computer does it without anyone noticing: a strong processor, power from the socket, memory to spare.
+/// Whether this computer does it without anyone noticing: a strong processor, power from the socket, memory to spare. Not
+/// on the graphics chip, which has the pictures of the call to draw.
 pub fn worthwhile(settings: &config::Transcription) -> bool {
     let model = models::selected(&settings.model);
+    if model.engine == models::Engine::Cohere {
+        return false;
+    }
     let needed = SPARE_GB + 2.0 * model.size() as f64 / 1e9;
     hardware::machine().fit() == hardware::Fit::Good && hardware::on_mains() && hardware::free_ram_gb().is_some_and(|free| free >= needed)
 }
