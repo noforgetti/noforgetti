@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sherpa_onnx::{SpeakerEmbeddingExtractor, SpeakerEmbeddingExtractorConfig};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
+use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -153,7 +154,9 @@ pub fn separate(samples: &[f32], lines: &[Segment], wanted: &Wanted, progress: &
     if lines.is_empty() || !installed() {
         return Ok(Separated::single(lines, wanted.label));
     }
-    match hear(samples, progress, cancel).and_then(|activity| assign(&activity, samples, lines, wanted)) {
+    // A mistake in here must not cost the text of a whole call.
+    let told = AssertUnwindSafe(|| hear(samples, progress, cancel).and_then(|activity| assign(&activity, samples, lines, wanted)));
+    match std::panic::catch_unwind(told).unwrap_or_else(|_| Err(anyhow!("panic"))) {
         Ok(separated) => Ok(separated),
         Err(e) if e.is::<Cancelled>() => Err(e),
         Err(e) => {
@@ -255,6 +258,7 @@ impl Voices {
         if large {
             whose = split(&alone, ONE_OF_MANY, true, &sound);
             count = whose.iter().max().map_or(1, |most| most + 1).max(MOST);
+            part_of = (0..count).collect(); // the model's voices say nothing any more
             log::info!("a large round, told apart by how everybody sounds");
         }
 
@@ -938,6 +942,27 @@ mod tests {
         let who = |from: f32| voices.pieces(&line(from, from + 1.0, "Ja.", &[from + 0.1]), &unheard)[0].1;
         assert!(who(1.0) == who(41.0) && who(41.0) == who(51.0) && who(21.0) == who(61.0));
         assert!(who(1.0) != who(21.0) && who(66.0) == 1);
+    }
+
+    #[test]
+    fn a_large_round_has_more_people_than_the_model_has_voices() {
+        // Each of the eight voices is two people who sound a little alike, and in the first two there is a third.
+        let turns: Vec<_> = (0..18).map(|i| (i % MOST, i as f32 * 10.0, i as f32 * 10.0 + 4.0)).collect();
+        let sound = |stretches: &[Stretch]| {
+            let who = (stretches.first()?.0 as f32 / STEPS / 10.0) as usize;
+            let mut print = vec![0.0; 18];
+            print[who] = 1.0;
+            if (MOST..2 * MOST).contains(&who) {
+                print[who - MOST] = 0.58; // 0.5 alike
+            }
+            Some(normalize(&print))
+        };
+        let mut voices = Voices::new(&heard(&turns), &sound);
+        assert!(voices.large);
+        voices.join(0);
+        assert_eq!(voices.people.len(), 18);
+        let who = |from: f32| voices.pieces(&line(from + 1.0, from + 2.0, "Ja.", &[from + 1.1]), &unheard)[0].1;
+        assert_eq!(turns.iter().map(|(_, from, _)| who(*from)).collect::<std::collections::HashSet<_>>().len(), 18);
     }
 
     #[test]
