@@ -158,7 +158,8 @@ impl Transcriber {
         m.provider = Some("cpu".into());
         cfg.decoding_method = Some("greedy_search".into());
 
-        // Steering needs beam search, which measured no slower here because the encoder dominates.
+        // Steering needs beam search. Without a word list it makes about 3 % fewer mistakes for half as much processor
+        // time again, which nobody notices in the text but everybody hears in the fan.
         let hotwords = match (&m.tokens, model.takes_vocabulary() && !terms.is_empty()) {
             (Some(tokens), true) => write_hotwords(Path::new(tokens), &terms)?,
             _ => None,
