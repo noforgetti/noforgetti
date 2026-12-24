@@ -12,6 +12,7 @@ use sherpa_onnx::{
 };
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -658,6 +659,47 @@ pub fn read_wav(path: &Path) -> Result<Vec<f32>> {
     Ok(r.samples::<i16>().map(|s| s.unwrap_or(0) as f32 / i16::MAX as f32).collect())
 }
 
+/// A track that waits beside the recording while the other one is worked on: 230 MB for every hour. Without room on the
+/// disk it waits in memory.
+struct Aside {
+    file: PathBuf,
+    /// Only what could not be written.
+    track: Option<Vec<f32>>,
+}
+
+impl Aside {
+    fn new(track: Vec<f32>, file: PathBuf) -> Self {
+        let write = || -> std::io::Result<()> {
+            let mut out = std::io::BufWriter::new(std::fs::File::create(&file)?);
+            track.iter().try_for_each(|s| out.write_all(&s.to_le_bytes()))?;
+            out.flush()
+        };
+        let written = write().is_ok();
+        Self { file, track: (!written).then_some(track) }
+    }
+
+    fn back(mut self) -> Result<Vec<f32>> {
+        if let Some(track) = self.track.take() {
+            return Ok(track);
+        }
+        let file = std::fs::File::open(&self.file)?;
+        let samples = file.metadata()?.len() as usize / 4;
+        let mut track = Vec::with_capacity(samples);
+        let (mut file, mut sample) = (std::io::BufReader::new(file), [0; 4]);
+        for _ in 0..samples {
+            file.read_exact(&mut sample)?;
+            track.push(f32::from_le_bytes(sample));
+        }
+        Ok(track)
+    }
+}
+
+impl Drop for Aside {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
 /// One line of a call's transcript: a turn of one speaker.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
@@ -718,12 +760,9 @@ pub fn transcribe_call(
     if let Some(dir) = system.or(mic).and_then(Path::parent) {
         ahead::wait_until_over(dir);
     }
-    let mut transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
-    // What was transcribed while the call ran lies beside the recording.
-    if let Some(dir) = system.or(mic).and_then(Path::parent).filter(|d| d.join(ahead::FILE).is_file()) {
-        transcriber = transcriber.with_ahead(dir);
-    }
     let began = std::time::Instant::now();
+    let folder = system.or(mic).and_then(Path::parent);
+    let place = mic.map(|file| file.with_extension("aside"));
     let mut mic = mic.map(read_wav).transpose()?.unwrap_or_default();
     // Muted in the call means nobody heard it: a word to someone in the room does not belong in the note.
     for (from, to) in callnames::muted_stretches(window, mic.len() as f32 / RATE as f32) {
@@ -731,16 +770,31 @@ pub fn transcribe_call(
         let (from, to) = (at(from), at(to));
         mic[from..to].fill(0.0);
     }
-    let mut system = system.map(read_wav).transpose()?.unwrap_or_default();
+    let played = || -> Result<Vec<f32>> {
+        let mut track = system.map(read_wav).transpose()?.unwrap_or_default();
+        raise(&mut track);
+        Ok(track)
+    };
     // Louder first: speakers turned up over a quiet call are heard in the microphone all the same.
-    raise(&mut system);
+    let mut system = played()?;
     let speakers_heard = echo::silence_speakers(&mut mic, &system);
 
     // Progress follows the audio length; telling speakers apart gets the last fifth.
     let total = (mic.len() + system.len()).max(1) as f32;
     let (mic_share, system_share) = (0.8 * mic.len() as f32 / total, 0.8 * system.len() as f32 / total);
+    // One track at a time from here on, and the speech model only now: together they are too much for a small computer.
+    let aside = place.map(|file| Aside::new(std::mem::take(&mut mic), file));
+    let mut transcriber = Transcriber::new(models::selected(&settings.model), settings)?;
+    // What was transcribed while the call ran lies beside the recording.
+    if let Some(dir) = folder.filter(|d| d.join(ahead::FILE).is_file()) {
+        transcriber = transcriber.with_ahead(dir);
+    }
     let (others, heard) = transcriber.run(&system, true, &mut |p| progress(p * system_share), cancel)?;
     let unheard = transcriber.unheard.take();
+    if let Some(aside) = aside {
+        system = Vec::new();
+        mic = aside.back()?;
+    }
     // Nobody on the computer's side: people around a table, perhaps all of them far from the microphone.
     let table = others.iter().map(|s| s.end - s.start).sum::<f32>() < 10.0;
     if table {
@@ -784,9 +838,12 @@ pub fn transcribe_call(
         beside_me(&mut at_mine, &said);
         move_back(&mut at_mine.lines, &moved, &me);
     }
-    drop(mic); // 230 MB for an hour, and the voices need room
+    drop(mic);
     let room = around_table.lines.iter().map(|(_, speaker)| speaker).collect::<HashSet<_>>().len() > 1;
     let mut separated = if settings.separate_speakers && !room {
+        if system.is_empty() {
+            system = played()?;
+        }
         tell_apart(&system, &others, others_label(), settings.people, (0.85, 1.0))?
     } else {
         speakers::Separated::single(&others, others_label())
@@ -962,6 +1019,23 @@ mod tests {
 
     fn line(start: f32, end: f32, speaker: &str, text: &str) -> Line {
         Line { start, end, speaker: speaker.into(), text: text.into(), words: vec![start; text.split_whitespace().count()] }
+    }
+
+    #[test]
+    fn a_track_set_aside_comes_back_as_it_was_and_leaves_nothing() {
+        let dir = std::env::temp_dir().join(format!("noforgetti-aside-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let track: Vec<f32> = (0..50_000).map(|i| (i as f32 * 0.1).sin() / 3.0).collect();
+        let file = dir.join("mic.aside");
+        let aside = Aside::new(track.clone(), file.clone());
+        assert!(aside.track.is_none() && file.is_file());
+        assert_eq!(aside.back().unwrap(), track);
+        assert!(!file.exists());
+        drop(Aside::new(track.clone(), file.clone())); // cancelled in between
+        assert!(!file.exists());
+        // Nowhere to write: it stays in memory.
+        assert_eq!(Aside::new(track.clone(), dir.join("no").join("mic.aside")).back().unwrap(), track);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

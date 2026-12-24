@@ -448,7 +448,10 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let tx = std::sync::Mutex::new(tx);
         let mut probe = Probe::new();
-        if !probe.watch(move || drop(tx.lock().unwrap().send(()))) {
+        let tell = move || {
+            let _ = tx.lock().unwrap().send(());
+        };
+        if !probe.watch(tell) {
             return; // no such key on this computer (a bare build machine): it is looked at every two seconds
         }
         let test = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(CONSENT, winreg::enums::KEY_ALL_ACCESS).unwrap();
