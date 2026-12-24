@@ -157,11 +157,14 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
         .and_then(|(meeting, transcript, seconds)| {
             let lines = pipeline::lines(&transcript);
             let path = note::write(&sandbox(), &meeting, &lines)?;
-            Ok((path, lines.len(), seconds))
+            if let Some(audio) = meeting.audio.first() {
+                noforgetti_core::spoken::keep(audio, &transcript.lines);
+            }
+            Ok((path, meeting.model, lines.len(), seconds))
         });
     match result {
-        Ok((path, lines, seconds)) => {
-            println!("{} · {} · {lines} {} · {:.1} s", models::selected(&config.transcription.model).name, noforgetti_core::i18n::duration(seconds), t("lines", "Zeilen"), started.elapsed().as_secs_f64());
+        Ok((path, model, lines, seconds)) => {
+            println!("{} · {} · {lines} {} · {:.1} s", model, noforgetti_core::i18n::duration(seconds), t("lines", "Zeilen"), started.elapsed().as_secs_f64());
             println!("{}", path.display());
             0
         }

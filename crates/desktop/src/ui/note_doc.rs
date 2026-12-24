@@ -178,6 +178,24 @@ pub fn mine(items: &[Item]) -> Vec<(f64, f64)> {
     (0..turns.len()).filter(|&i| noforgetti_core::transcript::is_me(&turns[i].who)).map(|i| (turns[i].secs, next(i).clamp(turns[i].secs + 2.0, turns[i].secs + 10.0))).collect()
 }
 
+/// Where `words` (in lower case) stand in `text`.
+pub fn places(text: &str, words: &str) -> Vec<std::ops::Range<usize>> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    // A capital letter can be longer or shorter than its small one, so every small byte remembers its letter.
+    let letters: Vec<(usize, usize)> = text.char_indices().flat_map(|(at, c)| std::iter::repeat_n((at, at + c.len_utf8()), c.to_lowercase().map(char::len_utf8).sum())).collect();
+    let small: String = text.chars().flat_map(char::to_lowercase).collect();
+    small.match_indices(words).map(|(at, found)| letters[at].0..letters[at + found.len() - 1].1).collect()
+}
+
+/// Where the word number `i` stands in `text`.
+pub fn word(text: &str, i: usize) -> Option<std::ops::Range<usize>> {
+    let word = text.split_whitespace().nth(i)?;
+    let start = word.as_ptr() as usize - text.as_ptr() as usize;
+    Some(start..start + word.len())
+}
+
 /// The turns (as indices in `items`) that contain `words`, which are lower case already.
 pub fn turns_with(items: &[Item], words: &str) -> Vec<usize> {
     items.iter().enumerate().filter(|(_, item)| matches!(item, Item::Turn(t) if t.text.to_lowercase().contains(words))).map(|(i, _)| i).collect()

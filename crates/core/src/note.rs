@@ -710,6 +710,18 @@ pub fn set_line_speaker(text: &str, clock: &str, from: &str, to: &str) -> String
     refresh_speakers(&changed)
 }
 
+/// One line of the transcript with other words: the turn at `clock` that `who` says as `old`. `new` holds what takes its
+/// place, each piece with its time: more than one cuts the turn, none takes it out.
+pub fn set_line_text(text: &str, clock: &str, who: &str, old: &str, new: &[(String, String)]) -> String {
+    let line = Regex::new(&format!(r"(?m)^\*\*\[{}\] {}:\*\*[ \t]*{}[ \t]*(?:(?:\r?\n)+|\z)", regex::escape(clock), regex::escape(who), regex::escape(old))).unwrap();
+    let Some(found) = line.find(text) else { return text.to_string() };
+    let gap = &found.as_str()[found.as_str().trim_end().len()..];
+    let nl = newline(text);
+    let pieces: Vec<String> = new.iter().map(|(clock, words)| format!("**[{clock}] {who}:** {}", one_line(words))).collect();
+    let put = if pieces.is_empty() { String::new() } else { pieces.join(&format!("{nl}{nl}")) + gap };
+    refresh_speakers(&format!("{}{put}{}", &text[..found.start()], &text[found.end()..]))
+}
+
 /// The frontmatter's speakers list read again from the transcript: every label but the user's and an other side whose
 /// voices were not told apart, in the order they first speak. A note without a list gets one before `tags:`.
 fn refresh_speakers(text: &str) -> String {
@@ -900,6 +912,17 @@ mod tests {
         assert!(text.contains("> [!info] Recorded 2026-03-04 14:30–15:15 (45m) · transcribed locally with `Parakeet`\n\n## Transcript\n\n"));
         assert!(text.contains("**[00:00:00] Participants:** Hello everyone.\n"));
         assert_eq!(front_value(&text, "title").as_deref(), Some("Weekly sync"));
+    }
+
+    #[test]
+    fn a_line_can_be_corrected_cut_in_two_and_taken_out() {
+        let note = "---\ntitle: \"T\"\nspeakers:\n  - \"Mia\"\n  - \"Tom\"\ntags:\n  - meeting\n---\n\n# T\n\n## Transcript\n\n**[00:00:01] Mia:** Hallo (Welt). Ja, genau.\n\n**[00:00:09] Tom:** Gut.\n";
+        let set = |old: &str, new: &[(&str, &str)]| set_line_text(note, "00:00:01", "Mia", old, &new.iter().map(|(c, t)| (c.to_string(), t.to_string())).collect::<Vec<_>>());
+        let old = "Hallo (Welt). Ja, genau.";
+        assert_eq!(set(old, &[("00:00:01", "Hallo $1 Welt.")]), note.replace(old, "Hallo $1 Welt."));
+        assert_eq!(set(old, &[("00:00:01", "Hallo (Welt)."), ("00:00:03", "Ja, genau.")]), note.replace(old, "Hallo (Welt).\n\n**[00:00:03] Mia:** Ja, genau."));
+        assert_eq!(set(old, &[]), note.replace("**[00:00:01] Mia:** Hallo (Welt). Ja, genau.\n\n", "").replace("  - \"Mia\"\n", ""));
+        assert_eq!(set("Hallo", &[("00:00:01", "x")]), note, "another program changed the line meanwhile: it stays");
     }
 
     #[test]

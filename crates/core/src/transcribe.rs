@@ -4,7 +4,7 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{ahead::{self, Ahead, Heard}, callnames, config, echo, i18n::t, paths, speakers, vocabulary};
+use crate::{ahead::{self, Ahead, Heard}, callnames, config, echo, i18n::t, paths, speakers, spoken, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineCohereTranscribeModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
@@ -29,6 +29,11 @@ impl Segment {
     /// Whether it is known of every word when it begins.
     fn timed(&self) -> bool {
         !self.words.is_empty() && self.words.len() == self.text.split_whitespace().count()
+    }
+
+    /// When each word begins; where the model does not say, they are spread over the passage.
+    fn times(&self) -> Vec<f32> {
+        if self.timed() { self.words.clone() } else { spoken::spread(&self.text, self.start.into(), self.end.into()).into_iter().map(|t| t as f32).collect() }
     }
 
     /// Puts the words of a line that was heard later where they belong by their times. A single word there is mostly an
@@ -659,6 +664,8 @@ pub struct Line {
     pub end: f32,
     pub speaker: String,
     pub text: String,
+    /// When each word of the text begins.
+    pub words: Vec<f32>,
 }
 
 #[derive(Debug, Default)]
@@ -804,7 +811,7 @@ pub fn transcribe_call(
         separated.voiceprints.extend(at_mine.voiceprints);
         at_mine.lines
     };
-    let lines: Vec<Line> = mine.into_iter().chain(separated.lines).map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, text: s.text }).collect();
+    let lines: Vec<Line> = mine.into_iter().chain(separated.lines).map(|(s, speaker)| Line { start: s.start, end: s.end, speaker, words: s.times(), text: s.text }).collect();
     progress(1.0);
     Ok(Transcript {
         lines: turns(lines),
@@ -932,6 +939,7 @@ fn turns(mut lines: Vec<Line>) -> Vec<Line> {
             Some(last) if last.speaker == line.speaker && line.start - last.end <= TURN_GAP && last.end - last.start < LONGEST => {
                 last.end = last.end.max(line.end);
                 last.text = format!("{} {}", last.text, line.text);
+                last.words.extend(line.words);
             }
             _ => out.push(line),
         }
@@ -952,7 +960,7 @@ mod tests {
     use super::*;
 
     fn line(start: f32, end: f32, speaker: &str, text: &str) -> Line {
-        Line { start, end, speaker: speaker.into(), text: text.into() }
+        Line { start, end, speaker: speaker.into(), text: text.into(), words: vec![start; text.split_whitespace().count()] }
     }
 
     #[test]
@@ -978,6 +986,7 @@ mod tests {
             [("Ich", "Hallo. Wie geht's?"), ("Teilnehmer 1", "Gut, danke."), ("Teilnehmer 2", "Mir auch."), ("Teilnehmer 2", "Noch etwas.")]
         );
         assert_eq!((t[0].start, t[0].end), (0.0, 4.0));
+        assert_eq!(t[0].words, [0.0, 2.5, 2.5]);
 
         // Five minutes of one voice without a pause: a new time stamp about every minute.
         let talk: Vec<Line> = (0..60).map(|i| line(i as f32 * 5.0, i as f32 * 5.0 + 4.5, "Teilnehmer 1", "Satz.")).collect();

@@ -62,7 +62,7 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
 }
 
 /// True when `path` lies strictly inside `dir`; `..` never does (a hand-edited note must not reach elsewhere).
-fn inside(path: &Path, dir: &Path) -> bool {
+pub(crate) fn inside(path: &Path, dir: &Path) -> bool {
     if path.components().any(|c| c == Component::ParentDir) {
         return false;
     }

@@ -6,7 +6,7 @@ use crate::config::{self, Config};
 use crate::recorder;
 use crate::transcribe::{self, Transcript};
 use crate::transcript::{Line, Speaker};
-use crate::{ahead, audio_file, callnames, download, hardware, keep, models, names, note, paths, summary};
+use crate::{ahead, audio_file, callnames, download, hardware, keep, models, names, note, paths, spoken, summary};
 use anyhow::Result;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -466,6 +466,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                     let _ = std::fs::remove_file(dir.join("notes.txt"));
                 }
                 let _ = std::fs::remove_file(dir.join(ahead::FILE));
+                spoken::keep(&mic, &transcript.lines);
                 keep::compress_call(dir, &path);
             } else {
                 let _ = std::fs::remove_dir_all(dir);
@@ -477,6 +478,9 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
             let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
+            if let Some(audio) = meeting.audio.first() {
+                spoken::keep(audio, &transcript.lines);
+            }
             keep_voices(&path, transcript.voiceprints, &config);
             Ok(Outcome::Note(Finished { note: path, title: meeting.title, seconds, day: meeting.call_start.date(), redone: false }))
         }
@@ -554,6 +558,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
         kept = note::kept_names(now, &lines);
         note::retranscribed(now, &lines, model).unwrap_or_else(|| now.to_string())
     })?;
+    spoken::keep(&files[0], &transcript.lines);
     // A name that stayed keeps its voice too.
     let prints = transcript.voiceprints.clone().into_iter().map(|(label, print)| (kept.get(&label).cloned().unwrap_or(label), print)).collect();
     keep_voices(path, prints, config);
@@ -828,7 +833,7 @@ mod tests {
     #[test]
     fn a_call_named_after_a_person_keeps_a_second_voice_only_when_it_really_talks() {
         let _german = crate::i18n::test_language(true);
-        let line = |start: f32, end: f32, who: &str| transcribe::Line { start, end, speaker: who.into(), text: "x".into() };
+        let line = |start: f32, end: f32, who: &str| transcribe::Line { start, end, speaker: who.into(), text: "x".into(), words: vec![start] };
         let call = |second: f32| Transcript {
             lines: vec![line(0.0, 5.0, "Ich"), line(5.0, 200.0, "Teilnehmer 1"), line(200.0, 200.0 + second, "Teilnehmer 2")],
             ..Default::default()
@@ -895,7 +900,7 @@ mod tests {
         assert!(!one_to_one(&[], "Produkt Vorstellung", &[]));
         let shown = [callnames::Mark { others: several.to_vec(), ..Default::default() }];
         assert!(!one_to_one(&[], "Contoso Nord", &shown) && one_to_one(&[], "Mia Schulz", &[callnames::Mark { others: several[..1].to_vec(), ..Default::default() }]));
-        let call = Transcript { lines: vec![transcribe::Line { start: 0.0, end: 5.0, speaker: transcribe::others_label().into(), text: "x".into() }], told_apart: true, ..Default::default() };
+        let call = Transcript { lines: vec![transcribe::Line { start: 0.0, end: 5.0, speaker: transcribe::others_label().into(), text: "x".into(), words: vec![0.0] }], told_apart: true, ..Default::default() };
         let name = |title: &str, app: &str| one_caller(&call, title, Some(app), &[]);
         assert_eq!((name("Jahresplanung", "Teams"), name("Mia", "WhatsApp"), name("Mia Schulz", "Teams")), (None, Some("Mia".into()), Some("Mia Schulz".into())));
     }

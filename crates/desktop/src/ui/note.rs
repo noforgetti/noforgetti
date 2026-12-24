@@ -16,7 +16,7 @@ use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::DialogButtonProps;
-use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -29,7 +29,7 @@ use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::speakers::VoiceLibrary;
 use noforgetti_core::summary::{self, service, templates, translate};
-use noforgetti_core::{audio_file, export, names, note, transcript};
+use noforgetti_core::{audio_file, export, names, note, spoken, transcript};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -119,12 +119,28 @@ pub struct NoteView {
     player: Option<Player>,
     /// Seconds of audio in each part.
     lengths: Vec<f64>,
+    /// How fast it plays, in percent; stays for the next note.
+    speed: u32,
+    /// When each word was said, counted from the start of the call.
+    heard: Vec<spoken::Turn>,
+    /// The times of the words in the current line.
+    times: Vec<f64>,
+    /// The place clicked before anything played.
+    place: Option<f64>,
+    /// The line that is being corrected, its field, and whether the audio plays on afterwards.
+    line: Option<usize>,
+    line_input: Entity<TextareaState>,
+    resume: bool,
+    /// The note before and after each correction, for "undo".
+    undo: Vec<(String, String)>,
     ticking: bool,
     slider: Entity<SliderState>,
     /// The user holds the slider: the player does not move it meanwhile.
     dragging: bool,
     /// The turn the page was opened at or the player is at; shown in lime.
     current: Option<usize>,
+    /// The line, the word and the second drawn last while playing.
+    seen: (Option<usize>, Option<usize>, u64),
     /// Searching the transcript (Ctrl+F): the field, the lines that contain the words, and which of them is shown.
     finding: bool,
     find_input: Entity<InputState>,
@@ -148,7 +164,14 @@ impl NoteView {
         let title_input = cx.new(|cx| InputState::new(window, cx));
         let slider = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(1.0));
         let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search the transcript", "Transkript durchsuchen")));
+        let line_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 40).submit_on_enter(true));
         let subs = vec![
+            cx.subscribe_in(&line_input, window, |this, _, ev: &InputEvent, window, cx| match ev {
+                InputEvent::PressEnter { shift: false, .. } => this.finish_line(true, window, cx),
+                // Another window or a menu over it is no reason to close the line.
+                InputEvent::Blur if window.is_window_active() => this.save_line(cx),
+                _ => {}
+            }),
             cx.subscribe(&editor, |this, _, ev: &InputEvent, cx| {
                 if matches!(ev, InputEvent::Change) {
                     this.edited(cx);
@@ -176,8 +199,12 @@ impl NoteView {
                 }
             }),
             // Typed less than a moment ago, and the window closes or the app quits: saved now, or it is gone.
-            cx.on_release(|this, cx| this.save_typed(cx)),
+            cx.on_release(|this, cx| {
+                this.write_line(cx);
+                this.save_typed(cx);
+            }),
             cx.on_app_quit(|this, cx| {
+                this.write_line(cx);
                 this.save_typed(cx);
                 async {}
             }),
@@ -207,10 +234,19 @@ impl NoteView {
             renaming: false,
             player: None,
             lengths: Vec::new(),
+            speed: 100,
+            heard: Vec::new(),
+            times: Vec::new(),
+            place: None,
+            line: None,
+            line_input,
+            resume: false,
+            undo: Vec::new(),
             ticking: false,
             slider,
             dragging: false,
             current: None,
+            seen: Default::default(),
             finding: false,
             find_input,
             hits: Vec::new(),
@@ -237,6 +273,10 @@ impl NoteView {
                 self.saved = true;
                 self.save_gen += 1;
             }
+            self.write_line(cx);
+            self.line = None;
+            self.undo.clear();
+            self.place = None;
             self.opened = opened;
             if *path != self.path {
                 self.summary = SummaryJob::Idle;
@@ -256,7 +296,7 @@ impl NoteView {
             self.finding = false;
             self.load(cx);
             self.focus.focus(window, cx);
-        } else if self.mode == Mode::Read && !self.renaming && !matches!(self.summary, SummaryJob::Running { .. }) && self.stamp != stamp(path) {
+        } else if self.mode == Mode::Read && !self.renaming && self.line.is_none() && !matches!(self.summary, SummaryJob::Running { .. }) && self.stamp != stamp(path) {
             self.reload_keeping_place(cx);
         }
         let coming = app::model(cx).read(cx).pipeline.summarises(path);
@@ -266,7 +306,8 @@ impl NoteView {
             cx.notify();
         }
         if let Some(secs) = at {
-            self.current = note_doc::turn_at(&self.doc.items, secs);
+            self.place = Some(secs);
+            self.follow(secs);
             if let Some(row) = self.current.and_then(|i| self.row_of(i)) {
                 self.list.scroll_to(ListOffset { item_ix: row, offset_in_item: px(0.) });
             }
@@ -305,6 +346,11 @@ impl NoteView {
                     _ => false,
                 };
                 self.audio = self.audio_of(&text, cx);
+                self.heard = self.entry.iter().flat_map(|e| &e.parts).zip(&starts).filter_map(|(part, start)| Some((part.audio.first()?, *start as f32))).flat_map(|(audio, start)| {
+                    let mut turns = spoken::load(audio);
+                    turns.iter_mut().flat_map(|turn| &mut turn.words).for_each(|at| *at += start);
+                    turns
+                }).collect();
                 self.text = Some(text);
             }
             Err(_) => {
@@ -315,6 +361,7 @@ impl NoteView {
             }
         }
         self.current = None;
+        self.times.clear();
         self.rebuild();
         self.list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
         cx.notify();
@@ -398,6 +445,7 @@ impl NoteView {
 
     fn play_from(&mut self, secs: f64, cx: &mut Context<Self>) {
         let Audio::Ready(parts) = &self.audio else { return };
+        self.place = None;
         match &self.player {
             Some(p) => {
                 p.seek(secs);
@@ -405,11 +453,65 @@ impl NoteView {
             }
             None => {
                 let parts = parts.iter().map(|p| player::Part { files: p.files.clone() }).collect();
-                self.player = Some(Player::start(parts, note_doc::mine(&self.doc.items), secs, true));
+                self.player = Some(Player::start(parts, note_doc::mine(&self.doc.items), secs, self.speed, true));
             }
         }
-        self.current = note_doc::turn_at(&self.doc.items, secs);
+        self.follow(secs);
         self.start_ticking(cx);
+        cx.notify();
+    }
+
+    /// Makes the line said at `secs` the current one.
+    fn follow(&mut self, secs: f64) {
+        let current = note_doc::turn_at(&self.doc.items, secs);
+        if current != self.current || self.times.is_empty() {
+            self.current = current;
+            self.times = current.map(|i| self.times_of(i, None)).unwrap_or_default();
+        }
+    }
+
+    /// When each word of line `i` was said, or of the `text` that is to take its place.
+    fn times_of(&self, i: usize, text: Option<&str>) -> Vec<f64> {
+        let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return Vec::new() };
+        let next = self.doc.items[i + 1..].iter().find_map(|item| if let Item::Turn(next) = item { Some(next.secs) } else { None });
+        spoken::times(text.unwrap_or(&turn.text), turn.secs, next.unwrap_or(turn.secs + 90.0), &self.heard)
+    }
+
+    /// Where the audio is, or will start.
+    fn now(&self) -> Option<f64> {
+        self.player.as_ref().map(Player::position).or(self.place)
+    }
+
+    /// The word of the current line that is heard now.
+    fn word(&self) -> Option<usize> {
+        let now = self.now()?;
+        self.times.partition_point(|at| *at <= now + 0.05).checked_sub(1)
+    }
+
+    /// Goes to the word at byte `at` of line `i`. What plays goes on from there, otherwise it starts there next.
+    fn go_to_word(&mut self, i: usize, at: usize, cx: &mut Context<Self>) {
+        let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return };
+        if !matches!(self.audio, Audio::Ready(_)) {
+            return;
+        }
+        let before = turn.text[..turn.text.floor_char_boundary(at)].split_whitespace().count();
+        let inside = turn.text[..turn.text.floor_char_boundary(at)].ends_with(|c: char| !c.is_whitespace());
+        let word = if inside { before.saturating_sub(1) } else { before };
+        let Some(secs) = self.times_of(i, None).get(word).copied() else { return };
+        match &self.player {
+            Some(p) => p.seek(secs),
+            None => self.place = Some(secs),
+        }
+        self.current = Some(i);
+        self.times = self.times_of(i, None);
+        cx.notify();
+    }
+
+    fn set_speed(&mut self, percent: u32, cx: &mut Context<Self>) {
+        self.speed = percent;
+        if let Some(p) = &self.player {
+            p.set_speed(percent);
+        }
         cx.notify();
     }
 
@@ -417,7 +519,7 @@ impl NoteView {
         match &self.player {
             Some(p) if p.playing() => p.set_playing(false),
             Some(p) => p.set_playing(true),
-            None => self.play_from(self.current_secs().unwrap_or(0.0), cx),
+            None => self.play_from(self.place.or(self.current_secs()).unwrap_or(0.0), cx),
         }
         // Whoever starts it somewhere in the transcript sees the line it plays; on the summary the page stays put.
         let in_transcript = matches!(self.rows.get(self.list.logical_scroll_top().item_ix), Some(Row::Item(_)));
@@ -434,7 +536,7 @@ impl NoteView {
     fn seek(&mut self, secs: f64, cx: &mut Context<Self>) {
         let Some(p) = &self.player else { return self.play_from(secs, cx) };
         p.seek(secs);
-        self.current = note_doc::turn_at(&self.doc.items, secs);
+        self.follow(secs);
         cx.notify();
     }
 
@@ -445,7 +547,7 @@ impl NoteView {
         }
     }
 
-    /// While audio plays the position moves four times a second; paused, nothing runs.
+    /// While audio plays the page follows it ten times a second; paused, nothing runs.
     fn start_ticking(&mut self, cx: &mut Context<Self>) {
         if self.ticking {
             return;
@@ -453,7 +555,7 @@ impl NoteView {
         self.ticking = true;
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(250)).await;
+                cx.background_executor().timer(Duration::from_millis(100)).await;
                 let go = this.update(cx, |this, cx| this.tick(cx)).unwrap_or(false);
                 if !go {
                     break;
@@ -470,16 +572,22 @@ impl NoteView {
         };
         let (pos, playing) = (p.position(), p.playing());
         let before = self.current;
-        self.current = note_doc::turn_at(&self.doc.items, pos);
-        // The transcript follows the player while the line just heard is in sight; who scrolled away stays there.
+        self.follow(pos);
+        // The transcript follows the player while the line just heard is in sight; who scrolled away or corrects a line
+        // stays there.
         if playing
+            && self.line.is_none()
             && self.current != before
             && let (Some(old), Some(new)) = (before.and_then(|i| self.row_of(i)), self.current.and_then(|i| self.row_of(i)))
             && self.list.bounds_for_item(old).is_some_and(|b| b.intersects(&self.list.viewport_bounds()))
         {
             self.reveal(new);
         }
-        cx.notify();
+        // Drawn again only when something looks different: the word, the line, or the clock.
+        let seen = (self.current, self.word(), pos as u64);
+        if seen != std::mem::replace(&mut self.seen, seen) || !playing {
+            cx.notify();
+        }
         if !playing {
             self.ticking = false;
         }
@@ -744,6 +852,8 @@ impl NoteView {
         if !self.change(|text| note::rename_speaker(text, from, to), cx) {
             return;
         }
+        // The voice gets the name as well, which "undo" would not take back.
+        self.undo.clear();
         let _ = VoiceLibrary::update(|lib| lib.rename(&self.path, from, to, ticked && !own));
         if own && ticked {
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.name = to.to_string()));
@@ -765,16 +875,127 @@ impl NoteView {
     }
 
     /// Changes the note's file. When nothing changes, another program was faster: the page shows the file as it is now.
-    fn change(&mut self, edit: impl FnOnce(&str) -> String, cx: &mut Context<Self>) -> bool {
+    fn change(&mut self, edit: impl FnOnce(&str) -> String, cx: &mut App) -> bool {
+        let mut step = None;
+        let edit = |text: &str| {
+            let new = edit(text);
+            step = Some((text.to_string(), new.clone()));
+            new
+        };
         match note::update(&self.path.clone(), edit) {
-            Ok(true) => return true,
+            Ok(true) => {
+                self.undo.extend(step);
+                if self.undo.len() > 50 {
+                    self.undo.remove(0);
+                }
+                return true;
+            }
             Ok(false) => {
-                self.reload_keeping_place(cx);
+                self.stamp = None; // the page reads the file again
+                self.line = None;
                 toast(cx, Tone::Info, t("The note was changed elsewhere. Please try again.", "Die Notiz wurde inzwischen woanders geändert. Bitte noch einmal.").to_string());
             }
             Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
         false
+    }
+
+    // ---- Correcting a line -------------------------------------------------------------------------------------
+
+    /// Turns line `i` into a field, with the cursor at byte `at`.
+    fn edit_line(&mut self, i: usize, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_line(cx);
+        let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return };
+        let text = turn.text.lines().next().unwrap_or_default().trim().to_string();
+        let at = text.floor_char_boundary(at);
+        self.resume = self.player.as_ref().is_some_and(|p| p.playing());
+        if let Some(p) = &self.player {
+            p.set_playing(false);
+        }
+        self.line = Some(i);
+        self.line_input.update(cx, |input, cx| {
+            input.set_value(text, window, cx);
+            input.set_selected_range(at..at, cx);
+        });
+        self.line_input.focus_handle(cx).focus(window, cx);
+        cx.notify();
+    }
+
+    /// Writes the corrected line into the note. `None`: nothing was changed; `Some(false)`: it could not be saved.
+    fn write_line(&mut self, cx: &mut App) -> Option<bool> {
+        let i = self.line?;
+        let Some(Item::Turn(turn)) = self.doc.items.get(i).cloned() else { return None };
+        let typed = self.line_input.read(cx).value().to_string();
+        let old = turn.text.lines().next().unwrap_or_default().trim();
+        let pieces: Vec<&str> = typed.lines().map(str::trim).filter(|piece| !piece.is_empty()).collect();
+        if pieces == [old] {
+            return None;
+        }
+        // Each piece of a line that was cut starts with its first word, a second after the one before at the earliest.
+        let times = self.times_of(i, Some(&pieces.join(" ")));
+        let part = turn.secs - turn.stamp.split(':').fold(0.0, |secs, n| secs * 60.0 + n.parse::<f64>().unwrap_or(0.0));
+        let (mut word, mut last) = (0, turn.secs - part);
+        let new: Vec<(String, String)> = pieces
+            .iter()
+            .enumerate()
+            .map(|(k, piece)| {
+                if k > 0 {
+                    last = times.get(word).map_or(0.0, |at| (at - part).floor()).max(last + 1.0);
+                }
+                word += piece.split_whitespace().count();
+                let secs = last as u64;
+                (format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60), piece.to_string())
+            })
+            .collect();
+        Some(self.change(|text| note::set_line_text(text, &turn.stamp, &turn.who, old, &new), cx))
+    }
+
+    /// Saves the line and closes its field. It stays open when the note could not be written.
+    fn save_line(&mut self, cx: &mut Context<Self>) {
+        if self.line.is_none() {
+            return;
+        }
+        let saved = self.write_line(cx);
+        if saved == Some(false) && self.line.is_some() {
+            return;
+        }
+        self.line = None;
+        if saved == Some(true) {
+            self.say(&t("Saved", "Gespeichert"));
+            app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+            self.reload_keeping_place(cx);
+        }
+        cx.notify();
+    }
+
+    /// Enter and Esc: back to the page, and the audio plays on if it did before.
+    fn finish_line(&mut self, save: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if save {
+            self.save_line(cx);
+        } else {
+            self.line = None;
+        }
+        if self.line.is_some() {
+            return;
+        }
+        self.focus.focus(window, cx);
+        if std::mem::take(&mut self.resume) && self.player.as_ref().is_some_and(|p| !p.playing()) {
+            self.toggle_play(cx);
+        }
+        cx.notify();
+    }
+
+    /// Takes the last correction back, unless the note changed since.
+    fn undo(&mut self, cx: &mut Context<Self>) {
+        let Some((before, after)) = self.undo.pop() else { return };
+        if note::update(&self.path.clone(), |text| if text == after { before.clone() } else { text.to_string() }).is_ok_and(|changed| changed) {
+            self.say(&t("Undone", "Rückgängig gemacht"));
+            app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+            self.reload_keeping_place(cx);
+        } else {
+            self.undo.clear();
+            toast(cx, Tone::Info, t("The note has changed since, so this can no longer be undone.", "Die Notiz hat sich seitdem geändert. Das lässt sich nicht mehr zurücknehmen.").into());
+        }
     }
 
     fn take_suggestion(&mut self, i: usize, cx: &mut Context<Self>) {
@@ -794,6 +1015,9 @@ impl NoteView {
     fn reload_keeping_place(&mut self, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
         self.load(cx);
+        if let Some(now) = self.now() {
+            self.follow(now);
+        }
         self.list.scroll_to(top);
     }
 
@@ -976,7 +1200,7 @@ impl NoteView {
         let suggested = format!("{stem}.{}", kind.extension());
         let dir = self.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let rx = cx.prompt_for_new_path(&dir, Some(&suggested));
-        let lengths = self.lengths.clone();
+        let (lengths, heard) = (self.lengths.clone(), self.heard.clone());
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(target))) = rx.await else { return };
             let (tx, done) = async_channel::bounded(1);
@@ -984,12 +1208,13 @@ impl NoteView {
             std::thread::spawn(move || {
                 let body = note::body(&text);
                 let result = match kind {
-                    ExportKind::Word => export::docx(body).map(|b| (b, true)),
-                    ExportKind::Pdf => export::pdf(body).map(|b| (b, true)),
-                    ExportKind::Srt => export::subtitles(body, &lengths, false).map(|s| (s.into_bytes(), false)),
-                    ExportKind::Vtt => export::subtitles(body, &lengths, true).map(|s| (s.into_bytes(), false)),
+                    ExportKind::Word => export::docx(body),
+                    ExportKind::Interview => export::interview(body, &lengths, &heard).and_then(|text| export::docx(&text)),
+                    ExportKind::Pdf => export::pdf(body),
+                    ExportKind::Srt => export::subtitles(body, &lengths, &heard, false).map(String::into_bytes),
+                    ExportKind::Vtt => export::subtitles(body, &lengths, &heard, true).map(String::into_bytes),
                 }
-                .and_then(|(bytes, _)| std::fs::write(&target, bytes).map_err(Into::into).map(|_| target));
+                .and_then(|bytes| std::fs::write(&target, bytes).map_err(Into::into).map(|_| target));
                 let _ = tx.send_blocking(result);
             });
             let Ok(result) = done.recv().await else { return };
@@ -1115,11 +1340,22 @@ impl NoteView {
             self.beside = None;
             self.binned = false;
             self.saved = true;
-            self.editor.update(cx, |e, cx| e.set_value(body, window, cx));
+            // The cursor stands where the page was listened to or clicked last.
+            let at = self.current.and_then(|i| if let Item::Turn(turn) = self.doc.items.get(i)? { body.find(&format!("**[{}] {}:**", turn.stamp, turn.who)) } else { None });
+            self.editor.update(cx, |e, cx| {
+                e.set_value(body, window, cx);
+                if let Some(at) = at {
+                    e.set_selected_range(at..at, cx);
+                }
+            });
             self.editor.focus_handle(cx).focus(window, cx);
         } else {
             self.save(cx);
             self.load(cx);
+            if let Some(now) = self.now() {
+                self.follow(now);
+                self.current.and_then(|i| self.row_of(i)).into_iter().for_each(|row| self.reveal(row));
+            }
             self.focus.focus(window, cx);
         }
         self.mode = mode;
@@ -1241,6 +1477,7 @@ fn bin_copy(path: &std::path::Path, text: &str) -> anyhow::Result<()> {
 #[derive(Clone, Copy)]
 enum ExportKind {
     Word,
+    Interview,
     Pdf,
     Srt,
     Vtt,
@@ -1249,7 +1486,7 @@ enum ExportKind {
 impl ExportKind {
     fn extension(self) -> &'static str {
         match self {
-            ExportKind::Word => "docx",
+            ExportKind::Word | ExportKind::Interview => "docx",
             ExportKind::Pdf => "pdf",
             ExportKind::Srt => "srt",
             ExportKind::Vtt => "vtt",
@@ -1359,7 +1596,7 @@ impl Render for NoteView {
             .child(top)
             .when(self.finding && !editing, |el| el.child(self.find_bar(cx)))
             .child(body)
-            .when(!editing, |el| el.child(self.player_bar(cx)))
+            .child(self.player_bar(cx))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("note-live", self.announce.clone())))
     }
 }
@@ -1378,10 +1615,21 @@ impl NoteView {
                 self.focus.focus(window, cx);
                 cx.notify();
             }
+            "escape" if self.line.is_some() => self.finish_line(false, window, cx),
+            // While typing, too.
+            "space" if k.modifiers.control => self.toggle_play(cx),
             "escape" if self.finding => self.close_find(window, cx),
             "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
             _ if self.finding && self.find_input.focus_handle(cx).is_focused(window) => {}
-            _ if self.renaming || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
+            _ if self.renaming || self.line.is_some() || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
+            "enter" if plain && !on_control && self.current.is_some() => {
+                let i = self.current.unwrap_or_default();
+                let at = self.word().and_then(|word| note_doc::word(self.said(i), word)).map_or(0, |word| word.start);
+                self.edit_line(i, at, window, cx);
+                // The Enter that opens the field is not also typed into it.
+                cx.stop_propagation();
+            }
+            "z" if (k.modifiers.control || k.modifiers.platform) && !k.modifiers.shift => self.undo(cx),
             "space" if plain && !on_control => self.toggle_play(cx),
             "left" if plain && !on_control => self.nudge(-5.0, cx),
             "right" if plain && !on_control => self.nudge(5.0, cx),
@@ -1404,10 +1652,15 @@ impl NoteView {
         }
     }
 
+    /// The words of line `i`.
+    fn said(&self, i: usize) -> &str {
+        if let Some(Item::Turn(turn)) = self.doc.items.get(i) { &turn.text } else { "" }
+    }
+
     /// The slider follows the player (and knows how long the audio is) unless the user is dragging it.
     fn sync_slider(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(p) = &self.player else { return };
-        let (pos, len) = (p.position() as f32, p.length() as f32);
+        let pos = self.now().unwrap_or(0.0) as f32;
+        let len = self.player.as_ref().map(|p| p.length()).filter(|len| *len > 0.0).unwrap_or_else(|| self.lengths.iter().sum()) as f32;
         if self.dragging {
             return;
         }
@@ -1593,6 +1846,7 @@ impl NoteView {
                         let entries = [
                             (ExportKind::Word, t("Word document (.docx)", "Word-Dokument (.docx)")),
                             (ExportKind::Pdf, t("PDF document (.pdf)", "PDF-Dokument (.pdf)")),
+                            (ExportKind::Interview, t("Interview transcript, for MAXQDA and others (.docx)", "Interview-Transkript, etwa für MAXQDA (.docx)")),
                             (ExportKind::Srt, t("Subtitles (.srt)", "Untertitel (.srt)")),
                             (ExportKind::Vtt, t("Subtitles (.vtt)", "Untertitel (.vtt)")),
                         ];
@@ -1883,7 +2137,9 @@ impl NoteView {
                 } else {
                     muted(turn.clock.clone(), cx).into_any_element()
                 };
+                let editing = self.line == Some(i);
                 h_flex()
+                    .group("line")
                     .w_full()
                     .gap_3()
                     .py_1p5()
@@ -1925,10 +2181,73 @@ impl NoteView {
                                 }),
                         )
                     })
-                    .child(div().flex_1().min_w_0().child(Label::new(turn.text.clone()).highlights(words)))
+                    .child(div().flex_1().min_w_0().map(|el| if editing { el.child(self.line_field(playable, cx)) } else { el.child(self.words(i, &turn.text, &words, playable, cx)) }))
+                    .child(
+                        // Seen only where the mouse is: the page stays a text to read.
+                        div().flex_none().when(!editing, |el| el.invisible().group_hover("line", |el| el.visible())).when(editing, |el| el.invisible()).child(
+                            Button::new(("edit-line", i))
+                                .ghost()
+                                .xsmall()
+                                .icon(Icon::new(gpui_kit::assets::IconName::Pencil))
+                                .tooltip(t("Correct this line (double-click)", "Zeile korrigieren (Doppelklick)"))
+                                .accessibility_label(t("Correct the line at {}", "Zeile um {} korrigieren").replace("{}", &turn.clock))
+                                .on_click(cx.listener(move |this, _, window, cx| this.edit_line(i, usize::MAX, window, cx))),
+                        ),
+                    )
                     .into_any_element()
             }
         }
+    }
+
+    fn speed_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (view, speed) = (cx.entity(), self.speed);
+        Button::new("speed")
+            .ghost()
+            .small()
+            .label(times_label(speed))
+            .tooltip(t("Speed", "Tempo"))
+            .accessibility_label(format!("{} {}", t("Speed", "Tempo"), times_label(speed)))
+            .dropdown_menu(move |menu, _, _| {
+                [50, 75, 100, 125, 150, 200].into_iter().fold(menu, |menu, percent| {
+                    let view = view.clone();
+                    menu.item(PopupMenuItem::new(times_label(percent)).checked(percent == speed).on_click(move |_, _, cx| view.update(cx, |this, cx| this.set_speed(percent, cx))))
+                })
+            })
+    }
+
+    /// What was said in line `i`. A click goes to a word, a double-click corrects the line.
+    fn words(&self, i: usize, text: &str, find: &str, playable: bool, cx: &mut Context<Self>) -> AnyElement {
+        let found = HighlightStyle { color: Some(cx.theme().blue), ..Default::default() };
+        let heard = HighlightStyle { background_color: Some(Brand::switch_on(cx).opacity(0.45)), ..Default::default() };
+        let now = if self.current == Some(i) { self.word().and_then(|word| note_doc::word(text, word)) } else { None };
+        let marks = combine_highlights(note_doc::places(text, find).into_iter().map(|place| (place, found)), now.map(|word| (word, heard)));
+        let said = StyledText::new(text.to_string()).with_highlights(marks);
+        let layout = said.layout().clone();
+        div()
+            .id(("said", i))
+            .role(Role::Label)
+            .aria_value(text.to_string())
+            .line_height(rems(1.25))
+            .when(playable, |el| el.cursor_pointer())
+            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
+                let at = layout.index_for_position(ev.position()).unwrap_or_else(|near| near);
+                if ev.click_count() > 1 { this.edit_line(i, at, window, cx) } else { this.go_to_word(i, at, cx) }
+            }))
+            .child(said)
+            .into_any_element()
+    }
+
+    /// The field in place of a line's words, and below it the three keys worth knowing.
+    fn line_field(&self, playable: bool, cx: &App) -> AnyElement {
+        let mut keys = t("Enter saves · Shift+Enter cuts the line", "Enter speichert · Umschalt+Enter teilt die Zeile").to_string();
+        if playable {
+            keys += t(" · Ctrl+Space plays", " · Strg+Leertaste spielt");
+        }
+        // Letters and line breaks stay where they were: the frame, with the field's own margins of 10 and 8, stands out
+        // around the text instead of pushing it aside.
+        let field = Textarea::new(&self.line_input).own_menu().appearance(false).p_0().text_base().aria_label(t("Correct the line", "Zeile korrigieren"));
+        let frame = div().mx(px(-11.)).mt(px(-9.)).rounded(cx.theme().radius).border_1().border_color(cx.theme().foreground).bg(cx.theme().background).child(field);
+        v_flex().gap_1().child(frame).child(muted(keys, cx)).into_any_element()
     }
 
     /// Below the list: the player, or the line that says why there is none.
@@ -1937,7 +2256,8 @@ impl NoteView {
         // As high as the sidebar's footer (its padding, the menu button, the gap and the line above them), so the
         // two lines run at one height across the window.
         let height = px(12. + 36. + 10. + 1.);
-        let frame = |content: AnyElement| h_flex().w_full().min_h(height).flex_none().border_t_1().border_color(border).bg(cx.theme().background).justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element();
+        let ground = cx.theme().background;
+        let frame = |content: AnyElement| h_flex().w_full().min_h(height).flex_none().border_t_1().border_color(border).bg(ground).justify_center().child(div().w_full().max_w(px(860.)).px_6().child(content)).into_any_element();
         match &self.audio {
             Audio::None => div().into_any_element(),
             Audio::Gone => {
@@ -1950,10 +2270,11 @@ impl NoteView {
                 frame(muted(text, cx).into_any_element())
             }
             Audio::Ready(_) => {
-                let (playing, pos, len) = self.player.as_ref().map_or((false, 0.0, 0.0), |p| (p.playing(), p.position(), p.length()));
+                let (playing, len) = self.player.as_ref().map_or((false, 0.0), |p| (p.playing(), p.length()));
+                let pos = self.now().unwrap_or(0.0);
                 let len = if len > 0.0 { len } else { self.lengths.iter().sum() };
                 let error = self.player.as_ref().and_then(|p| p.error());
-                                let content = v_flex()
+                let content = v_flex()
                     .gap_1()
                     .child(
                         h_flex()
@@ -1968,13 +2289,20 @@ impl NoteView {
                             )
                             .child(div().flex_1().child(Slider::new(&self.slider).accessibility_label(t("Position", "Position"))))
                             // An unknown length is left out rather than shown as "0:00".
-                            .child(muted(if len > 0.0 { format!("{} / {}", clock(pos), clock(len)) } else { clock(pos) }, cx)),
+                            .child(muted(if len > 0.0 { format!("{} / {}", clock(pos), clock(len)) } else { clock(pos) }, cx))
+                            .child(self.speed_button(cx)),
                     )
                     .when_some(error, |el, e| el.child(Label::new(e).text_sm().text_color(cx.theme().danger)));
                 frame(content.into_any_element())
             }
         }
     }
+}
+
+/// "1,25×".
+fn times_label(percent: u32) -> String {
+    let number = f64::from(percent) / 100.0;
+    if noforgetti_core::i18n::german() { format!("{number}×").replace('.', ",") } else { format!("{number}×") }
 }
 
 /// Wraps a row's content to the reading width.

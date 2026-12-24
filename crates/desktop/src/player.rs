@@ -13,7 +13,7 @@ use noforgetti_core::recorder::RATE;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 const HEADER: u64 = 44;
@@ -35,6 +35,8 @@ struct Shared {
     total: AtomicU64,
     /// Where to jump to (frames), or NONE.
     seek: AtomicU64,
+    /// How fast it plays, in percent.
+    speed: AtomicU32,
     stop: AtomicBool,
     error: Mutex<Option<String>>,
 }
@@ -50,8 +52,8 @@ impl Player {
     ///
     /// `mine`: from when to when the note has me speaking, in seconds. My microphone is heard there even while the others
     /// are louder.
-    pub fn start(parts: Vec<Part>, mine: Vec<(f64, f64)>, start_at: f64, play: bool) -> Self {
-        let shared = Arc::new(Shared { seek: AtomicU64::new(NONE), ..Default::default() });
+    pub fn start(parts: Vec<Part>, mine: Vec<(f64, f64)>, start_at: f64, speed: u32, play: bool) -> Self {
+        let shared = Arc::new(Shared { seek: AtomicU64::new(NONE), speed: AtomicU32::new(speed), ..Default::default() });
         shared.playing.store(play, Relaxed);
         shared.pos.store((start_at.max(0.0) * RATE as f64) as u64, Relaxed);
         let s = shared.clone();
@@ -71,6 +73,11 @@ impl Player {
 
     pub fn set_playing(&self, on: bool) {
         self.shared.playing.store(on, Relaxed);
+    }
+
+    /// In percent; voices keep their pitch.
+    pub fn set_speed(&self, percent: u32) {
+        self.shared.speed.store(percent, Relaxed);
     }
 
     /// Seconds from the start of the call.
@@ -230,6 +237,56 @@ impl Mixer {
     }
 }
 
+/// How much sound is made at once: 20 ms.
+const PIECE: usize = RATE as usize / 50;
+/// How far a piece may lie beside its place: a period of the deepest voice.
+const REACH: usize = RATE as usize / 100;
+
+/// Reads the audio faster or slower without moving the voices: every piece is taken from about where it is due, at the
+/// spot that goes on most smoothly from the piece before, and faded in.
+#[derive(Default)]
+struct Tempo {
+    /// Where the audio is, in frames.
+    pos: f64,
+    /// Where the piece played last goes on in the recording.
+    next: u64,
+    piece: Vec<f32>,
+    at: usize,
+}
+
+impl Tempo {
+    fn new(pos: u64) -> Self {
+        Self { pos: pos as f64, next: pos, ..Self::default() }
+    }
+
+    fn sample(&mut self, percent: u32, mut read: impl FnMut(u64) -> f32) -> f32 {
+        if self.at == self.piece.len() {
+            self.piece = (0..PIECE as u64).map(|i| read(self.next + i)).collect();
+            self.at = 0;
+            if percent == 100 {
+                self.next += PIECE as u64;
+                self.pos = self.next as f64;
+            } else {
+                let from = (self.pos as u64).saturating_sub(REACH as u64);
+                let around: Vec<f32> = (0..(PIECE + 2 * REACH) as u64).map(|i| read(from + i)).collect();
+                let alike = |by: usize| {
+                    let there = &around[by..by + PIECE];
+                    self.piece.iter().zip(there).map(|(a, b)| a * b).sum::<f32>() / (there.iter().map(|s| s * s).sum::<f32>() + 1e-6).sqrt()
+                };
+                let best = (0..=2 * REACH).step_by(2).max_by(|a, b| alike(*a).total_cmp(&alike(*b))).unwrap_or(REACH);
+                for (i, s) in self.piece.iter_mut().enumerate() {
+                    let fade = i as f32 / PIECE as f32;
+                    *s = *s * (1.0 - fade) + around[best + i] * fade;
+                }
+                self.next = from + (best + PIECE) as u64;
+                self.pos += PIECE as f64 * f64::from(percent) / 100.0;
+            }
+        }
+        self.at += 1;
+        self.piece[self.at - 1]
+    }
+}
+
 /// A WAV of the form the recorder writes: the file itself, or a converted copy for anything else.
 fn as_wav(path: &Path) -> Result<PathBuf> {
     if is_plain_wav(path) {
@@ -289,30 +346,36 @@ fn play_stream(
     on_error: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<()> {
     let s = shared.clone();
-    let mut pos = s.pos.load(Relaxed) as f64;
+    let mut tempo = Tempo::new(s.pos.load(Relaxed));
+    // The device's frames lie between these two samples, `between` of the way.
+    let (mut now, mut then, mut between) = (0.0, 0.0, 0.0);
     let mut next = move |out: &mut dyn Iterator<Item = &mut [f32]>| {
         let jump = s.seek.swap(NONE, Relaxed);
         if jump != NONE {
-            pos = jump as f64;
+            tempo = Tempo::new(jump);
         }
         let total = mixer.total as f64;
         let playing = s.playing.load(Relaxed);
+        let speed = s.speed.load(Relaxed);
         for frame in out {
             let mut v = 0.0;
-            if playing && pos < total {
-                let (a, f) = (pos as u64, pos.fract() as f32);
-                let (x, y) = (mixer.sample(a), mixer.sample(a + 1));
-                v = x + (y - x) * f;
-                pos += step;
+            if playing && tempo.pos < total {
+                between += step;
+                while between >= 1.0 {
+                    between -= 1.0;
+                    now = then;
+                    then = tempo.sample(speed, |frame| mixer.sample(frame));
+                }
+                v = now + (then - now) * between as f32;
             }
             frame.fill(v);
         }
-        if playing && pos >= total {
+        if playing && tempo.pos >= total {
             // Reached the end: stop and rewind, so the next "play" starts over.
             s.playing.store(false, Relaxed);
-            pos = 0.0;
+            tempo = Tempo::default();
         }
-        s.pos.store(pos as u64, Relaxed);
+        s.pos.store(tempo.pos as u64, Relaxed);
     };
     let stream = match cfg.sample_format() {
         cpal::SampleFormat::F32 => device.build_output_stream(
@@ -352,4 +415,24 @@ fn play_stream(
     }
     drop(stream);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_voice_keeps_its_pitch_at_any_speed() {
+        // A tone of 200 Hz crosses zero 400 times a second.
+        let tone = |frame: u64| (frame as f32 / RATE as f32 * 200.0 * std::f32::consts::TAU).sin();
+        for percent in [50, 75, 100, 125, 150, 200] {
+            let mut tempo = Tempo::new(RATE as u64);
+            let heard: Vec<f32> = (0..RATE * 2).map(|_| tempo.sample(percent, tone)).collect();
+            let crossings = heard.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
+            assert!((790..=810).contains(&crossings), "{percent} %: {crossings}");
+            assert!(heard.iter().skip(400).collect::<Vec<_>>().chunks(80).all(|c| c.iter().any(|s| s.abs() > 0.8)), "{percent} %: no holes");
+            let gone = tempo.pos / RATE as f64 - 1.0;
+            assert!((gone - 2.0 * f64::from(percent) / 100.0).abs() < 0.05, "{percent} %: {gone} s of the recording in two seconds");
+        }
+    }
 }

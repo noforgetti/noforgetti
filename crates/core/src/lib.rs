@@ -35,6 +35,7 @@ pub mod recorder;
 pub mod resample;
 pub mod retention;
 pub mod speakers;
+pub mod spoken;
 pub mod summary;
 pub mod transcribe;
 pub mod transcript;

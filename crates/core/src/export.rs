@@ -1,9 +1,9 @@
-//! A note as a Word document, a PDF or subtitles (SRT, WebVTT). Each takes the note without its
+//! A note as a Word document, a PDF, subtitles (SRT, WebVTT) or an interview transcript for research. Each takes the note without its
 //! frontmatter (`note::body`). Only what notes use is understood (headings, lists, checkboxes, quotes,
 //! bold speaker labels); anything else stays plain text, so nothing gets lost.
 
 use crate::i18n::t;
-use crate::note;
+use crate::{note, spoken};
 use anyhow::{Context, Result, anyhow, bail};
 use pdf_writer::types::{CidFontType, FontFlags, SystemInfo, UnicodeCmap};
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
@@ -336,13 +336,12 @@ const STYLES: &str = r#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wor
 
 // ---- Subtitles --------------------------------------------------------------------------------------
 
-/// SRT or WebVTT cues from the transcript lines. Times in a note count from the start of each recorded
-/// part, so a part is shifted by the lengths of the ones before it (`part_lengths`, seconds, from the
-/// history). A line lasts until the next one starts, at most as long as reading it takes, and long lines
-/// become several short cues. Fails when the note has no transcript lines.
-pub fn subtitles(body: &str, part_lengths: &[f64], vtt: bool) -> Result<String> {
+/// The transcript's turns: the second each starts, its speaker and its text. Times in a note count from the start of each
+/// recorded part, so a part is shifted by the lengths of the ones before it (`part_lengths`, seconds, from the history).
+/// Fails when the note has no transcript.
+fn turns(body: &str, part_lengths: &[f64]) -> Result<Vec<(f64, String, String)>> {
     static LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*\*\[(\d{1,2}):(\d{2}):(\d{2})\] (.+?):\*\*\s*(.*)$").unwrap());
-    let mut lines: Vec<(f64, String, String)> = Vec::new();
+    let mut turns = Vec::new();
     let (mut part, mut offset) = (None::<usize>, 0.0);
     for raw in body.lines() {
         if raw.starts_with("> [!info]") {
@@ -354,28 +353,42 @@ pub fn subtitles(body: &str, part_lengths: &[f64], vtt: bool) -> Result<String> 
         }
         let Some(c) = LINE.captures(raw) else { continue };
         let number = |i: usize| c[i].parse::<f64>().unwrap_or(0.0);
-        lines.push((offset + number(1) * 3600.0 + number(2) * 60.0 + number(3), c[4].to_string(), plain(&c[5])));
+        let text = plain(&c[5]);
+        if !text.is_empty() {
+            turns.push((offset + number(1) * 3600.0 + number(2) * 60.0 + number(3), c[4].to_string(), text));
+        }
     }
+    if turns.is_empty() {
+        bail!(t("This note has no transcript to export.", "Diese Notiz hat kein Transkript zum Exportieren."));
+    }
+    Ok(turns)
+}
 
+/// SRT or WebVTT cues from the transcript. With the times of the words (`heard`, counted like the turns) each cue stands
+/// where it is said; without them a turn lasts until the next one starts, at most as long as reading it takes. Long turns
+/// become several short cues.
+pub fn subtitles(body: &str, part_lengths: &[f64], heard: &[spoken::Turn], vtt: bool) -> Result<String> {
+    let turns = turns(body, part_lengths)?;
     let mut cues = if vtt { String::from("WEBVTT\n\n") } else { String::new() };
     let mut number = 0;
-    for (i, (start, speaker, text)) in lines.iter().enumerate() {
+    for (i, (start, speaker, text)) in turns.iter().enumerate() {
         let words: Vec<&str> = text.split_whitespace().collect();
-        if words.is_empty() {
-            continue;
-        }
+        let next = turns.get(i + 1).map(|(next, ..)| *next).filter(|next| next > start);
         // About 2.5 words a second, at least 1.5 s, never into the next line.
-        let reading = (words.len() as f64 / 2.5).max(1.5);
-        let end = match lines.get(i + 1) {
-            Some((next, ..)) if next > start => (start + reading).min(*next),
-            _ => start + reading,
-        };
+        let end = (start + (words.len() as f64 / 2.5).max(1.5)).min(next.unwrap_or(f64::MAX));
+        let times = if heard.is_empty() { Vec::new() } else { spoken::times(text, *start, next.unwrap_or(start + 90.0), heard) };
         const PER_CUE: usize = 14;
         let parts = words.len().div_ceil(PER_CUE);
         for p in 0..parts {
-            let from = start + (end - start) * p as f64 / parts as f64;
-            let to = start + (end - start) * (p + 1) as f64 / parts as f64;
-            let chunk = words[p * PER_CUE..((p + 1) * PER_CUE).min(words.len())].join(" ");
+            let (first, after) = (p * PER_CUE, ((p + 1) * PER_CUE).min(words.len()));
+            let (from, to) = if times.is_empty() {
+                (start + (end - start) * p as f64 / parts as f64, start + (end - start) * (p + 1) as f64 / parts as f64)
+            } else {
+                // It stays a moment longer than it is heard, but not into the next one.
+                let over = times[after - 1] + spoken::length(words[after - 1]) + 0.5;
+                (times[first], over.min(times.get(after).copied().unwrap_or(over)).max(times[first] + 0.5))
+            };
+            let chunk = words[first..after].join(" ");
             number += 1;
             if vtt {
                 let _ = write!(cues, "{} --> {}\n<v {speaker}>{chunk}\n\n", stamp(from, '.'), stamp(to, '.'));
@@ -384,10 +397,38 @@ pub fn subtitles(body: &str, part_lengths: &[f64], vtt: bool) -> Result<String> 
             }
         }
     }
-    if number == 0 {
-        bail!(t("This note has no transcript to make subtitles from.", "Diese Notiz hat kein Transkript, aus dem sich Untertitel machen ließen."));
-    }
     Ok(cues)
+}
+
+/// The transcript alone in the form that programs for qualitative research read (MAXQDA, ATLAS.ti, f4, QualCoder) and that
+/// the usual rules for transcripts ask for: a paragraph per turn that starts with the speaker and ends with the time, and
+/// the seconds of a pause in brackets. Markdown for `docx`.
+pub fn interview(body: &str, part_lengths: &[f64], heard: &[spoken::Turn]) -> Result<String> {
+    let turns = turns(body, part_lengths)?;
+    let mut out = String::new();
+    if let Some(title) = body.lines().find(|line| line.starts_with("# ")) {
+        let _ = write!(out, "{title}\n\n");
+    }
+    for info in body.lines().filter_map(|line| line.strip_prefix("> [!info] ")) {
+        // Without a colon: those programs take what stands before one for a speaker.
+        let _ = write!(out, "> {}\n\n", info.replace(':', "."));
+    }
+    let mut over = turns[0].0;
+    for (i, (start, speaker, text)) in turns.iter().enumerate() {
+        let next = turns.get(i + 1).map_or(start + 90.0, |(next, ..)| *next);
+        let _ = write!(out, "**{speaker}:** ");
+        for (word, at) in text.split_whitespace().zip(spoken::times(text, *start, next, heard)) {
+            // Shorter ones cannot be told from a word that was drawn out, and without the times of the words none can.
+            if at - over >= 3.0 && !heard.is_empty() {
+                let _ = write!(out, "({}) ", (at - over) as u64);
+            }
+            let _ = write!(out, "{word} ");
+            over = over.max(at + spoken::length(word));
+        }
+        let secs = over as u64;
+        let _ = write!(out, "[{:02}:{:02}:{:02}]\n\n", secs / 3600, secs / 60 % 60, secs % 60);
+    }
+    Ok(out)
 }
 
 fn stamp(seconds: f64, separator: char) -> String {
@@ -854,16 +895,34 @@ mod tests {
 
     #[test]
     fn subtitles_shift_later_parts_and_split_long_lines() {
-        let srt = subtitles(NOTE, &[60.0], false).unwrap();
+        let srt = subtitles(NOTE, &[60.0], &[], false).unwrap();
         assert!(srt.starts_with("1\n00:00:01,000 --> 00:00:02,600\nMia: Hello, see the plan.\n\n"), "{srt}");
         assert!(srt.contains("00:01:02,000 --> ")); // the second part starts one minute in
         assert!(srt.contains("Me: One two") && srt.contains("Me: fifteen sixteen."));
 
-        let vtt = subtitles(NOTE, &[60.0], true).unwrap();
+        let vtt = subtitles(NOTE, &[60.0], &[], true).unwrap();
         assert!(vtt.starts_with("WEBVTT\n\n00:00:01.000 --> "));
         assert!(vtt.contains("<v Mia>Back again."));
 
-        assert!(subtitles("# Nothing said\n", &[], false).is_err());
+        // With the times of the words each cue stands where it is said.
+        let heard = [spoken::Turn { text: "Hello, see the plan.".into(), words: vec![1.4, 2.0, 2.2, 3.1] }];
+        let srt = subtitles(NOTE, &[60.0], &heard, false).unwrap();
+        assert!(srt.starts_with("1\n00:00:01,400 --> 00:00:03,925\nMia: Hello, see the plan.\n\n"), "{srt}");
+
+        assert!(subtitles("# Nothing said\n", &[], &[], false).is_err());
+    }
+
+    #[test]
+    fn an_interview_names_the_speaker_first_and_ends_each_turn_with_its_time() {
+        let note = "# Interview\n\n## Zusammenfassung\n\nNicht dabei.\n\n## Transkript\n\n> [!info] Aufgenommen 2026-12-15 10:00\u{2013}10:01 (1m) \u{b7} lokal transkribiert mit `Parakeet`\n\n**[00:00:01] I:** Wie wohnen Sie?\n\n**[00:00:07] B1:** Ich wohne allein.\n";
+        let heard = [spoken::Turn { text: "Wie wohnen Sie?".into(), words: vec![1.0, 1.3, 1.8] }, spoken::Turn { text: "Ich wohne allein.".into(), words: vec![7.1, 7.4, 9.8] }];
+        assert_eq!(
+            interview(note, &[], &heard).unwrap(),
+            "# Interview\n\n> Aufgenommen 2026-12-15 10.00\u{2013}10.01 (1m) \u{b7} lokal transkribiert mit `Parakeet`\n\n**I:** Wie wohnen Sie? [00:00:02]\n\n**B1:** (5) Ich wohne allein. [00:00:10]\n\n"
+        );
+        // Without the times of the words nothing is said about pauses.
+        assert!(!interview(note, &[], &[]).unwrap().contains("(5)"));
+        assert!(interview("# Nichts\n", &[], &[]).is_err());
     }
 
     #[test]
