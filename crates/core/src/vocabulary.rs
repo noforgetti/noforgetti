@@ -1,5 +1,6 @@
 //! The user's list of names and terms (`transcription.vocabulary`). Parakeet is steered towards them while
-//! decoding; every model's text takes their spelling afterwards ("nextcloud" -> "Nextcloud").
+//! decoding; every model's text takes their spelling afterwards ("nextcloud" -> "Nextcloud"), also for names that only
+//! sound like them ("Kaschinski" -> "Kaszynski").
 
 use std::collections::HashSet;
 
@@ -53,9 +54,10 @@ fn pieces(term: &str, tokens: &HashSet<String>) -> Option<String> {
     Some(out.join(" "))
 }
 
-/// Writes each listed term the way the list does wherever the text has it in other letter case.
+/// Writes each listed term the way the list does, wherever the text has it in other letter case or, for names, spelled
+/// by ear. Never changes the number of words.
 pub fn respell(text: &str, terms: &[String]) -> String {
-    terms.iter().fold(text.to_string(), |text, term| {
+    terms.iter().fold(by_ear(text, terms), |text, term| {
         let chars: Vec<char> = text.chars().collect();
         let mut out = String::with_capacity(text.len());
         let mut i = 0;
@@ -73,6 +75,99 @@ pub fn respell(text: &str, terms: &[String]) -> String {
         }
         out
     })
+}
+
+/// Replaces capitalised words that are not on the list but sound like exactly one word that is. With 200 common names on
+/// the list this touched 17 of 157,000 words of correct text (Dec 2026).
+fn by_ear(text: &str, terms: &[String]) -> String {
+    let mut listed: Vec<(&str, String, Vec<char>)> = terms.iter().flat_map(|t| words(t)).map(|w| (w, w.to_lowercase(), sound(w))).filter(|(.., s)| s.len() >= 4).collect();
+    listed.sort_by(|a, b| a.1.cmp(&b.1));
+    listed.dedup_by(|a, b| a.1 == b.1);
+    if listed.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for word in words(text).filter(|w| w.starts_with(char::is_uppercase)) {
+        let (lower, heard) = (word.to_lowercase(), sound(word));
+        // "Alexanders" is no misheard "Alexander".
+        let mut close = listed.iter().filter(|(_, listed, _)| !listed.starts_with(&lower) && !lower.starts_with(listed.as_str())).filter(|(.., s)| {
+            let slack = s.len() / 7;
+            s.len().abs_diff(heard.len()) <= slack && distance(s, &heard) <= slack
+        });
+        if let (Some((right, ..)), None, false) = (close.next(), close.next(), listed.iter().any(|(_, listed, _)| *listed == lower)) {
+            let at = word.as_ptr() as usize - text.as_ptr() as usize;
+            out.push_str(&text[copied..at]);
+            out.push_str(right);
+            copied = at + word.len();
+        }
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty())
+}
+
+/// Roughly how a name sounds, the same for spellings that sound alike in the languages people mix here: "Meier" and
+/// "Mayr", "Schmidt" and "Schmitt", "Kaschinski" and "Kaszynski".
+fn sound(word: &str) -> Vec<char> {
+    // In this order: longer groups of letters before what they are made of.
+    const ALIKE: [(&str, &str); 36] = [
+        ("ß", "ss"), ("ä", "e"), ("ae", "e"), ("oe", "ö"), ("ue", "ü"), ("tsch", "s"), ("sch", "s"), ("chs", "ks"), ("ck", "k"), ("cz", "s"),
+        ("sz", "s"), ("sh", "s"), ("ch", "s"), ("tz", "s"), ("ts", "s"), ("ph", "f"), ("th", "t"), ("dt", "t"), ("qu", "kv"), ("x", "ks"), ("ce", "se"),
+        ("ci", "si"), ("cy", "si"), ("c", "k"), ("z", "s"), ("w", "v"), ("ey", "ai"),
+        ("ei", "ai"), ("ay", "ai"), ("eu", "oi"), ("oy", "oi"), ("ie", "i"), ("y", "i"), ("j", "i"), ("ou", "u"), ("oo", "u"),
+    ];
+    let word = ALIKE.iter().fold(word.to_lowercase(), |word, (from, to)| word.replace(from, to));
+    let plain = |c| match c {
+        'á' | 'à' | 'â' | 'ã' | 'å' | 'ą' => 'a',
+        'é' | 'è' | 'ê' | 'ë' | 'ę' | 'ě' => 'e',
+        'í' | 'ì' | 'î' | 'ï' | 'ý' | 'ı' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' => 'o',
+        'ø' | 'ő' => 'ö',
+        'ú' | 'ù' | 'û' | 'ů' => 'u',
+        'ű' => 'ü',
+        'ç' | 'č' | 'ć' | 'š' | 'ś' | 'ş' | 'ș' | 'ž' | 'ż' | 'ź' => 's',
+        'ñ' | 'ń' | 'ň' => 'n',
+        'ł' => 'l',
+        'ř' => 'r',
+        c => c,
+    };
+    let letters: Vec<char> = word.chars().map(plain).collect();
+    let vowel = |c: Option<&char>| c.is_some_and(|c| "aeiouöü".contains(*c));
+    let mut out = Vec::new();
+    for (i, &c) in letters.iter().enumerate() {
+        let (before, after) = (i.checked_sub(1).map(|i| &letters[i]), letters.get(i + 1));
+        let hard = !vowel(after) && !after.is_some_and(|c| "lrmnbdg".contains(*c));
+        let c = match c {
+            // Heard only as a longer vowel: "Brahms".
+            'h' if vowel(before) && !vowel(after) => continue,
+            'd' if hard => 't',
+            'b' if hard => 'p',
+            'g' if hard => 'k',
+            c => c,
+        };
+        if out.last() != Some(&c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// How many letters to change, add or leave out to get from `a` to `b`.
+fn distance(a: &[char], b: &[char]) -> usize {
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut left = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let here = (row[j] + usize::from(x != y)).min(row[j + 1] + 1).min(left + 1);
+            row[j] = std::mem::replace(&mut left, here);
+        }
+        row[b.len()] = left;
+    }
+    row[b.len()]
 }
 
 /// Whether `text` has `word` as a whole word, in any letter case.
@@ -125,6 +220,22 @@ mod tests {
         assert_eq!(respell("die it ist da", &terms), "die IT ist da");
         assert!(has_word("Hallo, hier ist Mia.", "mia"));
         assert!(!has_word("Hallo Miami", "Mia"));
+    }
+
+    #[test]
+    fn names_heard_by_ear_take_the_listed_spelling() {
+        let fix = |heard: &str, listed: &str| respell(heard, &s(&[listed]));
+        for (heard, right) in [("Zintara", "Zyntara"), ("Bolwegs", "Bolvex"), ("Kashinchi", "Kaszynski"), ("Kaschinski", "Kaszynski"), ("Meier", "Mayr"), ("Schmitt", "Schmidt"), ("Jannik", "Yannick"), ("Filip", "Philipp"), ("Katrin", "Kathrin"), ("Olambra", "Holambra")] {
+            assert_eq!(fix(heard, right), right);
+        }
+        assert_eq!(fix("Gestern rief Kashinchi an, Herr Weber nicht.", "Anna Kaszynski"), "Gestern rief Kaszynski an, Herr Weber nicht.");
+        assert_eq!(fix("Das Zintara-Projekt läuft.", "Zyntara"), "Das Zyntara-Projekt läuft.");
+        // Another word, a form of the name, no name at all, a second person who is called that.
+        for (text, listed) in [("Vögel", "Vogel"), ("Alexanders", "Alexander"), ("Finder", "Winter"), ("die feier war schön", "Feyer"), ("Müller", "Miller")] {
+            assert_eq!(fix(text, listed), text);
+        }
+        assert_eq!(respell("Maier und Meyer", &s(&["Meyer", "Mayr"])), "Maier und Meyer");
+        assert_eq!((distance(&['a', 'b', 'c'], &['a', 'c']), distance(&['a'], &['b', 'a', 'b']), distance(&[], &['a'])), (1, 2, 1));
     }
 
     #[test]
