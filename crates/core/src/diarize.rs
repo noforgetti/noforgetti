@@ -50,7 +50,12 @@ impl Model {
     pub fn load(file: &Path, threads: usize) -> Result<Self> {
         let runtime = runtime().ok_or_else(|| anyhow!("the ONNX Runtime cannot run {}", VOICES.name))?;
         // The builder's errors cannot leave their thread, so they become text here.
-        let build = || Session::builder(runtime).map_err(|e| e.to_string())?.with_intra_threads(threads).map_err(|e| e.to_string())?.commit_from_file(file).map_err(|e| e.to_string());
+        let build = || {
+            let session = Session::builder(runtime).map_err(|e| e.to_string())?.with_intra_threads(threads).map_err(|e| e.to_string())?;
+            // Without it, processors before 2019 or so (no VNNI) cut off sums in a model of 8-bit weights and hear nonsense.
+            let mut session = session.with_config_entry("session.x64quantprecision", "1").map_err(|e| e.to_string())?;
+            session.commit_from_file(file).map_err(|e| e.to_string())
+        };
         build().map(Self).map_err(|e| anyhow!("{}: {e}", VOICES.name))
     }
 }
