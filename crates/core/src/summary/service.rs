@@ -143,6 +143,7 @@ fn summarize_in_parts(config: &Config, plan: &Plan, vocabulary: &[String], ctl: 
     for (i, part) in parts.iter().enumerate() {
         ctl.status(&t("Summarising part {} of {}…", "Teil {} von {} wird zusammengefasst …").replacen("{}", &(i + 1).to_string(), 1).replacen("{}", &parts.len().to_string(), 1));
         let answer = ctl.chat(config, &answer_in(&part_instructions(plan.german, vocabulary), plan.language), part, false)?;
+        log::info!("Part {} of {}: {} characters", i + 1, parts.len(), answer.text.chars().count());
         summaries.push(format!("{} {}:\n{}", if plan.german { "Teil" } else { "Part" }, i + 1, answer.text.trim()));
     }
     // The user's own points stand before the transcript, so only the first part had them: word for word once more.

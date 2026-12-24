@@ -484,7 +484,8 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
 fn chat_once(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let (endpoint, key) = ensure_started(model, cancel)?;
     // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
-    let body = json!({"model": "local", "temperature": 0.2, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
+    // The limit is twice the longest summary: a small model that starts to repeat itself would go on for an hour.
+    let body = json!({"model": "local", "temperature": 0.2, "max_tokens": 4096, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
     let auth = format!("Bearer {key}");
     let could_not = || t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string();
     let response = http::post_json(&format!("{endpoint}/v1/chat/completions"), &[("Authorization", &auth)], &body).map_err(|e| unreachable_or(e, could_not()))?;
