@@ -40,8 +40,8 @@ const TURNS: usize = 6;
 
 /// Stretches the model gave to one voice are two people when their prints are less alike than this on average. Single
 /// stretches of two people measured 0.40 at most in 99 of 100 pairs, those of one person 0.45 and more in 95, but less in
-/// noise: at 0.45 a loud party of five came out as seven, at 0.30 people in a large round stayed one (Dec 2026).
-const ONE_VOICE: f32 = 0.35;
+/// noise: at 0.45 a loud party of five came out as seven, at 0.39 one of four people was lost (30 recordings, Dec 2026).
+const ONE_VOICE: f32 = 0.42;
 
 /// The same for a large round, where the model's voices are no help any more. Tried on six of 5 to 22 people; 0.50 puts
 /// two people into one there, 0.60 makes two out of one (Dec 2026).
@@ -49,7 +49,7 @@ const ONE_OF_MANY: f32 = 0.55;
 
 /// Who is told apart by sound must have been heard this long, in seconds. A single sentence that sounds like nobody else
 /// goes to whoever is nearest: in large rounds these were scraps of people who had a voice already.
-const A_PERSON: f32 = 8.0;
+const A_PERSON: f32 = 10.0;
 
 /// How long another voice must be heard alone before a line changes over to it, in steps. In and out again takes twice
 /// that; between two sentences it is a fifth. Tried on 60 recordings of real meetings (Dec 2026).
@@ -979,9 +979,9 @@ mod tests {
     fn a_large_round_has_more_people_than_the_model_has_voices() {
         // Each of the eight voices is two people who sound a little alike, and in the first two there is a third. The last
         // sentence sounds like nobody, and most like the second.
-        let turns: Vec<_> = (0..19).map(|i| (i % MOST, i as f32 * 10.0, i as f32 * 10.0 + if i < 18 { 9.0 } else { 4.0 })).collect();
+        let turns: Vec<_> = (0..19).map(|i| (i % MOST, i as f32 * 12.0, i as f32 * 12.0 + if i < 18 { 11.0 } else { 4.0 })).collect();
         let sound = |stretches: &[Stretch]| {
-            let who = (stretches.first()?.0 as f32 / STEPS / 10.0) as usize;
+            let who = (stretches.first()?.0 as f32 / STEPS / 12.0) as usize;
             let mut print = vec![0.0; 19];
             print[who] = 1.0;
             if who == 18 {
@@ -998,7 +998,7 @@ mod tests {
         assert_eq!(voices.people.len(), 18);
         let who = |from: f32| voices.pieces(&line(from + 1.0, from + 2.0, "Ja.", &[from + 1.1]), &unheard)[0].1;
         assert_eq!(turns.iter().map(|(_, from, _)| who(*from)).collect::<std::collections::HashSet<_>>().len(), 18);
-        assert_eq!(who(180.0), who(10.0));
+        assert_eq!(who(216.0), who(12.0));
     }
 
     #[test]
