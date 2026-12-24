@@ -49,7 +49,7 @@ const ONE_OF_MANY: f32 = 0.55;
 
 /// Who is told apart by sound must have been heard this long, in seconds. A single sentence that sounds like nobody else
 /// goes to whoever is nearest: in large rounds these were scraps of people who had a voice already.
-const A_PERSON: f32 = 6.0;
+const A_PERSON: f32 = 8.0;
 
 /// How long another voice must be heard alone before a line changes over to it, in steps. In and out again takes twice
 /// that; between two sentences it is a fifth. Tried on 60 recordings of real meetings (Dec 2026).
