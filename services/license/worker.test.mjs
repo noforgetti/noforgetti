@@ -150,6 +150,20 @@ test("a monthly supporter subscription issues a supporter licence that renews", 
   assert.match(await (await get(env, "/license?session_id=cs_live_mon", "de-DE")).text(), /jeden Monat/);
 });
 
+test("a paid support package invoice issues a licence for the whole company", async () => {
+  const { pem, publicKey } = await keypair();
+  const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem };
+  const metadata = { plan: "professional", people: "40" };
+  await send(env, "invoice.paid", { ...invoice, customer_name: "Muster GmbH", parent: { subscription_details: { subscription: "sub_123", metadata } },
+    lines: { data: [{ quantity: 1, period: { end: periodEnd } }] } });
+  // Stripe reports every change of the subscription with quantity 1; the size of the company stays.
+  await send(env, "customer.subscription.updated", { id: "sub_123", metadata, items: { data: [{ quantity: 1, current_period_end: periodEnd }] } });
+  // The number follows from the subscription alone, so it can be told to the company before it has paid.
+  const { ok, payload } = await verifyFile(await (await get(env, "/license/latest?id=NF-FV9CB-EYJRG")).text(), publicKey);
+  assert.ok(ok);
+  assert.deepEqual([payload.name, payload.seats, payload.plan], ["Muster GmbH", 40, "professional"]);
+});
+
 test("the success page waits for the webhook, then shows the download in the buyer's language", async () => {
   const { pem } = await keypair();
   const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem };

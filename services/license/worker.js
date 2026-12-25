@@ -1,8 +1,7 @@
-// Licence server for Noforgetti's supporter licence, a Cloudflare Worker. It also hands out renewed licence files
-// of support packages.
+// Licence server for Noforgetti, a Cloudflare Worker: supporter licences and the licence files of support packages.
 //
-// Stripe sells the supporter licence (Managed Payments, so Stripe handles VAT and invoices) and
-// tells this Worker through signed webhooks. The Worker turns each paid period into a licence file
+// Stripe sells the supporter licence (Managed Payments, so Stripe handles VAT and invoices), sends the yearly
+// invoices of the support packages, and tells this Worker through signed webhooks. The Worker turns each paid period into a licence file
 // signed with an ECDSA P-256 key; the app checks the signature offline. The Worker holds no Stripe
 // API key: everything it needs arrives in the webhook payloads.
 //
@@ -209,7 +208,7 @@ async function onInvoicePaid(inv, env) {
     plan: meta.plan === "supporter" ? "supporter" : (known && known.plan) || "professional",
     subscription: sub,
     name,
-    seats: line.quantity || 1,
+    seats: people(meta) || line.quantity || 1,
     periodEnd: end,
     email: inv.customer_email || (known && known.email) || "",
   });
@@ -219,7 +218,7 @@ async function onSubscriptionUpdated(s, env) {
   const rec = await getJson(env, `sub:${s.id}`);
   if (!rec) return;
   const item = (s.items && s.items.data || [])[0] || {};
-  const seats = item.quantity || rec.seats;
+  const seats = people(s.metadata) || item.quantity || rec.seats;
   const periodEnd = item.current_period_end || s.current_period_end || rec.periodEnd;
   if (seats !== rec.seats || periodEnd !== rec.periodEnd) await issue(env, { ...rec, seats, periodEnd });
 }
@@ -227,6 +226,12 @@ async function onSubscriptionUpdated(s, env) {
 async function onSubscriptionDeleted(s, env) {
   const rec = await getJson(env, `sub:${s.id}`);
   if (rec) await env.LICENSES.put(`sub:${s.id}`, JSON.stringify({ ...rec, ended: true }));
+}
+
+// A support package is one flat price (quantity 1) for a whole company; its size stands in the metadata.
+function people(meta) {
+  const n = Number(meta && meta.people);
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 function subscriptionOf(inv) {

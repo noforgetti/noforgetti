@@ -47,7 +47,7 @@ Bitte schick uns keine Aufnahmen, Transkripte oder Notizen und zeig in Videoterm
 
 ## 5. Preis, Laufzeit, Kündigung
 
-(1) Es gelten die Preise aus der Tabelle. Wir schicken die Rechnung per E-Mail; sie ist innerhalb von 14 Tagen per Überweisung zu zahlen.
+(1) Es gelten die Preise aus der Tabelle. Die Rechnung kommt per E-Mail, wir verschicken sie über Stripe; sie ist innerhalb von 14 Tagen per Überweisung in Euro zu zahlen.
 
 (2) Die Laufzeit ist ein Jahr ab Rechnungsdatum. Sie verlängert sich um jeweils ein Jahr, wenn niemand kündigt. Mindestens sechs Wochen vorher erinnern wir dich per E-Mail.
 
@@ -132,7 +132,7 @@ Please do not send us recordings, transcripts or notes, and show only sample dat
 
 ## 5. Price, term, cancellation
 
-(1) The prices in the table apply. We send the invoice by email; it is payable by bank transfer within 14 days.
+(1) The prices in the table apply. The invoice comes by email, sent through Stripe; it is payable by bank transfer in euros within 14 days.
 
 (2) The term is one year from the date of the invoice and renews by one year at a time unless somebody cancels. We remind you by email at least six weeks before.
 
