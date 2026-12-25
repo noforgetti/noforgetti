@@ -164,6 +164,8 @@ fn a_decision_and_title_reach_the_session_file() {
 #[ignore = "needs a microphone and a playback device"]
 fn live_records_five_seconds_from_real_devices() {
     let out = folder("live1");
+    // The audio counts from the moment the devices open, and opening them takes a while.
+    let begun = std::time::Instant::now();
     let rec = Recording::start_with(&out, Options { fake_audio: None, ..Options::default() }).unwrap();
     wait(5000);
     let events: Vec<Event> = rec.events.try_iter().collect();
@@ -175,9 +177,10 @@ fn live_records_five_seconds_from_real_devices() {
     println!("max level mic {:.4} system {:.4}; events: {}", peak.0, peak.1, events.len());
     assert!(rec.is_receiving(), "no audio arrived from any device");
     let tracks = rec.stop().unwrap();
+    let elapsed = begun.elapsed().as_secs_f64();
     let (m, s) = (seconds(&tracks.mic), seconds(&tracks.system));
     println!("mic {m:.3} s, system {s:.3} s, duration {:.3} s", tracks.duration);
-    assert!((m - s).abs() < 0.05 && (m - 5.0).abs() < 0.3, "{m} {s}");
+    assert!((m - s).abs() < 0.05 && m > 4.7 && m < elapsed + 0.1, "{m} {s} of {elapsed}");
     let _ = std::fs::remove_dir_all(&out);
 }
 
