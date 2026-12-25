@@ -206,13 +206,14 @@
   const watch = (el) => { const o = { seen: false }; new IntersectionObserver(([e]) => { o.seen = e.isIntersecting; }).observe(el); return o; };
   const idle = async (o) => { while (!o.seen || document.hidden) await pause(400); };
   const shown = (el) => getComputedStyle(el).display !== "none";
-  const speak = async (call, p, text) => {
+  // on() lets a story be cut short: it throws once another telling has started.
+  const speak = async (call, p, text, on = (x) => x) => {
     const words = text.split(" "), span = p.querySelector("span");
     span.textContent = "";
     p.classList.remove("wait");
     const talk = call?.say?.(+p.dataset.who, words.length * 180 + 300);
-    for (const [i, w] of words.entries()) { span.textContent += (i ? " " : "") + w; await pause(rand(120, 220)); }
-    await talk;
+    for (const [i, w] of words.entries()) { span.textContent += (i ? " " : "") + w; await on(pause(rand(120, 220))); }
+    await on(talk);
   };
   const type = async (el, text) => {
     el.classList.add("caret");
@@ -221,49 +222,111 @@
   };
 
   const win = document.querySelector(".win");
-  if (win && !calm) {
+  if (win) {
     const o = watch(win);
-    const call = win.closest(".art").querySelector(".call");
+    const art = win.closest(".art"), call = art.querySelector(".call"), listen = art.querySelector(".listen");
     const body = win.querySelector(".win-body"), tx = win.querySelector(".tx"), bar = win.querySelector(".bar");
     const lines = [...tx.querySelectorAll("p")], said = lines.map((p) => p.querySelector("span").textContent);
     const pill = win.querySelector(".win-pill"), gen = win.querySelector(".win-gen");
     const SWEEP = 2800;
-    (async () => {
-      for (;;) {
-        await idle(o);
-        win.classList.remove("sum-on");
-        tx.classList.remove("out");
-        lines.forEach((p) => { p.className = "wait"; });
-        pill.classList.remove("off");
-        body.classList.remove("fade");
-        await pause(600);
-        for (const [i, p] of lines.entries()) {
-          if (!shown(p)) continue;
-          await speak(call, p, said[i]);
-          await pause(rand(250, 500));
+    const sound = new Audio();
+    sound.preload = "none";
+    const label = listen.querySelector("b"), first = label.textContent;
+    const button = (on, text) => { listen.classList.toggle("on", on); label.textContent = text; if (!on) listen.style.setProperty("--p", 0); };
+
+    // With sound: every word appears when it is spoken. data-at holds the times at which the app heard the words
+    // of a line, and the end of the line.
+    const words = said.map((t) => t.split(" ")), at = lines.map((p) => p.dataset.at.split(" ").map(Number));
+    const hear = (still) => new Promise((done) => {
+      const count = lines.map(() => 0);
+      const follow = () => {
+        if (!still()) return done();
+        const t = sound.currentTime;
+        let now = -1, talking = false;
+        lines.forEach((p, i) => {
+          const n = Math.min(words[i].length, at[i].filter((x) => x <= t).length);
+          if (n) now = i;
+          if (n && t < at[i].at(-1)) talking = t - at[i][n - 1] < 0.5;
+          if (n === count[i]) return;
+          count[i] = n;
+          p.classList.remove("wait");
+          p.querySelector("span").textContent = words[i].slice(0, n).join(" ");
+        });
+        lines.forEach((p, i) => p.classList.toggle("past", i <= now - 3));
+        call.mouth?.(talking ? +lines[now].dataset.who : -1);
+        listen.style.setProperty("--p", sound.duration ? t / sound.duration : 0);
+        if (sound.ended) { call.mouth?.(-1); return done(); }
+        requestAnimationFrame(follow);
+      };
+      follow();
+    });
+
+    const reset = (loud) => {
+      win.classList.remove("sum-on");
+      win.classList.toggle("loud", loud);
+      tx.classList.remove("out");
+      lines.forEach((p, i) => { p.className = "wait"; p.querySelector("span").textContent = said[i]; });
+      pill.classList.remove("off");
+      gen.classList.remove("on");
+      body.classList.remove("fade");
+    };
+    let turn = 0;
+    const tell = async (loud) => {
+      const me = ++turn;
+      const on = async (p) => { const v = await p; if (me !== turn) throw null; return v; };
+      try {
+        for (;;) {
+          if (!loud) await on(idle(o));
+          reset(loud);
+          if (loud) { await on(hear(() => me === turn)); button(false, L("Again", "Nochmal")); }
+          else {
+            await on(pause(600));
+            for (const [i, p] of lines.entries()) {
+              if (!shown(p)) continue;
+              await speak(call, p, said[i], on);
+              await on(pause(rand(250, 500)));
+            }
+          }
+          await on(pause(900));
+          pill.classList.add("off");
+          gen.classList.add("on");
+          await on(pause(500));
+          const top = tx.offsetTop, h = tx.offsetHeight;
+          if (!calm) bar.animate([{ top: `${top}px`, opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.94 }, { top: `${top + h}px`, opacity: 0 }], { duration: SWEEP });
+          for (const p of lines.filter(shown)) {
+            const when = SWEEP * ((p.offsetTop - top + p.offsetHeight / 2) / h);
+            setTimeout(() => { if (me === turn) p.classList.add("hit"); }, when);
+            setTimeout(() => { if (me === turn) p.classList.add("gone"); }, when + 550);
+          }
+          await on(pause(SWEEP + 500));
+          tx.classList.add("out");
+          await on(pause(500));
+          gen.classList.remove("on");
+          win.classList.add("sum-on");
+          win.querySelectorAll(".sum > *").forEach((el, i) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; el.style.animationDelay = `${i * 140}ms`; });
+          if (calm) return;
+          await on(pause(loud ? 9000 : 6500));
+          body.classList.add("fade");
+          await on(pause(700));
+          loud = false;
         }
-        await pause(900);
-        pill.classList.add("off");
-        gen.classList.add("on");
-        await pause(500);
-        const top = tx.offsetTop, h = tx.offsetHeight;
-        bar.animate([{ top: `${top}px`, opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 1, offset: 0.94 }, { top: `${top + h}px`, opacity: 0 }], { duration: SWEEP });
-        for (const p of lines.filter(shown)) {
-          const at = SWEEP * ((p.offsetTop - top + p.offsetHeight / 2) / h);
-          setTimeout(() => p.classList.add("hit"), at);
-          setTimeout(() => p.classList.add("gone"), at + 550);
-        }
-        await pause(SWEEP + 500);
-        tx.classList.add("out");
-        await pause(500);
-        gen.classList.remove("on");
-        win.classList.add("sum-on");
-        win.querySelectorAll(".sum > *").forEach((el, i) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; el.style.animationDelay = `${i * 140}ms`; });
-        await pause(6500);
-        body.classList.add("fade");
-        await pause(700);
-      }
-    })();
+      } catch (e) { if (e) throw e; }
+    };
+    // Without a telling the finished conversation stands there (less motion).
+    const quiet = () => { if (!calm) return tell(false); turn++; reset(false); lines.forEach((p) => { p.className = ""; }); };
+
+    listen.hidden = false;
+    listen.addEventListener("click", () => {
+      const stop = () => { sound.pause(); call.mouth?.(-1); button(false, first); quiet(); };
+      if (listen.classList.contains("on")) return stop();
+      sound.src ||= listen.dataset.src;
+      sound.currentTime = 0;
+      button(true, L("Stop", "Stopp"));
+      tell(true);
+      const me = turn;
+      sound.play().catch(() => { if (me === turn) stop(); });   // no sound to be had: the silent story goes on
+    });
+    if (!calm) tell(false);
   }
 
   const live = document.querySelector(".lv");
@@ -350,17 +413,17 @@
     let seen = true;
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; }).observe(call);
     const show = (t, i) => t.querySelectorAll("img").forEach((im, k) => im.classList.toggle("on", k === i));
-    const phrase = async (t, ms = rnd(1400, 2800)) => {
+    const phrase = async (t, ms = rnd(1400, 2800), go = () => true) => {
       const end = performance.now() + ms;
       let last = 0;
-      while (performance.now() < end) {
+      while (go() && performance.now() < end) {
         let i = 1 + Math.floor(Math.random() * 3);
         if (i === last) i = 1 + (i % 3);
         if (Math.random() < 0.22) i = 0;
         show(t, i); last = i;
         await wait(rnd(240, 380));
       }
-      show(t, 0);
+      if (go()) show(t, 0);
     };
     // Whoever listens nods now and then, slowly.
     call.querySelectorAll(".cv").forEach(async (t) => {
@@ -376,7 +439,22 @@
     if (call.matches(".art .call, .st-call")) {
       const cv = call.querySelectorAll(".cv");
       cv.forEach((t) => t.classList.remove("speaking"));
-      call.say = async (i, ms) => { cv[i].classList.add("speaking"); await phrase(cv[i], ms); cv[i].classList.remove("speaking"); };
+      let turn = 0;
+      call.say = async (i, ms) => {
+        const me = ++turn;
+        cv.forEach((t, k) => t.classList.toggle("speaking", k === i));
+        await phrase(cv[i], ms, () => me === turn);
+        if (me === turn) cv[i].classList.remove("speaking");
+      };
+      // While the call can be heard, the sound decides who talks: called on every frame, -1 means nobody does.
+      let who = -1;
+      call.mouth = (i) => {
+        if (i === who) return;
+        who = i;
+        const me = ++turn;
+        cv.forEach((t, k) => { t.classList.toggle("speaking", k === i); if (k !== i) show(t, 0); });
+        if (i >= 0) phrase(cv[i], 1e4, () => me === turn);
+      };
       continue;
     }
     (async () => {
