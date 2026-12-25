@@ -26,11 +26,11 @@ Du bekommst eine Unterstützer-Lizenzdatei. In der App geladen, sagt sie Danke, 
 
 Noforgetti ist auch für Firmen kostenlos. Wer jemanden will, der antwortet, nimmt ein Support-Paket: Hilfe per E-Mail direkt vom Entwickler, zu einem festen Preis im Jahr für die ganze Firma. Klein kostet 290 € (bis 50 Personen), Mittel 990 € (bis 250), Groß 2.900 € (mehr als 250), zuzüglich Umsatzsteuer, wo sie anfällt. Was enthalten ist, steht auf [Noforgetti für Firmen](/de/firmen/#packages), das Genaue in den [Bedingungen](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
-Bestellt wird per E-Mail, der Text ist dort schon vorbereitet. Du bekommst eine Rechnung und bezahlst per Überweisung.
+Bestellt wird dort über ein kurzes Formular. Du bestätigst die Bestellung mit einem Link, den wir dir mailen, bekommst eine Rechnung und bezahlst per Überweisung.
 
 ## Die Lizenzdatei
 
-Unterstützer bekommen nach dem Bezahlen eine Lizenzdatei mit der Endung `.nflicense`, Firmen mit Support-Paket auf Wunsch per E-Mail. Ein Doppelklick öffnet Noforgetti auf der Seite „Lizenz“ und meldet, dass sie geladen ist. Klappt das nicht, lade sie unter Einstellungen → Lizenz → „Lizenzdatei laden…“. Eine Datei gilt für dein ganzes Team.
+Unterstützer bekommen nach dem Bezahlen eine Lizenzdatei mit der Endung `.nflicense`, Firmen mit Support-Paket bekommen sie nach dem Bezahlen per E-Mail. Ein Doppelklick öffnet Noforgetti auf der Seite „Lizenz“ und meldet, dass sie geladen ist. Klappt das nicht, lade sie unter Einstellungen → Lizenz → „Lizenzdatei laden…“. Eine Datei gilt für dein ganzes Team.
 
 Noforgetti prüft die Signatur auf deinem Rechner. Eine veränderte Datei oder eine, die nicht von Noforgetti stammt, lehnt es mit einer Meldung ab. Die Karte zeigt danach den Namen, die Plätze und das Ablaufdatum.
 

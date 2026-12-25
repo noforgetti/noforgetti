@@ -26,11 +26,11 @@ You get a supporter licence file. Loaded in the app, it says thank you, and Nofo
 
 Noforgetti is free for companies too. If you want somebody who answers, take a support package: help by email straight from the developer, at a fixed price a year for the whole company. Small costs €290 (up to 50 people), Medium €990 (up to 250), Large €2,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
-You order by email, and the text is already prepared there. You get an invoice and pay by bank transfer.
+You order there with a short form. You confirm the order with a link we email you, get an invoice and pay by bank transfer.
 
 ## The licence file
 
-Supporters get a licence file ending in `.nflicense` after paying, companies with a support package get one by email on request. A double-click opens Noforgetti on the Licence page and reports that it is loaded. If that does not work, load it under Settings → Licence → "Load licence file…". One file covers your whole team.
+Supporters get a licence file ending in `.nflicense` after paying, companies with a support package get one by email once they have paid. A double-click opens Noforgetti on the Licence page and reports that it is loaded. If that does not work, load it under Settings → Licence → "Load licence file…". One file covers your whole team.
 
 Noforgetti checks the signature on your computer. A changed file, or one that does not come from Noforgetti, is refused with a message. The card then shows the name, the seats and the end date.
 

@@ -152,16 +152,30 @@ test("a monthly supporter subscription issues a supporter licence that renews", 
 
 test("a paid support package invoice issues a licence for the whole company", async () => {
   const { pem, publicKey } = await keypair();
-  const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem };
-  const metadata = { plan: "professional", people: "40" };
-  await send(env, "invoice.paid", { ...invoice, customer_name: "Muster GmbH", parent: { subscription_details: { subscription: "sub_123", metadata } },
-    lines: { data: [{ quantity: 1, period: { end: periodEnd } }] } });
+  const mails = [];
+  const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem, EMAIL: { send: async (m) => void mails.push(m) } };
+  const metadata = { plan: "professional", people: "40", lang: "de" };
+  const paid = (end) => send(env, "invoice.paid", { ...invoice, customer_name: "Muster GmbH", parent: { subscription_details: { subscription: "sub_123", metadata } },
+    lines: { data: [{ quantity: 1, period: { end } }] } });
+  await paid(periodEnd);
   // Stripe reports every change of the subscription with quantity 1; the size of the company stays.
   await send(env, "customer.subscription.updated", { id: "sub_123", metadata, items: { data: [{ quantity: 1, current_period_end: periodEnd }] } });
   // The number follows from the subscription alone, so it can be told to the company before it has paid.
   const { ok, payload } = await verifyFile(await (await get(env, "/license/latest?id=NF-FV9CB-EYJRG")).text(), publicKey);
   assert.ok(ok);
   assert.deepEqual([payload.name, payload.seats, payload.plan], ["Muster GmbH", 40, "professional"]);
+  assert.equal(mails[0].subject, "Eure Noforgetti-Lizenzdatei");
+  assert.ok((await verifyFile(new TextDecoder().decode(mails[0].attachments[0].content), publicKey)).ok);
+
+  // The next year counts once it is paid, not when Stripe writes the invoice; the file is emailed only the first time.
+  const end = () => JSON.parse(env.LICENSES.map.get("sub:sub_123")).periodEnd;
+  const next = periodEnd + 365 * 86400;
+  await send(env, "customer.subscription.updated", { id: "sub_123", metadata, cancel_at_period_end: true, items: { data: [{ quantity: 1, current_period_end: next }] } });
+  assert.equal(end(), periodEnd);
+  assert.equal(JSON.parse(env.LICENSES.map.get("sub:sub_123")).cancelled, true);
+  await paid(next);
+  assert.equal(end(), next);
+  assert.equal(mails.length, 1);
 });
 
 test("the success page waits for the webhook, then shows the download in the buyer's language", async () => {

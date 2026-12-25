@@ -62,7 +62,7 @@ Detection rules: the licence by "file `C:\ProgramData\Noforgetti\license.json` e
 
 ## Licence for every user of a computer
 
-You get the licence file of a support package by email on request. It is named `<name>.nflicense`. For all users of a computer, copy it to the machine folder under the name `license.json`. This step may run as SYSTEM or admin:
+The licence file of a support package comes by email once the invoice is paid. It is named `<name>.nflicense`. For all users of a computer, copy it to the machine folder under the name `license.json`. This step may run as SYSTEM or admin:
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:ProgramData\Noforgetti" | Out-Null

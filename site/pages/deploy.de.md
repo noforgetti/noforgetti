@@ -62,7 +62,7 @@ Erkennungsregeln: die Lizenz mit „Datei `C:\ProgramData\Noforgetti\license.jso
 
 ## Lizenz für alle Benutzer eines Rechners
 
-Die Lizenzdatei zu einem Support-Paket bekommst du auf Wunsch per E-Mail. Sie heißt `<Name>.nflicense`. Für alle Benutzer eines Rechners kopierst du sie unter dem Namen `license.json` in den Rechner-Ordner. Dieser Schritt darf als SYSTEM oder Admin laufen:
+Die Lizenzdatei zu einem Support-Paket kommt per E-Mail, sobald die Rechnung bezahlt ist. Sie heißt `<Name>.nflicense`. Für alle Benutzer eines Rechners kopierst du sie unter dem Namen `license.json` in den Rechner-Ordner. Dieser Schritt darf als SYSTEM oder Admin laufen:
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:ProgramData\Noforgetti" | Out-Null

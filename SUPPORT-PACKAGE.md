@@ -19,7 +19,7 @@ Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu,
 
 (1) Vertragspartner ist der Betreiber von Noforgetti, der im [Impressum](https://noforgetti.com/de/#imprint) mit Namen und Anschrift genannt ist („wir“). Kontakt: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) Du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Bestellung per E-Mail bestätigen oder die Rechnung schicken.
+(2) Du bestellst über das Formular auf der Website und bestätigst die Bestellung mit dem Link, den wir dir mailen, oder du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Rechnung schicken oder die Bestellung per E-Mail bestätigen.
 
 (3) Das Paket richtet sich an Unternehmer, Selbstständige und Organisationen (auch Behörden, Vereine, Stiftungen, Schulen und Hochschulen), nicht an Verbraucher (§ 13 BGB).
 
@@ -33,7 +33,7 @@ Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu,
 
 (4) Werktage sind Montag bis Freitag ohne die gesetzlichen Feiertage in Berlin. Urlaub kündigen wir mindestens zwei Wochen vorher an, zusammen höchstens sechs Wochen im Jahr. In dieser Zeit ruhen die Antwortzeiten.
 
-(5) Auf Wunsch eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
+(5) Nach dem Bezahlen eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
 
 (6) Die Software selbst bleibt unter der GPL 3.0, mit oder ohne Paket.
 
@@ -104,7 +104,7 @@ The price covers the whole company, not each person. VAT is added where it appli
 
 (1) Your contract partner is the operator of Noforgetti, named with address in the [legal notice](https://noforgetti.com/#imprint) ("we"). Contact: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) You order by email. The contract is made when we confirm the order by email or send the invoice.
+(2) You order with the form on the website and confirm the order with the link we email you, or you order by email. The contract is made when we send the invoice or confirm the order by email.
 
 (3) The package is for businesses, the self-employed and organisations (including authorities, associations, foundations, schools and universities), not for consumers (§ 13 BGB).
 
@@ -118,7 +118,7 @@ The price covers the whole company, not each person. VAT is added where it appli
 
 (4) Working days are Monday to Friday except public holidays in Berlin. We announce holidays at least two weeks ahead, six weeks a year at most. The answer times pause during that time.
 
-(5) On request, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
+(5) Once you have paid, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
 
 (6) The software itself stays under the GPL 3.0, with or without a package.
 

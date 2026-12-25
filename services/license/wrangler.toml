@@ -1,6 +1,8 @@
 # Licence server: `npx wrangler deploy` from this folder (needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID).
 # Secrets, set once with `npx wrangler secret put <NAME>`: LICENSE_PRIVATE_KEY (PKCS#8 PEM, kept outside the repo)
-# and STRIPE_WEBHOOK_SECRET (from the Stripe webhook endpoint).
+# and STRIPE_WEBHOOK_SECRET (from the Stripe webhook endpoint). For ordering support packages also TURNSTILE_SECRET,
+# STRIPE_KEY (a restricted key: write customers, subscriptions and invoices) and SELLER (name and address on the invoice).
+# Without the last two, or without ACCOUNT_TAX_IDS below, orders arrive as an email instead of becoming invoices.
 name = "noforgetti-license"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -17,6 +19,20 @@ id = "6fcc13b47f5c4ceda678f2fa423aed6f"
 PORTAL_URL = "https://billing.stripe.com/p/login/28EeVefbx8ZRaUM8Cn2Fa00"
 SUPPORT_LINKS = '{"m3":"https://buy.stripe.com/fZu4gA1kHfof5As6uf2Fa06","m10":"https://buy.stripe.com/14AdRa8N91xpgf63i32Fa07","m15":"https://buy.stripe.com/eVq00k5AX6RJd2U05R2Fa08","o10":"https://buy.stripe.com/4gM8wQ6F1gsje6YbOz2Fa0c","o20":"https://buy.stripe.com/00w28s8N98ZRd2U5qb2Fa0d","o30":"https://buy.stripe.com/eVqcN6d3p4JB9QIdWH2Fa0e","mx":"https://buy.stripe.com/00w00ke7tb7Z9QI05R2Fa0a","ox":"https://buy.stripe.com/4gM28se7t0tl9QI19V2Fa0f"}'
 
+# The bot check of the order form, the yearly prices of the packages, 19 % VAT, and the seller's tax number in Stripe
+# (txi_..., comma-separated).
+TURNSTILE_SITEKEY = "0x4AAAAAAHBH03RoO-tWG1U2"
+SUPPORT_PRICES = '{"small":"price_1UqXImJNB0dYgvLGsvL3YRFE","medium":"price_1UqXInJNB0dYgvLGetj1m0Rv","large":"price_1UqXInJNB0dYgvLGUZWkunOn"}'
+TAX_RATE = "txr_1UqXX9JNB0dYgvLGms1dR3Rw"
+ACCOUNT_TAX_IDS = ""
+
+[triggers]
+crons = ["0 7 * * *"] # reminders before a package renews
+
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["hello@noforgetti.com"]
+
 # Rate limits per client IP (and Cloudflare location). `limit` per `period` (10 or 60 s); the code treats a missing
 # binding as "no limit". RL_LOOKUP guards the endpoints that answer to an ID (guessing), RL_PAGE the pages and redirects.
 # The webhook has none on purpose (see worker.js). Needs wrangler 4.36+.
@@ -32,4 +48,11 @@ name = "RL_PAGE"
 namespace_id = "7102"
   [ratelimits.simple]
   limit = 60
+  period = 60
+
+[[ratelimits]]
+name = "RL_ORDER"
+namespace_id = "7103"
+  [ratelimits.simple]
+  limit = 6
   period = 60

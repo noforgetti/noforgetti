@@ -2,11 +2,14 @@
 //
 // Stripe sells the supporter licence (Managed Payments, so Stripe handles VAT and invoices), sends the yearly
 // invoices of the support packages, and tells this Worker through signed webhooks. The Worker turns each paid period into a licence file
-// signed with an ECDSA P-256 key; the app checks the signature offline. The Worker holds no Stripe
-// API key: everything it needs arrives in the webhook payloads.
+// signed with an ECDSA P-256 key; the app checks the signature offline. Licences need no Stripe API key: everything
+// arrives in the webhook payloads. Only ordering a package (order.js) uses one, restricted to customers, subscriptions
+// and invoices.
 //
 // KV keys: session:<checkout session> -> subscription id, sub:<subscription> -> licence record,
 //          info:<subscription> -> name from checkout, email:<address> -> subscription ids (support).
+
+import { licenceMail, orderConfirm, orderForm, orderPlace, orderSend, remind } from "./order.js";
 
 const ENC = new TextEncoder();
 const GRACE_DAYS = 30; // The app keeps showing "licensed" this long after the paid period ends.
@@ -22,6 +25,10 @@ const ROUTES = {
   "/license": { method: "GET", limiter: "RL_PAGE", run: (c) => licensePage(c.url, c.env, c.request) },
   "/license/file": { method: "GET", limiter: "RL_LOOKUP", run: (c) => licenseFile(c.url, c.env) },
   "/license/latest": { method: "GET", limiter: "RL_LOOKUP", run: (c) => latest(c.url, c.env) },
+  "/order": { method: "GET", limiter: "RL_PAGE", run: (c) => orderForm(c.url, c.env, c.request) },
+  "/order/send": { method: "POST", limiter: "RL_ORDER", run: (c) => orderSend(c.request, c.env) },
+  "/order/confirm": { method: "GET", limiter: "RL_LOOKUP", run: (c) => orderConfirm(c.url, c.env, c.request) },
+  "/order/place": { method: "POST", limiter: "RL_ORDER", run: (c) => orderPlace(c.request, c.env) },
   "/buy": { method: "GET", limiter: "RL_PAGE", run: (c) => buy(c.request) },
   "/portal": { method: "GET", limiter: "RL_PAGE", run: (c) => portal(c.env) },
   "/support": { method: "GET", limiter: "RL_PAGE", run: (c) => support(c.env, c.request) },
@@ -39,6 +46,9 @@ const ROUTES = {
 export default {
   async fetch(request, env) {
     return secure(await route(request, env));
+  },
+  async scheduled(event, env) {
+    await remind(env);
   },
 };
 
@@ -84,7 +94,7 @@ function secure(res) {
   h.set("x-robots-tag", "noindex");
   h.set("strict-transport-security", "max-age=31536000");
   h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://buy.stripe.com; base-uri 'none'; frame-ancestors 'none'");
+  if (!h.has("content-security-policy")) h.set("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://buy.stripe.com; base-uri 'none'; frame-ancestors 'none'");
   return out;
 }
 
@@ -133,7 +143,7 @@ async function webhook(request, env) {
 }
 
 // The body as text, or null when it is longer than `max` bytes (also when no Content-Length announces it).
-async function readCapped(request, max) {
+export async function readCapped(request, max) {
   if (Number(request.headers.get("content-length") || 0) > max) return null;
   if (!request.body) return "";
   const reader = request.body.getReader();
@@ -204,7 +214,9 @@ async function onInvoicePaid(inv, env) {
   const name = (await env.LICENSES.get(`info:${sub}`)) || (known && known.name) || inv.customer_name || inv.customer_email || "";
   // The monthly supporter link sets subscription_data.metadata.plan; Stripe copies it onto every invoice.
   const meta = (inv.parent && inv.parent.subscription_details && inv.parent.subscription_details.metadata) || {};
+  const pack = people(meta) > 0;
   await issue(env, {
+    ...(pack ? { package: true, lang: meta.lang } : {}),
     plan: meta.plan === "supporter" ? "supporter" : (known && known.plan) || "professional",
     subscription: sub,
     name,
@@ -212,6 +224,10 @@ async function onInvoicePaid(inv, env) {
     periodEnd: end,
     email: inv.customer_email || (known && known.email) || "",
   });
+  if (pack && !known && inv.customer_email) {
+    // A failed email must not make Stripe repeat the event: the licence is there, and we can send it by hand.
+    await licenceMail(env, await getJson(env, `sub:${sub}`)).catch((e) => console.error("licence not emailed", e && e.message));
+  }
 }
 
 async function onSubscriptionUpdated(s, env) {
@@ -220,7 +236,10 @@ async function onSubscriptionUpdated(s, env) {
   const item = (s.items && s.items.data || [])[0] || {};
   const seats = people(s.metadata) || item.quantity || rec.seats;
   const periodEnd = item.current_period_end || s.current_period_end || rec.periodEnd;
-  if (seats !== rec.seats || periodEnd !== rec.periodEnd) await issue(env, { ...rec, seats, periodEnd });
+  const cancelled = !!(s.cancel_at_period_end || s.cancel_at);
+  // The new period of a package counts once its invoice is paid, not when Stripe has written it.
+  if (rec.package) await env.LICENSES.put(`sub:${s.id}`, JSON.stringify({ ...rec, cancelled }));
+  else if (seats !== rec.seats || periodEnd !== rec.periodEnd) await issue(env, { ...rec, seats, periodEnd });
 }
 
 async function onSubscriptionDeleted(s, env) {
@@ -241,7 +260,8 @@ function subscriptionOf(inv) {
 
 // ---------- licences ----------
 
-async function issue(env, { subscription, name, seats, periodEnd, email, plan = "professional" }) {
+async function issue(env, rec) {
+  const { subscription, name, seats, periodEnd, email, plan = "professional" } = rec;
   const validUntil = new Date((periodEnd + GRACE_DAYS * 86400) * 1000).toISOString().slice(0, 10);
   const payload = {
     id: await licenceId(subscription),
@@ -252,7 +272,7 @@ async function issue(env, { subscription, name, seats, periodEnd, email, plan = 
     validUntil,
   };
   const file = await signLicence(payload, env.LICENSE_PRIVATE_KEY);
-  await env.LICENSES.put(`sub:${subscription}`, JSON.stringify({ subscription, name, seats, periodEnd, email, plan, file }));
+  await env.LICENSES.put(`sub:${subscription}`, JSON.stringify({ ...rec, plan, file }));
   await env.LICENSES.put(`id:${payload.id}`, subscription);
   if (email) {
     const list = new Set(JSON.parse((await env.LICENSES.get(`email:${email.toLowerCase()}`)) || "[]"));
@@ -350,7 +370,7 @@ async function licensePage(url, env, request) {
   );
 }
 
-// Support packages for companies are ordered by email and paid by invoice; the page with the prices is on the website.
+// Old links to the shop lead to the page with the prices of the support packages.
 function buy(request) {
   const de = (request.headers.get("accept-language") || "").toLowerCase().startsWith("de");
   return redirect(`https://noforgetti.com/${de ? "de/firmen" : "business"}/#packages`);
@@ -407,8 +427,8 @@ function portal(env) {
 const LOGO = `<svg class="on-light" viewBox="0 0 512 512" aria-hidden="true"><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="#362344"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#D7F477"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#D7F477"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#D7F477"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#D7F477"/></svg><svg class="on-dark" viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="118" fill="#D7F477"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#362344"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#362344"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#362344"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#362344"/></svg>`;
 
 // Every page looks like the website: its colours, its type, the logo with the name at the top.
-function page(title, body, head = "") {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export function page(title, body, head = "", lang = "en", status = 200) {
+  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">${head}<title>${esc(title)} · Noforgetti</title>
 <style>
 :root{color-scheme:light dark;--bg:#F6F5EF;--card:#fff;--line:#E1DFD6;--ink:#1F1F1C;--ink2:#3D3D38;--mute:#6B6B65;--lime:#D7F477;--soft:#EEF8CB;--btn:#1F1F1C;--on:#FCFCF8;--shadow:0 1px 2px rgba(31,31,28,.05),0 18px 48px -20px rgba(31,31,28,.22)}
@@ -441,10 +461,18 @@ button.button{border:0;font:inherit;font-weight:600;cursor:pointer}
 .costs{list-style:none;padding:0;margin:0;display:grid;gap:8px} .costs li{padding-left:1.6em;position:relative;color:#1F1F1C} .costs li::before{content:"";position:absolute;left:.15em;top:.5em;width:.6em;height:.6em;border-radius:50%;background:#362344}
 .small{font-size:.9rem;color:var(--mute)} code{font-size:.85em}
 form{margin:1.4em 0} .check{display:flex;gap:.7em;align-items:flex-start;margin-bottom:1.1em;cursor:pointer} .check input{width:1.2em;height:1.2em;margin-top:.2em;flex:none}
+.order{display:grid;gap:16px} .order label{display:grid;gap:5px;font-weight:600} .order .check{display:flex;font-weight:400;margin:4px 0} .order small{font-weight:400;color:var(--mute);font-size:.86rem}
+.order input:not([type=radio]):not([type=checkbox]),.order select{width:100%;min-height:48px;padding:10px 14px;font:inherit;font-weight:400;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:14px}
+.order input:focus-visible,.order select:focus-visible{outline:3px solid var(--lime);outline-offset:1px;border-color:var(--ink)}
+.order select{appearance:none;padding-right:44px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);background-size:7px 7px;background-position:right 23px center,right 17px center;background-repeat:no-repeat}
+.order fieldset{border:0;padding:0;margin:0;display:grid;gap:10px} .order legend{font-weight:600;padding:0;margin-bottom:8px}
+.order .pack{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--card);border:1.5px solid var(--line);border-radius:18px;cursor:pointer} .pack span{display:grid;flex:1} .pack input{width:1.2em;height:1.2em;accent-color:var(--ink)} .pack:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:12px} .order .button{justify-self:start}
+.error{background:#FBE3DF;color:#7A1C10;border-radius:14px;padding:14px 18px;font-weight:600}
 footer{margin-top:3em;padding-top:1em;border-top:1px solid var(--line);font-size:.85rem;color:var(--mute)} footer a{margin-right:1.2em;color:var(--mute)}
-</style></head><body><main><a class="brand" href="https://noforgetti.com/">${LOGO}Noforgetti</a><h1>${esc(title)}</h1>${body}
-<footer><a href="https://noforgetti.com/#imprint">Legal notice</a><a href="https://noforgetti.com/#privacy">Privacy</a><a href="https://noforgetti.com/de/#imprint">Impressum</a><a href="https://noforgetti.com/de/#privacy">Datenschutz</a></footer></main></body></html>`;
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+</style></head><body><main><a class="brand" href="https://noforgetti.com/${lang === "de" ? "de/" : ""}">${LOGO}Noforgetti</a><h1>${esc(title)}</h1>${body}
+<footer>${lang === "de" ? "" : `<a href="https://noforgetti.com/#imprint">Legal notice</a><a href="https://noforgetti.com/#privacy">Privacy</a>`}<a href="https://noforgetti.com/de/#imprint">Impressum</a><a href="https://noforgetti.com/de/#privacy">Datenschutz</a></footer></main></body></html>`;
+  return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
 // ---------- helpers ----------
@@ -459,7 +487,7 @@ function pemToDer(pem) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-function b64url(bytes) {
+export function b64url(bytes) {
   let s = "";
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -476,6 +504,6 @@ function timingSafeEqual(a, b) {
   return r === 0;
 }
 
-function esc(s) {
+export function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
