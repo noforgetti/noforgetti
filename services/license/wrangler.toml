@@ -24,7 +24,7 @@ SUPPORT_LINKS = '{"m3":"https://buy.stripe.com/fZu4gA1kHfof5As6uf2Fa06","m10":"h
 TURNSTILE_SITEKEY = "0x4AAAAAAHBH03RoO-tWG1U2"
 SUPPORT_PRICES = '{"small":"price_1UqXImJNB0dYgvLGsvL3YRFE","medium":"price_1UqXInJNB0dYgvLGetj1m0Rv","large":"price_1UqXInJNB0dYgvLGUZWkunOn"}'
 TAX_RATE = "txr_1UqXX9JNB0dYgvLGms1dR3Rw"
-ACCOUNT_TAX_IDS = ""
+ACCOUNT_TAX_IDS = "txi_1UqYDhJNB0dYgvLGAoZOJmqa"
 
 [triggers]
 crons = ["0 7 * * *"] # reminders before a package renews
