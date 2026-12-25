@@ -154,18 +154,22 @@ impl Transcriber {
     }
 
     /// The segments and the language each passage was heard in (empty where the model does not say). Where the speech model
-    /// skipped something inside a passage it listens once more; `closely`: between the passages too, for people far from
-    /// the microphone and quiet ones beside loud ones.
+    /// skipped something inside a passage, or the detector missed somebody beside a humming engine, it listens once more;
+    /// `closely`: wherever somebody may have spoken, for people far from the microphone and quiet ones beside loud ones.
     fn run(&self, samples: &[f32], closely: bool, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(Vec<Segment>, Vec<String>)> {
         let vad = self.new_vad(SPEECH)?;
         let faint = closely.then(|| self.new_vad(FAINT)).transpose()?;
-        let (mut out, mut langs, mut maybe) = (Vec::new(), Vec::new(), Vec::new());
-        let mut collect = |faint: &VoiceActivityDetector| {
-            while let Some(speech) = faint.front() {
+        let clear = self.new_vad(if closely { FAINT } else { SPEECH })?;
+        let (mut out, mut langs, mut maybe, mut lows) = (Vec::new(), Vec::new(), Vec::new(), [0.0; 2]);
+        let mut collect = |detector: &VoiceActivityDetector, filtered: bool| {
+            while let Some(speech) = detector.front() {
                 let start = speech.start().max(0) as usize;
-                maybe.push((start, start + speech.samples().len()));
+                let end = start + speech.samples().len();
+                if !filtered || hums(&samples[start.min(samples.len())..end.min(samples.len())], speech.samples()) {
+                    maybe.push((start, end));
+                }
                 drop(speech);
-                faint.pop();
+                detector.pop();
             }
         };
         for (i, chunk) in samples.chunks(WINDOW).enumerate() {
@@ -176,8 +180,10 @@ impl Transcriber {
             self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
             if let Some(faint) = &faint {
                 faint.accept_waveform(chunk);
-                collect(faint);
+                collect(faint, false);
             }
+            clear.accept_waveform(&without_lows(chunk, &mut lows));
+            collect(&clear, true);
             self.whole()?;
             if i % 32 == 0 {
                 progress((i * WINDOW) as f32 / samples.len() as f32);
@@ -187,14 +193,17 @@ impl Transcriber {
         self.drain(&vad, samples, 0, false, &|_, _| true, &mut out, &mut langs);
         if let Some(faint) = &faint {
             faint.flush();
-            collect(faint);
-        } else {
+            collect(faint, false);
+        }
+        clear.flush();
+        collect(&clear, true);
+        if !closely {
             let at = |s: f32| (s * RATE as f32) as usize;
-            maybe = out.iter().map(|line| (at(line.start), at(line.end))).collect();
+            maybe.extend(out.iter().map(|line| (at(line.start), at(line.end))));
         }
         // Mostly it is noise after all: what is not understood here is no speech that went missing.
         let (sure, unheard) = (out.len(), self.unheard.get());
-        for (start, end) in between(&maybe, &heard(&out), samples.len()) {
+        for (start, end) in between(&joined(maybe), &heard(&out), samples.len()) {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Cancelled.into());
             }
@@ -464,8 +473,8 @@ fn cuts(passage: &[f32]) -> Vec<usize> {
 
 /// Live text for one track while a call runs: feed it the new samples every few seconds, it returns the
 /// passages that ended since. sherpa-onnx streams only with separate streaming models, so this runs the
-/// loaded model on each passage the voice detector closes, as the first version did: a line appears a moment
-/// after someone stops talking, and no second model sits in memory.
+/// loaded model on each passage the voice detector closes: a line appears a moment after someone stops talking,
+/// and no second model sits in memory.
 pub struct Live {
     vad: VoiceActivityDetector,
     /// The last stretch of the track, for the lead-in; `recent[0]` is sample `kept_from`.
@@ -496,6 +505,39 @@ impl Live {
     }
 }
 
+/// The sound without the lows, for the voice detector. An engine, a fridge or an air conditioner hums below the voices,
+/// and the detector is deaf to people beside it whom the speech model, which gets everything, understands. Only for
+/// what [`hums`]: elsewhere it cuts passages worse (Dec 2026). A high pass of the second order at 200 Hz; `state` goes
+/// from one chunk of a track to the next.
+fn without_lows(chunk: &[f32], state: &mut [f32; 2]) -> Vec<f32> {
+    // Left to fade out in silence, the state gets so small that processors take a hundred times as long for each sample.
+    if chunk.iter().all(|&x| x == 0.0) {
+        *state = [0.0; 2];
+        return chunk.to_vec();
+    }
+    let (sin, cos) = (std::f32::consts::TAU * 200.0 / RATE as f32).sin_cos();
+    let alpha = sin * std::f32::consts::FRAC_1_SQRT_2;
+    let (a0, a1, a2) = (1.0 + alpha, -2.0 * cos, 1.0 - alpha);
+    let (b0, b1) = ((1.0 + cos) / 2.0 / a0, -(1.0 + cos) / a0);
+    chunk
+        .iter()
+        .map(|&x| {
+            let y = b0 * x + state[0];
+            *state = [b1 * x - a1 / a0 * y + state[1], b0 * x - a2 / a0 * y];
+            y
+        })
+        .collect()
+}
+
+/// Whether something hums louder than all that is left `without_lows`. Where nothing hums, the filtered copy finds no
+/// speech that was missing, only noise the speech model makes words of, and in the user's microphone the others from the
+/// speakers. Voices alone have up to 2.4 times the power with their lows, beside a fridge or an engine it is 7 to 50
+/// times (Dec 2026).
+fn hums(all: &[f32], without_lows: &[f32]) -> bool {
+    let power = |samples: &[f32]| samples.iter().map(|s| s * s).sum::<f32>();
+    power(all) > 4.0 * power(without_lows)
+}
+
 /// How sure the voice detector must be, from 0 to 1, that something is speech.
 const SPEECH: f32 = 0.4;
 
@@ -522,6 +564,19 @@ fn heard(lines: &[Segment]) -> Vec<(usize, usize)> {
             // A figure is a word of its own when spoken.
             let long: f32 = word.chars().map(|c| if c.is_ascii_digit() { 0.45 } else { 0.07 }).sum();
             out.push((at(start - 0.1), at(start + 0.2 + long)));
+        }
+    }
+    out
+}
+
+/// The stretches of several detectors in order, those that overlap or nearly touch as one.
+fn joined(mut stretches: Vec<(usize, usize)>) -> Vec<(usize, usize)> {
+    stretches.sort_unstable();
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in stretches {
+        match out.last_mut() {
+            Some(last) if start <= last.1 + LEAD_IN + TAIL => last.1 = last.1.max(end),
+            _ => out.push((start, end)),
         }
     }
     out
@@ -1202,6 +1257,22 @@ mod tests {
     }
 
     #[test]
+    fn the_detector_hears_voices_but_no_humming() {
+        let tone = |hertz: f32| (0..SECOND).map(|i| (std::f32::consts::TAU * hertz * i as f32 / RATE as f32).sin()).collect::<Vec<_>>();
+        let filtered = |sound: &[f32]| {
+            let mut state = [0.0; 2];
+            sound.chunks(WINDOW).flat_map(|chunk| without_lows(chunk, &mut state)).collect::<Vec<_>>()
+        };
+        let level = |hertz: f32| peak_rms(&filtered(&tone(hertz))[SECOND / 2..]) / peak_rms(&tone(hertz)[SECOND / 2..]);
+        assert!(level(50.0) < 0.07 && level(1000.0) > 0.99, "{} {}", level(50.0), level(1000.0));
+        let mut state = [1e-30; 2];
+        assert!(without_lows(&[0.0; WINDOW], &mut state) == [0.0; WINDOW] && state == [0.0; 2]);
+        let voice = tone(400.0);
+        let beside_an_engine: Vec<f32> = voice.iter().zip(tone(50.0)).map(|(v, hum)| v + 3.0 * hum).collect();
+        assert!(!hums(&voice, &filtered(&voice)) && hums(&beside_an_engine, &filtered(&beside_an_engine)));
+    }
+
+    #[test]
     fn only_what_lies_between_the_passages_is_listened_to_closely() {
         let line = |start: f32, end: f32| Segment { start, end, text: "a".into(), words: vec![] };
         let s = |seconds: f32| (seconds * SECOND as f32) as usize;
@@ -1210,6 +1281,8 @@ mod tests {
         let found = between(&maybe, &heard(&[line(12.0, 20.0), line(25.0, 39.5)]), s(60.0));
         assert_eq!(found.iter().map(|(a, b)| (a / 1600, b / 1600)).collect::<Vec<_>>(), [(97, 117), (202, 247), (497, 522)]);
         assert!(between(&maybe[..1], &heard(&[line(10.0, 40.0)]), s(60.0)).is_empty());
+        // Two detectors that heard the same one after the other give one stretch.
+        assert_eq!(joined(vec![(s(50.0), s(52.0)), (s(10.0), s(20.0)), (s(20.4), s(30.0)), (s(12.0), s(14.0))]), [(s(10.0), s(30.0)), (s(50.0), s(52.0))]);
     }
 
     #[test]
@@ -1267,7 +1340,7 @@ mod tests {
     }
 }
 
-/// Live tests with the real models in `paths::models_dir()` (on the Windows laptop the first version's folder):
+/// Live tests with the real models in `paths::models_dir()`:
 /// `cargo test -p noforgetti-core -- --ignored --nocapture`. Speech comes from the Windows voices.
 #[cfg(all(test, windows))]
 pub(crate) mod live {
