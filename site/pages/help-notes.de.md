@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -59,6 +59,8 @@ Gelten zwei Personen als eine, wähle „Neu transkribieren“ und gib an, wie v
 ## Das Transkript korrigieren
 
 Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. `Strg + Z` nimmt die letzte Korrektur zurück.
+
+Hast du einen Namen oder Fachbegriff berichtigt, der in der Notiz noch öfter falsch steht, fragt Noforgetti, ob er überall eingesetzt werden soll. Ein Klick, und er kommt auch in die Wortliste (Einstellungen → Transkription), damit er in den nächsten Gesprächen gleich stimmt.
 
 ## Bearbeiten, übersetzen und exportieren
 

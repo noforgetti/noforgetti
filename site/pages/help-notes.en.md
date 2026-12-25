@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -59,6 +59,8 @@ If two people came out as one, choose **Transcribe again** and say how many peop
 ## Correcting the transcript
 
 Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` starts and stops the audio while you type. A line you empty disappears. `Ctrl + Z` takes the last correction back.
+
+If you corrected a name or a term that is wrong in more places of the note, Noforgetti asks whether to put it right everywhere. One click, and it also goes into the word list (Settings → Transcription), so it is spelled right in the next calls.
 
 ## Editing, translating and exporting
 

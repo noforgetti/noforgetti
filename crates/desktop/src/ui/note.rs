@@ -29,7 +29,7 @@ use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::speakers::VoiceLibrary;
 use noforgetti_core::summary::{self, service, templates, translate};
-use noforgetti_core::{audio_file, export, names, note, spoken, transcript};
+use noforgetti_core::{audio_file, export, names, note, spoken, transcript, vocabulary};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -131,6 +131,8 @@ pub struct NoteView {
     line: Option<usize>,
     line_input: Entity<TextareaState>,
     resume: bool,
+    /// A word that was just put right and stands in the note more often: as it was heard, right, and how often.
+    misheard: Option<(String, String, usize)>,
     /// The note before and after each correction, for "undo".
     undo: Vec<(String, String)>,
     ticking: bool,
@@ -219,6 +221,7 @@ impl NoteView {
             entry: None,
             doc: Doc::default(),
             suggestions: Vec::new(),
+            misheard: None,
             audio: Audio::None,
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(600.)),
@@ -275,6 +278,7 @@ impl NoteView {
             }
             self.write_line(cx);
             self.line = None;
+            self.misheard = None;
             self.undo.clear();
             self.place = None;
             self.opened = opened;
@@ -955,6 +959,7 @@ impl NoteView {
         if self.line.is_none() {
             return;
         }
+        let before = self.line.map(|i| self.said(i).lines().next().unwrap_or_default().trim().to_string()).unwrap_or_default();
         let saved = self.write_line(cx);
         if saved == Some(false) && self.line.is_some() {
             return;
@@ -964,6 +969,10 @@ impl NoteView {
             self.say(&t("Saved", "Gespeichert"));
             app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
             self.reload_keeping_place(cx);
+            self.misheard = note::corrected_word(&before, &self.line_input.read(cx).value()).and_then(|(from, to)| {
+                let times = note::count_word(self.text.as_ref()?, &from);
+                (times > 0).then_some((from, to, times))
+            });
         }
         cx.notify();
     }
@@ -983,6 +992,49 @@ impl NoteView {
             self.toggle_play(cx);
         }
         cx.notify();
+    }
+
+    /// The word that was just put right, everywhere in the note, and into the word list for the next calls.
+    fn replace_everywhere(&mut self, cx: &mut Context<Self>) {
+        let Some((from, to, _)) = self.misheard.take() else { return };
+        if self.change(|text| note::replace_word(text, &from, &to), cx) {
+            self.say(&t("Replaced", "Ersetzt"));
+            app::model(cx).update(cx, |m, cx| {
+                m.set(cx, |c| c.transcription.vocabulary = vocabulary::with(&c.transcription.vocabulary, &to));
+                m.refresh_history(cx);
+            });
+            self.reload_keeping_place(cx);
+        }
+        cx.notify();
+    }
+
+    /// Offers it.
+    fn misheard_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (from, to, times) = self.misheard.as_ref()?;
+        let again = match times {
+            1 => t("“{0}” is in this note once more.", "„{0}“ steht noch einmal in dieser Notiz."),
+            _ => t("“{0}” is in this note {2} more times.", "„{0}“ steht noch {2}-mal in dieser Notiz."),
+        };
+        let row = h_flex()
+            .w_full()
+            .gap_3()
+            .pb_4()
+            .items_center()
+            .flex_wrap()
+            .child(Label::new(again.replace("{2}", &times.to_string()).replace("{0}", from)))
+            .child(
+                Button::new("replace-everywhere")
+                    .small()
+                    .primary()
+                    .label(t("Replace and remember “{}”", "„{}“ einsetzen und merken").replace("{}", to))
+                    .tooltip(t("Also goes into the word list, so it is spelled right in the next calls.", "Kommt auch in die Wortliste, damit es in den nächsten Gesprächen stimmt."))
+                    .on_click(cx.listener(|this, _, _, cx| this.replace_everywhere(cx))),
+            )
+            .child(Button::new("replace-not").small().ghost().label(t("No", "Nein")).on_click(cx.listener(|this, _, _, cx| {
+                this.misheard = None;
+                cx.notify();
+            })));
+        Some(column(row))
     }
 
     /// Takes the last correction back, unless the note changed since.
@@ -1595,6 +1647,7 @@ impl Render for NoteView {
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| this.open_find(window, cx)))
             .child(top)
             .when(self.finding && !editing, |el| el.child(self.find_bar(cx)))
+            .children(if editing { None } else { self.misheard_bar(cx) })
             .child(body)
             .child(self.player_bar(cx))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("note-live", self.announce.clone())))

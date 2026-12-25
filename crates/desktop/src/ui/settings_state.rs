@@ -137,6 +137,16 @@ pub fn init(window: &mut Window, cx: &mut App) {
     })
     .detach();
 
+    // A word can also come onto the list from a note.
+    window
+        .observe(&m, cx, |m, window, cx| {
+            let (field, saved) = (self::ui(cx).vocabulary.clone(), m.read(cx).config.transcription.vocabulary.clone());
+            if noforgetti_core::vocabulary::parse(&field.read(cx).value()) != noforgetti_core::vocabulary::terms(&saved) {
+                field.update(cx, |f, cx| f.set_value(saved.join("\n"), window, cx));
+            }
+        })
+        .detach();
+
     // Word list: every change is kept at once.
     window.subscribe(&ui.vocabulary, cx, |field, ev: &InputEvent, _, cx| {
         if matches!(ev, InputEvent::Change) {

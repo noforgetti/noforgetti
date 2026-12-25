@@ -23,6 +23,13 @@ pub fn terms(raw: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The list with one more term. The same word in other letters gives way to it; a full list stays as it is.
+pub fn with(list: &[String], term: &str) -> Vec<String> {
+    let mut list: Vec<String> = list.iter().filter(|t| t.to_lowercase() != term.to_lowercase()).cloned().collect();
+    list.push(term.to_string());
+    terms(&list)
+}
+
 /// Splits what the user typed (one per line, or separated by commas or semicolons) into terms.
 pub fn parse(text: &str) -> Vec<String> {
     terms(&text.split(['\n', '\r', ',', ';']).map(String::from).collect::<Vec<_>>())

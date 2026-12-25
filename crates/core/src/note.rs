@@ -722,6 +722,40 @@ pub fn set_line_text(text: &str, clock: &str, who: &str, old: &str, new: &[(Stri
     refresh_speakers(&format!("{}{put}{}", &text[..found.start()], &text[found.end()..]))
 }
 
+/// The word a corrected line put right: what stood there and what stands there now. `None` when more than one place changed,
+/// or when it is an everyday word ("wir" for "ihr"), which is right in other places. Up to three words count as one name.
+pub fn corrected_word(old: &str, new: &str) -> Option<(String, String)> {
+    let (old, new): (Vec<&str>, Vec<&str>) = (old.split_whitespace().collect(), new.split_whitespace().collect());
+    let first = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+    let last = old[first..].iter().rev().zip(new[first..].iter().rev()).take_while(|(a, b)| a == b).count();
+    // A word that stayed between two changed ones: several places were corrected, not one name.
+    if old[first..old.len() - last].iter().any(|w| new[first..new.len() - last].contains(w)) {
+        return None;
+    }
+    let changed = |words: &[&str]| words[first..words.len() - last].join(" ").trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+    let (from, to) = (changed(&old), changed(&new));
+    let short = |words: &str| (1..=3).contains(&words.split_whitespace().count()) && words.chars().count() >= 3;
+    // A name or a term has a capital letter or a digit somewhere.
+    let named = |words: &str| words.chars().any(|c| c.is_uppercase() || c.is_ascii_digit());
+    let written_alike = from.to_lowercase() == to.to_lowercase() && !named(&to);
+    (short(&from) && short(&to) && named(&to) && !written_alike && from != to && !to.contains(|c| ".!?".contains(c))).then_some((from, to))
+}
+
+/// Replaces a word wherever the transcript and the summary have it, but not in the frontmatter or in who speaks.
+pub fn replace_word(text: &str, from: &str, to: &str) -> String {
+    let front = frontmatter(text).len();
+    let lines = text[front..].split_inclusive('\n').map(|line| {
+        let label = LABEL.find(line).map_or(0, |m| m.end());
+        format!("{}{}", &line[..label], replace_whole(&line[label..], from, to))
+    });
+    text[..front].to_string() + &lines.collect::<String>()
+}
+
+/// How often `replace_word` would find a word.
+pub fn count_word(text: &str, word: &str) -> usize {
+    replace_word(text, word, "\u{1}").matches('\u{1}').count()
+}
+
 /// The frontmatter's speakers list read again from the transcript: every label but the user's and an other side whose
 /// voices were not told apart, in the order they first speak. A note without a list gets one before `tags:`.
 fn refresh_speakers(text: &str) -> String {
@@ -912,6 +946,28 @@ mod tests {
         assert!(text.contains("> [!info] Recorded 2026-03-04 14:30–15:15 (45m) · transcribed locally with `Parakeet`\n\n## Transcript\n\n"));
         assert!(text.contains("**[00:00:00] Participants:** Hello everyone.\n"));
         assert_eq!(front_value(&text, "title").as_deref(), Some("Weekly sync"));
+    }
+
+    #[test]
+    fn a_misheard_name_is_replaced_everywhere_but_an_everyday_word_is_not_offered() {
+        let word = |old: &str, new: &str| corrected_word(old, new);
+        let pair = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
+        assert_eq!(word("Frau Kaschinski, bitte.", "Frau Kaszynski, bitte."), pair("Kaschinski", "Kaszynski"));
+        assert_eq!(word("Wir nehmen next cloud dafür.", "Wir nehmen Nextcloud dafür."), pair("next cloud", "Nextcloud"));
+        assert_eq!(word("Das macht Ab Works.", "Das macht Abbvorx."), pair("Ab Works", "Abbvorx"));
+        for (old, new) in [
+            ("Habt wir das?", "Habt ihr das?"),
+            ("Kaschinski sagt Montag.", "Kaszynski sagt Dienstag."),
+            ("Gut so.", "Gut so. Danke."),
+            ("Er kommt morgen vielleicht noch vorbei.", "Er kommt Montag früh mit dem Bus."),
+            ("Hallo.", ""),
+        ] {
+            assert_eq!(word(old, new), None, "{old} / {new}");
+        }
+
+        let note = "---\ntitle: \"Ada\"\n---\n\n# T\n\n## Summary\n\nAda calls Adam.\n\n## Transcript\n\n**[00:00:01] Ada:** Ada here, Ada's phone.\n";
+        assert_eq!(count_word(note, "Ada"), 3);
+        assert_eq!(replace_word(note, "Ada", "Aida"), note.replace("Ada calls", "Aida calls").replace("Ada here, Ada's", "Aida here, Aida's"));
     }
 
     #[test]
