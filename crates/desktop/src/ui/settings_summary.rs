@@ -304,7 +304,7 @@ fn chatgpt_group(m: &Model, cx: &App) -> Div {
 fn name_field(id: &'static str, field: &Entity<InputState>, names: Vec<String>, current: String, locked: bool, apply: fn(&mut Window, &mut App, String, &'static str)) -> impl IntoElement {
     let _ = locked;
     h_flex().gap_2().items_center()
-        .child(div().w(px(200.)).child(Input::new(field).own_menu().aria_label(t("Model", "Modell"))))
+        .child(div().w(crate::theme::scaled(200.)).child(Input::new(field).own_menu().aria_label(t("Model", "Modell"))))
         .when(!names.is_empty(), |el| {
             let field = field.clone();
             el.child(menu(id, t("List", "Liste"), false, move || {
@@ -351,7 +351,7 @@ fn api_group(m: &Model, cx: &App) -> Div {
         } else {
             div().into_any_element()
         })
-        .child(div().w(px(200.)).child(Input::new(&ui(cx).api_key).own_menu().aria_label(t("API key", "API-Schlüssel")).mask_toggle()));
+        .child(div().w(crate::theme::scaled(200.)).child(Input::new(&ui(cx).api_key).own_menu().aria_label(t("API key", "API-Schlüssel")).mask_toggle()));
     let model_desc = if s.api_models.is_empty() {
         t("The list appears once the key is saved; you can also type the name.", "Die Liste erscheint, sobald der Schlüssel gespeichert ist; du kannst den Namen auch eintippen.")
     } else {
@@ -369,7 +369,7 @@ fn api_group(m: &Model, cx: &App) -> Div {
     ];
     if custom {
         rows.push(row(t("Address", "Adresse"), Some(t("LM Studio, vLLM or any server with an OpenAI interface.", "LM Studio, vLLM oder ein anderer Server mit OpenAI-Schnittstelle.").into()),
-            div().w(px(220.)).child(Input::new(&ui(cx).custom_endpoint).own_menu().aria_label(t("Address", "Adresse"))), cx));
+            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).custom_endpoint).own_menu().aria_label(t("Address", "Adresse"))), cx));
     }
     rows.push(row(t("API key", "API-Schlüssel"), Some(key_desc.into()), key_control, cx));
     rows.push(row(t("Model", "Modell"), Some(model_desc.into()),
@@ -385,7 +385,7 @@ fn ollama_group(m: &Model, cx: &App) -> Div {
     let c = &m.config.summary;
     group(Some("Ollama"), false, vec![
         row(t("Address", "Adresse"), Some(t("Where Ollama runs, usually on this computer.", "Wo Ollama läuft, meist auf diesem Rechner.").into()),
-            div().w(px(220.)).child(Input::new(&ui(cx).ollama_url).own_menu().aria_label(t("Address", "Adresse"))), cx),
+            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).ollama_url).own_menu().aria_label(t("Address", "Adresse"))), cx),
         row(t("Model", "Modell"), Some(t("Download it once with: ollama pull <model>", "Einmalig laden mit: ollama pull <Modell>").into()),
             name_field("ollama-models", &ui(cx).ollama_model, m.settings.ollama_models.clone(), c.ollama_model.clone(), false, |window, cx, n, _| {
                 set_ollama_model(n, cx);

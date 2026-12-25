@@ -9,7 +9,7 @@ use crate::app::{self, Model, Route, Section, Tone};
 use crate::hotkeys::Which;
 use crate::recording as rec;
 use crate::shell::{self, DeleteSelected, FocusSearch, OpenPalette, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
@@ -31,14 +31,15 @@ const ICONS_WIDTH: f32 = 48.;
 /// The title bar: the caption buttons, the search button, in the settings the way back.
 pub const TITLE_HEIGHT: f32 = 40.;
 
+/// What larger text adds to the sidebar: enough for its longest name, not as much as the text grows.
+pub fn wider(cx: &App) -> f32 {
+    SIDEBAR_WIDTH * 0.7 * (f32::from(cx.theme().font_size) / 16. - 1.)
+}
+
 impl MainView {
     /// How wide the sidebar is now: icons only, or open. It is always there.
-    pub(super) fn sidebar_width(collapsed: bool) -> Option<f32> {
-        if collapsed {
-            Some(ICONS_WIDTH)
-        } else {
-            Some(SIDEBAR_WIDTH)
-        }
+    pub(super) fn sidebar_width(collapsed: bool, cx: &App) -> f32 {
+        if collapsed { ICONS_WIDTH } else { SIDEBAR_WIDTH + wider(cx) }
     }
 
     /// The sidebar for the current route in the shape the window width asks for.
@@ -56,7 +57,7 @@ impl MainView {
     pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
         let settings = matches!(m.route, Route::Settings { .. });
         // While the width moves, the shape it is closer to.
-        let narrow = side.is_some_and(|w| w < (ICONS_WIDTH + SIDEBAR_WIDTH) / 2.);
+        let narrow = side.is_some_and(|w| w < (ICONS_WIDTH + SIDEBAR_WIDTH + wider(cx)) / 2.);
         let left = h_flex()
             .id("title-left")
             .h_full()
@@ -109,7 +110,7 @@ impl MainView {
         let download = m.speech_download();
         Sidebar::new("sidebar")
             .collapsible(false)
-            .w(px(SIDEBAR_WIDTH))
+            .w(px(Self::sidebar_width(false, cx)))
             .border_0()
             .bg(transparent_black())
             .header(v_flex().w_full().pt(px(4.)).child(self.record_button(cx)))
@@ -126,7 +127,7 @@ impl MainView {
                             .ghost()
                             .accessibility_label(t("Settings", "Einstellungen"))
                             .w_full()
-                            .h(px(32.))
+                            .h(scaled(32.))
                             .px(px(10.))
                             .child(
                                 h_flex()
@@ -156,6 +157,7 @@ impl MainView {
             .bg(red.opacity(0.14))
             .rounded_full()
             .size(px(34.))
+            .p_0()
             .accessibility_label(record_label.clone())
             .tooltip(record_label)
             .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
@@ -190,7 +192,7 @@ impl MainView {
                     }))
                     .child(icon_button("sidebar-settings", IconName::Settings, t("Settings", "Einstellungen"), |_, cx| {
                         app::model(cx).update(cx, |m, cx| m.open_settings_last(cx))
-                    }).h(px(32.)))
+                    }).h(scaled(32.)))
                     // As in the wide sidebar: the line, then the menu, each at the height it has there.
                     .child(div().w(px(24.)).h_px().bg(cx.theme().sidebar_border))
                     .child(app_menu_button(m, true, cx)),
@@ -202,7 +204,7 @@ impl MainView {
     /// app, then "Noforgetti" with the licence and the about page. With something typed in the search, the rows it
     /// finds instead of the pages.
     fn settings_sidebar(&self, m: &Model, current: Section, collapsed: bool, cx: &App) -> AnyElement {
-        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).border_0().bg(transparent_black()).when(!collapsed, |b| b.w(px(SIDEBAR_WIDTH)));
+        let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).border_0().bg(transparent_black()).when(!collapsed, |b| b.w(px(Self::sidebar_width(false, cx))));
         let running = rec::clock_text(cx);
         if collapsed {
             bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarGroup::new(t("Search", "Suchen")).child(SidebarMenu::new().child(
@@ -245,7 +247,7 @@ impl MainView {
                     SidebarMenuItem::new(title)
                         .id(SharedString::from(format!("settings-hit-{i}")))
                         .icon(target.icon())
-                        .min_h(px(32.))
+                        .min_h(scaled(32.))
                         .px(px(10.))
                         .accessibility_label(format!("{title}, {}", target.title()))
                         .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to(target, title, cx)))
@@ -273,7 +275,7 @@ fn back_button(narrow: bool) -> Button {
         .icon(Icon::new(IconName::ChevronLeft).small())
         .accessibility_label(t("Back to the app", "Zurück zur App"))
         .tooltip(label)
-        .when(narrow, |b| b.size(px(28.)))
+        .when(narrow, |b| b.size(px(28.)).p_0())
         .when(!narrow, |b| b.label(t("Back to the app", "Zurück zur App")))
         .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx)))
 }
@@ -290,9 +292,9 @@ fn search_button(narrow: bool, cx: &App) -> Button {
         .map(|b| {
             let icon = Icon::new(IconName::Search).size_4().text_color(muted);
             if narrow {
-                b.size(px(32.)).child(icon)
+                b.size(px(32.)).p_0().child(icon)
             } else {
-                b.w_full().h(px(32.)).px(px(10.)).child(h_flex().w_full().gap(px(10.)).items_center().child(icon).child(Label::new(label).text_sm().text_color(muted)))
+                b.w_full().h(scaled(32.)).px(px(10.)).child(h_flex().w_full().gap(px(10.)).items_center().child(icon).child(Label::new(label).text_sm().text_color(muted)))
             }
         })
 }
@@ -314,7 +316,7 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
         .accessibility_label(t("Noforgetti menu", "Noforgetti-Menü"))
         .when(icon_only, |b| b.size(px(36.)).p_0().tooltip(t("Noforgetti menu", "Noforgetti-Menü")).child(logo(20.)))
         .when(!icon_only, |b| {
-            b.w_full().h(px(36.)).px(px(6.)).child(
+            b.w_full().h(scaled(36.)).px(px(6.)).child(
                 h_flex()
                     .w_full()
                     .gap(px(10.))
@@ -424,7 +426,7 @@ fn download_card(d: &SpeechDownload, cx: &App) -> AnyElement {
                         .small()
                         .icon(IconName::Close)
                         .min_w(px(28.))
-                        .min_h(px(28.))
+                        .min_h(scaled(28.))
                         .accessibility_label(t("Cancel download", "Download abbrechen"))
                         .tooltip(t("Cancel download", "Download abbrechen"))
                         .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_speech_download(cx))),

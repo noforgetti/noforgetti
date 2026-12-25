@@ -185,7 +185,7 @@ impl Render for AskView {
         // as small chips in a row, the answer under it.
         let field = h_flex()
             .w_full()
-            .h(px(56.))
+            .h(crate::theme::scaled(56.))
             .pl(px(20.))
             .pr(px(8.))
             .gap_2()
@@ -196,7 +196,7 @@ impl Render for AskView {
             .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
             .child(div().flex_1().min_w_0().child(Input::new(&self.input).own_menu().appearance(false).aria_label(t("Your question", "Deine Frage"))))
             .child(if busy {
-                Button::new("ask-cancel").ghost().rounded_full().h(px(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
+                Button::new("ask-cancel").ghost().rounded_full().h(crate::theme::scaled(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
             } else {
                 Button::new("ask-go")
                     .primary()
@@ -232,8 +232,8 @@ impl Render for AskView {
                             .mb(px(8.))
                             .child(Icon::new(IconName::Bot).text_color(cx.theme().muted_foreground)),
                     )
-                    .child(Label::new(t("Ask", "Fragen")).text_size(px(28.)).line_height(px(36.)).font_semibold())
-                    .child(muted(t("Ask your conversations. Answers come from your notes, with their source.", "Frag deine Gespräche. Geantwortet wird aus deinen Notizen, mit Quelle."), cx).text_size(px(13.))),
+                    .child(Label::new(t("Ask", "Fragen")).text_size(crate::theme::scaled(28.)).line_height(crate::theme::scaled(36.)).font_semibold())
+                    .child(muted(t("Ask your conversations. Answers come from your notes, with their source.", "Frag deine Gespräche. Geantwortet wird aus deinen Notizen, mit Quelle."), cx).text_size(crate::theme::scaled(13.))),
             )
             .child(field)
             .when(idle && !not_set, |el| {
@@ -243,7 +243,7 @@ impl Render for AskView {
                             .ghost()
                             .small()
                             .rounded_full()
-                            .h(px(30.))
+                            .h(crate::theme::scaled(30.))
                             .px(px(12.))
                             .border_1()
                             .border_color(cx.theme().border)

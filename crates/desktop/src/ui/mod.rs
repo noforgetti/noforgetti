@@ -20,7 +20,7 @@ pub mod widgets;
 
 use crate::app::{self, Model, Route};
 use crate::recording as rec;
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariant, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::label::Label;
@@ -172,7 +172,7 @@ impl MainView {
             .border_1()
             .border_color(red.opacity(if dark { 0.30 } else { 0.35 }))
             .w_full()
-            .h(px(34.))
+            .h(scaled(34.))
             .rounded_full()
             .accessibility_label(label.clone())
             .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(Brand::recording(cx))).child(Label::new(label).text_sm().font_semibold()))
@@ -253,10 +253,10 @@ impl Render for MainView {
                 .into_any_element();
         }
         // Below 820 px the sidebar shows only icons, unless the search has opened it.
-        let collapsed = window.viewport_size().width < px(chrome::COLLAPSE_BELOW) && !m.shell.search_open;
+        let collapsed = window.viewport_size().width < px(chrome::COLLAPSE_BELOW + chrome::wider(cx)) && !m.shell.search_open;
         // The sidebar narrows and widens with the window on a spring, not in one jump; the title bar's left part follows.
         // The content already has its new shape, so it is revealed or covered as the width moves.
-        let target = Self::sidebar_width(collapsed).unwrap_or(0.);
+        let target = Self::sidebar_width(collapsed, cx);
         let motion = cx.theme().motion_tokens().spring_move.with_travel(true);
         let width = f32::from(gpui_kit::base::spring((ElementId::from("sidebar"), "width"), px(target), motion, window, cx));
         let m = model.read(cx);
@@ -378,7 +378,7 @@ fn menu_item(id: &'static str, label: &str, icon: impl Into<Icon>, active: bool,
     item.id(id)
         .icon(icon)
         .active(active)
-        .min_h(px(32.))
+        .min_h(scaled(32.))
         .px(px(10.))
         .gap_x(px(10.))
         .on_click(move |_, _, cx| go(cx))

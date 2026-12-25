@@ -8,6 +8,24 @@ fn hex(c: u32) -> Hsla {
     rgb(c).into()
 }
 
+/// A size that grows with the text: `n` pixels at the usual text size.
+pub fn scaled(n: f32) -> Rems {
+    rems(n / 16.)
+}
+
+/// How much larger the user wants text: Windows Settings → Accessibility → Text size, which only tells apps and scales
+/// nothing by itself. It goes up to 2.25; past 1.5 the rows would no longer fit the window.
+fn text_scale() -> f32 {
+    #[cfg(windows)]
+    {
+        use winreg::{RegKey, enums::HKEY_CURRENT_USER};
+        let percent = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Accessibility").and_then(|k| k.get_value::<u32, _>("TextScaleFactor"));
+        percent.map_or(1., |p| (p as f32 / 100.).clamp(1., 1.5))
+    }
+    #[cfg(not(windows))]
+    1.
+}
+
 /// "System" follows Windows/macOS, also when it switches (the window calls this again on appearance changes).
 pub fn apply(appearance: &str, window: Option<&mut Window>, cx: &mut App) {
     let dark = match appearance {
@@ -39,6 +57,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
     // Calm warm greys with lime as the one accent; aubergine only as the text on lime and in the logo.
     t.radius = px(8.);
     t.radius_lg = px(12.);
+    t.font_size = px(16. * text_scale());
     let c = &mut t.colors;
     if dark {
         c.background = hex(0x292929);

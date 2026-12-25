@@ -243,7 +243,7 @@ fn meter(id: &'static str, name: &str, level: f32, cx: &App) -> AnyElement {
     h_flex()
         .gap_3()
         .items_center()
-        .child(div().w(px(110.)).child(muted(name.to_string(), cx)))
+        .child(div().w(crate::theme::scaled(110.)).child(muted(name.to_string(), cx)))
         .child(div().flex_1().rounded_full().bg(cx.theme().muted).child(Progress::new(id).value(value).h_2()))
         .into_any_element()
 }
@@ -481,7 +481,7 @@ fn general(m: &Model, cx: &App) -> Div {
         ], cx))
         .child(group(Some(t("You", "Du")), false, vec![
             row_i(Lucide::UserRound, t("Your name", "Dein Name"), Some(t("Appears in new notes and summaries instead of “Me”.", "Steht in neuen Notizen und Zusammenfassungen statt „Ich“.").into()),
-                div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))), cx),
+                div().w(crate::theme::scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))), cx),
         ], cx))
         .child(group(Some(t("Calendar", "Kalender")), false, crate::calendar::rows(m, cx), cx))
         .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
@@ -588,7 +588,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             h_flex().id(("connection", i)).gap_4().items_center().justify_between()
                 .child(v_flex().min_w_0().gap(px(2.))
                     .child(Label::new(e.purpose()).text_sm().font_medium())
-                    .child(muted(format!("{} · {}", e.host, e.at.get(..16).unwrap_or(&e.at)), cx).text_size(px(13.))))
+                    .child(muted(format!("{} · {}", e.host, e.at.get(..16).unwrap_or(&e.at)), cx).text_size(crate::theme::scaled(13.))))
                 .child(muted(e.result(), cx).flex_none())
         })))
     };

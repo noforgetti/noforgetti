@@ -149,12 +149,15 @@ fn close(cx: &mut App) {
     let _ = handle.update(cx, |_, window, _| window.remove_window());
 }
 
-fn size_of(key: Key) -> Size<Pixels> {
-    match key {
+fn size_of(key: Key, cx: &App) -> Size<Pixels> {
+    // The text inside grows with the text size of the system, so the window grows by as much.
+    let s = match key {
         Key::Pill(mode) => size(px(mode.width() + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
         Key::Card { discarded: true, .. } => size(px(CARD_WIDTH), px(96.)),
         Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(190. + if reminder { 22. } else { 0. } + if remember_box { 32. } else { 0. })),
-    }
+    };
+    let scale = f32::from(cx.theme().font_size) / 16.;
+    s.map(|side| side * scale)
 }
 
 fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Point<Pixels> {
@@ -173,7 +176,7 @@ fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Poi
 }
 
 fn open(key: Key, cx: &mut App) {
-    let s = size_of(key);
+    let s = size_of(key, cx);
     let origin = origin_of(key, s, cx.global::<Overlays>().anchor, cx);
     let hide = app::model(cx).read(cx).config.recording.hide_in_screen_share;
     let options = WindowOptions {

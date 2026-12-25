@@ -6,7 +6,7 @@ use super::widgets::OwnMenu as _;
 use super::widgets::muted;
 use crate::app::{self, JobState, Route};
 use crate::recording::{self as rec, After, Call, LiveStatus};
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
@@ -107,7 +107,7 @@ fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, 
         .id(id)
         .flex_1()
         .min_w_0()
-        .h(px(44.))
+        .h(scaled(44.))
         .px(px(16.))
         .gap(px(14.))
         .items_center()
@@ -115,7 +115,7 @@ fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, 
         .border_1()
         .border_color(if warn { cx.theme().warning } else { cx.theme().border })
         .bg(cx.theme().group_box)
-        .child(div().w(px(84.)).flex_none().child(muted(label.to_string(), cx)))
+        .child(div().w(scaled(84.)).flex_none().child(muted(label.to_string(), cx)))
         .child(
             h_flex().flex_1().min_w_0().h(px(24.)).items_center().justify_end().gap(px(3.)).overflow_hidden().children(
                 std::iter::repeat_n(0.0, pad).chain(wave.iter().copied()).enumerate().map(move |(i, rms)| {
@@ -183,7 +183,7 @@ impl Render for LiveView {
             .items_center()
             .gap_3()
             .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
-            .child(Label::new(state_text).text_size(px(22.)).line_height(px(30.)).font_semibold())
+            .child(Label::new(state_text).text_size(scaled(22.)).line_height(scaled(30.)).font_semibold())
             .child(div().flex_1())
             // The card's question can be answered here too: the card itself is out of reach for the keyboard.
             .when(a.asking, |el| {

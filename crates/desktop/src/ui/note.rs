@@ -12,7 +12,7 @@ use super::widgets::muted;
 use crate::app::{self, Model, Route, Tone};
 use crate::player::{self, Player};
 use crate::shell::FocusSearch;
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::DialogButtonProps;
@@ -1831,6 +1831,7 @@ impl NoteView {
             let text = self.doc.summary.clone().unwrap_or_default();
             let copied = self.copied == Some("summary");
             h_flex()
+                .flex_wrap()
                 .gap_2()
                 .child(
                     Button::new("copy-summary")
@@ -2007,8 +2008,13 @@ impl NoteView {
             .py_1()
             .items_center()
             .flex_wrap()
-            .child(Icon::new(IconName::Info).small().text_color(cx.theme().muted_foreground))
-            .child(Label::new(t("Is “{0}” perhaps {1}? It sounds like it from the call.", "Ist „{0}“ vielleicht {1}? Das klingt im Gespräch so.").replace("{0}", &label).replace("{1}", &name)))
+            .child(
+                h_flex()
+                    .min_w_0()
+                    .gap_3()
+                    .child(Icon::new(IconName::Info).small().flex_none().text_color(cx.theme().muted_foreground))
+                    .child(div().min_w_0().child(t("Is “{0}” perhaps {1}? It sounds like it from the call.", "Ist „{0}“ vielleicht {1}? Das klingt im Gespräch so.").replace("{0}", &label).replace("{1}", &name))),
+            )
             .child(
                 Button::new(("take-name", i))
                     .small()
@@ -2205,13 +2211,13 @@ impl NoteView {
                     .pl(px(6.))
                     .border_color(if current || hit { Brand::accent(cx) } else { transparent_black() })
                     .when(current || hit, |el| el.bg(Brand::accent_soft(cx)))
-                    .child(div().w(px(72.)).flex_none().child(time))
+                    .child(div().w(scaled(72.)).flex_none().child(time))
                     .child({
                         // Rename the speaker everywhere, or give only this line to another voice of the call (the
                         // separation put it with the wrong person).
                         let others: Vec<String> = self.doc.shares.iter().map(|(w, _)| w.clone()).filter(|w| *w != who).collect();
                         let (view, clock) = (cx.entity(), turn.stamp.clone());
-                        div().w(px(120.)).flex_none().child(
+                        div().w(scaled(120.)).flex_none().child(
                             Button::new(("who", i))
                                 .ghost()
                                 .xsmall()

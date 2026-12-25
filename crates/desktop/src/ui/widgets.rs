@@ -2,7 +2,7 @@
 //! (a small heading over a rounded card of rows), rows (title and description left, control right, at least 64 px
 //! high). Descriptions are always visible under the title, never only in a tooltip.
 
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::input::{Copy, Cut, Editor, Input, Paste, SelectAll, Textarea};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::native_menu::NativeMenu;
@@ -23,8 +23,8 @@ pub fn page(title: impl Into<SharedString>, lead: Option<&str>, cx: &App) -> Div
         .child(
             v_flex()
                 .gap(px(6.))
-                .child(Label::new(title).text_size(px(24.)).line_height(px(32.)).font_semibold())
-                .when_some(lead, |el, lead| el.child(Label::new(lead.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground))),
+                .child(Label::new(title).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold())
+                .when_some(lead, |el, lead| el.child(Label::new(lead.to_string()).text_sm().line_height(scaled(22.)).text_color(cx.theme().muted_foreground))),
         )
 }
 
@@ -68,7 +68,7 @@ pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App)
             .gap_2()
             .px(px(4.))
             .items_center()
-            .when_some(title, |el, t| el.child(Label::new(t.to_string()).text_size(px(13.)).line_height(px(18.)).font_medium().text_color(cx.theme().muted_foreground)))
+            .when_some(title, |el, t| el.child(Label::new(t.to_string()).text_size(scaled(13.)).line_height(scaled(18.)).font_medium().text_color(cx.theme().muted_foreground)))
             .when(locked, |el| el.child(locked_badge(cx)));
         if jump {
             line.id("jump-target").anchor_scroll(Some(crate::shell::anchor_for(cx))).rounded(px(6.)).bg(Brand::accent_soft(cx)).into_any_element()
@@ -114,7 +114,7 @@ pub fn notice_card(text: impl Into<SharedString>, action: impl IntoElement, cx: 
         .border_1()
         .border_color(if dark { rgb(0x3F3149) } else { rgb(0xE4DCE9) })
         .bg(if dark { rgb(0x2B2233) } else { rgb(0xF6F2F8) })
-        .child(Label::new(text).text_sm().line_height(px(20.)).flex_1().min_w_0())
+        .child(Label::new(text).text_sm().line_height(scaled(20.)).flex_1().min_w_0())
         .child(div().flex_none().child(action))
 }
 
@@ -145,7 +145,7 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
     let line = h_flex()
         .id(SharedString::from(format!("row:{title}")))
         .w_full()
-        .min_h(px(64.))
+        .min_h(scaled(64.))
         .gap(px(14.))
         .px(px(16.))
         .py(px(12.))
@@ -169,8 +169,8 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
                 .flex_1()
                 .min_w_0()
                 .gap(px(2.))
-                .child(Label::new(title).text_sm().line_height(px(20.)).font_medium())
-                .when_some(description, |el, d| el.child(Label::new(d).text_size(px(13.)).line_height(px(18.)).text_color(cx.theme().muted_foreground))),
+                .child(Label::new(title).text_sm().line_height(scaled(20.)).font_medium())
+                .when_some(description, |el, d| el.child(Label::new(d).text_size(scaled(13.)).line_height(scaled(18.)).text_color(cx.theme().muted_foreground))),
         )
         .child(div().flex_none().child(control));
     if found {

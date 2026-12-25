@@ -267,8 +267,8 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
             .child(
                 v_flex()
                     .gap(px(2.))
-                    .child(Label::new(title).text_sm().line_height(px(20.)).font_medium())
-                    .child(muted(t("Conversations are then called like your appointments, and the note knows who was invited.", "Gespräche heißen dann wie deine Termine, und die Notiz weiß, wer eingeladen war."), cx).text_size(px(13.)).line_height(px(18.))),
+                    .child(Label::new(title).text_sm().line_height(crate::theme::scaled(20.)).font_medium())
+                    .child(muted(t("Conversations are then called like your appointments, and the note knows who was invited.", "Gespräche heißen dann wie deine Termine, und die Notiz weiß, wer eingeladen war."), cx).text_size(crate::theme::scaled(13.)).line_height(crate::theme::scaled(18.))),
             )
             .child(
                 h_flex()
@@ -303,7 +303,7 @@ fn steps(cx: &App) -> Vec<Div> {
                     .min_w_0()
                     .gap(px(2.))
                     .child(Label::new(name).text_sm().font_medium())
-                    .child(muted(how, cx).text_size(px(13.)).line_height(px(18.))),
+                    .child(muted(how, cx).text_size(crate::theme::scaled(13.)).line_height(crate::theme::scaled(18.))),
             )
             .child(Button::new(id).small().ghost().label(t("Open", "Öffnen")).on_click(move |_, _, cx| cx.open_url(url)))
     };

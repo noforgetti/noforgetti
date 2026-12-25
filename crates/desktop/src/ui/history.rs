@@ -5,7 +5,7 @@
 use super::widgets::OwnMenu as _;
 use super::widgets::muted;
 use crate::app::{self, JobState, JobView, Model, Route};
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::assets::IconName as Lucide;
@@ -29,14 +29,14 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .gap(px(10.))
         .items_center()
         .child(Icon::empty().path(crate::MARK_ICON).size(px(20.)).text_color(cx.theme().muted_foreground))
-        .child(Label::new(t("Conversations", "Gespräche")).text_size(px(24.)).line_height(px(32.)).font_semibold())
+        .child(Label::new(t("Conversations", "Gespräche")).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold())
         // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
         .when(!nothing_yet, |el| el.child(muted(match hits {
             _ if !m.history_read => t("Reading them …", "Werden gelesen …").to_string(),
             _ if query.is_empty() => count.to_string(),
             None => t("Searching …", "Wird gesucht …").to_string(),
             Some(_) => history::count_label(count, &m.hits_for),
-        }, cx).text_size(px(13.)).pt(px(4.)).truncate().min_w_0()))
+        }, cx).text_size(scaled(13.)).pt(px(4.)).truncate().min_w_0()))
         .child(div().flex_1())
         .when(!nothing_yet, |el| el.child(
             Button::new("transcribe-file")
@@ -53,7 +53,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let dark = cx.theme().mode.is_dark();
     let field = h_flex()
         .w_full()
-        .h(px(48.))
+        .h(scaled(48.))
         .pl(px(18.))
         .pr(px(10.))
         .gap_2()
@@ -94,7 +94,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                     .items_center()
                     .child(Icon::new(Lucide::CalendarDays).small().text_color(cx.theme().muted_foreground))
                     .child(Label::new(next.title.clone()).text_sm().font_medium().truncate())
-                    .child(muted(people, cx).text_size(px(13.)).flex_1().min_w_0().truncate())
+                    .child(muted(people, cx).text_size(scaled(13.)).flex_1().min_w_0().truncate())
                     .child(muted(crate::calendar::when(next.start), cx).flex_none())
                     .into_any_element(),
             ],
@@ -201,18 +201,18 @@ fn empty(cx: &App) -> impl IntoElement {
         .gap(px(12.))
         .py(px(32.))
         .items_center()
-        .child(Label::new(t("Your conversations land here", "Hier landen deine Gespräche")).text_size(px(18.)).line_height(px(26.)).font_semibold())
+        .child(Label::new(t("Your conversations land here", "Hier landen deine Gespräche")).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
         .child(div().max_w(px(420.)).text_center().child(muted(
             t("As soon as your first conversation ends, the note is here. You can also drag an audio file into the window.",
               "Sobald dein erstes Gespräch endet, steht hier die Notiz. Du kannst auch eine Audiodatei ins Fenster ziehen."),
             cx,
-        ).line_height(px(22.))))
+        ).line_height(scaled(22.))))
         .child(
             h_flex()
                 .pt(px(8.))
                 .gap_2()
-                .child(Button::new("empty-record").primary().rounded_full().h(px(36.)).px(px(16.)).label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
-                .child(Button::new("empty-file").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
+                .child(Button::new("empty-record").primary().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
+                .child(Button::new("empty-file").ghost().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
         )
 }
 
@@ -221,7 +221,7 @@ fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
         .gap(px(12.))
         .py(px(32.))
         .items_center()
-        .child(Label::new(t("The notes folder cannot be reached", "Der Notizordner ist nicht erreichbar")).text_size(px(18.)).line_height(px(26.)).font_semibold())
+        .child(Label::new(t("The notes folder cannot be reached", "Der Notizordner ist nicht erreichbar")).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
         .child(div().max_w(px(460.)).text_center().child(muted(
             format!(
                 "{}\n{}",
@@ -232,10 +232,10 @@ fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
                 )
             ),
             cx,
-        ).line_height(px(22.))))
+        ).line_height(scaled(22.))))
         .child(
             h_flex().pt(px(8.)).child(
-                Button::new("unreachable-pick").ghost().rounded_full().h(px(36.)).px(px(16.)).label(t("Choose another folder…", "Anderen Ordner wählen…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
+                Button::new("unreachable-pick").ghost().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Choose another folder…", "Anderen Ordner wählen…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
             ),
         )
 }
@@ -253,7 +253,7 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
     h_flex()
         .id(("job", id))
         .w_full()
-        .min_h(px(64.))
+        .min_h(scaled(64.))
         .gap(px(12.))
         .px(px(12.))
         .py(px(10.))
@@ -267,7 +267,7 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
                 .min_w_0()
                 .gap(px(4.))
                 .child(Label::new(job.title.clone()).text_sm().font_semibold())
-                .child(Label::new(status).text_size(px(13.)).text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground }))
+                .child(Label::new(status).text_size(scaled(13.)).text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground }))
                 .when_some(fraction, |el, f| el.child(Progress::new(("job-progress", id)).value(f * 100.0).h_1())),
         )
         .when(failed, |row| {
@@ -338,7 +338,7 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
         .child(
             h_flex()
                 .w_full()
-                .min_h(px(60.))
+                .min_h(scaled(60.))
                 .gap(px(12.))
                 .px(px(12.))
                 .py(px(10.))
@@ -354,12 +354,12 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
                                 .gap_2()
                                 .min_w_0()
                                 .items_center()
-                                .child(div().text_sm().line_height(px(20.)).font_semibold().truncate().child(title))
+                                .child(div().text_sm().line_height(scaled(20.)).font_semibold().truncate().child(title))
                                 .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Zusammenfassung"), cx)))
                                 .when(e.recovered, |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
                         )
-                        .child(muted(meta, cx).text_size(px(13.)).line_height(px(18.)))
-                        .when_some(text, |el, text| el.child(div().pt(px(2.)).text_size(px(13.)).line_height(px(20.)).line_clamp(2).text_ellipsis().child(text))),
+                        .child(muted(meta, cx).text_size(scaled(13.)).line_height(scaled(18.)))
+                        .when_some(text, |el, text| el.child(div().pt(px(2.)).text_size(scaled(13.)).line_height(scaled(20.)).line_clamp(2).text_ellipsis().child(text))),
                 )
                 .child(Label::new(when(e.start, today)).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
         )

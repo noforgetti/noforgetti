@@ -6,7 +6,7 @@
 use super::widgets::OwnMenu as _;
 use super::widgets::{group, muted, row, wide_row};
 use crate::app::{self, Model, Route, Tone};
-use crate::theme::Brand;
+use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::input::Input;
@@ -323,7 +323,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
         // On the welcome: the daily update check as a pill, then "Let's go" beside it.
         .when(step == WELCOME, |el| el.children(updates_pill(m, cx)))
         .when(!first, |el| {
-            el.child(Button::new("onboarding-back").ghost().rounded_full().h(px(40.)).px(px(20.)).label(t("Back", "Zurück")).on_click(|_, _, cx| {
+            el.child(Button::new("onboarding-back").ghost().rounded_full().h(scaled(40.)).px(px(20.)).label(t("Back", "Zurück")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.onboarding_back(cx))
             }))
         })
@@ -331,7 +331,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
             Button::new("onboarding-next")
                 .primary()
                 .rounded_full()
-                .h(px(40.))
+                .h(scaled(40.))
                 .px(px(28.))
                 .child(Label::new(label).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
                 .accessibility_label(label)
@@ -366,7 +366,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
                 .child(div().flex_none().w_full().flex().justify_center().px(px(32.)).pt(px(if height < px(640.) { 16. } else { 32. })).pb(px(8.)).child(buttons))
                 .child(div().flex_1())
                 // The welcome sits a little above the middle.
-                .when(step == WELCOME && height >= px(720.), |el| el.child(div().flex_none().h(px(56.)))),
+                .when(step == WELCOME && height >= px(720.), |el| el.child(div().flex_none().h(scaled(56.)))),
         )
         // Unpacks the taskbar animation ahead of its page, where it would otherwise pop in after a moment.
         .when(cfg!(windows) && step != DONE, |el| el.child(div().absolute().size_0().overflow_hidden().child(img(tray_clip()))))
@@ -384,8 +384,8 @@ fn head(title: &str, lead: &str, cx: &App) -> impl IntoElement {
         .items_center()
         .text_center()
         .gap(px(10.))
-        .child(Label::new(title.to_string()).text_size(px(30.)).line_height(px(38.)).font_semibold())
-        .child(div().max_w(px(600.)).child(Label::new(lead.to_string()).text_size(px(15.)).line_height(px(24.)).text_color(cx.theme().muted_foreground)))
+        .child(Label::new(title.to_string()).text_size(scaled(30.)).line_height(scaled(38.)).font_semibold())
+        .child(div().max_w(px(600.)).child(Label::new(lead.to_string()).text_size(scaled(15.)).line_height(scaled(24.)).text_color(cx.theme().muted_foreground)))
 }
 
 /// At the bottom: the steps as dots, and the model download under them.
@@ -491,8 +491,8 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
         .child(
             v_flex()
                 .items_center()
-                .child(Label::new(t("You talk.", "Du redest.")).text_size(px(34.)).line_height(px(42.)).font_bold())
-                .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(px(34.)).line_height(px(42.)).font_bold().text_color(Brand::accent(cx))),
+                .child(Label::new(t("You talk.", "Du redest.")).text_size(scaled(34.)).line_height(scaled(42.)).font_bold())
+                .child(Label::new(t("Noforgetti takes notes.", "Noforgetti schreibt mit.")).text_size(scaled(34.)).line_height(scaled(42.)).font_bold().text_color(Brand::accent(cx))),
         )
         // Two sentences, one line each: what it does, and what it does not need.
         .child(
@@ -503,7 +503,7 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
                         t("Noforgetti records your calls and writes the notes by itself.", "Noforgetti nimmt deine Gespräche auf und schreibt die Notizen von selbst."),
                         t("No extra guest in the call, no account needed.", "Kein zusätzlicher Teilnehmer im Gespräch, kein Konto nötig."),
                     ]
-                    .map(|line| Label::new(line).id(line).text_size(px(15.)).line_height(px(23.)).text_color(cx.theme().muted_foreground)),
+                    .map(|line| Label::new(line).id(line).text_size(scaled(15.)).line_height(scaled(23.)).text_color(cx.theme().muted_foreground)),
                 ),
         )
         .into_any_element()
@@ -514,7 +514,7 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
 fn updates_pill(m: &Model, cx: &App) -> Option<AnyElement> {
     (!m.updates_managed() && !m.config.privacy.offline).then(|| {
         h_flex()
-            .h(px(40.))
+            .h(scaled(40.))
             .pl(px(20.))
             .pr(px(12.))
             .gap(px(14.))
@@ -534,7 +534,7 @@ fn you(m: &Model, cx: &App) -> AnyElement {
     let mut rows = vec![row(
         t("Your name", "Dein Name"),
         Some(t("Appears in the note instead of “Me”.", "Steht in der Notiz statt „Ich“.").into()),
-        div().w(px(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))),
+        div().w(scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))),
         cx,
     )];
     rows.extend(crate::calendar::rows(m, cx));
@@ -587,8 +587,8 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
                         .flex_1()
                         .min_w_0()
                         .gap(px(4.))
-                        .child(h_flex().gap_2().items_center().child(Label::new(title.to_string()).text_size(px(15.)).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
-                        .child(Label::new(body.to_string()).text_sm().line_height(px(22.)).text_color(cx.theme().muted_foreground)),
+                        .child(h_flex().gap_2().items_center().child(Label::new(title.to_string()).text_size(scaled(15.)).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
+                        .child(Label::new(body.to_string()).text_sm().line_height(scaled(22.)).text_color(cx.theme().muted_foreground)),
                 ),
             )
     };

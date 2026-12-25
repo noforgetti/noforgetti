@@ -202,7 +202,7 @@ pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {
         h_flex()
             .id("licence-pill")
             .w_full()
-            .min_h(px(48.))
+            .min_h(crate::theme::scaled(48.))
             .py(px(6.))
             .pl(px(16.))
             .pr(px(7.))
@@ -222,8 +222,8 @@ pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(Label::new(title).text_xs().line_height(px(16.)).font_semibold().text_color(cx.theme().warning))
-                    .children(sub.map(|s| Label::new(s).text_xs().line_height(px(16.)).text_color(cx.theme().muted_foreground))),
+                    .child(Label::new(title).text_xs().line_height(crate::theme::scaled(16.)).font_semibold().text_color(cx.theme().warning))
+                    .children(sub.map(|s| Label::new(s).text_xs().line_height(crate::theme::scaled(16.)).text_color(cx.theme().muted_foreground))),
             )
             .children(action.map(|action| {
                 Button::new("licence-pill-action")

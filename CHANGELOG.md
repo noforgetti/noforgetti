@@ -25,7 +25,7 @@ The first release of the new Noforgetti, for Windows 10 and 11 (x64 and ARM64).
 - **Installs and updates itself** per user without admin rights. Every update is checked against a hash and the project's signature and waits until your call is over.
 - **For IT:** rules that fix any setting (registry, Group Policy, `policy.json`), a licence file for every user of a computer, silent install, an offline mode, and the command line `--start-recording`, `--stop-recording`, `--toggle-recording`, `--transcribe` (many files into a folder, as Markdown, text, subtitles, Word or PDF), `--summarize`, `--selftest`.
 - **Connection log:** every connection that leaves the computer is written to `logs\connections.log` with time, server, path and result; Settings → Privacy shows the latest eight and their purpose.
-- **Without a mouse, and with a screen reader:** every page, list and dialog works from the keyboard, and every button, switch and field has a name.
+- **Without a mouse, and with a screen reader:** every page, list and dialog works from the keyboard, and every button, switch and field has a name. The text size set in Windows applies here too, up to 150 %.
 - **Name suggestions:** a call whose window is named after one person suggests that name for the other side, and after a summary the model suggests names for numbered speakers (only names that were actually said). One click takes a suggestion.
 - English and German, light and dark.
 
