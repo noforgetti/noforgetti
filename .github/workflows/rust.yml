@@ -7,9 +7,9 @@ name: Build
 on:
   push:
     branches: [main]
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
+    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
   pull_request:
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
+    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
   workflow_dispatch:
 
 permissions:
@@ -49,4 +49,13 @@ jobs:
       - name: Install for everyone, as administrator and as SYSTEM
         if: runner.os == 'Windows'
         shell: pwsh
-        run: scripts/e2e-all-users.ps1 -Real -WithModels:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')
+        run: scripts/e2e-all-users.ps1 -Real -Out ${{ runner.temp }}/e2e -WithModels:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')
+
+      - name: Keep the picture of the window
+        if: runner.os == 'Windows' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: window-${{ matrix.os }}
+          path: ${{ runner.temp }}/e2e/window-*.png
+          if-no-files-found: ignore
+          retention-days: 7

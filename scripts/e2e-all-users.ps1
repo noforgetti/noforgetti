@@ -9,8 +9,9 @@
     new user transcribes offline with the models of the computer; uninstall while the app runs.
 
     -Real installs into the real "Program Files" and HKLM, once as this administrator and once as SYSTEM (what Intune
-    does), and removes it again. It also sets rules in HKLM and asks the app about them. It is for throwaway machines
-    such as CI and refuses to run where Noforgetti is installed. -WithModels lets SYSTEM load the models too (about
+    does), and removes it again. It also sets rules in HKLM and asks the app about them. All of it runs without the C++
+    runtime and Media Foundation, which a freshly installed Windows N does not have: their files get another name in
+    System32 meanwhile. It is for throwaway machines such as CI and refuses to run where Noforgetti is installed. -WithModels lets SYSTEM load the models too (about
     700 MB), and this user then transcribes offline with them.
 #>
 param(
@@ -69,6 +70,19 @@ if ($Real) {
         Unregister-ScheduledTask -TaskName "noforgetti-e2e" -Confirm:$false
         if ($done) { $code } else { -1 }
     }
+    if ($WithModels) {
+        Add-Type -AssemblyName System.Speech
+        $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+        $spoken = Join-Path $Out "voice.wav"
+        $voice.SetOutputToWaveFile($spoken); $voice.Speak("Good morning. We talk about the budget for next year and about the new office."); $voice.Dispose()
+    }
+    $away = "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "mfplat.dll", "mfreadwrite.dll" | ForEach-Object { Join-Path ([Environment]::SystemDirectory) $_ } | Where-Object { Test-Path $_ }
+    foreach ($file in $away) {
+        takeown /a /f $file | Out-Null
+        icacls $file /grant "*S-1-5-32-544:F" | Out-Null
+        Rename-Item $file "$file.away"
+    }
+    Check "Windows without $(($away | Split-Path -Leaf) -join ', ')" ($away.Count -gt 0 -and -not ($away | Where-Object { Test-Path $_ }))
     foreach ($who in "administrator", "SYSTEM") {
         "install, replace and remove as $who"
         # SYSTEM gets the bare command: it has to find out by itself that nobody could answer a question.
@@ -93,15 +107,27 @@ if ($Real) {
         $text = Run $app @("--policy")
         Check "a wrong one is named ($text)" ($LastExit -eq 1 -and $text -match "(IGNORED|IGNORIERT)\s+recording\.max_hours = many")
         if ($loads) {
-            Add-Type -AssemblyName System.Speech
-            $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
-            $wav = Join-Path $Out "voice.wav"
-            $voice.SetOutputToWaveFile($wav); $voice.Speak("Good morning. We talk about the budget for next year and about the new office."); $voice.Dispose()
             $env:NOFORGETTI_DATA_DIR = $data
-            $text = Run $app @("--transcribe", $wav, "--out", (Join-Path $Out "texts"), "--format", "txt")
+            $text = Run $app @("--transcribe", $spoken, "--out", (Join-Path $Out "texts"), "--format", "txt")
             $heard = Get-ChildItem (Join-Path $Out "texts") -Filter *.txt -ErrorAction SilentlyContinue | Get-Content -Raw
             Check "a user transcribes offline with the models of the computer ($heard)" ($LastExit -eq 0 -and $heard -match "budget")
             $env:NOFORGETTI_DATA_DIR = ""
+        }
+        if ($who -eq "administrator") {
+            # Virtual desktops have no graphics chip either. Needs a build with --features driver.
+            $env:NOFORGETTI_DATA_DIR = $data; $env:GPUI_KIT_DRIVER = "stdin"
+            [IO.File]::WriteAllText((Join-Path $data "settings.json"), '{"general":{"language":"en"},"onboarding":{"done":true}}')
+            $start = New-Object System.Diagnostics.ProcessStartInfo $app
+            $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.UseShellExecute = $false
+            $window = [System.Diagnostics.Process]::Start($start)
+            Start-Sleep 15
+            & (Join-Path $PSScriptRoot "window-shot.ps1") -ProcId $window.Id -Out (Join-Path $Out "window")
+            foreach ($line in 'find label:"Record"', "quit") { $window.StandardInput.WriteLine($line) }
+            $window.StandardInput.Flush()
+            if (-not $window.WaitForExit(60000)) { $window.Kill() }
+            $said = $window.StandardOutput.ReadToEnd().Trim()
+            Check "the window opens ($said)" ($window.ExitCode -eq 0 -and $said -like '*"ok":true*' -and $said -notlike '*"ok":false*')
+            $env:NOFORGETTI_DATA_DIR = ""; $env:GPUI_KIT_DRIVER = ""
         }
         Remove-Item $rules -Recurse
         $code = if ($who -eq "SYSTEM") { RunAsSystem $newer "--install --silent" } else { $null = Run $newer @("--install", "--all-users", "--silent"); $LastExit }
@@ -111,6 +137,7 @@ if ($Real) {
         Check "folder gone" (Until 30 { -not (Test-Path $dir) })
         Check "nothing left in the registry and the Start menu" (-not (Test-Path $uninstall) -and -not (Test-Path $link) -and -not (Get-ItemProperty $run -ErrorAction SilentlyContinue).Noforgetti)
     }
+    foreach ($file in $away) { Rename-Item "$file.away" $file }
     if ($failed.Count) { "FAILED: " + ($failed -join "; "); exit 1 }
     "passed"; exit 0
 }

@@ -253,6 +253,16 @@ fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     if format!("{cause:#}").contains("no audio track") {
         return anyhow!(t(&format!("“{file}” has no sound."), &format!("„{file}“ hat keinen Ton.")).to_owned());
     }
+    #[cfg(windows)]
+    if matches!(ext.as_str(), "wma" | "wmv" | "asf" | "avi") && media_foundation::missing() {
+        return anyhow!(
+            t(
+                &format!("“{file}” needs the “Media Feature Pack”, which this edition of Windows (N) comes without. You can add it for free in the Windows settings under “Optional features”."),
+                &format!("„{file}“ braucht das „Media Feature Pack“, das dieser Windows-Ausgabe (N) fehlt. Du kannst es in den Windows-Einstellungen unter „Optionale Features“ kostenlos hinzufügen."),
+            )
+            .to_owned()
+        );
+    }
     let message = t(
         &format!(
             "“{file}” could not be read. Noforgetti takes audio and video files with sound (MP3, M4A, WAV, FLAC, OGG, Opus, WebM, MP4, MOV…), as long as they are not damaged or copy-protected"
@@ -464,14 +474,40 @@ impl Source for Amr {
 #[cfg(windows)]
 mod media_foundation {
     use super::Source;
-    use anyhow::{Result, bail};
+    use anyhow::{Context, Result, bail};
     use std::path::Path;
     use std::sync::OnceLock;
     use windows::Win32::Media::MediaFoundation::*;
     use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-    use windows::core::HSTRING;
+    use windows::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+    use windows::core::{HRESULT, HSTRING, PCWSTR, s, w};
 
     const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
+
+    type Startup = unsafe extern "system" fn(u32, u32) -> HRESULT;
+    type CreateMediaType = unsafe extern "system" fn(*mut Option<IMFMediaType>) -> HRESULT;
+    type CreateReader = unsafe extern "system" fn(PCWSTR, *mut std::ffi::c_void, *mut Option<IMFSourceReader>) -> HRESULT;
+
+    /// Looked up when first needed, not linked: Windows N comes without Media Foundation, and a program that links it does not
+    /// even start there. Started once and left running; the process ends it anyway.
+    fn functions() -> Option<(CreateMediaType, CreateReader)> {
+        static FOUND: OnceLock<Option<(CreateMediaType, CreateReader)>> = OnceLock::new();
+        *FOUND.get_or_init(|| unsafe {
+            let platform = LoadLibraryExW(w!("mfplat.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            let reader = LoadLibraryExW(w!("mfreadwrite.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            let startup: Startup = std::mem::transmute(GetProcAddress(platform, s!("MFStartup"))?);
+            startup(MF_VERSION, MFSTARTUP_NOSOCKET).is_ok().then_some(())?;
+            Some((
+                std::mem::transmute::<_, CreateMediaType>(GetProcAddress(platform, s!("MFCreateMediaType"))?),
+                std::mem::transmute::<_, CreateReader>(GetProcAddress(reader, s!("MFCreateSourceReaderFromURL"))?),
+            ))
+        })
+    }
+
+    /// Whether this is a Windows N without the Media Feature Pack.
+    pub fn missing() -> bool {
+        functions().is_none()
+    }
 
     pub struct MediaFoundation {
         reader: IMFSourceReader,
@@ -481,19 +517,19 @@ mod media_foundation {
     }
 
     pub fn open(path: &Path) -> Result<MediaFoundation> {
-        // Started once and left running: MFStartup is reference-counted and the process ends it anyway.
-        static STARTED: OnceLock<bool> = OnceLock::new();
         unsafe {
             // Media Foundation needs COM on this thread; if it is already set up (in any mode) that is fine too.
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-            if !*STARTED.get_or_init(|| MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET).is_ok()) {
-                bail!("Media Foundation is not available (Windows N without the Media Feature Pack?)");
-            }
-            let reader = MFCreateSourceReaderFromURL(&HSTRING::from(path), None::<&IMFAttributes>)?;
+            let Some((create_media_type, create_reader)) = functions() else { bail!("Windows has no Media Foundation") };
+            let (url, mut reader) = (HSTRING::from(path), None);
+            create_reader(PCWSTR(url.as_ptr()), std::ptr::null_mut(), &mut reader).ok()?;
+            let reader = reader.context("no reader")?;
             reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
             reader.SetStreamSelection(AUDIO, true)?;
             // Ask for float PCM at the file's own rate and channels; mixing down and resampling stay ours.
-            let wanted = MFCreateMediaType()?;
+            let mut wanted = None;
+            create_media_type(&mut wanted).ok()?;
+            let wanted = wanted.context("no media type")?;
             wanted.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
             wanted.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_Float)?;
             reader.SetCurrentMediaType(AUDIO, None, &wanted)?;

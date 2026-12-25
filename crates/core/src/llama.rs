@@ -60,6 +60,29 @@ fn dir() -> PathBuf {
     paths::models_dir().join("llm")
 }
 
+/// Microsoft's C++ runtime, which llama.cpp's releases need and a freshly installed Windows does not have. Beside the server
+/// it also wins over an old one in Windows, with which newer programs crash. Empty if the build found none (build.rs).
+#[cfg(windows)]
+static RUNTIME: [(&str, &[u8]); 3] = [
+    ("msvcp140.dll", include_bytes!(concat!(env!("OUT_DIR"), "/msvcp140.dll"))),
+    ("vcruntime140.dll", include_bytes!(concat!(env!("OUT_DIR"), "/vcruntime140.dll"))),
+    ("vcruntime140_1.dll", include_bytes!(concat!(env!("OUT_DIR"), "/vcruntime140_1.dll"))),
+];
+#[cfg(not(windows))]
+static RUNTIME: [(&str, &[u8]); 0] = [];
+
+/// Lays the runtime beside the server, also where one written half stayed behind.
+fn add_runtime(server: &Path) {
+    for (name, bytes) in RUNTIME.iter().filter(|(_, bytes)| !bytes.is_empty()) {
+        let file = server.join(name);
+        if std::fs::metadata(&file).map_or(0, |m| m.len()) != bytes.len() as u64
+            && let Err(e) = std::fs::write(&file, bytes)
+        {
+            log::warn!("{name} could not be put beside the model's server: {e}");
+        }
+    }
+}
+
 const SERVER: &str = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
 
 fn runtime_name() -> String {
@@ -82,6 +105,7 @@ fn unpack() -> Result<()> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if server_exe().exists() {
+        add_runtime(&runtime_dir());
         return Ok(());
     }
     unpack_into(&dir())?;
@@ -98,6 +122,7 @@ pub fn unpack_into(folder: &Path) -> Result<()> {
     if !target.join(SERVER).exists() {
         download::extract(&zip.local(), &target)?;
     }
+    add_runtime(&target);
     for old in std::fs::read_dir(folder)?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("llama-") && e.path() != target) {
         let _ = std::fs::remove_dir_all(old.path());
     }
@@ -351,4 +376,20 @@ fn keep_with_us(child: &Child) {
     }
     #[cfg(not(windows))]
     let _ = child;
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_gets_a_whole_runtime() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("msvcp140.dll"), b"MZ half").unwrap();
+        add_runtime(dir.path());
+        for name in ["msvcp140.dll", "vcruntime140.dll"] {
+            let file = std::fs::read(dir.path().join(name)).unwrap();
+            assert!(file.starts_with(b"MZ") && file.len() > 50_000, "{name}: {}", file.len());
+        }
+    }
 }

@@ -348,6 +348,39 @@ fn inside(r: Bounds<Pixels>, a: Bounds<Pixels>) -> Bounds<Pixels> {
     Bounds::new(point(x, y), s)
 }
 
+#[cfg(all(test, windows))]
+mod bare_windows {
+    /// What the program itself links, read from its header in memory. If Windows lacks one of these files, not even an error
+    /// message of ours appears.
+    fn linked() -> Vec<String> {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetModuleHandleW(name: *const u16) -> *const u8;
+        }
+        unsafe {
+            let base = GetModuleHandleW(std::ptr::null());
+            let number = |at: usize| base.add(at).cast::<u32>().read_unaligned() as usize;
+            // PE32+: the import table is the second entry of the data directory, 0x90 behind the signature.
+            let mut entry = number(number(0x3c) + 0x90);
+            let mut names = Vec::new();
+            while number(entry + 12) != 0 {
+                names.push(std::ffi::CStr::from_ptr(base.add(number(entry + 12)).cast()).to_string_lossy().to_lowercase());
+                entry += 20;
+            }
+            names
+        }
+    }
+
+    #[test]
+    fn starts_on_a_fresh_windows_and_on_windows_n() {
+        let linked = linked();
+        assert!(linked.iter().any(|n| n == "kernel32.dll"), "{linked:?}");
+        // The C++ runtime comes with other programs, Media Foundation is left out of Windows N.
+        let extra: Vec<_> = linked.iter().filter(|n| ["vcruntime", "msvcp", "concrt", "vcomp", "mf"].iter().any(|p| n.starts_with(p))).collect();
+        assert!(extra.is_empty(), "{extra:?}");
+    }
+}
+
 #[cfg(test)]
 mod window_place {
     use super::inside;

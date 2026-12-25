@@ -37,7 +37,7 @@ The workspace (`Cargo.toml`) has two crates.
 | `note`, `history`, `export` | The Markdown note: written once, then changed in place (summary, own notes, renaming, a corrected line); the history read back from the notes folder; Word, PDF, subtitles and the interview transcript. |
 | `spoken` | When each word was said, kept beside the audio: play from any word, cut a line in two, exact subtitles. |
 | `foreign`, `yogurt` | Transcripts and notes that other programs wrote, taken over without transcribing again. |
-| `llama` | llama.cpp's server for the models sherpa-onnx cannot run, on 127.0.0.1 only: one for the built-in language model, one for Cohere Transcribe. |
+| `llama` | llama.cpp's server for the models sherpa-onnx cannot run, on 127.0.0.1 only: one for the built-in language model, one for Cohere Transcribe. On Windows the app lays the C++ runtime it needs beside it. |
 | `summary` | One entry point (`chat`) for summaries, "Ask" and translation, over the built-in model (`local`), Ollama, the ChatGPT plan (`chatgpt`) or an API key (`api`); `secrets` keeps keys encrypted per user. The provider never changes by itself. |
 | `keep`, `retention` | Packing kept audio as FLAC after the note is written, and the daily clean-up by the user's *keep audio* setting. |
 | `update`, `license`, `feedback` | Finding, downloading and verifying updates; the offline check of the licence file (support package or supporter) and the one-time support hint; feedback and crash reports as one envelope to Sentry (EU) without the Sentry SDK. |

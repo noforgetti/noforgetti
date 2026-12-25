@@ -48,6 +48,11 @@ the unmodified release build b13335 for Windows (Vulkan) and starts its `llama-s
 only. The release zip carries its own licence files, which stay in the folder it is unpacked to: LLVM OpenMP `libomp`
 (Apache-2.0 with LLVM exception), nlohmann/json (MIT) and shaderc (Apache-2.0).
 
+**Microsoft Visual C++ Runtime** (Copyright (c) Microsoft Corporation), part of the Windows program: linked statically, and as
+the unmodified files `msvcp140.dll`, `vcruntime140.dll` and `vcruntime140_1.dll`, which Noforgetti lays beside `llama-server`.
+Microsoft allows passing them on with a program
+([distributable code](https://learn.microsoft.com/visualstudio/releases/2022/redistribution)).
+
 **Ed Andersen, teams-meeting-scribe** (MIT, https://github.com/edandersen/teams-meeting-scribe). Parts of the call
 detection and the two-track recording are derived from it. Copyright (c) 2026 Ed Andersen. The licence text is in
 `NOTICE.md`.
