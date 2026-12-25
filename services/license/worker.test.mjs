@@ -155,7 +155,7 @@ test("a paid support package invoice issues a licence for the whole company", as
   const mails = [];
   const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem, EMAIL: { send: async (m) => void mails.push(m) } };
   const metadata = { plan: "professional", people: "40", lang: "de" };
-  const paid = (end) => send(env, "invoice.paid", { ...invoice, customer_name: "Muster GmbH", parent: { subscription_details: { subscription: "sub_123", metadata } },
+  const paid = (end) => send(env, "invoice.paid", { ...invoice, customer_name: "Muster GmbH", collection_method: "send_invoice", parent: { subscription_details: { subscription: "sub_123", metadata } },
     lines: { data: [{ quantity: 1, period: { end } }] } });
   await paid(periodEnd);
   // Stripe reports every change of the subscription with quantity 1; the size of the company stays.
@@ -176,6 +176,12 @@ test("a paid support package invoice issues a licence for the whole company", as
   await paid(next);
   assert.equal(end(), next);
   assert.equal(mails.length, 1);
+
+  // An offer accepted in Stripe's dashboard has no metadata and still ends in a licence, in the customer's language.
+  await send(env, "invoice.paid", { ...invoice, customer_name: "Alpen AG", collection_method: "send_invoice", customer_address: { country: "CH" },
+    parent: { subscription_details: { subscription: "sub_offer", metadata: {} } }, lines: { data: [{ quantity: 1, period: { end: next } }] } });
+  assert.match(mails[1].text, /Lizenzdatei für Alpen AG/);
+  assert.equal(JSON.parse(env.LICENSES.map.get("sub:sub_offer")).package, true);
 });
 
 test("the success page waits for the webhook, then shows the download in the buyer's language", async () => {

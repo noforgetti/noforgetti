@@ -19,7 +19,7 @@ Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu,
 
 (1) Vertragspartner ist der Betreiber von Noforgetti, der im [Impressum](https://noforgetti.com/de/#imprint) mit Namen und Anschrift genannt ist („wir“). Kontakt: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) Du bestellst über das Formular auf der Website und bestätigst die Bestellung mit dem Link, den wir dir mailen, oder du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Rechnung schicken oder die Bestellung per E-Mail bestätigen.
+(2) Du bestellst über das Formular auf der Website und bestätigst die Bestellung mit dem Link, den wir dir mailen, oder du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Rechnung schicken oder die Bestellung per E-Mail bestätigen. Machen wir dir ein eigenes Angebot, gehen dessen Preis und Leistungen der Tabelle vor.
 
 (3) Das Paket richtet sich an Unternehmer, Selbstständige und Organisationen (auch Behörden, Vereine, Stiftungen, Schulen und Hochschulen), nicht an Verbraucher (§ 13 BGB).
 
@@ -51,7 +51,7 @@ Bitte schick uns keine Aufnahmen, Transkripte oder Notizen und zeig in Videoterm
 
 (2) Die Laufzeit ist ein Jahr ab Rechnungsdatum. Sie verlängert sich um jeweils ein Jahr, wenn niemand kündigt. Mindestens sechs Wochen vorher erinnern wir dich per E-Mail.
 
-(3) Du kannst jederzeit per E-Mail zum Ende der bezahlten Laufzeit kündigen, bis zu ihrem letzten Tag. Wir können mit einer Frist von drei Monaten zum Ende einer Laufzeit kündigen.
+(3) Du kannst jederzeit per E-Mail oder über den Link in unserer Erinnerung zum Ende der bezahlten Laufzeit kündigen, bis zu ihrem letzten Tag. Wir können mit einer Frist von drei Monaten zum Ende einer Laufzeit kündigen.
 
 (4) Der Preis bleibt bei jeder Verlängerung gleich, solange das Paket ohne Unterbrechung läuft. Die Umsatzsteuer ist davon ausgenommen. In ein größeres Paket wechselst du jederzeit, das Bezahlte wird anteilig angerechnet.
 
@@ -104,7 +104,7 @@ The price covers the whole company, not each person. VAT is added where it appli
 
 (1) Your contract partner is the operator of Noforgetti, named with address in the [legal notice](https://noforgetti.com/#imprint) ("we"). Contact: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) You order with the form on the website and confirm the order with the link we email you, or you order by email. The contract is made when we send the invoice or confirm the order by email.
+(2) You order with the form on the website and confirm the order with the link we email you, or you order by email. The contract is made when we send the invoice or confirm the order by email. If we make you an individual offer, its price and services take precedence over the table.
 
 (3) The package is for businesses, the self-employed and organisations (including authorities, associations, foundations, schools and universities), not for consumers (§ 13 BGB).
 
@@ -136,7 +136,7 @@ Please do not send us recordings, transcripts or notes, and show only sample dat
 
 (2) The term is one year from the date of the invoice and renews by one year at a time unless somebody cancels. We remind you by email at least six weeks before.
 
-(3) You can cancel by email at any time with effect from the end of the paid term, until its last day. We can cancel with three months' notice to the end of a term.
+(3) You can cancel by email or with the link in our reminder at any time with effect from the end of the paid term, until its last day. We can cancel with three months' notice to the end of a term.
 
 (4) The price stays the same at every renewal as long as the package runs without a break. VAT is not included in this. You can move to a larger package at any time; what you paid is credited pro rata.
 

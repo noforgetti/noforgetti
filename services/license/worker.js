@@ -214,13 +214,16 @@ async function onInvoicePaid(inv, env) {
   const name = (await env.LICENSES.get(`info:${sub}`)) || (known && known.name) || inv.customer_name || inv.customer_email || "";
   // The monthly supporter link sets subscription_data.metadata.plan; Stripe copies it onto every invoice.
   const meta = (inv.parent && inv.parent.subscription_details && inv.parent.subscription_details.metadata) || {};
-  const pack = people(meta) > 0;
+  // Everything sold by invoice is a support package. One we set up by hand in Stripe, such as an accepted offer, carries no
+  // metadata: the language then follows from the country, and the size, which nothing depends on, is a generous one.
+  const pack = inv.collection_method === "send_invoice";
+  const german = ["DE", "AT", "CH"].includes(inv.customer_address && inv.customer_address.country);
   await issue(env, {
-    ...(pack ? { package: true, lang: meta.lang } : {}),
+    ...(pack ? { package: true, lang: meta.lang || (german ? "de" : "en") } : {}),
     plan: meta.plan === "supporter" ? "supporter" : (known && known.plan) || "professional",
     subscription: sub,
     name,
-    seats: people(meta) || line.quantity || 1,
+    seats: people(meta) || (pack ? 1000 : line.quantity) || 1,
     periodEnd: end,
     email: inv.customer_email || (known && known.email) || "",
   });

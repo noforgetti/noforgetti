@@ -56,7 +56,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   assert.equal(calls.length, 0, "opening the link orders nothing");
 
   assert.match(await (await at(env, "/order/place", { t })).text(), /https:\/\/invoice\.stripe\.com\/i\/1/);
-  assert.deepEqual(calls.map((c) => c.path), ["customers", "subscriptions", "invoices/in_1/finalize", "invoices/in_1/send"]);
+  assert.deepEqual(calls.map((c) => c.path), ["customers", "subscriptions", "invoices/in_1/finalize"]);
   const [cus, sub] = calls.map((c) => c.body);
   assert.equal(cus["invoice_settings[custom_fields][0][value]"], "4711");
   assert.match(cus["invoice_settings[footer]"], /^Name, Street, City\n/);
@@ -71,7 +71,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   // Pressing the button or opening the link again shows the same invoice.
   assert.match(await (await at(env, "/order/place", { t })).text(), /invoice\.stripe\.com/);
   assert.match(await (await at(env, `/order/confirm?t=${t}`)).text(), /invoice\.stripe\.com/);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
 });
 
 test("VAT follows the country of the company", async () => {
@@ -167,7 +167,7 @@ test("nobody can flood an address, and odd links show nothing", async () => {
 });
 
 test("the licence file is attached, and a package is announced once, six weeks before it renews", async () => {
-  const env = world();
+  const env = world({ PORTAL_URL: "https://portal.example" });
   const now = Date.UTC(2027, 9, 1) / 1000;
   const rec = (days, more = {}) => JSON.stringify({ package: true, lang: "de", name: "Muster GmbH", email: "a@example.com", periodEnd: now + days * 86400, file: '{"name":"Müller & Łódź"}', ...more });
   await licenceMail(env, JSON.parse(rec(365)));
@@ -177,7 +177,8 @@ test("the licence file is attached, and a package is announced once, six weeks b
   await remind(env, now);
   await remind(env, now + 86400);
   assert.equal(env.mails.length, 1);
-  assert.match(env.mails[0].text, /18\. November 2027/);
+  assert.match(env.mails[0].subject, /18\. November 2027/);
+  assert.match(env.mails[0].html, /href="https:\/\/portal\.example"/);
 });
 
 test("nested values become Stripe's form fields, empty ones are left out", () => {

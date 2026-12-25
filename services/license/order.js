@@ -6,6 +6,7 @@
 //
 // KV keys: order:<token> -> the order, for two days; limit:<day>[:<address>] -> how many confirmation emails went out.
 
+import { mail, US } from "./mail.js";
 import { b64url, esc, page, readCapped } from "./worker.js";
 
 // `net` is what the page shows; an invoice with another sum is not sent.
@@ -17,7 +18,6 @@ export const PACKAGES = {
 const EU = "AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split(" ");
 const COUNTRIES = [...EU, "CH", "GB", "IS", "LI", "NO"]; // where a transfer in euros is an ordinary one (SEPA)
 const TERMS = "https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md";
-const US = "hello@noforgetti.com";
 const DAYS = 2;
 const PER_ADDRESS = 3; // confirmation emails to one address a day
 const PER_DAY = 100; // and to everybody: far above real orders, far below what would hurt the domain
@@ -161,11 +161,16 @@ export async function orderSend(request, env) {
   const p = PACKAGES[order.package];
   await mail(env, {
     to: order.email,
+    lang: order.lang,
     subject: T("Please confirm your order", "Bitte bestätige deine Bestellung"),
-    text: T(
-      `Hello,\n\nsomebody ordered the Noforgetti support package ${p.en} with this email address. Look at the order and confirm it here:\n\nhttps://license.noforgetti.com/order/confirm?t=${token}\n\nThe link works for two days. The invoice comes after that. If this was not you, ignore this email: then nothing happens.\n\nNoforgetti\nhttps://noforgetti.com`,
-      `Hallo,\n\nmit dieser E-Mail-Adresse wurde das Noforgetti Support-Paket ${p.de} bestellt. Sieh dir die Bestellung an und bestätige sie hier:\n\nhttps://license.noforgetti.com/order/confirm?t=${token}\n\nDer Link gilt zwei Tage. Danach kommt die Rechnung. Warst du das nicht, ignorier diese E-Mail einfach, dann passiert nichts.\n\nNoforgetti\nhttps://noforgetti.com/de/`,
-    ),
+    title: T("Please confirm your order", "Bitte bestätige deine Bestellung"),
+    lead: T("Have a quick look at it first. After that the invoice comes by email.", "Sieh sie dir kurz an. Danach kommt die Rechnung per E-Mail."),
+    facts: [
+      [T("Package", "Paket"), p[order.lang]],
+      [T("Price", "Preis"), `${euro(totalCents(order) / 100, order.lang)} ${T("a year", "im Jahr")}${taxOf(order).rate ? T(", 19% VAT included", ", mit 19\u00a0% Umsatzsteuer") : ""}`],
+    ],
+    button: [T("Check the order", "Bestellung prüfen"), `https://license.noforgetti.com/order/confirm?t=${token}`],
+    small: [T("The link works for two days. You did not order anything? Then ignore this email, nothing happens.", "Der Link gilt zwei Tage. Du hast nichts bestellt? Dann ignorier diese E-Mail, es passiert nichts.")],
   });
   return page(
     T("Look into your inbox", "Schau in dein Postfach"),
@@ -263,15 +268,25 @@ export async function orderPlace(request, env) {
     }
   }
   const p = PACKAGES[o.package];
-  const q = (s) => `"${s.replace(/["`$\\]/g, "'")}"`;
-  const facts = `Paket ${p.de}, ${euro(totalCents(o) / 100, "de")} mit Steuer\n${[o.company, o.extra, o.street, `${o.zip} ${o.city}`, o.country].filter(Boolean).join("\n")}\nE-Mail: ${o.email}\nUSt-IdNr.: ${o.vat || "-"}\nBestellnummer: ${o.reference || "-"}\nPersonen: ${o.people}\nSprache: ${o.lang}`;
   const notice = {
     to: US,
     replyTo: o.email,
+    lang: "de",
     subject: made ? `Bestellt: ${p.de}, ${o.company}` : `Bitte Rechnung schicken: ${p.de}, ${o.company}`,
-    text: made
-      ? `Neue Bestellung, die Rechnung ist raus. Du musst nichts tun.\n\n${facts}\n\nRechnung ${made.number}: ${made.url}\nAbo: ${made.subscription}`
-      : `Neue Bestellung, aber die Rechnung ging NICHT automatisch raus. Zugesagt sind zwei Werktage.\nGrund: ${problem}\n\n${facts}`,
+    title: made ? "Neue Bestellung" : "Bitte Rechnung schicken",
+    lead: made ? "Die Rechnung ist raus. Du musst nichts tun." : "Eine Bestellung ist da, aber die Rechnung ging nicht von allein raus. Zugesagt sind zwei Werktage.",
+    facts: [
+      ["Grund", problem],
+      ["Paket", `${p.de}, ${euro(totalCents(o) / 100, "de")} mit Steuer`],
+      ["Firma", [o.company, o.extra, o.street, `${o.zip} ${o.city}`, new Intl.DisplayNames(["de"], { type: "region" }).of(o.country)].filter(Boolean).join("\n")],
+      ["E-Mail", o.email],
+      ["USt-IdNr.", o.vat],
+      ["Bestellnummer", o.reference],
+      ["Personen", String(o.people)],
+      ["Sprache", o.lang === "de" ? "Deutsch" : "Englisch"],
+    ],
+    button: made ? [`Rechnung ${made.number}`, made.url] : ["Stripe öffnen", "https://dashboard.stripe.com/invoices"],
+    foot: "Deine Antwort auf diese E-Mail geht direkt an den Kunden.",
   };
   // Without an invoice this email is the only trace of the order, so then its failure must show.
   if (made) await mail(env, notice).catch((e) => console.error("order: no notice", e && e.message));
@@ -347,29 +362,23 @@ export async function invoice(o, env, token) {
     await stripe(env, "DELETE", `subscriptions/${sub.id}`, null, step("cancel")).catch((x) => console.error("order: not cancelled", x.message));
     throw e;
   }
-  // From here on the invoice exists. The page links to it, so a failed email is no reason to start over.
-  await stripe(env, "POST", `invoices/${inv.id}/send`, null, step("send")).catch((e) => console.error("order: invoice not emailed", e.message));
+  // Stripe emails every finalized invoice by itself; sending it here too would send it twice.
   return { url: inv.hosted_invoice_url, number: inv.number, subscription: sub.id };
 }
 
 // ---------- emails ----------
 
-export async function mail(env, { to, bcc, replyTo = US, subject, text, attachments }) {
-  const html = `<div style="font:16px/1.6 'Segoe UI',system-ui,sans-serif;color:#1F1F1C;max-width:560px">${esc(text).replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`).replace(/\n/g, "<br>")}</div>`;
-  await env.EMAIL.send({ from: { email: US, name: "Noforgetti" }, to, replyTo, subject: line(subject, 150), text, html, ...(bcc ? { bcc } : {}), ...(attachments ? { attachments } : {}) });
-}
-
-// Sent once, when the first invoice of a package is paid. We get a copy and thereby learn of the payment.
+// Sent once, when the first invoice of a package is paid.
 export function licenceMail(env, rec) {
   const T = say(rec.lang);
   return mail(env, {
     to: rec.email,
-    bcc: US,
+    lang: rec.lang,
     subject: T("Your Noforgetti licence file", "Eure Noforgetti-Lizenzdatei"),
-    text: T(
-      `Hello,\n\nthank you, your payment has arrived. The licence file for ${rec.name} is attached. A double-click loads it into Noforgetti; for the whole company, IT puts it on the computers: https://noforgetti.com/deploy/\n\nIt unlocks nothing, because nothing is locked: it shows that your company has a support package. Renewals reach the app by themselves.\n\nQuestions? Just reply to this email.\n\nNoforgetti`,
-      `Hallo,\n\ndanke, eure Zahlung ist da. Im Anhang ist die Lizenzdatei für ${rec.name}. Ein Doppelklick lädt sie in Noforgetti; für die ganze Firma verteilt sie die IT: https://noforgetti.com/de/verteilen/\n\nSie schaltet nichts frei, weil nichts gesperrt ist: Sie zeigt, dass eure Firma ein Support-Paket hat. Verlängerungen kommen von selbst in der App an.\n\nFragen? Antwortet einfach auf diese E-Mail.\n\nNoforgetti`,
-    ),
+    title: T("Thank you, your payment is here", "Danke, eure Zahlung ist da"),
+    lead: T(`The licence file for ${rec.name} is attached. A double-click loads it into Noforgetti.`, `Im Anhang ist die Lizenzdatei für ${rec.name}. Ein Doppelklick lädt sie in Noforgetti.`),
+    button: [T("Set it up for the whole company", "Für die ganze Firma einrichten"), T("https://noforgetti.com/deploy/", "https://noforgetti.com/de/verteilen/")],
+    small: [T("Renewals reach the app by themselves.", "Verlängerungen kommen von selbst in der App an.")],
     attachments: [{ filename: "noforgetti.nflicense", type: "application/json", disposition: "attachment", content: new TextEncoder().encode(rec.file) }],
   });
 }
@@ -388,12 +397,12 @@ export async function remind(env, now = Date.now() / 1000) {
         const date = new Intl.DateTimeFormat(rec.lang === "de" ? "de-DE" : "en-GB", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(rec.periodEnd * 1000);
         await mail(env, {
           to: rec.email,
-          bcc: US,
-          subject: T("Your support package renews soon", "Euer Support-Paket verlängert sich bald"),
-          text: T(
-            `Hello,\n\nyour Noforgetti support package renews on ${date} for another year, at the same price. You do not have to do anything; the new invoice comes by email.\n\nYou do not want to go on? Reply to this email by ${date}, and it ends with the paid year.\n\nNoforgetti`,
-            `Hallo,\n\neuer Noforgetti Support-Paket verlängert sich am ${date} um ein weiteres Jahr, zum gleichen Preis. Ihr müsst nichts tun, die neue Rechnung kommt per E-Mail.\n\nIhr möchtet nicht weitermachen? Antwortet bis zum ${date} auf diese E-Mail, dann endet es mit dem bezahlten Jahr.\n\nNoforgetti`,
-          ),
+          lang: rec.lang,
+          subject: T(`Your support package renews on ${date}`, `Euer Support-Paket verlängert sich am ${date}`),
+          title: T("Your support package renews", "Euer Support-Paket verlängert sich"),
+          lead: T(`The next year starts on ${date}, at the same price. You do not have to do anything, the invoice comes by email.`, `Am ${date} beginnt das nächste Jahr, zum gleichen Preis. Ihr müsst nichts tun, die Rechnung kommt per E-Mail.`),
+          button: [T("View or cancel", "Ansehen oder kündigen"), env.PORTAL_URL],
+          small: [T(`You can cancel until ${date}.`, `Kündigen könnt ihr bis zum ${date}.`)],
         });
         await env.LICENSES.put(name, JSON.stringify({ ...rec, reminded: rec.periodEnd }));
       } catch (e) {
