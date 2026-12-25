@@ -1,5 +1,5 @@
 //! Notices when a track stays silent for too long, so the user hears about a muted headset or a call that
-//! plays on another device while it can still be fixed. Thresholds are those of the first version.
+//! plays on another device while it can still be fixed.
 
 use crate::i18n::t;
 

@@ -1,4 +1,4 @@
-//! The command line, as the first version had it, for scripts, RMM tools, AutoHotkey and support:
+//! The command line for scripts, RMM tools, AutoHotkey and support:
 //! `--version`, `--help`, `--start-recording`, `--stop-recording`, `--toggle-recording`, `--show-live` (sent to the
 //! running Noforgetti), and `--transcribe`, `--summarize`, `--selftest` (headless: no window, a result and an exit code).
 //! `--mcp`, `--install`, `--uninstall` and `--update` live where they always did (`main.rs`, `install.rs`, `update.rs`).
@@ -250,7 +250,7 @@ fn summarize(note: &Path, provider: Option<String>, local_model: Option<String>)
     }
 }
 
-/// What the first version's self-test checked, in the same order: settings, devices, call detection, a short recording,
+/// Checks in this order: settings, devices, call detection, a short recording,
 /// reading it back and packing it. The report is also written to `%TEMP%\noforgetti-selftest.txt`.
 fn selftest(seconds: u64) -> i32 {
     let mut report = Vec::new();

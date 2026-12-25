@@ -315,8 +315,7 @@ mod tests {
         assert!(ram_gb() >= 1);
     }
 
-    /// Needs the downloaded runtime and model (the first version's `%APPDATA%\Noforgetti\models\llm` is the same
-    /// folder): `cargo test -p noforgetti-core live_ -- --ignored --nocapture`.
+    /// Needs the downloaded runtime and model: `cargo test -p noforgetti-core live_ -- --ignored --nocapture`.
     #[test]
     #[ignore = "starts the real built-in model"]
     fn live_the_built_in_model_starts_streams_and_stops() {

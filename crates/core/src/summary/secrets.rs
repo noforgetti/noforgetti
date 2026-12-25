@@ -1,5 +1,5 @@
 //! API keys and sign-in tokens, bound to the OS user so a copied settings folder or backup does not leak them.
-//! Windows uses DPAPI with the same entropy as the first version. macOS (Keychain) is for the Mac side to add:
+//! Windows uses DPAPI. macOS (Keychain) is for the Mac side to add:
 //! implement [`Protector`] there and return it from [`default_protector`].
 
 use crate::paths;

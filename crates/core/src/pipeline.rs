@@ -518,7 +518,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     );
     let files: Vec<PathBuf> = crate::history::listed_audio(path, &text, &paths::recordings_dir()).into_iter().filter(|p| p.is_file()).collect();
     anyhow::ensure!(!files.is_empty(), t("The audio of this conversation is no longer there.", "Das Audio dieses Gesprächs ist nicht mehr da."));
-    // "mic.flac" in a recording folder; "<date>_<title>_mic.m4a" from the first version.
+    // "mic.flac" in a recording folder; "<date>_<title>_mic.m4a" beside a note.
     let track = |name: &str| {
         files.iter().find(|p| p.file_stem().map(|s| s.to_string_lossy().to_lowercase()).is_some_and(|s| s == name || s.ends_with(&format!("_{name}"))))
     };

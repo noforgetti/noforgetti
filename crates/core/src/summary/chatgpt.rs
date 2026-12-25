@@ -1,6 +1,6 @@
 //! "Sign in with ChatGPT" for apps that run locally: the user signs in in the browser, and summaries are then paid
 //! from their ChatGPT plan instead of an API key (OpenAI's Responses API). Written from OpenAI's public documentation
-//! (developers.openai.com/siwc), the same flow as the first version: OAuth with PKCE, a fresh dynamic client per sign-in,
+//! (developers.openai.com/siwc): OAuth with PKCE, a fresh dynamic client per sign-in,
 //! a loopback redirect, refresh tokens that rotate. Tokens are stored protected (DPAPI) and never logged.
 
 use super::secrets::{Protector, base64, default_protector, protect_text, random_bytes, unprotect_text};

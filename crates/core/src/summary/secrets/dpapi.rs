@@ -1,4 +1,4 @@
-//! DPAPI, bound to the current Windows user. The entropy is the first version's, so both read each other's blobs.
+//! DPAPI, bound to the current Windows user. Another entropy would make saved keys unreadable.
 
 use super::Protector;
 use anyhow::{Result, bail};

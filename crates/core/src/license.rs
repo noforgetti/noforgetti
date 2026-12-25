@@ -552,7 +552,7 @@ impl Store {
 
 /// Verifies the signature and reads the payload; otherwise a sentence for the user. The server signs the
 /// base64url text of the payload itself (WebCrypto, SHA-256, signature as raw r‖s), so the bytes checked are
-/// exactly the ASCII of the `license` field: no JSON canonicalisation, the same check as the first version did.
+/// exactly the ASCII of the `license` field: no JSON canonicalisation.
 fn parse(text: &str, key: &VerifyingKey, machine: bool) -> Result<License, &'static str> {
     let changed = t("The licence file was changed or is not from Noforgetti.", "Die Lizenzdatei wurde verändert oder stammt nicht von Noforgetti.");
     let file: Value = serde_json::from_str(text).map_err(|_| not_a_licence())?;
@@ -582,7 +582,7 @@ fn not_a_licence() -> &'static str {
     t("This is not a Noforgetti licence file.", "Das ist keine Noforgetti-Lizenzdatei.")
 }
 
-/// Base64url as the server writes it (no padding); padded input is accepted too, as the first version did.
+/// Base64url as the server writes it (no padding); padded input is accepted too.
 fn decode(s: &str) -> Option<Vec<u8>> {
     URL_SAFE_NO_PAD.decode(s.trim_end_matches('=')).ok()
 }

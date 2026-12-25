@@ -298,8 +298,7 @@ pub static SPEECH: &[SpeechModel] = &[
         licence: "Apache-2.0",
         business_use: true,
         credit: "Omnilingual ASR 1B CTC v2, Copyright Meta Platforms, converted to ONNX (int8) by sherpa-onnx",
-        // The first version took the release archive; this per-file mirror by the same author has identical files
-        // (both hashes match) and saves unpacking.
+        // A per-file mirror by the author of the release archive: identical files (both hashes match), no unpacking.
         dir: "sherpa-onnx-omnilingual-asr-1600-languages-1B-ctc-v2-int8-2026-02-05",
         files: &[
             ModelFile {
@@ -325,7 +324,7 @@ pub static SPEECH: &[SpeechModel] = &[
             "Kennt 99 Sprachen mit Satzzeichen, ist aber langsam und erfindet bei schlechter Verbindung manchmal Text.",
         ],
         accuracy: 3,
-        // The first version ran it on the graphics card; sherpa-onnx here runs on the processor only.
+        // sherpa-onnx here runs on the processor only.
         speed: 2,
         ram_gb: 8,
         languages_mode: Languages::Either,

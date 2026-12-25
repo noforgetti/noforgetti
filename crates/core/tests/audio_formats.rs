@@ -21,7 +21,7 @@ fn files(dir: &Path) -> Vec<PathBuf> {
 
 struct Converted {
     seconds: f64,
-    /// Loudest 100 ms window (RMS, 0..1), like the first version's envelope.
+    /// Loudest 100 ms window (RMS, 0..1).
     peak: f32,
     took: Duration,
 }

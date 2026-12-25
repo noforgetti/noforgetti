@@ -30,10 +30,10 @@ const REOPEN_AFTER: f64 = 0.3;
 /// Seconds between tries while a device does not open.
 const RETRY: f64 = 0.9;
 
-/// Which device a slot wants. Names match by "contains", ignoring case, like the first version did.
+/// Which device a slot wants. Names match by "contains", ignoring case.
 #[derive(Clone, Debug)]
 pub enum Want {
-    /// A microphone; empty = the default (Windows: the communications default, as the first version took).
+    /// A microphone; empty = the default (Windows: the communications default).
     Mic(String),
     /// A playback device, recorded as loopback; empty = the default.
     Output(String),

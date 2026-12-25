@@ -156,8 +156,8 @@ impl Conn {
     }
 }
 
-/// Claude without a saved key uses `ANTHROPIC_API_KEY`, as the settings page says (the other providers have no such
-/// convention the first version followed). `lookup` is the environment, so a test can pass its own.
+/// Claude without a saved key uses `ANTHROPIC_API_KEY`, as the settings page says; the other providers need a saved one.
+/// `lookup` is the environment, so a test can pass its own.
 fn key_from_environment(provider: &Provider, lookup: impl Fn(&str) -> Option<String>) -> Option<String> {
     (provider.id == "anthropic").then(|| lookup("ANTHROPIC_API_KEY")).flatten().map(|k| k.trim().to_string()).filter(|k| !k.is_empty())
 }

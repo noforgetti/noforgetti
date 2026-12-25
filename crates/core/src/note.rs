@@ -302,7 +302,7 @@ pub fn markdown(title: &str, me: &[crate::transcribe::Segment], others: &[crate:
     format!("# {title}\n\n{}\n\n{}", t("## Transcript", "## Transkript"), transcript_markdown(&lines, &spike))
 }
 
-/// "45m" or "1h 5m", at least "1m": the frontmatter and info line format of the first version.
+/// "45m" or "1h 5m", at least "1m", for the frontmatter and the info line.
 fn short_duration(m: &Meeting) -> String {
     let minutes = (m.end - m.start).whole_minutes().max(0);
     if minutes >= 60 { format!("{}h {}m", minutes / 60, minutes % 60) } else { format!("{}m", minutes.max(1)) }
@@ -503,7 +503,7 @@ fn unquote(value: &str) -> String {
     }
 }
 
-/// "\r\n" when the note uses Windows line ends (written by the first version or edited on Windows), else "\n".
+/// "\r\n" when the note uses Windows line ends (edited on Windows), else "\n".
 pub(crate) fn newline(text: &str) -> &'static str {
     if text.contains("\r\n") { "\r\n" } else { "\n" }
 }

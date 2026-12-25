@@ -12,7 +12,6 @@ const CHUNK: usize = 1024;
 ///
 /// After [`finish`](Self::finish) the output holds exactly `input * 16000 / rate` samples (rounded): the filter's
 /// start-up delay is cut off the front and its tail flushed, but nothing is ever made up past the end of the input.
-/// (The first version's resampler once read one sample past the end of its input; this one cannot by construction.)
 pub struct Resampler {
     /// None when the input is 16 kHz already: then it is passed through untouched.
     fft: Option<Fft<f32>>,

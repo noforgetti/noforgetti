@@ -41,7 +41,7 @@ pub struct General {
     /// The first time the window is closed, a notification says the app keeps running; only once.
     pub told_about_tray: bool,
     /// A program and its arguments that runs after every note is written (`{note}`, `{title}`, `{date}` are filled
-    /// in); for scripts that file or forward the note. Only in the settings file, as in the first version. Empty: none.
+    /// in); for scripts that file or forward the note. Only in the settings file. Empty: none.
     pub after_note_command: String,
     /// A folder whose new audio files are transcribed by themselves (recordings a phone syncs there); empty: none.
     pub watch_folder: String,
