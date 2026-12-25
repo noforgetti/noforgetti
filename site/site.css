@@ -183,9 +183,7 @@ img { max-width: 100%; height: auto; display: block; }
 .sum-h + ul { margin: .8cqw 0 2.6cqw; }
 .sum ul { padding-left: 18px; font-size: clamp(12.5px, 2.6cqw, 17.5px); line-height: 1.5; }
 .sum .todo { padding-left: 0; list-style: none; }
-.sum li { text-wrap: balance; }
-.sum .todo li { position: relative; padding-left: 1.5em; }
-.sum .todo li::before { content: ""; position: absolute; left: 0; top: .34em; width: .78em; height: .78em; border: 1.5px solid #B5B4AC; border-radius: 3px; }
+.sum .todo li::before { content: ""; display: inline-block; width: .78em; height: .78em; margin-right: 9px; border: 1.5px solid #B5B4AC; border-radius: 3px; vertical-align: -1px; }
 .fe-notes .caret::after, .lv .caret::after { content: ""; display: inline-block; width: 1.5px; height: 1.1em; margin-left: 2px; vertical-align: -.2em; background: currentColor; animation: caret 1.1s steps(1) infinite; }
 @keyframes line-in { from { opacity: 0; transform: translateY(3px); } }
 /* The live page: what is said streams in on the left, your own points beside it on the right. */
@@ -238,22 +236,6 @@ img { max-width: 100%; height: auto; display: block; }
 .ctl i { display: grid; place-items: center; width: 26%; height: clamp(18px, 3.4cqw, 24px); border-radius: 8px; background: #2E2E2C; color: #E6E6E0; }
 .ctl i svg { width: 55%; height: 55%; max-width: 14px; }
 .ctl i.end { background: #E5484D; color: #FFFFFF; }
-/* In the hero the call can be heard: one real button where the other calls have their drawn controls. While it
-   plays, a slightly darker lime runs across it as the call goes on. */
-.listen { --p: 0; display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: clamp(38px, 6.4cqw, 42px); padding: 0; border: 0; border-radius: 10px; cursor: pointer; pointer-events: auto;
-  background: linear-gradient(#BEE04E, #BEE04E) no-repeat 0 0 / calc(var(--p) * 100%) 100% var(--lime); color: #1F1F1C; font: 600 clamp(12.5px, 2.3cqw, 14.5px)/1 var(--text); transition: background-color .2s ease; }
-.listen[hidden] { display: none; }
-.listen:hover { background-color: #E2F890; }
-.listen:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; border-radius: 10px; }
-.listen b { font-weight: 600; }
-.listen svg { width: 1.3em; height: 1.3em; flex: none; }
-.listen .wave { display: none; height: 14px; }
-.listen .wave i { width: 2.5px; }
-.listen.on svg { display: none; }
-.listen.on .wave { display: flex; }
-/* Said once the summary stands there, only after listening. */
-.sum .made { display: none; margin-top: 2.6cqw; font-size: clamp(11px, 1.9cqw, 13px); line-height: 1.45; color: #6E6E67; }
-.win.loud .sum .made { display: block; }
 
 /* ---- sections ---- */
 .sec { padding: 136px 0 0; }
@@ -940,11 +922,8 @@ footer .wrap { container-type: inline-size; }
   .hero h1 { margin-top: 22px; }
   /* the note window on a phone: wider, one typed line fewer, the call beside it */
   .art { aspect-ratio: .8; }
-  .win { left: 3%; width: 68%; height: 87%; }
+  .win { left: 3%; width: 68%; height: 76%; }
   .tx p:nth-child(n+4) { display: none; }
-  /* with sound every line is written, the oldest makes room for the newest */
-  .win.loud .tx p:nth-child(n+4) { display: block; }
-  .win.loud .tx p.past { display: none; }
   .lv-tx p:nth-child(n+3), .lv-own li:nth-child(2) { display: none; }
   .call { left: 68%; top: 40%; width: 30%; }
   .win-body { padding-right: 10%; }
@@ -998,15 +977,6 @@ footer .wrap { container-type: inline-size; }
 .chip-btn .hamburger { display: grid; place-items: center; }
 
 /* Phones: the pictures get fewer layers, so what each one is about stays readable. */
-@media (max-width: 380px) {
-  /* small phones: the scene gets a little taller, and on the smallest the tasks are what counts */
-  .art { aspect-ratio: .74; }
-  .listen { gap: 4px; }
-  .listen svg { width: 1.1em; height: 1.1em; }
-}
-@media (max-width: 340px) {
-  .win-chips > :nth-child(3), .sum > :nth-child(-n+2) { display: none; }
-}
 @media (max-width: 600px) {
   /* During the call: the window takes the width; Mia and Ben sit side by side in a small call at the bottom right,
      beside your notes. */

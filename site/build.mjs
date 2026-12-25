@@ -24,8 +24,6 @@ for (const file of ["favicon.svg", "favicon.ico", "apple-touch-icon.png", "icon-
 // llms.txt is the project summary for AI assistants; it follows the same Windows/Mac switch as the pages.
 writeFileSync(join(out, "llms.txt"), expand(readFileSync(join(here, "llms.txt"), "utf8"), "en"));
 cpSync(join(here, "images"), join(out, "images"), { recursive: true });
-// The short call Mia and Ben speak at the top of the front page, once per language.
-cpSync(join(here, "audio"), join(out, "audio"), { recursive: true });
 // The two web fonts (Besley, Hanken Grotesk, SIL OFL) are served from the site itself, with their licences.
 cpSync(join(here, "fonts"), join(out, "fonts"), { recursive: true });
 // Where to report security problems (RFC 9116), also for the Cyber Resilience Act's reporting duty.
