@@ -20,7 +20,7 @@ In the default mode **Ask first**, the recording runs from the first second. A s
 
 *The card shows the app, the running time, **Keep** and **Discard**.*
 
-- **Keep** turns the card into the small display. With the tick "Don't ask again for …", the call is remembered as "always record".
+- **Keep** turns the card into the small display. With the tick "Don't ask again for this title", the call is remembered as "always record".
 - **Discard** stops the recording and deletes everything. The card says "Discarded. Nothing was saved." With the tick, the call is remembered as "never record" and not even started next time.
 - Without an answer after 20 seconds, the card shrinks to the small display with "Keep?". The recording keeps running. While the mouse rests on the card, it stays.
 - If the call ends unanswered, the note is written. Deleting it later takes one click.

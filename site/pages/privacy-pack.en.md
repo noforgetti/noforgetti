@@ -272,7 +272,7 @@ Among other things, the GDD concept calls for consent of external participants, 
 - *Recognise voices* is off by default. Voice profiles exist only if someone switches it on.
 - The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written.
 - *Discard*, the shortcut Ctrl+Alt+F10 and *Pause auto-record* are the emergency stop.
-- For no-go areas, use the start mode *Only when I start it*, or for recurring meetings the tick "Don't ask again for this meeting" on the card together with *Discard*.
+- For no-go areas, use the start mode *Only when I start it*, or for recurring meetings the tick "Don't ask again for this title" on the card together with *Discard*.
 - The notices above ask external participants for consent.
 
 ## EU AI Act

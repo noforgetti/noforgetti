@@ -18,7 +18,7 @@ You get a supporter licence file. Loaded in the app, it says thank you, and Nofo
 
 30 days after the first start, Noforgetti asks "Enjoying Noforgetti?" once, never during a recording and never when your organisation manages Noforgetti. The dialog says how many meetings and hours Noforgetti has recorded since then, counted only on your computer. "No thanks" closes it, and it never comes back.
 
-![The Licence page in Settings](/images/app/settings-licence.png)
+![The Licence page in Settings](/images/app/settings-licence-en.png)
 
 *The Licence page with "Support Noforgetti…", "For companies" and "Load licence file…".*
 

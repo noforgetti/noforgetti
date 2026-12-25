@@ -35,6 +35,7 @@ foreach ($h in [W]::Of([uint32]$ProcId)) {
   if ($w -lt 20 -or $hgt -lt 20) { continue }
   $bmp = New-Object System.Drawing.Bitmap $w, $hgt
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $hdc = $g.GetHdc(); [W]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc)
+  # Twice: a covered window, or any window while the screen is locked, is only drawn anew because of the first picture.
+  foreach ($pause in 250, 0) { $hdc = $g.GetHdc(); [W]::PrintWindow($h, $hdc, 2) | Out-Null; $g.ReleaseHdc($hdc); Start-Sleep -Milliseconds $pause }
   $file = "$Out-$i.png"; $bmp.Save($file); "$file ${w}x$hgt at $($r.L),$($r.T) title='$([W]::Title($h))'"; $i++
 }

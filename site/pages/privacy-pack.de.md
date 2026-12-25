@@ -272,7 +272,7 @@ Das GDD-Konzept sieht unter anderem eine Zustimmung externer Teilnehmer vor, ein
 - *Stimmen wiedererkennen* ist standardmäßig aus. Stimmprofile entstehen nur, wenn jemand es einschaltet.
 - Der Standard behält Audio 30 Tage. Wer dem Konzept folgen will, setzt `recording.keep_audio_days` auf `0`: Dann wird Audio gelöscht, sobald die Notiz geschrieben ist.
 - *Verwerfen*, das Kürzel Strg+Alt+F10 und *Automatik pausieren* sind der Not-Aus.
-- Für Tabuzonen eignen sich der Startmodus *Nur von Hand* oder bei wiederkehrenden Terminen das Häkchen „Bei … nicht mehr fragen“ auf der Karte zusammen mit *Verwerfen*.
+- Für Tabuzonen eignen sich der Startmodus *Nur von Hand* oder bei wiederkehrenden Terminen das Häkchen „Bei diesem Titel nicht mehr fragen“ auf der Karte zusammen mit *Verwerfen*.
 - Die Hinweistexte oben holen die Zustimmung externer Teilnehmer ein.
 
 ## KI-Verordnung

@@ -20,7 +20,7 @@ Im Standardmodus „Erst fragen“ läuft die Aufnahme von der ersten Sekunde an
 
 *Die Karte zeigt die App, die laufende Zeit, „Behalten“ und „Verwerfen“.*
 
-- „Behalten“ macht aus der Karte die kleine Anzeige. Mit dem Häkchen „Bei ‚…‘ nicht mehr fragen“ merkt sich Noforgetti den Termin als „immer aufnehmen“.
+- „Behalten“ macht aus der Karte die kleine Anzeige. Mit dem Häkchen „Bei diesem Titel nicht mehr fragen“ merkt sich Noforgetti den Termin als „immer aufnehmen“.
 - „Verwerfen“ stoppt die Aufnahme und löscht alles. Die Karte sagt „Verworfen. Nichts wurde gespeichert.“ Mit dem Häkchen gilt der Termin künftig als „nie aufnehmen“ und wird gar nicht erst gestartet.
 - Antwortest du nicht, schrumpft die Karte nach 20 Sekunden zur kleinen Anzeige mit „Behalten?“. Die Aufnahme läuft weiter. Liegt die Maus auf der Karte, bleibt sie.
 - Endet das Gespräch ohne Antwort, wird die Notiz geschrieben. Löschen kostet danach einen Klick.
