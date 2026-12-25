@@ -72,8 +72,8 @@ if ($Real) {
     foreach ($who in "administrator", "SYSTEM") {
         "install, replace and remove as $who"
         # SYSTEM gets the bare command: it has to find out by itself that nobody could answer a question.
-        $models = $WithModels -and $who -eq "SYSTEM"
-        $bare = if ($models) { "--install --with-models" } else { "--install" }
+        $loads = $WithModels -and $who -eq "SYSTEM"
+        $bare = if ($loads) { "--install --with-models" } else { "--install" }
         $code = if ($who -eq "SYSTEM") { RunAsSystem $downloaded $bare } else { $null = Run $downloaded @("--install", "--all-users", "--silent"); $LastExit }
         Check "install exits 0 ($code)" ($code -eq 0)
         Check "program in Program Files" ((Test-Path $app) -and (Hash $app) -eq (Hash $downloaded))
@@ -92,7 +92,7 @@ if ($Real) {
         New-ItemProperty $rules "recording.max_hours" -Value "many" -PropertyType String | Out-Null
         $text = Run $app @("--policy")
         Check "a wrong one is named ($text)" ($LastExit -eq 1 -and $text -match "(IGNORED|IGNORIERT)\s+recording\.max_hours = many")
-        if ($models) {
+        if ($loads) {
             Add-Type -AssemblyName System.Speech
             $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
             $wav = Join-Path $Out "voice.wav"
