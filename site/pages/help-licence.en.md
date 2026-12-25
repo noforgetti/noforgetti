@@ -32,7 +32,7 @@ You order there with a short form. You confirm the order with a link we email yo
 
 Supporters get a licence file ending in `.nflicense` after paying, companies with a support package get one by email once they have paid. A double-click opens Noforgetti on the Licence page and reports that it is loaded. If that does not work, load it under Settings → Licence → "Load licence file…". One file covers your whole team.
 
-Noforgetti checks the signature on your computer. A changed file, or one that does not come from Noforgetti, is refused with a message. The card then shows the name, the seats and the end date.
+Noforgetti checks the signature on your computer. A changed file, or one that does not come from Noforgetti, is refused with a message. The card then shows the name, the number of people and the end date.
 
 ## Renewal and customer portal
 

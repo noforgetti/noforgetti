@@ -362,13 +362,13 @@ async function licensePage(url, env, request) {
     T("Your Noforgetti licence", "Deine Noforgetti-Lizenz"),
     `<p>${T("Thank you for supporting Noforgetti!", "Danke, dass du Noforgetti unterstützt!")}</p>
      <dl><dt>${T("Licensed to", "Lizenziert für")}</dt><dd>${esc(rec.name || "–")}</dd>
-     <dt>${T("Seats", "Plätze")}</dt><dd>${rec.seats}</dd>
+     <dt>${T("People", "Personen")}</dt><dd>${rec.seats}</dd>
      <dt>${T("Paid until", "Bezahlt bis")}</dt><dd>${until}</dd></dl>
      <p><a class="button" href="${file}">${T("Download licence file", "Lizenzdatei herunterladen")}</a></p>
      <ol><li>${T("Open Noforgetti, then <b>General</b> → <b>Licence</b>.", "Öffne Noforgetti, dann <b>Allgemein</b> → <b>Lizenz</b>.")}</li>
      <li>${T("Click <b>Load licence file</b> and pick the downloaded file.", "Klick auf <b>Lizenzdatei laden</b> und wähle die heruntergeladene Datei.")}</li>
-     <li>${T("For several seats: give the same file to each person, or let IT place it in", "Für mehrere Plätze: gib allen dieselbe Datei, oder die IT legt sie nach")} <code>C:\\ProgramData\\Noforgetti\\license.json</code>.</li></ol>
-     <p>${T("Renewals reach the app by themselves. Seats, invoices and cancelling:", "Verlängerungen kommen von selbst in der App an. Plätze, Rechnungen und Kündigung:")} <a href="/portal">${T("customer portal", "Kundenportal")}</a>.</p>
+     <li>${T("For several people: give everyone the same file, or let IT place it in", "Für mehrere Personen: gib allen dieselbe Datei, oder die IT legt sie nach")} <code>C:\\ProgramData\\Noforgetti\\license.json</code>.</li></ol>
+     <p>${T("Renewals reach the app by themselves. Invoices and cancelling:", "Verlängerungen kommen von selbst in der App an. Rechnungen und Kündigung:")} <a href="/portal">${T("customer portal", "Kundenportal")}</a>.</p>
      <p class="small">${T("Keep this page or the file: it is your proof of licence.", "Bewahre diese Seite oder die Datei auf, sie ist dein Lizenznachweis.")}</p>`,
   );
 }

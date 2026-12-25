@@ -32,7 +32,7 @@ Bestellt wird dort über ein kurzes Formular. Du bestätigst die Bestellung mit 
 
 Unterstützer bekommen nach dem Bezahlen eine Lizenzdatei mit der Endung `.nflicense`, Firmen mit Support-Paket bekommen sie nach dem Bezahlen per E-Mail. Ein Doppelklick öffnet Noforgetti auf der Seite „Lizenz“ und meldet, dass sie geladen ist. Klappt das nicht, lade sie unter Einstellungen → Lizenz → „Lizenzdatei laden…“. Eine Datei gilt für dein ganzes Team.
 
-Noforgetti prüft die Signatur auf deinem Rechner. Eine veränderte Datei oder eine, die nicht von Noforgetti stammt, lehnt es mit einer Meldung ab. Die Karte zeigt danach den Namen, die Plätze und das Ablaufdatum.
+Noforgetti prüft die Signatur auf deinem Rechner. Eine veränderte Datei oder eine, die nicht von Noforgetti stammt, lehnt es mit einer Meldung ab. Die Karte zeigt danach den Namen, die Zahl der Personen und das Ablaufdatum.
 
 ## Verlängerung und Kundenportal
 

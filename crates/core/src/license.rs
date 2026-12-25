@@ -424,7 +424,7 @@ pub fn fine_print() -> &'static str {
 }
 
 fn seats(l: &License) -> String {
-    count(l.seats.into(), "seat", "seats", "Platz", "Plätze")
+    count(l.seats.into(), "person", "people", "Person", "Personen")
 }
 
 fn until(l: &License) -> String {
@@ -928,7 +928,7 @@ tFNEazIPtVJjnjwf/3u8Hl2GKMHnvFdfCfqcML27/2J/vl+n4/g+Xci5BA==
         assert!(either(&Status::Licensed(named.clone()).card().title, "For Muster GmbH", "Für Muster GmbH"));
         let card = Status::Licensed(unnamed.clone()).card();
         assert!(either(&card.title, "Active", "Aktiv"));
-        assert!(card.body.starts_with("1 seat · valid until 18 Dec 2027 · no. NF-AAAAA-BBBBB.") || card.body.starts_with("1 Platz · gültig bis 18.12.2027 · Nr. NF-AAAAA-BBBBB."), "{}", card.body);
+        assert!(card.body.starts_with("1 person · valid until 18 Dec 2027 · no. NF-AAAAA-BBBBB.") || card.body.starts_with("1 Person · gültig bis 18.12.2027 · Nr. NF-AAAAA-BBBBB."), "{}", card.body);
         assert!(Status::Expired(named).card().body.contains("Muster GmbH"));
         let body = Status::Expired(unnamed).card().body;
         assert!(body.starts_with("The package ran out on 18 Dec 2027.") || body.starts_with("Das Paket ist am 18.12.2027 abgelaufen."), "{body}");

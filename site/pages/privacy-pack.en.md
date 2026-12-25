@@ -44,7 +44,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | ChatGPT sign-in, only if someone uses it: tokens and account email, encrypted with DPAPI | `chatgpt.json` in the data folder | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` in the data folder | Until *Forget*. Voiceprints of speakers not yet named: 90 days |
 | The user's own summary templates | `templates.json` in the data folder | Until the user deletes them |
-| Licence file (support package or supporter): licence ID, name or company, number of seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` | Until removed |
+| Licence file (support package or supporter): licence ID, name or company, number of people, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` | Until removed |
 | Rules of the organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
 | Log: app, device and error messages, no transcript text, keys or tokens. A call's title can appear in file names within error messages | `logs\noforgetti.log` | At 5 MB the file becomes `noforgetti.old.log`, and one older file is kept |
 | Crash note after a crash, cleaned | `error-report.json` in the data folder | Removed at the next start, after it was sent (only if the user allowed crash reports) or dropped |
@@ -141,7 +141,7 @@ We receive no call data. Recordings, transcripts and notes are made on your comp
 | Service | Used for | Data |
 |---|---|---|
 | Link, Stripe's checkout (Link, LLC and Stripe Payments Europe, Ltd.) | Takes the payment for the supporter licence, calculates VAT and issues invoices, and handles refunds, under [Link's own privacy policy](https://link.com/privacy) | Purchase data |
-| Cloudflare, Inc. | Runs the licence server `license.noforgetti.com` for us | Name or company on the licence, email address, number of seats, subscription period; at renewal the licence ID |
+| Cloudflare, Inc. | Runs the licence server `license.noforgetti.com` for us | Name or company on the licence, email address, number of people, subscription period; at renewal the licence ID |
 | GitHub, Inc. | Downloads, update check and the website (GitHub Pages) | IP address of the request, the app version in the user agent |
 | Hugging Face | Download of speech models from public repositories | IP address of the request |
 | Sentry (EU) | Feedback and crash reports, only on a click or if allowed | As described above under "What leaves the computer", with no IP address stored |
