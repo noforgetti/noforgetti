@@ -76,4 +76,4 @@ Ja. Noforgetti braucht keine Teams-Lizenz und keinen Copilot. Mehr unter [Teams-
 
 ### Was kostet es?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr.
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 290 € im Jahr.

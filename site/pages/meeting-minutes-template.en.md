@@ -76,4 +76,4 @@ Yes. Noforgetti needs no Teams licence and no Copilot. More under [Teams meeting
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year.
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €290 a year.

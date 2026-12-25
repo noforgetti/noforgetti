@@ -54,7 +54,7 @@ Dasselbe tut der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol. De
 
 ## Im Unternehmen
 
-Noforgetti ist kostenlos und Open Source, für dich und für deine ganze Organisation, egal wie groß. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/). Die IT kann Einstellungen für alle festlegen, etwa über Gruppenrichtlinie oder Intune. Festgelegte Einstellungen zeigt die App mit einem Schloss an. Die Lizenzdatei eines Support-Pakets legt die IT einmal für alle Benutzer eines Rechners ab.
+Noforgetti ist kostenlos und Open Source, für dich und für deine ganze Organisation, egal wie groß. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ab 290 € im Jahr. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/). Die IT kann Einstellungen für alle festlegen, etwa über Gruppenrichtlinie oder Intune. Festgelegte Einstellungen zeigt die App mit einem Schloss an. Die Lizenzdatei eines Support-Pakets legt die IT einmal für alle Benutzer eines Rechners ab.
 
 Die Einführung eines Werkzeugs, das Verhalten oder Leistung von Beschäftigten überwachen kann, ist in Deutschland in der Regel mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG). Mehr dazu unter [KI-Meetingprotokoll und DSGVO](/de/meeting-transkription-dsgvo/) und in den [Datenschutz-Unterlagen](/de/datenschutz-unterlagen/).
 

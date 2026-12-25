@@ -2,7 +2,7 @@
 id: help-licence
 slug: help/licence-and-buying
 title: Licence, chipping in and support package
-description: Free and open source (GPL 3.0). Chip in from €3, support packages for companies from €490 a year, licence file and renewal.
+description: Free and open source (GPL 3.0). Chip in from €3, support packages for companies from €290 a year, licence file and renewal.
 kind: help
 order: 5
 updated: 2026-12-25
@@ -24,7 +24,7 @@ You get a supporter licence file. Loaded in the app, it says thank you, and Nofo
 
 ## Support packages for companies
 
-Noforgetti is free for companies too. If you want somebody who answers, take a support package: help by email straight from the developer, at a fixed price a year for the whole company. Small costs €490 (up to 50 people), Medium €1,490 (up to 250), Large €4,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
+Noforgetti is free for companies too. If you want somebody who answers, take a support package: help by email straight from the developer, at a fixed price a year for the whole company. Small costs €290 (up to 50 people), Medium €990 (up to 250), Large €2,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
 You order by email, and the text is already prepared there. You get an invoice and pay by bank transfer.
 

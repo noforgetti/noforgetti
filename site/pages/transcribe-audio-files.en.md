@@ -67,7 +67,7 @@ Noforgetti reads the file where it is. It does not move, rename or change it, an
 
 ### Is it really free?
 
-Yes, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/).
+Yes, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €290 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/).
 
 ### Do I need an internet connection?
 

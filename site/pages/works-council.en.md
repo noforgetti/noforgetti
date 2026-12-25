@@ -58,7 +58,7 @@ The GDD model also counts personnel and reintegration talks as no-go areas [3]. 
 
 ### What does it cost our company?
 
-Nothing: Noforgetti is open source and free, in large companies too. If you want help by email and an invoice, take a [support package](@business) from €490 a year for the whole company, plus VAT.
+Nothing: Noforgetti is open source and free, in large companies too. If you want help by email and an invoice, take a [support package](@business) from €290 a year for the whole company, plus VAT.
 
 ## Sources
 

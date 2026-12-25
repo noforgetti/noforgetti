@@ -81,7 +81,7 @@ Yes, once the speech model is downloaded (about 670 MB for Parakeet).
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year. More in [Noforgetti for companies](/business/).
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €290 a year. More in [Noforgetti for companies](/business/).
 
 ### Does it run on the phone?
 

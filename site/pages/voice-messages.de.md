@@ -81,7 +81,7 @@ Ja, sobald das Sprachmodell geladen ist (bei Parakeet etwa 670 MB).
 
 ### Was kostet das?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 290 € im Jahr. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
 
 ### Läuft es auf dem Handy?
 

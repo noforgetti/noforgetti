@@ -6,12 +6,12 @@ Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kosten
 
 | | Klein | Mittel | Groß |
 |---|---|---|---|
-| Preis im Jahr | 490 € | 1.490 € | 4.900 € |
+| Preis im Jahr | 290 € | 990 € | 2.900 € |
 | gedacht für | bis 50 Personen | bis 250 Personen | mehr als 250 Personen |
 | erste Antwort in der Regel | in 3 Werktagen | in 2 Werktagen | in 2 Werktagen, vor allen anderen |
-| Anfragen im Jahr | 5 | 15 | 40 |
-| Videotermine zu je einer Stunde | – | 1 zur Einführung | 4 im Jahr |
-| Fragebögen von IT, Datenschutz und Einkauf | – | ja, als Anfrage | ja, als Anfrage |
+| Anfragen im Jahr | 3 | 10 | 20 |
+| Videotermine zu je einer Stunde | – | 1 zur Einführung | 2 im Jahr |
+| Fragebögen von IT, Datenschutz und Einkauf | – | 1 im Jahr | 2 im Jahr |
 
 Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu, wo sie anfällt.
 
@@ -27,7 +27,7 @@ Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu,
 
 (1) Hilfe per E-Mail in dem Umfang, der in der Tabelle steht: zu Einführung, Verteilung, Richtlinien, Bedienung und Fehlern, auf Deutsch oder Englisch.
 
-(2) Eine **Anfrage** ist eine Frage oder ein Problem, samt allen Rückfragen dazu. Meldungen über Fehler in Noforgetti zählen nicht mit. Nicht genutzte Anfragen und Termine verfallen am Ende des Jahres.
+(2) Eine **Anfrage** ist eine Frage oder ein Problem, samt allen Rückfragen dazu. Meldungen über Fehler in Noforgetti und die Fragebögen aus der Tabelle zählen nicht mit. Nicht genutzte Anfragen, Termine und Fragebögen verfallen am Ende des Jahres.
 
 (3) Fehler, die du meldest, bearbeiten wir vor anderen Dingen. Die Korrektur erscheint in der freien Version für alle. Ob und bis wann sich ein Fehler beheben lässt, können wir nicht zusagen.
 
@@ -91,12 +91,12 @@ Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone
 
 | | Small | Medium | Large |
 |---|---|---|---|
-| Price a year | €490 | €1,490 | €4,900 |
+| Price a year | €290 | €990 | €2,900 |
 | meant for | up to 50 people | up to 250 people | more than 250 people |
 | first answer usually | within 3 working days | within 2 working days | within 2 working days, before everyone else |
-| requests a year | 5 | 15 | 40 |
-| video calls of one hour | – | 1 as an introduction | 4 a year |
-| questionnaires of IT, data protection and purchasing | – | yes, as a request | yes, as a request |
+| requests a year | 3 | 10 | 20 |
+| video calls of one hour | – | 1 as an introduction | 2 a year |
+| questionnaires of IT, data protection and purchasing | – | 1 a year | 2 a year |
 
 The price covers the whole company, not each person. VAT is added where it applies.
 
@@ -112,7 +112,7 @@ The price covers the whole company, not each person. VAT is added where it appli
 
 (1) Help by email to the extent shown in the table: on rollout, deployment, policies, use and bugs, in German or English.
 
-(2) A **request** is one question or one problem, including everything you ask back about it. Reports of bugs in Noforgetti do not count. Unused requests and calls expire at the end of the year.
+(2) A **request** is one question or one problem, including everything you ask back about it. Reports of bugs in Noforgetti and the questionnaires in the table do not count. Unused requests, calls and questionnaires expire at the end of the year.
 
 (3) Bugs you report are worked on before other things. The fix is published in the free version for everyone. We cannot promise whether or by when a bug can be fixed.
 

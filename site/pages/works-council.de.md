@@ -58,7 +58,7 @@ Personal- und BEM-Gespräche gehören nach dem GDD-Muster ebenfalls zu den Tabu-
 
 ### Was kostet das für unser Unternehmen?
 
-Nichts: Noforgetti ist Open Source und kostenlos, auch in großen Unternehmen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business) ab 490 € im Jahr für die ganze Firma, zuzüglich Umsatzsteuer.
+Nichts: Noforgetti ist Open Source und kostenlos, auch in großen Unternehmen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business) ab 290 € im Jahr für die ganze Firma, zuzüglich Umsatzsteuer.
 
 ## Quellen
 

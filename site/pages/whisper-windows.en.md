@@ -58,4 +58,4 @@ MP3, M4A, WAV, FLAC, OGG, MP4, MOV, MKV and many more. The full list is under [T
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year.
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €290 a year.

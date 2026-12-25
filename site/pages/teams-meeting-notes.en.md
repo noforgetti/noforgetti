@@ -54,7 +54,7 @@ The entry *Copy the notice for the chat* in the icon's menu does the same. You c
 
 ## Using it at work
 
-Noforgetti is free and open source, for you and for your whole organisation, whatever its size. If you want help by email and an invoice, take a support package from €490 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/). IT can fix settings for everyone, for example through Group Policy or Intune; the app shows a lock on fixed settings. IT can also place a support package's licence file once for all users of a computer.
+Noforgetti is free and open source, for you and for your whole organisation, whatever its size. If you want help by email and an invoice, take a support package from €290 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/). IT can fix settings for everyone, for example through Group Policy or Intune; the app shows a lock on fixed settings. IT can also place a support package's licence file once for all users of a computer.
 
 In Germany, introducing a tool that can monitor employees' behaviour or performance usually needs the works council's agreement (§ 87 (1) no. 6 BetrVG). See [AI meeting minutes and the GDPR](/gdpr-meeting-transcription/) and the [privacy pack](/privacy-pack/).
 

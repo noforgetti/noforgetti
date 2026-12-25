@@ -32,6 +32,6 @@ The first release of the new Noforgetti, for Windows 10 and 11 (x64 and ARM64).
 ### Licence
 
 - **Free and open source** under the GNU GPL 3.0 or later, for everyone: privately, at work and in organisations of any size. Nothing is ever locked. Name and logo stay protected ([NOTICE.md](NOTICE.md)).
-- **Support it if you like:** monthly from 3 € or once, at an amount you choose, with a supporter licence the app says thank you for; 30 days after the first start the app asks once. Companies that want help by email and an invoice can take a **support package** (from 490 € a year for the whole company, [terms](SUPPORT-PACKAGE.md)); it unlocks nothing.
+- **Support it if you like:** monthly from 3 € or once, at an amount you choose, with a supporter licence the app says thank you for; 30 days after the first start the app asks once. Companies that want help by email and an invoice can take a **support package** (from 290 € a year for the whole company, [terms](SUPPORT-PACKAGE.md)); it unlocks nothing.
 
 [Unreleased]: https://github.com/noforgetti/noforgetti/commits/main

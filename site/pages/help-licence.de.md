@@ -2,7 +2,7 @@
 id: help-licence
 slug: hilfe/lizenz-und-kauf
 title: Lizenz, Unterstützung und Support-Paket
-description: Kostenlos und Open Source (GPL 3.0). Unterstützen ab 3 €, Support-Pakete für Firmen ab 490 € im Jahr, Lizenzdatei und Verlängerung.
+description: Kostenlos und Open Source (GPL 3.0). Unterstützen ab 3 €, Support-Pakete für Firmen ab 290 € im Jahr, Lizenzdatei und Verlängerung.
 kind: help
 order: 5
 updated: 2026-12-25
@@ -24,7 +24,7 @@ Du bekommst eine Unterstützer-Lizenzdatei. In der App geladen, sagt sie Danke, 
 
 ## Support-Pakete für Firmen
 
-Noforgetti ist auch für Firmen kostenlos. Wer jemanden will, der antwortet, nimmt ein Support-Paket: Hilfe per E-Mail direkt vom Entwickler, zu einem festen Preis im Jahr für die ganze Firma. Klein kostet 490 € (bis 50 Personen), Mittel 1.490 € (bis 250), Groß 4.900 € (mehr als 250), zuzüglich Umsatzsteuer, wo sie anfällt. Was enthalten ist, steht auf [Noforgetti für Firmen](/de/firmen/#packages), das Genaue in den [Bedingungen](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
+Noforgetti ist auch für Firmen kostenlos. Wer jemanden will, der antwortet, nimmt ein Support-Paket: Hilfe per E-Mail direkt vom Entwickler, zu einem festen Preis im Jahr für die ganze Firma. Klein kostet 290 € (bis 50 Personen), Mittel 990 € (bis 250), Groß 2.900 € (mehr als 250), zuzüglich Umsatzsteuer, wo sie anfällt. Was enthalten ist, steht auf [Noforgetti für Firmen](/de/firmen/#packages), das Genaue in den [Bedingungen](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
 Bestellt wird per E-Mail, der Text ist dort schon vorbereitet. Du bekommst eine Rechnung und bezahlst per Überweisung.
 
