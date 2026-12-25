@@ -46,7 +46,7 @@ Zwei ähnliche Stimmen auf einer schlechten Telefonleitung können bei kurzen An
 
 ## Was du bekommst
 
-Pro Datei eine Notiz in deinem Notizen-Ordner (standardmäßig `Dokumente\Noforgetti`) unter `Meetings\<Jahr-Monat>\`. Die Notiz trägt den Dateinamen als Titel und das Änderungsdatum der Datei als Datum, hat an jeder Zeile einen Zeitstempel und nennt das Modell, das transkribiert hat. Du öffnest sie im Fenster oder in jedem Editor, etwa in Obsidian.
+Pro Datei eine Notiz in deinem Notizen-Ordner (standardmäßig `Dokumente\Noforgetti`) unter `Meetings\<Jahr-Monat>\`. Die Notiz trägt den Dateinamen als Titel und das Änderungsdatum der Datei als Datum, hat an jeder Zeile einen Zeitstempel und nennt das Modell, das transkribiert hat. Du öffnest sie im Fenster oder in jedem Editor, etwa in Obsidian. Fehlt einer Datei das Ende, etwa nach einem abgebrochenen Download, steht das über dem Text.
 
 Ein Klick auf ein Wort spielt die Aufnahme ab dort, ein Doppelklick auf eine Zeile öffnet sie zum Korrigieren. Du kannst das Transkript kopieren, übersetzen, als Word-Dokument, PDF, Untertitel oder Interview-Transkript exportieren und mit **Zusammenfassen** eine Zusammenfassung ergänzen. Die ist freiwillig und in der Notiz als KI-erstellt gekennzeichnet. Das eingebaute Modell und Ollama schreiben sie auf deinem Rechner. Wählst du stattdessen ChatGPT oder einen Anbieter per API-Schlüssel, geht das Transkript an diesen Anbieter. Später findet die Suche die Notiz zusammen mit all deinen Gesprächen.
 

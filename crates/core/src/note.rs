@@ -40,6 +40,8 @@ pub struct Meeting {
     pub recovered: bool,
     /// Stretches the user paused the recording (wall clock); each becomes a marker in the transcript.
     pub pauses: Vec<(PrimitiveDateTime, PrimitiveDateTime)>,
+    /// A sentence above the transcript, as when the file is incomplete; empty for none.
+    pub remark: String,
 }
 
 /// Writes the note for a call under `notes_dir` and returns its path. A later part of a call is added
@@ -202,7 +204,7 @@ fn transcript_markdown(lines: &[Line], m: &Meeting) -> String {
     let marker = |(from, to): &(PrimitiveDateTime, PrimitiveDateTime)| {
         format!("_({} {}–{})_\n\n", t("Recording paused", "Aufnahme pausiert"), hm(*from), hm(*to))
     };
-    let mut s = String::new();
+    let mut s = if m.remark.is_empty() { String::new() } else { format!("_({})_\n\n", m.remark) };
     let mut paused = time::Duration::ZERO;
     for turn in &turns {
         let secs = turn.start.max(0.0) as u64;
@@ -240,7 +242,10 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let clock = |h: &str, m: &str| Some(day.with_hms(h.parse().ok()?, m.parse().ok()?, 0).ok()?);
     let start = front_value(text, "start").and_then(|s| s.split_once(':').and_then(|(h, m)| clock(h, m)))?;
     let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
-    let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses };
+    // The file is as incomplete as before.
+    static REMARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*_\(((?:This file is|Diese Datei ist) .+)\)_").unwrap());
+    let remark = REMARK.captures(&text[heading.end()..]).map(|c| c[1].to_string()).unwrap_or_default();
+    let m = Meeting { title: String::new(), app: None, call_start: start, start, end: start, model: model.into(), audio: Vec::new(), recovered: false, pauses, remark };
     let head = MODEL.replace(&text[..heading.end()], |c: &regex::Captures| format!("{}{model}{}", &c[1], &c[2]));
     // Only the transcript is replaced: a section the user added after it ("## Follow-up") stays.
     static NEXT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## ").unwrap());
@@ -298,7 +303,7 @@ pub fn markdown(title: &str, me: &[crate::transcribe::Segment], others: &[crate:
         segments.iter().map(move |s| Line { start: s.start.into(), end: s.end.into(), speaker: speaker.clone(), text: s.text.clone() })
     }
     let lines: Vec<Line> = track(me, Speaker::Me).chain(track(others, Speaker::Others)).collect();
-    let spike = Meeting { title: title.into(), app: None, call_start: local_now(), start: local_now(), end: local_now(), model: String::new(), audio: Vec::new(), recovered: false, pauses: Vec::new() };
+    let spike = Meeting { title: title.into(), app: None, call_start: local_now(), start: local_now(), end: local_now(), model: String::new(), audio: Vec::new(), recovered: false, pauses: Vec::new(), remark: String::new() };
     format!("# {title}\n\n{}\n\n{}", t("## Transcript", "## Transkript"), transcript_markdown(&lines, &spike))
 }
 
@@ -925,6 +930,7 @@ mod tests {
             audio: Vec::new(),
             recovered: false,
             pauses: Vec::new(),
+            remark: String::new(),
         }
     }
 
@@ -1040,6 +1046,17 @@ mod tests {
         let text = transcript_markdown(&lines, &Meeting { pauses, ..meeting("Weekly") });
         let at = |what: &str| text.find(what).unwrap_or_else(|| panic!("{what} in {text}"));
         assert!(at("One.") < at("14:35–15:05") && at("14:35–15:05") < at("Two.") && at("Two.") < at("15:10–15:11") && at("15:10–15:11") < at("Three."), "{text}");
+    }
+
+    #[test]
+    fn an_incomplete_file_is_named_above_its_transcript() {
+        let _english = crate::i18n::test_language(false);
+        let dir = tempfile::tempdir().unwrap();
+        let m = Meeting { remark: "This file is incomplete.".into(), ..meeting("Weekly") };
+        let text = fs::read_to_string(write(dir.path(), &m, &[line(Speaker::Others, 0.0, "Old words.")]).unwrap()).unwrap();
+        assert!(text.contains("\n\n_(This file is incomplete.)_\n\n**[00:00:00]"), "{text}");
+        let new = retranscribed(&text.replace('\n', "\r\n"), &[line(Speaker::Others, 0.0, "New words.")], "Cohere").unwrap();
+        assert!(new.contains("\r\n\r\n_(This file is incomplete.)_\r\n\r\n**[00:00:00]") && new.contains("New words."), "{new}");
     }
 
     #[test]

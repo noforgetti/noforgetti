@@ -240,6 +240,18 @@ pub fn stated_duration(path: &Path) -> Option<f64> {
     open(path).ok()?.duration().filter(|&s| s > 0.0)
 }
 
+/// What the note says when the file holds clearly less sound (`seconds`) than its header promises: half a download, or a
+/// recorder whose battery died.
+pub fn cut_short(path: &Path, seconds: f64) -> Option<String> {
+    let whole = stated_duration(path)?;
+    let clock = |s: f64| crate::i18n::clock(s.round() as u64);
+    (whole - seconds > (whole * 0.02).max(10.0)).then(|| {
+        t("This file is incomplete: it should be {whole} long but stops after {there}.", "Diese Datei ist unvollständig: Sie sollte {whole} lang sein, hört aber nach {there} auf.")
+            .replace("{whole}", &clock(whole))
+            .replace("{there}", &clock(seconds))
+    })
+}
+
 fn to_i16(s: f32) -> i16 {
     (s.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16
 }
@@ -608,6 +620,21 @@ mod tests {
         assert!(again.take_new(std::time::Duration::ZERO).is_empty());
         std::fs::write(folder.join("new.mp3"), b"a longer recording").unwrap();
         assert_eq!(again.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
+    }
+
+    #[test]
+    fn half_a_file_says_that_it_is_incomplete() {
+        let _english = crate::i18n::test_language(false);
+        let (file, wav) = (temp("whole.wav"), temp("whole-out.wav"));
+        tone_wav(&file, 16_000, 1, 16, false, 60.0);
+        let seconds = convert(&file, &wav).unwrap();
+        assert_eq!(cut_short(&file, seconds), None);
+
+        let bytes = std::fs::read(&file).unwrap();
+        std::fs::write(&file, &bytes[..bytes.len() / 2]).unwrap();
+        let seconds = convert(&file, &wav).unwrap();
+        assert_eq!(cut_short(&file, seconds).unwrap(), "This file is incomplete: it should be 1:00 long but stops after 0:30.");
+        let _ = (std::fs::remove_file(&file), std::fs::remove_file(&wav));
     }
 
     #[test]

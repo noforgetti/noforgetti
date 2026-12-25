@@ -439,6 +439,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 audio: if keep { vec![mic.clone(), system.clone()] } else { Vec::new() },
                 recovered: meta.recovered,
                 pauses: meta.pauses.clone(),
+                remark: String::new(),
             };
             let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
                 events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizen-Ordner ist nicht erreichbar. Neuer Versuch …").into() })
@@ -591,6 +592,7 @@ pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut
             audio: brought.audio.into_iter().collect(),
             recovered: false,
             pauses: Vec::new(),
+            remark: String::new(),
         };
         return Ok((meeting, Transcript { lines: brought.lines, told_apart: true, ..Default::default() }, seconds));
     }
@@ -611,6 +613,7 @@ pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut
         audio: vec![file.to_path_buf()],
         recovered: false,
         pauses: Vec::new(),
+        remark: audio_file::cut_short(file, seconds).unwrap_or_default(),
     };
     Ok((meeting, transcript, seconds))
 }
@@ -868,7 +871,7 @@ mod tests {
 
     fn meeting() -> note::Meeting {
         let t = time::macros::datetime!(2026-12-19 10:00);
-        note::Meeting { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), model: "m".into(), audio: Vec::new(), recovered: false, pauses: Vec::new() }
+        note::Meeting { title: "Call".into(), app: None, call_start: t, start: t, end: t + time::Duration::minutes(5), model: "m".into(), audio: Vec::new(), recovered: false, pauses: Vec::new(), remark: String::new() }
     }
 
     #[test]

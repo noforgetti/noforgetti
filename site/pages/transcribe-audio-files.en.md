@@ -46,7 +46,7 @@ Two similar voices on a poor phone line can still be mixed up in short replies.
 
 ## What you get
 
-One note per file in your notes folder (by default `Documents\Noforgetti`), under `Meetings\<year-month>\`. The note takes the file name as its title and the file's last-changed date as its date, has a timestamp on every line and names the model that did the work. You can open it in the window or in any editor, for example Obsidian.
+One note per file in your notes folder (by default `Documents\Noforgetti`), under `Meetings\<year-month>\`. The note takes the file name as its title and the file's last-changed date as its date, has a timestamp on every line and names the model that did the work. You can open it in the window or in any editor, for example Obsidian. If the end of a file is missing, for example after a broken download, the note says so above the text.
 
 A click on a word plays the recording from there, a double-click on a line opens it for correcting. You can copy the transcript, translate it, export it to Word, PDF, subtitles or an interview transcript, and add a summary with **Summarise**. Summaries are optional and marked as AI-generated in the note. The built-in model and Ollama write them on your computer; if you pick ChatGPT or an API-key provider instead, the transcript goes to that provider. Later, the search box finds the note together with all your calls.
 

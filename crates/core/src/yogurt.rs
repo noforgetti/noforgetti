@@ -106,6 +106,7 @@ pub fn as_note(path: &Path, text: &str) -> Option<String> {
         audio: ["me", "them"].iter().filter_map(|side| recording(path, &stem, side)).collect(),
         recovered: false,
         pauses: Vec::new(),
+        remark: String::new(),
     };
     let mut out = note::new_note(&meeting, &lines);
     if lines.is_empty() {

@@ -625,7 +625,7 @@ mod tests {
     use time::macros::{date, datetime};
 
     fn meeting(title: &str, start: PrimitiveDateTime) -> Meeting {
-        Meeting { title: title.into(), app: Some("Zoom".into()), call_start: start, start, end: start + Duration::minutes(24), model: "Parakeet".into(), audio: vec![], recovered: false, pauses: vec![] }
+        Meeting { title: title.into(), app: Some("Zoom".into()), call_start: start, start, end: start + Duration::minutes(24), model: "Parakeet".into(), audio: vec![], recovered: false, pauses: vec![], remark: String::new() }
     }
 
     fn said(speaker: Speaker, text: &str) -> Line {

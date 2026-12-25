@@ -268,10 +268,13 @@ fn transcribe_file(file: &Path, config: &Config, target: Option<&Path>) -> i32 {
                     path
                 }
             };
-            Ok((path, meeting.model, lines.len(), seconds))
+            Ok((path, meeting.model, meeting.remark, lines.len(), seconds))
         });
     match result {
-        Ok((path, model, lines, seconds)) => {
+        Ok((path, model, remark, lines, seconds)) => {
+            if !remark.is_empty() {
+                println!("{remark}");
+            }
             println!("{} · {} · {lines} {} · {:.1} s", model, noforgetti_core::i18n::duration(seconds), t("lines", "Zeilen"), started.elapsed().as_secs_f64());
             println!("{}", path.display());
             0
@@ -476,6 +479,7 @@ mod tests {
             audio: Vec::new(),
             recovered: false,
             pauses: Vec::new(),
+            remark: String::new(),
         };
         let heard = vec![Line { text: "Hello there.".into(), start: 1.0, end: 2.0, words: vec![1.0, 1.5], speaker: "Me".into() }];
         let transcript = noforgetti_core::transcribe::Transcript { lines: heard.clone(), ..Default::default() };

@@ -186,7 +186,7 @@ mod tests {
     fn answers_the_protocol_and_reads_only_notes_from_the_history() {
         let dir = tempfile::tempdir().unwrap();
         let now = note::local_now();
-        let meeting = Meeting { title: "Weekly".into(), app: None, call_start: now, start: now, end: now + time::Duration::minutes(30), model: String::new(), audio: vec![], recovered: false, pauses: vec![] };
+        let meeting = Meeting { title: "Weekly".into(), app: None, call_start: now, start: now, end: now + time::Duration::minutes(30), model: String::new(), audio: vec![], recovered: false, pauses: vec![], remark: String::new() };
         let line = Line { start: 3.0, end: 5.0, speaker: Speaker::Named("Mia".into()), text: "Das Angebot für Lindner kommt Freitag.".into() };
         let path = note::write(dir.path(), &meeting, &[line]).unwrap();
         let secret = dir.path().join("secret.txt");
