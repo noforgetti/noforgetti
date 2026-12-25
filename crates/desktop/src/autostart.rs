@@ -18,18 +18,22 @@ fn windows(enabled: bool) {
     if enabled && !crate::install::is_installed_copy() {
         return;
     }
-    register(&crate::install::keys().run, &std::env::current_exe().unwrap_or_default(), enabled);
+    // Installed for everyone, the computer's own entry starts it.
+    if crate::install::for_everyone() {
+        return;
+    }
+    let keys = crate::install::keys(crate::install::Scope::User);
+    register(keys.root, &keys.run, &std::env::current_exe().unwrap_or_default(), enabled);
 }
 
-/// Adds or removes the per-user Run entry `Noforgetti` below `run_key` (a registry path under HKCU), starting
-/// `exe --tray`. The installer calls it with the installed exe; tests with a private key.
+/// Adds or removes the Run entry `Noforgetti` below `run_key` (a registry path under `root`), starting `exe --tray`. The installer calls it with the installed exe; tests with a private key.
 #[cfg(windows)]
-pub fn register(run_key: &str, exe: &std::path::Path, enabled: bool) {
+pub fn register(root: winreg::HKEY, run_key: &str, exe: &std::path::Path, enabled: bool) {
     use winreg::RegKey;
-    use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
-    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    use winreg::enums::KEY_SET_VALUE;
+    let root = RegKey::predef(root);
     // A test branch does not exist yet; the real Run key always does.
-    let run = hkcu.open_subkey_with_flags(run_key, KEY_SET_VALUE).or_else(|_| hkcu.create_subkey(run_key).map(|(k, _)| k));
+    let run = root.open_subkey_with_flags(run_key, KEY_SET_VALUE).or_else(|_| root.create_subkey(run_key).map(|(k, _)| k));
     let Ok(run) = run else { return };
     let result = if enabled {
         run.set_value("Noforgetti", &format!("\"{}\" --tray", exe.display()))

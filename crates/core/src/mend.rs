@@ -30,7 +30,7 @@ static MENDS: &[Mend] = &[Mend {
 /// Downloads a model file, and mends it if it needs that. The publisher's file already in its place (a models folder
 /// filled by hand) is mended without a download.
 pub fn fetch(file: &ModelFile, progress: impl FnMut(download::Progress), cancel: &std::sync::atomic::AtomicBool) -> Result<()> {
-    let dest = file.local();
+    let dest = crate::paths::models_dir().join(file.path);
     let Some(mend) = MENDS.iter().find(|m| m.path == file.path) else {
         return download::download(file.url, &dest, Some(file.sha256), Some(file.size), progress, cancel);
     };

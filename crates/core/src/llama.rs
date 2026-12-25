@@ -13,7 +13,7 @@ use anyhow::{Result, anyhow, bail};
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -48,7 +48,7 @@ pub fn supported() -> bool {
 
 /// What has to be downloaded before a server can start. It is unpacked at its first start.
 pub fn missing() -> Option<&'static ModelFile> {
-    runtime().filter(|zip| !server_exe().exists() && !zip.present_in(&paths::models_dir()))
+    runtime().filter(|zip| !server_exe().exists() && !zip.present())
 }
 
 /// Whether a server can start, apart from its model.
@@ -60,25 +60,45 @@ fn dir() -> PathBuf {
     paths::models_dir().join("llm")
 }
 
+const SERVER: &str = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
+
+fn runtime_name() -> String {
+    format!("llama-{BUILD}-{}", if crate::arch::arm64() { "arm64" } else { "x64" })
+}
+
+/// Installed for everyone, it lies beside the program: companies often let programs start only from there. Beside a
+/// program in the downloads folder anything may lie, so it has to come from an administrator.
 fn runtime_dir() -> PathBuf {
-    dir().join(format!("llama-{BUILD}-{}", if crate::arch::arm64() { "arm64" } else { "x64" }))
+    let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(runtime_name())));
+    beside.filter(|d| d.join(SERVER).is_file() && crate::policy::placed_by_admin(&d.join(SERVER))).unwrap_or_else(|| dir().join(runtime_name()))
 }
 
 fn server_exe() -> PathBuf {
-    runtime_dir().join(if cfg!(windows) { "llama-server.exe" } else { "llama-server" })
+    runtime_dir().join(SERVER)
 }
 
-/// Unpacks the download, once. What an update of Noforgetti left behind goes with it.
+/// Unpacks the download, once.
 fn unpack() -> Result<()> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     if server_exe().exists() {
         return Ok(());
     }
+    unpack_into(&dir())?;
+    if let Some(zip) = runtime() {
+        let _ = std::fs::remove_file(paths::models_dir().join(zip.path));
+    }
+    Ok(())
+}
+
+/// Unpacks the download into its folder below `folder`. What an update of Noforgetti left behind there goes.
+pub fn unpack_into(folder: &Path) -> Result<()> {
+    let target = folder.join(runtime_name());
     let Some(zip) = runtime() else { bail!(t("The built-in model is not available on this system yet.", "Das eingebaute Modell gibt es auf diesem System noch nicht.")) };
-    download::extract(&zip.local(), &runtime_dir())?;
-    let _ = std::fs::remove_file(zip.local());
-    for old in std::fs::read_dir(dir())?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("llama-") && e.path() != runtime_dir()) {
+    if !target.join(SERVER).exists() {
+        download::extract(&zip.local(), &target)?;
+    }
+    for old in std::fs::read_dir(folder)?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("llama-") && e.path() != target) {
         let _ = std::fs::remove_dir_all(old.path());
     }
     Ok(())
@@ -86,7 +106,7 @@ fn unpack() -> Result<()> {
 
 /// Deletes llama.cpp once no model is left that needs it.
 pub fn remove_if_unused() {
-    let language = crate::summary::local::MODELS.iter().any(|m| dir().join(m.file).exists());
+    let language = crate::summary::local::MODELS.iter().any(|m| dir().join(m.file).exists() || crate::summary::local::for_everyone(m));
     let speech = crate::models::SPEECH.iter().any(|m| m.engine == crate::models::Engine::Cohere && m.installed());
     if !language && !speech {
         let _ = std::fs::remove_dir_all(dir());

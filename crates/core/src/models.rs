@@ -9,8 +9,10 @@
 //! - Cohere Transcribe 2 is in: Apache-2.0, published without a gate (checked 24.12.2026).
 //! - Omnilingual is in: Meta publishes code and models under Apache-2.0.
 
+use crate::policy::placed_by_admin;
 use crate::{i18n, llama, paths};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// One file to fetch: where it goes under the models folder, where it comes from, and what it must be.
 #[derive(Debug)]
@@ -24,8 +26,13 @@ pub struct ModelFile {
 }
 
 impl ModelFile {
+    /// Where the file is, or where a download puts it.
     pub fn local(&self) -> PathBuf {
-        paths::models_dir().join(self.path)
+        locate(self.path, self.size)
+    }
+
+    pub fn present(&self) -> bool {
+        self.present_in(&paths::models_dir()) || for_everyone(self.path, self.size)
     }
 
     /// There with the right size. A half-copied folder from another computer does not count.
@@ -37,6 +44,29 @@ impl ModelFile {
     pub fn name(&self) -> &'static str {
         self.path.rsplit('/').next().unwrap_or(self.path)
     }
+}
+
+/// A file in the models folder of everyone on this computer turned out damaged, and only an administrator can delete it:
+/// this user gets models of their own.
+static COMPUTERS_DAMAGED: AtomicBool = AtomicBool::new(false);
+
+/// Whether the IT put this file on the computer for everyone. Any user may put files there, and a model from somebody
+/// else could do harm: it has to come from an administrator.
+fn for_everyone(path: &str, size: u64) -> bool {
+    let file = paths::computer_models_dir().join(path);
+    !COMPUTERS_DAMAGED.load(Ordering::Relaxed) && std::fs::metadata(&file).is_ok_and(|m| m.len() == size) && placed_by_admin(&file)
+}
+
+/// Where a file of the models folder is: the user's own, else the one for everyone on this computer. With neither the
+/// user's own place, where a download goes.
+pub fn locate(path: &str, size: u64) -> PathBuf {
+    let own = paths::models_dir().join(path);
+    if !std::fs::metadata(&own).is_ok_and(|m| m.len() == size) && for_everyone(path, size) { paths::computer_models_dir().join(path) } else { own }
+}
+
+/// Unpacks what some models run with into the program's folder, if it was downloaded (`llama::runtime_dir`).
+pub fn place_runtime(program: &Path) -> anyhow::Result<()> {
+    if llama::installed() { llama::unpack_into(program) } else { Ok(()) }
 }
 
 /// How a model runs: Cohere with llama.cpp (`cohere`), all others with sherpa-onnx.
@@ -111,7 +141,17 @@ impl SpeechModel {
     }
 
     pub fn installed(&self) -> bool {
-        self.installed_in(&paths::models_dir())
+        self.installed_in(&self.folder())
+    }
+
+    /// The models folder this model is used from. Its files stay together: the engines look for them side by side.
+    pub fn folder(&self) -> PathBuf {
+        if self.for_everyone() { paths::computer_models_dir() } else { paths::models_dir() }
+    }
+
+    /// The user has none of their own and uses the one the IT put on this computer.
+    pub fn for_everyone(&self) -> bool {
+        !self.installed_in(&paths::models_dir()) && self.files.iter().all(|f| for_everyone(f.path, f.size))
     }
 
     pub fn installed_in(&self, models: &Path) -> bool {
@@ -431,6 +471,19 @@ pub fn remove_damaged(model: &'static SpeechModel) -> usize {
             std::fs::remove_file(models.join(f.path)).is_ok()
         })
         .count()
+        + usize::from(computers_damaged(model))
+}
+
+/// Whether one of the files for everyone is damaged. They are not used any more then.
+fn computers_damaged(model: &SpeechModel) -> bool {
+    let damaged = model.files.iter().chain([&VOICES.file, &EMBEDDING.file])
+        .filter(|f| !f.present_in(&paths::models_dir()) && for_everyone(f.path, f.size))
+        .any(|f| crate::download::sha256(&f.local()).is_ok_and(|hash| !hash.eq_ignore_ascii_case(f.sha256)));
+    if damaged {
+        log::warn!("a model in {} is damaged; this user gets their own", paths::computer_models_dir().display());
+        COMPUTERS_DAMAGED.store(true, Ordering::Relaxed);
+    }
+    damaged
 }
 
 /// The model for a computer and the language its user speaks, with the language setting that goes with it. Parakeet
@@ -457,11 +510,10 @@ pub fn recommended_here() -> (&'static SpeechModel, String) {
 /// What is still missing for transcribing with `model`, for the downloader: the model and what runs it, and,
 /// when speakers are told apart, the two speaker models.
 pub fn missing(model: &'static SpeechModel, separate_speakers: bool) -> Vec<&'static ModelFile> {
-    let models = paths::models_dir();
+    let models = model.folder();
     let speakers = [&VOICES.file, &EMBEDDING.file];
-    model.files.iter()
-        .chain(speakers.into_iter().filter(|_| separate_speakers))
-        .filter(|f| !f.present_in(&models))
+    model.files.iter().filter(|f| !f.present_in(&models))
+        .chain(speakers.into_iter().filter(|f| separate_speakers && !f.present()))
         .chain(llama::missing().filter(|_| model.engine == Engine::Cohere))
         .collect()
 }

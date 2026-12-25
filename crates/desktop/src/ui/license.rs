@@ -262,7 +262,7 @@ fn remind(window: &mut Window, cx: &mut App) {
     }
     let card = app::model(cx).update(cx, |m, cx| {
         let today = license::today();
-        if !m.config.onboarding.done || !license::state(&m.config, &m.policy, today, recording).hint_due {
+        if !m.config.onboarding.done || crate::install::for_everyone() || !license::state(&m.config, &m.policy, today, recording).hint_due {
             return None;
         }
         let since = m.config.license.first_seen.unwrap_or(today);

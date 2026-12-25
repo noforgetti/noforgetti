@@ -69,7 +69,12 @@ pub fn dir() -> PathBuf {
 }
 
 fn path_of(model: &Model) -> PathBuf {
-    dir().join(model.file)
+    crate::models::locate(&format!("llm/{}", model.file), model.bytes)
+}
+
+/// The one the IT put on this computer for everyone; a user cannot remove it.
+pub fn for_everyone(model: &Model) -> bool {
+    !path_of(model).starts_with(dir())
 }
 
 /// Physical memory in GB, rounded; the model choice depends on it. 0 when it cannot be read.
@@ -165,7 +170,7 @@ pub fn uninstall(model: &Model) -> Result<()> {
         ));
     }
     stop();
-    let _ = std::fs::remove_file(path_of(model));
+    let _ = std::fs::remove_file(dir().join(model.file));
     llama::remove_if_unused();
     Ok(())
 }

@@ -174,13 +174,13 @@ impl Model {
         if matches!(self.start.download, Download::Running { .. }) {
             return;
         }
-        if self.config.privacy.offline {
-            self.start.download = Download::Offline;
-            return;
-        }
         let files = models::missing(models::selected(&self.config.transcription.model), self.config.transcription.separate_speakers);
         if files.is_empty() {
             self.start.download = Download::Ready;
+            return;
+        }
+        if self.config.privacy.offline {
+            self.start.download = Download::Offline;
             return;
         }
         self.start.download = Download::Running { percent: 0, text: String::new() };

@@ -230,7 +230,7 @@ fn local_group(m: &Model, cx: &App) -> Div {
                 .when(id == used, |el| el.child(muted(t("In use", "Wird genutzt"), cx)))
                 .when(id != used, |el| el.child(Button::new(SharedString::from(format!("llm-use-{id}"))).label(t("Use", "Nutzen")).small().primary()
                     .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.local_model = id.into())))))
-                .child(remove)
+                .when(!local::for_everyone(model), |el| el.child(remove))
                 .into_any_element()
         } else {
             let size = i18n::size(local::download_size(model));

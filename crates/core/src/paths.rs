@@ -27,6 +27,11 @@ pub fn models_dir() -> PathBuf {
     std::env::var_os("NOFORGETTI_MODELS_DIR").filter(|d| !d.is_empty()).map(PathBuf::from).unwrap_or_else(|| data_dir().join("models"))
 }
 
+/// Models for everyone on this computer, put there by the IT (`--install --all-users --with-models`, or copied).
+pub fn computer_models_dir() -> PathBuf {
+    machine_dir().join("models")
+}
+
 pub fn settings_file() -> PathBuf {
     data_dir().join("settings.json")
 }

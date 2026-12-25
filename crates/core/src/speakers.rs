@@ -77,8 +77,7 @@ fn not_loaded() -> &'static str {
 
 /// Both speaker models are on disk (about 131 MB).
 pub fn installed() -> bool {
-    let models = paths::models_dir();
-    [&VOICES.file, &EMBEDDING.file].iter().all(|f| f.present_in(&models))
+    [&VOICES.file, &EMBEDDING.file].iter().all(|f| f.present())
 }
 
 /// The track's lines with a speaker each, and each new label's voiceprint (only when voices are remembered).

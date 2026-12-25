@@ -106,16 +106,17 @@ impl Transcriber {
     /// the app waiting in the tray should stay small. The word list is read here, so an edit applies to
     /// the next job.
     pub fn new(model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
-        Self::open(&paths::models_dir(), model, settings, threads())
+        Self::open(model, settings, threads())
     }
 
     /// For the live preview while a call runs: one core, so the call app keeps the others. With half the
     /// cores (all performance cores of a hybrid laptop) Teams' sound stuttered while the Live page was open.
     pub fn for_preview(model: &'static SpeechModel, settings: &config::Transcription) -> Result<Self> {
-        Self::open(&paths::models_dir(), model, settings, 1)
+        Self::open(model, settings, 1)
     }
 
-    fn open(models: &Path, model: &'static SpeechModel, settings: &config::Transcription, num_threads: i32) -> Result<Self> {
+    fn open(model: &'static SpeechModel, settings: &config::Transcription, num_threads: i32) -> Result<Self> {
+        let models = &model.folder();
         if !model.installed_in(models) {
             bail!(t("The speech model is not downloaded yet.", "Das Sprachmodell ist noch nicht geladen."));
         }
@@ -126,7 +127,7 @@ impl Transcriber {
         } else {
             Recognizer::Onnx(onnx_recognizer(models, model, language.as_deref(), &terms, num_threads)?)
         };
-        Ok(Self { model, recognizer, vad: vad_config(&models::vad_in(models)?), terms, language, verbatim: settings.verbatim, ahead: None, unheard: Cell::new(0.0), broken: RefCell::new(None) })
+        Ok(Self { model, recognizer, vad: vad_config(&models::vad_in(&paths::models_dir())?), terms, language, verbatim: settings.verbatim, ahead: None, unheard: Cell::new(0.0), broken: RefCell::new(None) })
     }
 
     /// Takes the text of passages that were transcribed while the call ran from `dir`, and keeps new ones there.

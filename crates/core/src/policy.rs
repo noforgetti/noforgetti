@@ -85,7 +85,7 @@ impl Policy {
 /// Whether an administrator or a deployment tool put this there. Every user may make folders in ProgramData, and rules
 /// name a program to start and a server to send transcripts to: one user must not set them for another.
 #[cfg(windows)]
-fn placed_by_admin(path: &std::path::Path) -> bool {
+pub fn placed_by_admin(path: &std::path::Path) -> bool {
     use windows::Win32::Foundation::{HLOCAL, LocalFree};
     use windows::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
     use windows::Win32::Security::{IsWellKnownSid, OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, WinBuiltinAdministratorsSid, WinLocalSystemSid};
@@ -106,7 +106,7 @@ fn placed_by_admin(path: &std::path::Path) -> bool {
 
 /// Only an administrator can write to /Library and /etc.
 #[cfg(not(windows))]
-fn placed_by_admin(_: &std::path::Path) -> bool {
+pub fn placed_by_admin(_: &std::path::Path) -> bool {
     true
 }
 

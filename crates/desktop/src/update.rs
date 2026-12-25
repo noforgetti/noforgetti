@@ -6,6 +6,7 @@
 //! mean no connection at all; a failed check or download is its own state, never "up to date".
 
 use crate::app::{self, Model};
+use crate::install::Change;
 use gpui_kit::*;
 use noforgetti_core::download::Progress;
 use noforgetti_core::i18n::t;
@@ -51,9 +52,10 @@ impl Default for Updates {
 const DAY: Duration = Duration::from_secs(24 * 3600);
 
 impl Model {
-    /// The organisation fixes "no updates": they come from there, and this app opens no connection for them.
+    /// The organisation installed the app for everyone or fixes "no updates": they come from there, and this app opens no
+    /// connection for them.
     pub fn updates_managed(&self) -> bool {
-        self.policy.locked("updates.auto") && !self.config.updates.auto
+        crate::install::for_everyone() || self.policy.locked("updates.auto") && !self.config.updates.auto
     }
 
     /// Whether a recording runs or a call is being transcribed: nothing is installed then.
@@ -190,6 +192,17 @@ impl Model {
             if let Some(staged) = crate::install::staged_update() {
                 return self.start_installer(&staged, cx);
             }
+            // The IT put a new version in place or removed the app. Whoever has the window in front finishes first.
+            if cx.active_window().is_none() {
+                match crate::install::changed() {
+                    Change::No => {}
+                    Change::Replaced => return crate::install::restart(crate::main_window(cx).is_some()),
+                    Change::Removed => {
+                        log::info!("Noforgetti was removed from this computer.");
+                        return cx.quit();
+                    }
+                }
+            }
         }
         let due = |last: Option<Instant>| last.is_none_or(|t| t.elapsed() >= DAY);
         // Nothing goes online before the first "Let's go", beside which this very switch is.
@@ -236,6 +249,9 @@ impl Model {
 /// The app's line under "Settings" in the sidebar: "v2.0.0 · Up to date", or the update that is waiting.
 pub fn version_line(m: &Model) -> String {
     let v = Version::current();
+    if m.updates_managed() {
+        return format!("v{v}");
+    }
     let status = match &m.updates.state {
         State::Available(u) | State::Downloading(u, _) | State::Ready(u, _) => format!("{} {}", t("Update", "Update"), u.version) + " " + t("available", "verfügbar"),
         State::UpToDate(_) => t("Up to date", "Aktuell").into(),
@@ -249,6 +265,7 @@ pub fn version_line(m: &Model) -> String {
 pub fn setup(cx: &mut App) {
     update::clean_downloads(None);
     crate::install::clean_staged();
+    let _ = crate::install::changed(); // remembers what this start was made from
     let model = app::model(cx);
     if cfg!(debug_assertions) {
         if let Some(fake) = std::env::var("NOFORGETTI_UPDATE_FAKE").ok().filter(|f| !f.is_empty()) {

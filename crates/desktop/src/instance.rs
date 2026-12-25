@@ -10,6 +10,8 @@ use std::path::PathBuf;
 pub enum Request {
     /// Bring the window forward.
     Show,
+    /// Started at sign-in: the app rests in the tray, and one that runs already is left alone.
+    Rest,
     /// Files to open: licence files are loaded, audio and video files transcribed.
     Open(Vec<PathBuf>),
     /// The installer or updater asks the running app to end (not while it records).
@@ -24,12 +26,19 @@ pub enum Request {
 impl Request {
     pub fn from_args(args: &[String]) -> Self {
         let files: Vec<PathBuf> = args.iter().skip(1).filter(|a| !a.starts_with("--")).map(PathBuf::from).filter(|p| p.exists()).collect();
-        if files.is_empty() { Request::Show } else { Request::Open(files) }
+        if !files.is_empty() {
+            Request::Open(files)
+        } else if args.iter().any(|a| a == "--tray") {
+            Request::Rest
+        } else {
+            Request::Show
+        }
     }
 
     fn encode(&self) -> String {
         match self {
             Request::Show => "show".into(),
+            Request::Rest => String::new(),
             Request::Open(files) => format!("open\t{}", files.iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join("\t")),
             Request::Quit => "quit".into(),
             Request::StartRecording => "start".into(),
@@ -39,7 +48,7 @@ impl Request {
         }
     }
 
-    /// None for a line that asks for nothing: `is_running` connects and hangs up again.
+    /// None for a line that asks for nothing: `is_running` connects and hangs up again, `Rest` is empty.
     fn decode(line: &str) -> Option<Self> {
         let mut parts = line.trim_end().split('\t');
         match parts.next() {
@@ -109,18 +118,27 @@ pub fn send(request: &Request) -> bool {
 /// instance and returns the channel on which later starts arrive.
 pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
     let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return Some(async_channel::unbounded().1) };
-    match ConnectOptions::new().name(ns.clone()).connect_sync() {
-        Ok(mut stream) => {
-            let_come_forward();
-            if writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok() {
-                log::info!("handed the start over to the running Noforgetti");
-                return None;
+    // Two starts in the same moment (two entries at sign-in) both find nobody: one gets the socket, the other looks again.
+    let mut listener = Err(std::io::ErrorKind::AddrInUse.into());
+    for _ in 0..10 {
+        match ConnectOptions::new().name(ns.clone()).connect_sync() {
+            Ok(mut stream) => {
+                let_come_forward();
+                if writeln!(stream, "{}", request.encode()).and_then(|_| stream.flush()).is_ok() {
+                    log::info!("handed the start over to the running Noforgetti");
+                    return None;
+                }
             }
+            Err(e) => log::info!("no running instance ({e})"),
         }
-        Err(e) => log::info!("no running instance ({e})"),
+        listener = ListenerOptions::new().name(ns.clone()).create_sync();
+        if listener.is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
     }
     let (tx, rx) = async_channel::unbounded();
-    match ListenerOptions::new().name(ns).create_sync() {
+    match listener {
         Ok(listener) => {
             std::thread::Builder::new()
                 .name("instance".into())
@@ -167,5 +185,7 @@ mod tests {
             assert_eq!(Request::decode(&r.encode()), Some(r));
         }
         assert_eq!(Request::decode(""), None, "a probe that hangs up asks for nothing");
+        assert_eq!(Request::decode(&Request::Rest.encode()), None, "a start at sign-in does not open the window of the running app");
+        assert_eq!(Request::from_args(&["app".into(), "--tray".into()]), Request::Rest);
     }
 }

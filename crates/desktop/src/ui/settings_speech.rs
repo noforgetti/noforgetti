@@ -185,7 +185,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         } else if installed {
             h_flex().gap_3().items_center()
                 .child(Label::new(t("Downloaded", "Geladen")).text_sm().text_color(cx.theme().success))
-                .when(!is_active && pending.is_none(), |el| el.child(Button::new(SharedString::from(format!("speech-delete-{id}"))).label(t("Remove", "Entfernen")).small().outline()
+                .when(!is_active && pending.is_none() && !model.for_everyone(), |el| el.child(Button::new(SharedString::from(format!("speech-delete-{id}"))).label(t("Remove", "Entfernen")).small().outline()
                     .on_click(move |_, window, cx| {
                         let size = i18n::size(models::size_on_disk(models::get(id).unwrap_or(&models::SPEECH[0])));
                         confirm(window, cx,

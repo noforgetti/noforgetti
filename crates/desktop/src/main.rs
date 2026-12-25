@@ -47,11 +47,21 @@ fn main() {
     if let Some(code) = install::handle_args(&args).or_else(|| update::run_cli(&args)).or_else(|| cli::run(&args)) {
         std::process::exit(code);
     }
-    if install::offer_install(&args) {
+    if install::hand_over(&args) || install::offer_install(&args) {
+        return;
+    }
+    let tray_only = args.iter().any(|a| a == "--tray");
+    if args.iter().any(|a| a == "--take-over") {
+        if !install::take_over() {
+            return;
+        }
+    } else if tray_only && install::for_everyone() && !config.general.autostart {
+        // Installed for everyone, Windows starts it for everyone, also for those who do not want that.
         return;
     }
     // A second start hands over to the running app and ends here.
     let Some(requests) = instance::claim(&instance::Request::from_args(&args)) else { return };
+    install::retire_own_copy();
     // A crash report from the last run goes out now if the user agreed, otherwise it is dropped.
     {
         let config = config.clone();
@@ -60,7 +70,6 @@ fn main() {
     let first_request = instance::Request::from_args(&args);
 
     let auto_record = arg_value("--auto-record").and_then(|v| v.parse::<u64>().ok());
-    let tray_only = std::env::args().any(|a| a == "--tray");
 
     gpui_kit::application().with_assets(AppAssets).run(move |cx: &mut App| {
         gpui_kit::init(cx);
@@ -181,6 +190,7 @@ fn main() {
 fn handle(req: instance::Request, cx: &mut App) {
     match req {
         instance::Request::Show => open_main(cx),
+        instance::Request::Rest => {}
         instance::Request::Quit => update::quit_if_idle(cx),
         // The command line (`--start-recording` and the like). A start while recording and a stop without one do nothing.
         instance::Request::StartRecording => recording::start(cx),
