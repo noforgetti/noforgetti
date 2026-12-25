@@ -124,7 +124,7 @@ const homeSchema = (lang) => graph(
       "Nimmt Meetings auf, transkribiert sie auf dem eigenen Rechner und schreibt Notizen als einfache Textdateien. Ohne Bot, ohne Upload."),
     offers: [
       { "@type": "Offer", name: T(lang, "Free, open source", "Kostenlos, Open Source"), price: "0", priceCurrency: "EUR" },
-      { "@type": "Offer", name: T(lang, "Organisation package", "Organisationspaket"), price: "39", priceCurrency: "EUR", description: T(lang, "per person per year", "pro Person und Jahr") }],
+      { "@type": "Offer", name: T(lang, "Support package for companies", "Support-Paket für Firmen"), price: "490", priceCurrency: "EUR", description: T(lang, "from, per year for the whole company", "ab, pro Jahr für die ganze Firma") }],
     isAccessibleForFree: true, license: `${REPO}/blob/main/LICENSE`, codeRepository: REPO, downloadUrl: `${REPO}/releases/latest`,
     publisher: { "@id": `${SITE}/#org` } });
 

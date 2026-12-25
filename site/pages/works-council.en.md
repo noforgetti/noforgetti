@@ -4,7 +4,7 @@ slug: works-council-meeting-transcription
 title: Works council and meeting transcription: what to settle first
 description: Co-determination, no-go areas, deletion periods: a checklist for IT, data protection and works councils when calls are to be transcribed locally.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 In a company with a works council, a tool that records calls and separates the voices is not simply rolled out. This page is for IT, data protection, HR and works councils in Germany and other countries with co-determination. It says where the works council has a say, what Noforgetti stores and who can see it, and what belongs in a works agreement. It is not legal advice.
@@ -58,7 +58,7 @@ The GDD model also counts personnel and reintegration talks as no-go areas [3]. 
 
 ### What does it cost our company?
 
-Nothing: Noforgetti is open source and free, in large companies too. If you want an invoice and support, take the [organisation package](@business) for €39 per person per year plus VAT; we ask companies with 250 or more people to buy it.
+Nothing: Noforgetti is open source and free, in large companies too. If you want help by email and an invoice, take a [support package](@business) from €490 a year for the whole company, plus VAT.
 
 ## Sources
 

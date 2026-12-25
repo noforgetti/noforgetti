@@ -12,9 +12,8 @@ binding = "LICENSES"
 id = "6fcc13b47f5c4ceda678f2fa423aed6f"
 
 [vars]
-# Written by the Stripe setup script: the organisation package link, the customer portal login page, and one
+# Written by the Stripe setup script: the customer portal login page, and one
 # supporter link per tier (m3, m10, m15, once).
-BUY_URL = "https://buy.stripe.com/eVqdRafbxfof3sk3i32Fa01"
 PORTAL_URL = "https://billing.stripe.com/p/login/28EeVefbx8ZRaUM8Cn2Fa00"
 SUPPORT_LINKS = '{"m3":"https://buy.stripe.com/fZu4gA1kHfof5As6uf2Fa06","m10":"https://buy.stripe.com/14AdRa8N91xpgf63i32Fa07","m15":"https://buy.stripe.com/eVq00k5AX6RJd2U05R2Fa08","o10":"https://buy.stripe.com/4gM8wQ6F1gsje6YbOz2Fa0c","o20":"https://buy.stripe.com/00w28s8N98ZRd2U5qb2Fa0d","o30":"https://buy.stripe.com/eVqcN6d3p4JB9QIdWH2Fa0e","mx":"https://buy.stripe.com/00w00ke7tb7Z9QI05R2Fa0a","ox":"https://buy.stripe.com/4gM28se7t0tl9QI19V2Fa0f"}'
 

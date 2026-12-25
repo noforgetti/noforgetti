@@ -1,9 +1,9 @@
 //! Settings → Licence: the open-source licence, the one-time hint to support Noforgetti, and the
-//! organisation package.
+//! support package of a company.
 //!
 //! Noforgetti is GPL-3.0 and free for everyone.
-//! Organisations may buy a package (invoice, support); its proof is a JSON file signed with ECDSA P-256 by the
-//! licence server (`services/license`), checked offline against `docs/signing/noforgetti-license.pub.pem`. The
+//! Companies may buy a support package; its proof is a JSON file signed with ECDSA P-256, like the supporter
+//! licence that the licence server (`services/license`) issues, checked offline against `docs/signing/noforgetti-license.pub.pem`. The
 //! user loads it (Settings → Licence, or a double-click on a `.nflicense`), IT places one for every user of the
 //! computer in the machine folder. Only near its end date does `renew` fetch the renewed file, sending the
 //! licence ID and nothing else. Nothing is ever locked, with or without the file.
@@ -39,7 +39,7 @@ const MAX_FILE: u64 = 64 * 1024;
 const RENEW_BEFORE: i64 = 45;
 const RENEW_AFTER: i64 = 60;
 
-/// A verified organisation package.
+/// A verified support package or supporter licence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct License {
     pub id: String,
@@ -187,7 +187,7 @@ pub enum Action {
     LoadOtherFile,
     /// Opens the customer portal.
     Manage,
-    /// Primary: opens the customer portal.
+    /// Primary: opens the page with the support packages.
     Renew,
     /// Copies `Status::it_note`.
     CopyItNote,
@@ -201,7 +201,7 @@ impl Action {
             Action::ChooseSupport => t("Support Noforgetti…", "Noforgetti unterstützen…"),
             Action::Support(tier) => tier.label(),
             Action::OtherAmount => t("Once, or another amount…", "Einmalig oder eigener Betrag…"),
-            Action::ForOrganisations => t("For organisations", "Für Organisationen"),
+            Action::ForOrganisations => t("For companies", "Für Firmen"),
             Action::LoadFile => t("Load licence file…", "Lizenzdatei laden…"),
             Action::LoadOtherFile => t("Load another file…", "Andere Datei laden…"),
             Action::Manage => t("Manage", "Verwalten"),
@@ -216,8 +216,8 @@ impl Action {
         match self {
             Action::Support(tier) => Some(tier.url()),
             Action::OtherAmount => Some(SUPPORT_URL),
-            Action::ForOrganisations => Some(t("https://noforgetti.com/business/", "https://noforgetti.com/de/firmen/")),
-            Action::Manage | Action::Renew => Some(PORTAL_URL),
+            Action::ForOrganisations | Action::Renew => Some(t("https://noforgetti.com/business/", "https://noforgetti.com/de/firmen/")),
+            Action::Manage => Some(PORTAL_URL),
             _ => None,
         }
     }
@@ -298,7 +298,7 @@ impl Status {
             body: body.into(),
             actions: actions.to_vec(),
         };
-        let package = t("Organisation package", "Organisationspaket");
+        let package = t("Support package", "Support-Paket");
         let expired = t("Expired", "Abgelaufen");
         let still = t("Noforgetti keeps working as before.", "Noforgetti läuft weiter wie bisher.");
         match self {
@@ -342,8 +342,8 @@ impl Status {
                 false,
                 package,
                 &licensed_to(l),
-                &format!("{} · {} · {}. {}", seats(l), until(l), number(l), t("Renewals arrive by themselves.", "Verlängerungen kommen von selbst an.")),
-                if l.name.is_empty() { &[Manage] } else { &[Manage, LoadOtherFile] },
+                &format!("{} · {} · {}. {}", seats(l), until(l), number(l), t("Questions? Write to hello@noforgetti.com.", "Fragen? Schreib an hello@noforgetti.com.")),
+                &[LoadOtherFile],
             ),
             Status::Expired(l) => card(true, package, expired, &format!("{} {still}", ran_out(l)), &[Renew, LoadFile]),
             Status::FromIt(l) => card(
@@ -369,15 +369,14 @@ impl Status {
         let path = paths::machine_dir().join(FILE_NAME).display().to_string();
         let guide = t("https://noforgetti.com/deploy/", "https://noforgetti.com/de/verteilen/");
         let note = t(
-            "The Noforgetti organisation package {id} on this computer ran out on {date}. Renew it in the customer \
-             portal ({portal}) and place the new licence file at {path} (guide: {guide}).",
-            "Das Noforgetti-Organisationspaket {id} auf diesem Rechner ist am {date} abgelaufen. Verlängern geht im \
-             Kundenportal ({portal}), die neue Lizenzdatei gehört nach {path} (Anleitung: {guide}).",
+            "The Noforgetti support package {id} on this computer ran out on {date}. For a new licence file write to \
+             hello@noforgetti.com and place it at {path} (guide: {guide}).",
+            "Das Noforgetti-Support-Paket {id} auf diesem Rechner ist am {date} abgelaufen. Eine neue Lizenzdatei gibt \
+             es per E-Mail an hello@noforgetti.com, sie gehört nach {path} (Anleitung: {guide}).",
         );
         Some(
             note.replace("{id}", &l.id)
                 .replace("{date}", &date_text(l.valid_until))
-                .replace("{portal}", PORTAL_URL)
                 .replace("{guide}", guide)
                 .replace("{path}", &path),
         )
@@ -415,10 +414,11 @@ pub fn hint_dialog(calls: u64, seconds: f64) -> Card {
 /// Under the card, always.
 pub fn fine_print() -> &'static str {
     t(
-        "Noforgetti is open source under the GNU GPL 3.0: you may use, study, change and share it. The \
-         organisation package brings an invoice and support; it unlocks nothing, because nothing is locked.",
-        "Noforgetti ist Open Source unter der GNU GPL 3.0: Du darfst es nutzen, prüfen, ändern und weitergeben. Das \
-         Organisationspaket bringt Rechnung und Support; freigeschaltet wird damit \
+        "Noforgetti is open source under the GNU GPL 3.0: you may use, study, change and share it. For \
+         companies that want help by email and an invoice there is a support package; it unlocks nothing, because nothing \
+         is locked.",
+        "Noforgetti ist Open Source unter der GNU GPL 3.0: Du darfst es nutzen, prüfen, ändern und weitergeben. Für \
+         Firmen, die Hilfe per E-Mail und eine Rechnung wollen, gibt es ein Support-Paket; freigeschaltet wird damit \
          nichts, weil nichts gesperrt ist.",
     )
 }
@@ -906,8 +906,8 @@ tFNEazIPtVJjnjwf/3u8Hl2GKMHnvFdfCfqcML27/2J/vl+n4/g+Xci5BA==
             (Status::Free, None, vec![ChooseSupport, ForOrganisations, LoadFile]),
             (Status::Supporter(License { supporter: true, valid_until: date!(2100 - 01 - 31), ..named.clone() }), None, vec![]),
             (Status::Supporter(License { supporter: true, ..named.clone() }), None, vec![Manage]),
-            (Status::Licensed(named.clone()), None, vec![Manage, LoadOtherFile]),
-            (Status::Licensed(unnamed.clone()), None, vec![Manage]),
+            (Status::Licensed(named.clone()), None, vec![LoadOtherFile]),
+            (Status::Licensed(unnamed.clone()), None, vec![LoadOtherFile]),
             (Status::Expired(named.clone()), Some(("Package expired", "Paket abgelaufen")), vec![Renew, LoadFile]),
             (Status::FromIt(it.clone()), None, vec![]),
             (Status::FromItExpired(it.clone()), Some(("Package expired", "Paket abgelaufen")), vec![CopyItNote]),

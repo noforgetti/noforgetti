@@ -4,7 +4,7 @@ slug: jamie-alternative
 title: Jamie-Alternative: ohne Bot und ohne Cloud
 description: Jamie und Noforgetti kommen beide ohne Bot aus. Der Unterschied: Noforgetti transkribiert auf deinem Rechner, ohne Konto. Der Vergleich mit Quellen.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Jamie und Noforgetti haben etwas gemeinsam: Beide nehmen Gespräche ohne Bot auf, direkt am Rechner. Der Unterschied liegt dahinter. Jamie schickt den Ton in Echtzeit an einen Dienst für die Spracherkennung und speichert Transkripte und Zusammenfassungen in seiner Cloud in Europa. Noforgetti transkribiert auf deinem eigenen Rechner, legt Textdateien in deinen Ordner und braucht kein Konto. Dafür hat Jamie Apps fürs Handy, Teamfunktionen und Anbindungen an CRM und Aufgabenwerkzeuge.
@@ -19,7 +19,7 @@ Jede Angabe zu Jamie stammt von den eigenen Seiten von Jamie. Sie stehen unter �
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Die Desktop-App nimmt den Ton des Rechners auf, unter macOS und Windows [2][7]. |
 | Konto | Keins. | Nötig, ein eigenes Konto bei Jamie [1]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Zoom, Teams, Google Meet, andere Plattformen und Gespräche vor Ort [2]. Mac, Windows, iOS, Android und Web [2][6]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 10 KI-Notizen im Monat und 30 Minuten pro Meeting. Plus 25 € oder 21 € bei jährlicher Zahlung, Pro 47 € oder 39 €, Team 39 € oder 33 € pro Platz, Enterprise ab 10 Personen auf Anfrage [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit 10 KI-Notizen im Monat und 30 Minuten pro Meeting. Plus 25 € oder 21 € bei jährlicher Zahlung, Pro 47 € oder 39 €, Team 39 € oder 33 € pro Platz, Enterprise ab 10 Personen auf Anfrage [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Jamie schreibt, Meeting-Inhalte würden nie zum Training von Modellen genutzt, weder von Jamie noch von den Anbietern der Modelle [3][4]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 99 Sprachen laut Preisseite [1]. Deutsch ist auf den gelesenen Seiten nicht eigens genannt. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Notizen bleiben im Konto bei Jamie. Kopieren, Teilen per E-Mail oder Link, Anbindungen an Notion, Google Docs, OneNote, Salesforce, HubSpot und Asana, API und MCP [1][2]. |
@@ -34,7 +34,7 @@ Jede Angabe zu Jamie stammt von den eigenen Seiten von Jamie. Sie stehen unter �
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm Jamie, wenn du ohne Bot arbeiten willst, aber Notizen in der Cloud auf allen Geräten brauchst, auch auf dem Handy und dem Mac, oder wenn dein Team gemeinsam darauf zugreifen soll.
 

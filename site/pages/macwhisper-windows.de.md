@@ -4,7 +4,7 @@ slug: macwhisper-windows
 title: MacWhisper für Windows? Die lokale Alternative
 description: MacWhisper gibt es nur für den Mac. Noforgetti transkribiert unter Windows genauso lokal, auch Gespräche in Teams und Zoom. Der Vergleich mit Quellen.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 MacWhisper ist eine beliebte App, die auf dem Mac lokal transkribiert. Eine Windows-Version gibt es nicht [1]. Noforgetti macht unter Windows dasselbe: Es transkribiert Dateien und Gespräche auf deinem Rechner, ohne Upload und ohne Konto. Dazu erkennt es Gespräche in Teams, Zoom und anderen Apps von selbst und schreibt Notizen mit Zusammenfassung. MacWhisper hat dafür mehr Werkzeuge rund um Dateien, etwa Ordner, die es beobachtet, und Diktieren in jedes Textfeld.
@@ -19,7 +19,7 @@ Jede Angabe zu MacWhisper stammt von den eigenen Seiten von MacWhisper. Sie steh
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Die App nimmt Meetings auf dem Mac auf, die automatische Aufnahme ist als Beta gekennzeichnet [3][5]. |
 | Konto | Keins. | Keins für die Transkription, eine Lizenz für Pro [1]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Nur Mac, dazu eine App für iPhone und iPad [1][4]. Erkennt Meetings in Teams, Zoom, Webex, Slack, WhatsApp, Telegram, Discord und in Browsern [3]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free kostenlos, Pro 64 € einmalig mit Updates [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free kostenlos, Pro 64 € einmalig mit Updates [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung schreibt, dass keine Daten das Gerät verlassen [2]. Zu den Cloud-Optionen sagt sie nichts. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen [1]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | SRT, VTT, TXT, MD, PDF, HTML, DOCX und weitere [1]. |
@@ -32,7 +32,7 @@ Jede Angabe zu MacWhisper stammt von den eigenen Seiten von MacWhisper. Sie steh
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm MacWhisper, wenn du auf dem Mac arbeitest und vor allem Dateien transkribierst. Wenn du unter Windows arbeitest, Gespräche mitschreiben willst oder eine Notiz mit Zusammenfassung und Aufgaben brauchst, nimm Noforgetti.
 

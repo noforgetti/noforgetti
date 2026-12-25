@@ -4,7 +4,7 @@ slug: notta-alternative
 title: Notta alternative: local transcription, German included
 description: Noforgetti transcribes locally on Windows, German included, with no account. Compared with Notta and its Privacy Mode, every statement with its source.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Notta is mainly a cloud service with its data centre in Tokyo. Recently Notta Desktop added a "Privacy Mode" that transcribes on the computer, on the Pro plan and in beta. In return Notta has mobile apps, real-time translation and many integrations.
@@ -19,7 +19,7 @@ Every statement about Notta comes from Notta's own pages, listed under Sources w
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The Notta Bot joins calendar meetings [6]. Notta Desktop for Mac and Windows records without a bot [4]. |
 | Account | None. | Required, also for Privacy Mode [4][5]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Google Meet, Teams and Webex; through the desktop app also Slack and WhatsApp [6]. Web, iOS, Android, a Chrome extension, a desktop app for Mac and Windows in beta [1]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 120 minutes a month and at most 3 minutes per conversation. Pro $13.49, or $8.17 billed annually; Business $27.99 or $16.67; Enterprise from 51 seats on request [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 120 minutes a month and at most 3 minutes per conversation. Pro $13.49, or $8.17 billed annually; Business $27.99 or $16.67; Enterprise from 51 seats on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Notta's Japanese help center, a partner uses randomly picked voice data and results to train speech recognition; the no-AI-training setting is offered on Enterprise and "Business Plus" [9]. The page exists only in Japanese; the wording here is our translation. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | In the cloud 58 to 65 languages, German included [6][7]. The local model in Privacy Mode lists auto-detection, Chinese, English, Japanese, Korean and Cantonese; German locally only through Apple's speech recognition on macOS 26 or later [5]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | TXT, DOCX, SRT, PDF and XLSX, plus MP3, WAV and MP4, from Pro [8]. |
@@ -33,7 +33,7 @@ Every statement about Notta comes from Notta's own pages, listed under Sources w
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Notta if you want to record on your phone and in the browser, need live translation, or want to transcribe Asian languages such as Japanese or Korean locally.
 

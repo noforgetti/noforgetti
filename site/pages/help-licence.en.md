@@ -1,11 +1,11 @@
 ---
 id: help-licence
 slug: help/licence-and-buying
-title: Licence, support and organisation package
-description: Open source (GPL 3.0) and free for everyone. Chip in from €3, monthly or once, the organisation package for €39, licence file and renewal.
+title: Licence, chipping in and support package
+description: Free and open source (GPL 3.0). Chip in from €3, support packages for companies from €490 a year, licence file and renewal.
 kind: help
 order: 5
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti is open source under the [GNU GPL 3.0](https://github.com/noforgetti/noforgetti/blob/main/LICENSE) and free for everyone: privately, at work and in organisations of any size. The app is the same for everyone, and nothing is ever locked. You may use, study, change and share Noforgetti. The name and logo stay protected ([notices](https://github.com/noforgetti/noforgetti/blob/main/NOTICE.md)).
@@ -14,23 +14,23 @@ Noforgetti is open source under the [GNU GPL 3.0](https://github.com/noforgetti/
 
 Noforgetti is a private side project, with no company and no investors. If it helps you, chip in: €3, €10 or €15 a month (cancel any time) or €10, €20 or €30 once, or an amount of your own either way, invoice included. It pays for the server, the Windows certificate, the Apple developer account for the Mac and the tools I build with. Under Settings → Licence, "Support Noforgetti…" opens a small window with every amount, and each opens the checkout in your browser; more at [license.noforgetti.com/support](https://license.noforgetti.com/support).
 
-You get a supporter licence file. Loaded in the app, it says thank you, and Noforgetti stops asking. The monthly one renews by itself like an organisation package; if you cancel, Noforgetti is simply free again, without any notice. It unlocks nothing, because nothing is locked.
+You get a supporter licence file. Loaded in the app, it says thank you, and Noforgetti stops asking. The monthly one renews by itself; if you cancel, Noforgetti is simply free again, without any notice. It unlocks nothing, because nothing is locked.
 
 30 days after the first start, Noforgetti asks "Enjoying Noforgetti?" once, never during a recording and never when your organisation manages Noforgetti. The dialog says how many meetings and hours Noforgetti has recorded since then, counted only on your computer. "No thanks" closes it, and it never comes back.
 
 ![The Licence page in Settings](/images/app/settings-licence.png)
 
-*The Licence page with "Support Noforgetti…", "For organisations" and "Load licence file…".*
+*The Licence page with "Support Noforgetti…", "For companies" and "Load licence file…".*
 
-## The organisation package
+## Support packages for companies
 
-Organisations that use Noforgetti officially get an invoice, support by email and a licence file as proof with the organisation package. It costs €39 per person and year, plus VAT where it applies. We ask organisations with 250 or more people to buy it; it is not an obligation. More on [Noforgetti for companies](/business/); the terms are in the [organisation package](https://github.com/noforgetti/noforgetti/blob/main/ORGANISATION-PACKAGE.md).
+Noforgetti is free for companies too. If you want somebody who answers, take a support package: help by email straight from the developer, at a fixed price a year for the whole company. Small costs €490 (up to 50 people), Medium €1,490 (up to 250), Large €4,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
-You buy it at `license.noforgetti.com/buy`. There you confirm that you buy as a business or self-employed, enter the number of people, the name for the licence file, the billing address and a VAT ID if you have one, and pay. Each person is a seat. Link is Stripe's checkout: Link takes the payment, calculates VAT and issues the invoice, which is why receipts say "Link".
+You order by email, and the text is already prepared there. You get an invoice and pay by bank transfer.
 
 ## The licence file
 
-After buying you get a licence file ending in `.nflicense`. A double-click opens Noforgetti on the Licence page and reports that it is loaded. If that does not work, load it under Settings → Licence → "Load licence file…". One file covers your whole team.
+Supporters get a licence file ending in `.nflicense` after paying, companies with a support package get one by email on request. A double-click opens Noforgetti on the Licence page and reports that it is loaded. If that does not work, load it under Settings → Licence → "Load licence file…". One file covers your whole team.
 
 Noforgetti checks the signature on your computer. A changed file, or one that does not come from Noforgetti, is refused with a message. The card then shows the name, the seats and the end date.
 
@@ -38,7 +38,7 @@ Noforgetti checks the signature on your computer. A changed file, or one that do
 
 Renewals arrive by themselves. From 45 days before the end date until 60 days after it, Noforgetti asks the licence server a few minutes after start and then daily for the newest file for your licence number. It sends only that number. With offline mode on, it does not ask at all.
 
-"Manage" opens the customer portal at `license.noforgetti.com/portal`. You sign in with the email address you bought with. If the package has run out, the card says so, everything keeps working, and "Renew" opens the portal.
+For supporters, "Manage" opens the customer portal at `license.noforgetti.com/portal`. You sign in with the email address you bought with. If a support package runs out, the card says so, everything keeps working, and "Renew" opens the page with the packages.
 
 ## A licence file from IT
 

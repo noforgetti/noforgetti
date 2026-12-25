@@ -4,7 +4,7 @@ slug: happy-scribe-alternative
 title: Happy-Scribe-Alternative: transkribieren, ohne hochzuladen
 description: Happy Scribe transkribiert in der Cloud, Noforgetti auf deinem Rechner, ohne Konto und Bot. Der Vergleich mit Happy Scribe, mit Quellen.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Happy Scribe ist ein Transkriptionsdienst im Browser mit Speicherung in der EU, einem Notetaker, der als Bot an Besprechungen teilnimmt, und auf Wunsch Transkripten von Menschen. Dafür werden Ton und Text hochgeladen und von verschiedenen Anbietern für Spracherkennung verarbeitet.
@@ -19,7 +19,7 @@ Jede Angabe zu Happy Scribe stammt von den eigenen Seiten von Happy Scribe. Sie 
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Der Notetaker tritt Zoom, Google Meet und Teams als Teilnehmer bei und schreibt einen Hinweis in den Chat. Ohne Bot nimmst du laut Happy Scribe auf dem Mac oder Handy auf [2]. |
 | Konto | Keins. | Nötig; Free ohne Kreditkarte [1]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Im Browser, Apps für iOS und Android. Eine Desktop-App für Mac und Windows ist als „bald“ angekündigt [1]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 10 Minuten für hochgeladene Dateien. Basic 17 € oder 8,50 € bei jährlicher Zahlung, Pro 29 € oder 19 €, Business 89 € oder 59 €. Von Menschen geschrieben auf Deutsch 3,00 € pro Minute [1][5]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit 10 Minuten für hochgeladene Dateien. Basic 17 € oder 8,50 € bei jährlicher Zahlung, Pro 29 € oder 19 €, Business 89 € oder 59 €. Von Menschen geschrieben auf Deutsch 3,00 € pro Minute [1][5]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nur mit Einwilligung, standardmäßig aus, pro Arbeitsbereich; eingewilligte Inhalte werden vorher anonymisiert [3]. Laut Datenschutzerklärung dürfen sie dann auch Partnern zum Training dienen [7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | KI über 150 Sprachen und Dialekte, von Menschen über 60, darunter Deutsch [1][5]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Free TXT und SRT, Basic auch PDF und DOCX, ab Pro über 15 Formate [1]. |
@@ -34,7 +34,7 @@ Jede Angabe zu Happy Scribe stammt von den eigenen Seiten von Happy Scribe. Sie 
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm Happy Scribe, wenn ein Bot deine Termine ohne dich aufnehmen soll, wenn du viele Sprachen oder Transkripte von Menschen brauchst oder im Team im Browser daran arbeitest.
 

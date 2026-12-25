@@ -4,7 +4,7 @@ slug: granola-alternative
 title: Granola-Alternative: Aufnahme und Transkript bleiben auf deinem Rechner
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot und Konto; standardmäßig gehen nur Downloads und Update-Prüfung ins Netz. Der Vergleich mit Granola.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien, und standardmäßig verlässt nichts außer den Modell-Downloads und der täglichen Update-Prüfung deinen Rechner, kein Bot tritt bei, und du brauchst kein Konto. Granola kommt auch ohne Bot aus, schickt den Ton aber an Transkriptionsanbieter und läuft mit einem Google- oder Microsoft-Konto, und es hat Apps für Mac und Handy, geteilte Notizen und Anbindungen, die Noforgetti nicht hat.
@@ -19,7 +19,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Granola nutzt den Ton deines Rechners [2][6]. |
 | Konto | Keins. | Granola läuft mit einem Google- oder Microsoft-Konto, bei Enterprise auch mit SSO [8]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Nach eigener Angabe läuft es mit jeder Meeting-App. Apps für macOS 14.2 oder neuer, Windows 10 oder neuer, iOS, Android und Apple Watch [1][8]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und behält 30 Tage Meeting-Verlauf. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und behält 30 Tage Meeting-Verlauf. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bei Basic und Business darf Granola anonymisierte Daten nutzen, um seine Dienste zu verbessern, es sei denn, du schaltest das in den Einstellungen ab. Bei Enterprise ist es von Anfang an aus. KI-Anbieter von Dritten dürfen nicht mit deinen Daten trainieren [1][5]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 31 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
@@ -36,7 +36,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton nicht an einen Transkriptionsanbieter gehen soll. Es passt auch, wenn du kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
+Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton nicht an einen Transkriptionsanbieter gehen soll. Es passt auch, wenn du kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](/de/firmen/).
 
 Nimm Granola, wenn du heute Apps für Mac oder Handy brauchst, Notizen, die ihr im Team teilt, einen Kalender, der deine Notizen startet, oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 

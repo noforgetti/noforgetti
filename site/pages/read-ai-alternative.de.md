@@ -4,7 +4,7 @@ slug: read-ai-alternative
 title: Read-AI-Alternative: Gesprächsnotizen, die auf deinem Rechner bleiben
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot, Konto und Upload. Der Vergleich mit Read AI, jede Angabe mit Quelle und Datum.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Read AI speichert standardmäßig in den USA und arbeitet mit einem Assistenten, der Meetings beitritt, oder einer Desktop-App. Dafür misst Read AI Stimmung und Beteiligung im Meeting, durchsucht auch E-Mails und Nachrichten und hat Apps fürs Handy.
@@ -19,7 +19,7 @@ Jede Angabe zu Read AI stammt von den eigenen Seiten von Read AI. Sie stehen unt
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Der Read Assistant tritt Zoom, Teams und Meet als Teilnehmer bei, nach Zustimmung des Hosts [3][6]. Die Desktop-App für Windows 10 und 11 und macOS 14 nimmt nur den Ton auf, ohne Bot [5]. |
 | Konto | Keins. | Nötig, über Google, Microsoft oder Benutzername und Passwort, dazu der Zugriff auf den Kalender [3]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Zoom, Teams und Google Meet, andere Apps über die Desktop-App oder einen Upload [6]. Apps für Windows, macOS, iOS und Android, Web und eine Chrome-Erweiterung [1]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 5 Transkripten im Monat und höchstens einer Stunde pro Meeting. Pro 19,75 $ oder 15 $ bei jährlicher Zahlung, Enterprise 29,75 $ oder 22,50 $, Enterprise+ 39,75 $ oder 29,75 $ [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit 5 Transkripten im Monat und höchstens einer Stunde pro Meeting. Pro 19,75 $ oder 15 $ bei jährlicher Zahlung, Enterprise 29,75 $ oder 22,50 $, Enterprise+ 39,75 $ oder 29,75 $ [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung nennt das Training eigener Modelle als Zweck, „im Einklang mit deinen Kontoeinstellungen“ [2]. Auf seiner Datenschutzseite schreibt Read AI, das Training sei Opt-in und standardmäßig aus [3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 35 Sprachen laut Hilfe, darunter Deutsch [7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Zusammenfassung und Transkript als TXT, Aufnahme als MP4 bei Enterprise und Enterprise+ [8]. |
@@ -34,7 +34,7 @@ Jede Angabe zu Read AI stammt von den eigenen Seiten von Read AI. Sie stehen unt
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm Read AI, wenn du Kennzahlen zu Meetings und Beteiligung willst, wenn deine Suche auch E-Mails und Chats umfassen soll oder wenn Admins Regeln für ein ganzes Team setzen sollen.
 

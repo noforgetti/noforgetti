@@ -4,7 +4,7 @@ slug: fathom-alternative
 title: Fathom-Alternative: lokal, ohne Bot und ohne Konto
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot, Konto und Upload. Der Vergleich mit Fathom, jede Angabe mit Quelle und Datum.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Fathom speichert alle Daten in den USA und arbeitet mit einem Bot oder einer Desktop-App ohne Bot. Dafür hat Fathom Video, Clips, Anbindungen ans CRM und Funktionen für Vertriebsteams.
@@ -19,7 +19,7 @@ Jede Angabe zu Fathom stammt von den eigenen Seiten von Fathom. Sie stehen unter
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Der Notetaker tritt Zoom, Google Meet, Teams und Slack Huddles bei, aber nur, wenn du selbst im Gespräch bist [12]. Ohne Bot nimmt die Desktop-App auf, laut Hilfe für macOS 14.2 und Windows 11 [5], laut Preisseite als Beta [1]. |
 | Konto | Keins. | Nötig, die Anmeldung läuft über Single Sign-on mit dem Kalender [2]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Zoom, Google Meet, Teams und Slack Huddles [12]. Mac und Windows, eine iOS-App für Gespräche vor Ort. Keine Telefonate, kein Linux, kein Android, keine hochgeladenen Aufnahmen [4][13]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzten Aufnahmen. Premium 20 $ oder 16 $ bei jährlicher Zahlung, Team 19 $ oder 15 $, Business 34 $ oder 25 $, Enterprise 35 $ nur jährlich. Team und Business ab zwei Personen [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzten Aufnahmen. Premium 20 $ oder 16 $ bei jährlicher Zahlung, Team 19 $ oder 15 $, Business 34 $ oder 25 $, Enterprise 35 $ nur jährlich. Team und Business ab zwei Personen [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Fathom trainiert eigene KI-Modelle mit anonymisierten Daten aus Meeting-Inhalten. Das lässt sich in den Kontoeinstellungen abschalten. Drittanbietern wie OpenAI oder Anthropic erlaubt Fathom kein Training damit [2][3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 38 Sprachen laut Hilfe, sieben laut Funktionsseite, Deutsch bei beiden [6][7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich nur kopieren, nicht herunterladen. Video als MP4 [8][9]. |
@@ -34,7 +34,7 @@ Jede Angabe zu Fathom stammt von den eigenen Seiten von Fathom. Sie stehen unter
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm Fathom, wenn du Video und Clips deiner Kundengespräche brauchst, wenn dein Vertrieb mit HubSpot oder Salesforce arbeitet oder wenn ein Team gemeinsam auswerten soll.
 

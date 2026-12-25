@@ -4,7 +4,7 @@ slug: fathom-alternative
 title: Fathom alternative: local, no bot, no account
 description: Noforgetti transcribes on your own computer, with no bot, no account and no upload. Compared with Fathom, every statement with its source and date.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Fathom stores all data in the United States and works with a bot or a desktop app without one. In return Fathom has video, clips, CRM sync and features for sales teams.
@@ -19,7 +19,7 @@ Every statement about Fathom comes from Fathom's own pages, listed under Sources
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The notetaker joins Zoom, Google Meet, Teams and Slack Huddles, but only while you are on the call too [12]. Without a bot, the desktop app records: for macOS 14.2 and Windows 11 according to the help center [5], as a beta according to the pricing page [1]. |
 | Account | None. | Required; sign-in is single sign-on with your calendar [2]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Google Meet, Teams and Slack Huddles [12]. Mac and Windows, an iOS app for in-person meetings. No phone calls, no Linux, no Android, no uploaded recordings [4][13]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with unlimited recordings. Premium $20, or $16 billed annually; Team $19 or $15; Business $34 or $25; Enterprise $35, annual only. Team and Business need at least two people [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with unlimited recordings. Premium $20, or $16 billed annually; Team $19 or $15; Business $34 or $25; Enterprise $35, annual only. Team and Business need at least two people [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Fathom trains its own AI models on de-identified data from meeting content; you can opt out in your account settings. It does not let third parties such as OpenAI or Anthropic train on it [2][3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 38 languages according to the help center, seven according to the features page, German in both [6][7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The transcript can only be copied, not downloaded. Video as MP4 [8][9]. |
@@ -34,7 +34,7 @@ Every statement about Fathom comes from Fathom's own pages, listed under Sources
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Fathom if you need video and clips of your customer calls, if your sales team works in HubSpot or Salesforce, or if a team should review calls together.
 

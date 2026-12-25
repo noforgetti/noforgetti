@@ -40,7 +40,7 @@ Everyone in these roles uses two-factor authentication on GitHub and with the si
 
 ## Privacy
 
-Noforgetti records and transcribes on your own computer. It contacts other systems only to download the speech models you choose, to check GitHub for updates (can be switched off), to renew the licence file of an organisation package, to send a transcript to a summary provider you set up yourself, and to send feedback or a crash report when you click *Send* or have allowed crash reports. Every connection, what it carries and how to turn it off is listed in the [privacy policy](docs/PRIVACY.md) and on the [website](https://noforgetti.com/help/what-goes-online/). The services you choose there have their own privacy policies.
+Noforgetti records and transcribes on your own computer. It contacts other systems only to download the speech models you choose, to check GitHub for updates (can be switched off), to renew a licence file, to send a transcript to a summary provider you set up yourself, and to send feedback or a crash report when you click *Send* or have allowed crash reports. Every connection, what it carries and how to turn it off is listed in the [privacy policy](docs/PRIVACY.md) and on the [website](https://noforgetti.com/help/what-goes-online/). The services you choose there have their own privacy policies.
 
 ## Report a problem
 

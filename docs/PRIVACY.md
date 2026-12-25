@@ -27,7 +27,7 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | ChatGPT sign-in, only if used: tokens and account email, encrypted (DPAPI) | `chatgpt.json` | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` | Until *Forget*; those of speakers not yet named for 90 days |
 | Your own summary templates | `templates.json` | Until you delete them |
-| Licence file (organisation package or supporter): licence ID, name or company, seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` if IT placed it | Until removed |
+| Licence file (support package or supporter): licence ID, name or company, seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` if IT placed it | Until removed |
 | Rules of your organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
 | Log: app, device and error messages, never transcript text, keys or tokens (a call's title can appear in a file name within an error message) | `logs\noforgetti.log` | Rotates at 5 MB, one old file kept |
 | Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
@@ -104,7 +104,7 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, verschlüsselt (DPAPI) | `chatgpt.json` | Bis *Abmelden* |
 | Stimmprofile, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` | Bis *Vergessen*; die noch unbenannter Sprecher 90 Tage |
 | Deine eigenen Vorlagen für Zusammenfassungen | `templates.json` | Bis du sie löschst |
-| Lizenzdatei (Organisationspaket oder Unterstützer): Lizenz-ID, Name oder Firma, Plätze, Ablaufdatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json`, wenn die IT sie dort ablegt | Bis zum Entfernen |
+| Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Plätze, Ablaufdatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json`, wenn die IT sie dort ablegt | Bis zum Entfernen |
 | Regeln deiner Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT gesetzt |
 | Protokoll: Meldungen der App, der Geräte und Fehler, nie Transkripttext, Schlüssel oder Tokens (der Titel eines Gesprächs kann in einem Dateinamen in einer Fehlermeldung vorkommen) | `logs\noforgetti.log` | Wechselt bei 5 MB, eine alte Datei bleibt |
 | Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |

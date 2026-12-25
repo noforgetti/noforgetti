@@ -4,7 +4,7 @@ slug: sprachnachricht-transkribieren
 title: Sprachnachricht in Text umwandeln am Rechner
 description: Sprachnachrichten aus WhatsApp und Telegram am Rechner in Text umwandeln: Datei hineinziehen, lokal transkribieren, nichts wird hochgeladen.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Um eine Sprachnachricht mit Noforgetti in Text umzuwandeln, holst du die Datei auf deinen Rechner ({{os}}) und ziehst sie ins Noforgetti-Fenster. Es liest WhatsApp-Sprachnachrichten (`.opus`), Sprachnachrichten aus Telegram (`.oga` oder `.ogg`), Sprachmemos vom iPhone (`.m4a`) und die Aufnahmen von Rekorder-Apps auf Android (`.m4a`, `.wav`, `.3gp`, `.amr`). Den Text schreibt ein Sprachmodell auf deinem Rechner. Die Nachricht wird also nirgends hochgeladen, und auch eine Nachricht von fünf Sekunden bekommt ihre eigene Notiz. Für dich ist Noforgetti kostenlos, privat und im Job.
@@ -81,7 +81,7 @@ Ja, sobald das Sprachmodell geladen ist (bei Parakeet etwa 670 MB).
 
 ### Was kostet das?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Organisationen, die eine Rechnung und Support wollen, nehmen das [Organisationspaket](@business) für 39 € pro Person und Jahr. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
 
 ### Läuft es auf dem Handy?
 

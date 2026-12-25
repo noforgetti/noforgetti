@@ -4,7 +4,7 @@ slug: macwhisper-windows
 title: MacWhisper for Windows? The local alternative
 description: MacWhisper is Mac only. Noforgetti transcribes just as locally on Windows, calls in Teams and Zoom included. Compared, with sources.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 MacWhisper is a popular app that transcribes locally on the Mac. There is no Windows version [1]. Noforgetti does the same on Windows: it transcribes files and calls on your computer, with no upload and no account. It also notices calls in Teams, Zoom and other apps by itself and writes notes with a summary. MacWhisper in turn has more tools around files, such as watched folders and dictation into any text field.
@@ -19,7 +19,7 @@ Every statement about MacWhisper comes from MacWhisper's own pages, listed under
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. The app records meetings on the Mac; automatic recording is marked as beta [3][5]. |
 | Account | None. | None for transcription, a licence for Pro [1]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Mac only, plus an app for iPhone and iPad [1][4]. Detects meetings in Teams, Zoom, Webex, Slack, WhatsApp, Telegram, Discord and browsers [3]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free at no cost, Pro €64 once, with updates [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free at no cost, Pro €64 once, with updates [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy says no data leaves the device [2]. It says nothing about the cloud options. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages [1]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | SRT, VTT, TXT, MD, PDF, HTML, DOCX and more [1]. |
@@ -32,7 +32,7 @@ Every statement about MacWhisper comes from MacWhisper's own pages, listed under
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick MacWhisper if you work on a Mac and mostly transcribe files. If you work on Windows, want notes from your calls, or need a note with a summary and tasks, pick Noforgetti.
 

@@ -4,7 +4,7 @@ slug: audiodatei-transkribieren
 title: Audiodatei offline transkribieren, kostenlos
 description: MP3, M4A, WAV oder MP4 in Text umwandeln, direkt auf deinem Rechner und auch offline. Ohne Upload, ohne Anmeldung, kostenlos für dich.
 kind: solution
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 Mit Noforgetti wandelst du Audio- und Videodateien auf deinem eigenen Rechner ({{os}}) in Text um. Du ziehst eine Datei oder einen ganzen Ordner ins Fenster oder klickst in den Gesprächen auf **Datei transkribieren…**, und Noforgetti schreibt daraus eine Notiz mit Zeitstempeln, in der die Sprecher unterschieden sind. Es liest MP3, M4A, WAV, FLAC, OGG, Sprachnachrichten aus WhatsApp und Telegram, MP4, MOV, MKV und die weiteren Formate unten in der Tabelle. Die Spracherkennung läuft lokal auf dem Rechner. Die Datei wird also nirgends hochgeladen, und anmelden musst du dich auch nicht. Für dich ist Noforgetti kostenlos, privat und im Job.
@@ -65,7 +65,7 @@ Noforgetti liest die Datei dort, wo sie liegt. Es verschiebt sie nicht, benennt 
 
 ### Ist das wirklich kostenlos?
 
-Ja, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Organisationen, die eine Rechnung und Support wollen, nehmen das [Organisationspaket](@business) für 39 € pro Person und Jahr. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
+Ja, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/).
 
 ### Brauche ich Internet?
 

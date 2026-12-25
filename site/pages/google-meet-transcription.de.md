@@ -4,7 +4,7 @@ slug: google-meet-transkribieren
 title: Google Meet transkribieren, ohne Bot und ohne Workspace-Abo
 description: Google Meet mitschreiben, auch als Gast und ohne bezahltes Workspace: Noforgetti transkribiert auf deinem Rechner, ohne Bot. Was Google selbst kann.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Google Meet kann selbst transkribieren, aber nur mit einer passenden Workspace-Edition, und starten darf das nicht jeder [1]. Bist du Gast in einem fremden Meeting oder hat dein Konto die Funktion nicht, bleibt das Mitschreiben an dir. Noforgetti nimmt das Gespräch auf deinem eigenen Rechner auf ({{os}}), transkribiert es dort und schreibt eine Notiz. Kein Bot tritt bei, nichts wird hochgeladen, und du brauchst weder ein Google-Abo noch ein Konto bei Noforgetti.
@@ -43,7 +43,7 @@ Nein. Noforgetti nimmt den Ton auf deinem Rechner auf, egal mit welchem Konto du
 
 ### Was kostet Noforgetti?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Organisationen, die eine Rechnung und Support wollen, nehmen das [Organisationspaket](@business) für 39 € pro Person und Jahr.
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr.
 
 ## Quellen
 

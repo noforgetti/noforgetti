@@ -12,7 +12,7 @@ Not sure? Take x64: it runs on every Windows 10 and 11 PC, on ARM emulated. Nofo
 3. Answer **Yes** to the question whether to install (or to update, if an older version is installed). Noforgetti installs for your user only, without admin rights, into `%LOCALAPPDATA%\Programs\Noforgetti`, and starts with Windows. **No** just runs this copy.
 4. The first start asks a few questions: who uses Noforgetti, and what should happen when a call starts. The speech model (Parakeet, about 670 MB) downloads once in the background; the sidebar shows the progress.
 
-Free for everyone and open source under the GNU GPL 3.0; organisations can get invoice and support with the organisation package, 39 € per person and year ([prices](https://noforgetti.com/#pricing)).
+Free for everyone and open source under the GNU GPL 3.0; companies that want help by email and an invoice can take a support package ([prices](https://noforgetti.com/business/#packages)).
 
 Already installed? Noforgetti finds this version by itself within a day and offers it. The update is installed only after its checksum and signature have been verified, and never during a call.
 
@@ -39,7 +39,7 @@ The hash must match the value above and `SHA256SUMS.txt`. Each `.sig` file is an
 
 **Installieren:** Datei herunterladen und doppelklicken. Meldet SmartScreen *Der Computer wurde durch Windows geschützt*, auf **Weitere Informationen** und dann **Trotzdem ausführen** klicken. Die Frage, ob installiert werden soll, mit **Ja** beantworten: nur für deinen Benutzer, ohne Adminrechte, startet mit Windows. Das Sprachmodell (Parakeet, etwa 670 MB) wird einmalig im Hintergrund geladen, den Fortschritt siehst du in der Seitenleiste.
 
-**Preise:** Kostenlos für dich, privat und im Job in Organisationen unter 250 Personen; Business 39 € pro Person und Jahr ([Preise](https://noforgetti.com/de/#pricing)).
+**Preise:** Kostenlos und Open Source für alle, auch in Firmen; wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ([Preise](https://noforgetti.com/de/firmen/#packages)).
 
 **Aktualisieren:** Eine installierte Version findet dieses Update innerhalb eines Tages selbst. Installiert wird erst nach geprüfter Prüfsumme und Signatur und nie während eines Gesprächs.
 

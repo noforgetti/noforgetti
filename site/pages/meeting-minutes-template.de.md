@@ -4,7 +4,7 @@ slug: besprechungsprotokoll-vorlage
 title: Besprechungsprotokoll: Vorlage zum Kopieren, und automatisch aus dem Gespräch
 description: Eine Vorlage für Ergebnisprotokolle zum Kopieren, was hineingehört, und wie Noforgetti das Protokoll aus dem Gespräch vorschreibt, auf deinem Rechner.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Ein gutes Besprechungsprotokoll hält fest, was beschlossen wurde und wer bis wann was tut. Unten findest du eine Vorlage für ein Ergebnisprotokoll, die du kopieren und in Word, OneNote oder jeden Editor einfügen kannst. Und wenn du das Protokoll nicht selbst schreiben willst: Noforgetti schreibt während des Gesprächs mit und macht daraus einen Entwurf mit Entscheidungen, Aufgaben und offenen Fragen, auf deinem eigenen Rechner.
@@ -76,4 +76,4 @@ Ja. Noforgetti braucht keine Teams-Lizenz und keinen Copilot. Mehr unter [Teams-
 
 ### Was kostet es?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Organisationen, die eine Rechnung und Support wollen, nehmen das [Organisationspaket](@business) für 39 € pro Person und Jahr.
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr.

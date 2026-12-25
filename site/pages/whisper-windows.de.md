@@ -4,7 +4,7 @@ slug: whisper-windows
 title: Whisper unter Windows: Spracherkennung lokal, ohne Python
 description: Whisper und Parakeet unter Windows mit einem Installer nutzen, ohne Python und Kommandozeile: Dateien und Gespräche lokal transkribieren. Kostenlos.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Whisper ist ein bekanntes Modell für Spracherkennung, das auf dem eigenen Rechner laufen kann. Unter Windows heißt das aber oft: Python installieren, Pakete laden, Befehle in die Kommandozeile tippen. Noforgetti bringt Whisper und weitere Modelle in einer gewöhnlichen Windows-App mit. Du installierst sie mit einem Doppelklick, ziehst eine Datei ins Fenster oder lässt ein Gespräch in Teams oder Zoom mitschreiben. Alles läuft lokal, ohne Konto, und für dich kostenlos.
@@ -50,4 +50,4 @@ MP3, M4A, WAV, FLAC, OGG, MP4, MOV, MKV und viele mehr. Die ganze Liste steht un
 
 ### Was kostet es?
 
-Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Organisationen, die eine Rechnung und Support wollen, nehmen das [Organisationspaket](@business) für 39 € pro Person und Jahr.
+Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Open Source. Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein [Support-Paket](@business) ab 490 € im Jahr.

@@ -4,7 +4,7 @@ slug: verteilen
 title: Noforgetti im Unternehmen verteilen
 description: Regeln für die IT, Lizenz für alle Benutzer eines Rechners, Startwerte, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
 kind: business
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti läuft unter {{os}}. Es läuft pro Benutzer und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT: wie du es startest und entfernst, die Regeln, mit denen du Einstellungen für alle festlegst, die Lizenzdatei für alle Benutzer eines Rechners, Startwerte, Updates, der Offline-Modus, jede Netzwerkverbindung der App und was die fehlende Code-Signatur bedeutet. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
@@ -61,7 +61,7 @@ Erkennungsregeln: die Lizenz mit „Datei `C:\ProgramData\Noforgetti\license.jso
 
 ## Lizenz für alle Benutzer eines Rechners
 
-Eine Lizenzdatei aus dem Kundenportal heißt `<Name>.nflicense`. Für alle Benutzer eines Rechners kopierst du sie unter dem Namen `license.json` in den Rechner-Ordner. Dieser Schritt darf als SYSTEM oder Admin laufen:
+Die Lizenzdatei zu einem Support-Paket bekommst du auf Wunsch per E-Mail. Sie heißt `<Name>.nflicense`. Für alle Benutzer eines Rechners kopierst du sie unter dem Namen `license.json` in den Rechner-Ordner. Dieser Schritt darf als SYSTEM oder Admin laufen:
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:ProgramData\Noforgetti" | Out-Null
@@ -74,9 +74,9 @@ Dann gilt die Lizenz für alle Benutzer des Rechners. Unter **Einstellungen → 
 
 Hat ein Benutzer zusätzlich eine eigene Lizenz, prüft Noforgetti beide. Eine gültige Lizenz geht vor einer abgelaufenen. Von zwei gültigen gilt die mit dem späteren Enddatum, bei gleichem Datum die des Benutzers. Dateien mit kaputter oder fremder Signatur ignoriert Noforgetti und vermerkt das im Protokoll. Eine Lizenzdatei hat wenige hundert Byte; Dateien über 64 KB liest Noforgetti nicht.
 
-Um Verlängerungen musst du dich nicht kümmern. Von 45 Tagen vor bis 60 Tage nach dem Enddatum fragt die App einige Minuten nach dem Start und danach einmal am Tag beim Lizenz-Server nach der verlängerten Datei und sendet dabei nur die Lizenz-ID (`GET /license/latest?id=<Lizenz-ID>`). Die neue Datei speichert sie im Profil des Benutzers unter `%APPDATA%\Noforgetti\license.json`. Wegen des späteren Enddatums gilt ab dann diese, und sie zeigt sich weiter als von der IT bereitgestellt. Die Datei in `ProgramData` bleibt, wie sie ist. Du kannst sie durch die neue Datei von deiner Lizenzseite ersetzen, musst es aber nicht. Das Enddatum in der App liegt 30 Tage nach dem Ende der bezahlten Laufzeit, damit eine verspätete Verlängerung nie als abgelaufen erscheint. Sperrt euer Netz `license.noforgetti.com` oder ist der Offline-Modus an, wird nichts gesperrt; dann legst du die verlängerte Datei selbst ab.
+Um Verlängerungen musst du dich nicht kümmern. Von 45 Tagen vor bis 60 Tage nach dem Enddatum fragt die App einige Minuten nach dem Start und danach einmal am Tag beim Lizenz-Server nach der verlängerten Datei und sendet dabei nur die Lizenz-ID (`GET /license/latest?id=<Lizenz-ID>`). Die neue Datei speichert sie im Profil des Benutzers unter `%APPDATA%\Noforgetti\license.json`. Wegen des späteren Enddatums gilt ab dann diese, und sie zeigt sich weiter als von der IT bereitgestellt. Die Datei in `ProgramData` bleibt, wie sie ist. Du kannst sie durch die neue Datei ersetzen, musst es aber nicht. Das Enddatum in der App liegt 30 Tage nach dem Ende der bezahlten Laufzeit, damit eine verspätete Verlängerung nie als abgelaufen erscheint. Sperrt euer Netz `license.noforgetti.com` oder ist der Offline-Modus an, wird nichts gesperrt; dann legst du die verlängerte Datei selbst ab.
 
-Eine Installation, für die es irgendeine Regel gibt, gilt als von der Organisation verwaltet. Dort fragt Noforgetti nie nach einer Unterstützung. Noforgetti ist Open Source (GPL 3.0) und für jede Organisation kostenlos; die Lizenzdatei des Organisationspakets ist ein Nachweis für Rechnung und Support und schaltet nichts frei.
+Eine Installation, für die es irgendeine Regel gibt, gilt als von der Organisation verwaltet. Dort fragt Noforgetti nie nach einer Unterstützung. Noforgetti ist Open Source (GPL 3.0) und für jede Organisation kostenlos; die Lizenzdatei eines Support-Pakets ist nur ein Nachweis und schaltet nichts frei.
 
 ## Regeln für die IT
 

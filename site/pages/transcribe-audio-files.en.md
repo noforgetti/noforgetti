@@ -4,7 +4,7 @@ slug: transcribe-audio-files
 title: Transcribe audio files offline, free
 description: Turn MP3, M4A, WAV or MP4 into text, right on your computer and offline too. No upload, no sign-up, free for you.
 kind: solution
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 Noforgetti turns audio and video files into text on your own computer ({{os}}). Drag a file or a whole folder onto its window, or click **Transcribe a file…** on the Conversations page, and you get a note with timestamps and the speakers told apart. It reads MP3, M4A, WAV, FLAC, OGG, WhatsApp and Telegram voice messages, MP4, MOV, MKV and the other formats listed below. Speech recognition runs on the computer with local models, so the file is never uploaded and you need no account. Noforgetti is free for you, privately and at your job.
@@ -65,7 +65,7 @@ Noforgetti reads the file where it is. It does not move, rename or change it, an
 
 ### Is it really free?
 
-Yes, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year. Nothing is ever locked. More in [Noforgetti for companies](/business/).
+Yes, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/).
 
 ### Do I need an internet connection?
 

@@ -4,7 +4,7 @@ slug: whisper-windows
 title: Whisper on Windows without Python or the command line
 description: Use Whisper and Parakeet on Windows with one installer, no Python and no command line: transcribe files and calls locally. Free.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Whisper is a well-known speech recognition model that can run on your own computer. On Windows, though, that often means installing Python, fetching packages and typing commands. Noforgetti ships Whisper and other models in an ordinary Windows app. You install it with a double click, drop a file into the window, or let it take notes in a Teams or Zoom call. Everything runs locally, with no account, and it is free for you.
@@ -50,4 +50,4 @@ MP3, M4A, WAV, FLAC, OGG, MP4, MOV, MKV and many more. The full list is under [T
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year.
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year.

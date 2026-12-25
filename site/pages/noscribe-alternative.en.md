@@ -4,7 +4,7 @@ slug: noscribe-alternative
 title: noScribe alternative: record calls and transcribe them locally
 description: noScribe and Noforgetti both transcribe on your computer. Noforgetti also records your calls. Compared, every statement with its source.
 kind: solution
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 noScribe and Noforgetti share what matters most: both transcribe on your own computer and nothing goes to a cloud. noScribe is a free program for research interviews that works on audio and video files you already have. Noforgetti records your calls itself, notices Teams, Zoom and other apps, and turns them into notes with tasks and a summary.
@@ -19,7 +19,7 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. noScribe does not record calls; it transcribes existing audio and video files [4]. |
 | Account | None. | The pages name no account. The installer is about 3 GB because it contains the AI models [2][6]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Windows 10 and later, macOS 14 and later on Apple Silicon, Linux, and a Docker image for servers [1][4][6]. No phones, no detection of meeting apps. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free, open source under the GPL-3.0; donations welcome [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free, open source under the GPL-3.0; donations welcome [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Nothing leaves the computer [1][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | Around 60 languages through Whisper, without a published list. There is a Whisper model tuned for German [1][5]. |
 | Correcting | A click on a word jumps there in the audio. A double-click opens the line, `Ctrl + Space` plays the audio while you type, and `Ctrl + Z` takes a change back. | An editor of its own that plays the audio while you correct [3][7]. |
@@ -33,7 +33,7 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick noScribe if your transcript has to show pauses and overlaps, or if you work on Linux.
 

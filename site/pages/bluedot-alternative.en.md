@@ -4,7 +4,7 @@ slug: bluedot-alternative
 title: Bluedot alternative: no bot, no account, no cloud
 description: Bot-free like Bluedot, but without an account or uploads: Noforgetti transcribes on your computer. Compared with Bluedot, with sources.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Bluedot is bot-free too and records through a Chrome extension or a desktop app. Recordings, transcripts and notes then live in Bluedot's cloud, by default on AWS in Frankfurt. In return Bluedot has mobile apps, video recording and CRM integrations.
@@ -19,7 +19,7 @@ Every statement about Bluedot comes from Bluedot's own pages, listed under Sourc
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. The Chrome extension records the tab audio and the microphone; the desktop app notices calls and asks whether to record [4][5]. |
 | Account | None. | Required [4][5]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Google Meet, Zoom, Teams, Webex, Slack huddles, phone calls and in-person meetings. Chrome extension, desktop app for Mac and Windows, apps for iOS, Android and Apple Watch [1]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 5 meetings in total. Basic from $14 (audio only, at most one hour per recording), Pro from $20, Business from $32; only people who record are charged [6]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 5 meetings in total. Basic from $14 (audio only, at most one hour per recording), Pro from $20, Business from $32; only people who record are charged [6]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Bluedot says it does not use customer content to train AI models and forbids its vendors to do so [2][7]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages, German included [1][8]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Transcript as PDF or TXT [9]. Plus integrations with Notion, Slack, Google Drive, Salesforce, HubSpot and more [1]. |
@@ -33,7 +33,7 @@ Every statement about Bluedot comes from Bluedot's own pages, listed under Sourc
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Bluedot if you also want to record on your phone, need video, or want notes to land in your CRM.
 

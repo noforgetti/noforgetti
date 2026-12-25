@@ -4,7 +4,7 @@ slug: tldv-alternative
 title: tl;dv alternative: call notes without a bot or a cloud
 description: Noforgetti transcribes on your own computer, with no bot, no account and no upload. Compared with tl;dv, every statement with its source and date.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. tl;dv keeps recordings in its cloud, mostly in the European Economic Area, and works with a bot or a desktop app that records audio only. In return tl;dv has video recordings, clips, a mobile app and thousands of integrations.
@@ -19,7 +19,7 @@ Every statement about tl;dv comes from tl;dv's own pages, listed under Sources w
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The bot joins Zoom, Google Meet and Teams meetings and records once the host admits it [5]. The desktop app for Windows and Mac records without a bot, audio only [4][6]. |
 | Account | None. | Required, also for the desktop app [6]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Bot for Zoom, Google Meet and Teams; the desktop app also for Slack, Discord and other apps that play call audio [5][6]. Apps for iOS and Android, audio only, up to three hours [10]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with unlimited recordings and 10 meetings with AI notes. Pro €29, or €18 billed annually; Business €39 or €29; Enterprise on request [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with unlimited recordings and 10 meetings with AI notes. Pro €29, or €18 billed annually; Business €39 or €29; Enterprise on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | tl;dv says it does not use customer content, recordings and transcripts included, to train AI models [2][3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 according to the pricing page; the help center lists 42 entries, German included [1][7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | On paid plans the transcript can be copied as text; there is no download for it [8]. Recordings as MP4 from Pro [9]. |
@@ -34,7 +34,7 @@ Every statement about tl;dv comes from tl;dv's own pages, listed under Sources w
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick tl;dv if you need video recordings and clips, if a bot should record your meetings without you, or if a sales team works with recordings together.
 

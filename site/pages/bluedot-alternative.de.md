@@ -4,7 +4,7 @@ slug: bluedot-alternative
 title: Bluedot-Alternative: ohne Bot, ohne Konto, ohne Cloud
 description: Wie Bluedot ohne Bot, aber ohne Konto und ohne Upload: Noforgetti transkribiert auf deinem Rechner. Der Vergleich mit Bluedot, mit Quellen.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Bluedot kommt ebenfalls ohne Bot aus und nimmt über eine Chrome-Erweiterung oder eine Desktop-App auf. Aufnahmen, Transkripte und Notizen liegen dann in der Cloud von Bluedot, standardmäßig bei AWS in Frankfurt. Dafür hat Bluedot Apps fürs Handy, Videoaufnahmen und Anbindungen an CRM-Systeme.
@@ -19,7 +19,7 @@ Jede Angabe zu Bluedot stammt von den eigenen Seiten von Bluedot. Sie stehen unt
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Die Chrome-Erweiterung nimmt den Ton des Tabs und das Mikrofon auf, die Desktop-App erkennt Gespräche und fragt, ob sie aufnehmen soll [4][5]. |
 | Konto | Keins. | Nötig [4][5]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Google Meet, Zoom, Teams, Webex, Slack-Huddles, Telefonate und Gespräche vor Ort. Chrome-Erweiterung, Desktop-App für Mac und Windows, Apps für iOS, Android und Apple Watch [1]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Free mit 5 Gesprächen insgesamt. Basic ab 14 $ (nur Ton, höchstens eine Stunde pro Aufnahme), Pro ab 20 $, Business ab 32 $; bezahlt wird nur für Personen, die aufnehmen [6]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit 5 Gesprächen insgesamt. Basic ab 14 $ (nur Ton, höchstens eine Stunde pro Aufnahme), Pro ab 20 $, Business ab 32 $; bezahlt wird nur für Personen, die aufnehmen [6]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bluedot schreibt, es nutze Kundeninhalte nicht zum Training von KI-Modellen und verbiete das auch seinen Dienstleistern [2][7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen, darunter Deutsch [1][8]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF oder TXT [9]. Dazu Anbindungen an Notion, Slack, Google Drive, Salesforce, HubSpot und weitere [1]. |
@@ -33,7 +33,7 @@ Jede Angabe zu Bluedot stammt von den eigenen Seiten von Bluedot. Sie stehen unt
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm Bluedot, wenn du auch unterwegs mit dem Handy aufnehmen willst, Videoaufnahmen brauchst oder Notizen direkt im CRM landen sollen.
 

@@ -4,7 +4,7 @@ slug: happy-scribe-alternative
 title: Happy Scribe alternative: transcribe without uploading
 description: Happy Scribe transcribes in the cloud; Noforgetti on your computer, with no account and no bot. Compared with Happy Scribe, with sources.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Happy Scribe is a transcription service in the browser with storage in the EU, a notetaker that joins meetings as a bot, and transcripts by people if you want them. For that, audio and text are uploaded and processed by several speech recognition providers.
@@ -19,7 +19,7 @@ Every statement about Happy Scribe comes from Happy Scribe's own pages, listed u
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The notetaker joins Zoom, Google Meet and Teams as a participant and posts a notice in the chat. Without a bot you record on your Mac or phone, according to Happy Scribe [2]. |
 | Account | None. | Required; Free needs no credit card [1]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | In the browser, apps for iOS and Android. A desktop app for Mac and Windows is announced as "soon" [1]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 10 minutes for uploaded files. Basic €17, or €8.50 billed annually; Pro €29 or €19; Business €89 or €59. Written by people in German €3.00 per minute [1][5]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 10 minutes for uploaded files. Basic €17, or €8.50 billed annually; Pro €29 or €19; Business €89 or €59. Written by people in German €3.00 per minute [1][5]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Only with consent, off by default, per workspace; consented content is de-identified first [3]. According to the privacy policy it may then also train partners' models [7]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | AI in more than 150 languages and dialects, people in more than 60, German included [1][5]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Free TXT and SRT, Basic also PDF and DOCX, from Pro more than 15 formats [1]. |
@@ -34,7 +34,7 @@ Every statement about Happy Scribe comes from Happy Scribe's own pages, listed u
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Happy Scribe if a bot should record your meetings without you, if you need many languages or transcripts by people, or if a team works on them in the browser.
 

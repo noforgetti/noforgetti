@@ -4,7 +4,7 @@ slug: f4x-alternative
 title: f4x-Alternative: Transkription auf deinem Rechner statt auf dem Server
 description: f4x lädt Aufnahmen auf einen Server in Deutschland, Noforgetti transkribiert auf deinem Rechner. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. f4x ist die automatische Transkription im Programm f4 von audiotranskription.de: Du lädst Dateien verschlüsselt auf einen Server des Anbieters in Deutschland, korrigierst und codierst das Ergebnis dann in f4. Für Interviews in der Forschung ist f4 ein eingeführtes Werkzeug, Gespräche aufnehmen kann es nicht.
@@ -19,7 +19,7 @@ Jede Angabe zu f4x stammt von den eigenen Seiten von f4x. Sie stehen unter „Qu
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. f4 nimmt keine Gespräche auf, es verarbeitet vorhandene Audio- und Videodateien [1][3]. |
 | Konto | Keins. | Ein kostenloses f4-Konto, mit 15 Minuten Guthaben zum Ausprobieren [3][4]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | f4 für Windows und macOS, dazu ein Zugang im Browser; nicht auf Handy oder Tablet [1][4]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Guthaben pro Minute: 2 Stunden 23 €, 6 Stunden 45 €, 12 Stunden 79 €, 50 Stunden 329 €. Zum Korrigieren und Auswerten in f4 dazu eine Lizenz, etwa 149 € für 6 Monate, für Studierende ab 29 € [3]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Guthaben pro Minute: 2 Stunden 23 €, 6 Stunden 45 €, 12 Stunden 79 €, 50 Stunden 329 €. Zum Korrigieren und Auswerten in f4 dazu eine Lizenz, etwa 149 € für 6 Monate, für Studierende ab 29 € [3]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Anbieter werden die Dateien nie zum Training verwendet [1][2]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 46 Sprachen, darunter Deutsch, eine Sprache pro Datei [1][2]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF, Untertitel (SRT, WebVTT) und ein Interview-Transkript für Programme wie MAXQDA. | Word und SRT, RTF im Webportal, ganze Projekte über REFI-QDA an MAXQDA, ATLAS.ti und NVivo [1][2]. |
@@ -34,7 +34,7 @@ Jede Angabe zu f4x stammt von den eigenen Seiten von f4x. Sie stehen unter „Qu
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm f4, wenn du Interviews nach Dresing und Pehl transkribierst und sie im selben Programm oder in MAXQDA, ATLAS.ti oder NVivo auswertest.
 

@@ -4,7 +4,7 @@ slug: granola-alternative
 title: Granola alternative: recording and transcript stay on your computer
 description: Noforgetti transcribes on your own computer, no bot, no account; by default only downloads and the update check go online. Compared with Granola, with sources.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for Mac and phones, shared notes and integrations that Noforgetti does not have.
@@ -19,7 +19,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. Granola uses your computer's audio [2][6]. |
 | Account | None. | Granola runs with a Google or Microsoft account, or with SSO on Enterprise [8]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Says it works with any meeting app. Apps for macOS 14.2 or later, Windows 10 or later, iOS, Android and Apple Watch [1][8]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Basic costs $0 per user per month and keeps 30 days of meeting history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic costs $0 per user per month and keeps 30 days of meeting history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | On Basic and Business, Granola may use anonymized data to improve its services unless you switch it off in Settings. Enterprise is off by default. Third-party AI providers may not train on your data [1][5]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 31 languages on desktop and 17 on mobile, German on both [7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The help page for exporting notes describes a CSV export under Settings, Profile, which is sent to you by email [9]. |
@@ -36,7 +36,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 ## Who should pick which
 
-Pick Noforgetti if you take calls with clients, customers or patients and the audio should not go to a transcription provider. It also fits if you want no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](/business/).
+Pick Noforgetti if you take calls with clients, customers or patients and the audio should not go to a transcription provider. It also fits if you want no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
 
 Pick Granola if you need apps for Mac or phone today, notes that you share inside a team, a calendar that starts your notes, or connections to your CRM and chat tools.
 

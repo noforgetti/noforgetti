@@ -169,20 +169,14 @@ test("odd session ids and unknown paths get nothing", async () => {
   const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: "" };
   assert.equal((await get(env, "/license/file?session_id=../../x")).status, 404);
   assert.equal((await get(env, "/nope")).status, 404);
-  assert.equal((await get(env, "/buy")).status, 200); // not on sale yet: explains instead of redirecting
-  assert.equal((await get(env, "/buy")).headers.get("location"), null);
-  // On sale: a notice and an unticked business checkbox first; only a ticked box leads to the checkout.
-  const selling = { ...env, BUY_URL: "https://buy.stripe.com/x" };
-  const notice = await worker.fetch(new Request("https://x/buy", { headers: { "accept-language": "de-DE" } }), selling);
-  assert.equal(notice.status, 200);
-  const html = await notice.text();
-  assert.match(html, /§ 14 BGB/);
+  // Support packages are ordered on the website, in the visitor's language.
+  const to = async (lang) => (await get(env, "/buy", lang)).headers.get("location");
+  assert.equal(await to("de-DE"), "https://noforgetti.com/de/firmen/#packages");
+  assert.equal(await to("en-US"), "https://noforgetti.com/business/#packages");
   // Every page carries the imprint and privacy links (the anchors exist on the site: #imprint, #privacy).
+  const html = await (await get(env, "/support")).text();
   assert.match(html, /href="https:\/\/noforgetti\.com\/#imprint"/);
   assert.match(html, /href="https:\/\/noforgetti\.com\/#privacy"/);
-  assert.match(html, /type="checkbox" name="business" value="yes" required>/);
-  assert.equal((await worker.fetch(new Request("https://x/buy/go?business=yes"), selling)).headers.get("location"), "https://buy.stripe.com/x");
-  assert.equal((await worker.fetch(new Request("https://x/buy/go"), selling)).headers.get("location"), "https://x/buy");
 });
 
 // ---- Abuse protection ----
@@ -196,7 +190,7 @@ test("only the listed methods work, with Allow on the others", async () => {
   assert.equal(r.headers.get("allow"), "GET, HEAD");
   assert.equal((await call("/stripe/webhook", { method: "GET" })).headers.get("allow"), "POST");
   assert.equal((await call("/buy", { method: "DELETE" })).status, 405);
-  const head = await call("/buy", { method: "HEAD" });
+  const head = await call("/support", { method: "HEAD" });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), "");
   assert.equal((await call("/constructor")).status, 404); // inherited object keys are no routes
@@ -238,7 +232,7 @@ test("rate limits: a limited client gets 429 with Retry-After, the webhook is ne
   const limiter = (ok) => ({ limit: async ({ key }) => (seen.push(key), { success: ok }) });
   const env = { ...bare, RL_LOOKUP: limiter(false), RL_PAGE: limiter(false) };
   const hit = { headers: { "cf-connecting-ip": "203.0.113.7" } };
-  for (const path of ["/license/latest?id=NF-AAAAA-AAAAA", "/license/file?session_id=cs_x", "/license?session_id=cs_x", "/buy", "/buy/go", "/portal", "/"]) {
+  for (const path of ["/license/latest?id=NF-AAAAA-AAAAA", "/license/file?session_id=cs_x", "/license?session_id=cs_x", "/buy", "/portal", "/"]) {
     const r = await call(path, hit, env);
     assert.equal(r.status, 429, path);
     assert.equal(r.headers.get("retry-after"), "60");
@@ -248,13 +242,13 @@ test("rate limits: a limited client gets 429 with Retry-After, the webhook is ne
   const wh = await call("/stripe/webhook", { method: "POST", body, headers: { "stripe-signature": await sign(body), "content-type": "application/json" } }, env);
   assert.equal(wh.status, 200);
   const broken = { ...bare, RL_PAGE: { limit: async () => { throw new Error("boom"); } } };
-  assert.equal((await call("/buy", {}, broken)).status, 200);
-  assert.equal((await call("/buy", {}, { ...bare, RL_PAGE: limiter(true) })).status, 200);
+  assert.equal((await call("/support", {}, broken)).status, 200);
+  assert.equal((await call("/support", {}, { ...bare, RL_PAGE: limiter(true) })).status, 200);
 });
 
 test("every answer carries the security headers and nothing is cached", async () => {
-  const selling = { ...bare, BUY_URL: "https://buy.stripe.com/x", PORTAL_URL: "https://billing.stripe.com/p/login/y" };
-  for (const path of ["/buy", "/buy/go?business=yes", "/portal", "/support", "/", "/nope", "/license?session_id=cs_x", "/license/latest?id=bad", "/license/file?session_id=bad"]) {
+  const selling = { ...bare, PORTAL_URL: "https://billing.stripe.com/p/login/y" };
+  for (const path of ["/buy", "/portal", "/support", "/", "/nope", "/license?session_id=cs_x", "/license/latest?id=bad", "/license/file?session_id=bad"]) {
     const r = await call(path, {}, selling);
     assert.equal(r.headers.get("cache-control"), "no-store", path);
     assert.equal(r.headers.get("x-content-type-options"), "nosniff", path);

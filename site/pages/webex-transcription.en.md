@@ -4,7 +4,7 @@ slug: webex-transcription
 title: Transcribe Webex meetings, also as a participant
 description: Take notes in Webex meetings on your own computer, without the host or admin switching on AI. No bot, no upload, free for you.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 In Webex, a participant does not decide whether notes are taken. Cisco's AI Assistant has to be switched on by the admin first, and in a meeting the summary and transcript are started by the host and co-hosts only, by default [2][3]. Noforgetti takes notes in Webex meetings on your own computer ({{os}}), no matter who runs the meeting. No bot joins, the audio stays on your computer, and it is free and open source.
@@ -28,7 +28,7 @@ If you have a Webex recording as a file, drop it into the window. It becomes a n
 
 ## On a company computer
 
-Noforgetti runs per user and needs no admin rights. If IT wants to roll it out, set rules or provide the speech models in advance, everything is under [Deploy in your organisation](@deploy). An invoice and support come with the [organisation package](@business).
+Noforgetti runs per user and needs no admin rights. If IT wants to roll it out, set rules or provide the speech models in advance, everything is under [Deploy in your organisation](@deploy). Help by email and an invoice come with a [support package](@business).
 
 ## Tell the others
 

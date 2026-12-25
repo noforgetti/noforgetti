@@ -40,7 +40,7 @@ The workspace (`Cargo.toml`) has two crates.
 | `llama` | llama.cpp's server for the models sherpa-onnx cannot run, on 127.0.0.1 only: one for the built-in language model, one for Cohere Transcribe. |
 | `summary` | One entry point (`chat`) for summaries, "Ask" and translation, over the built-in model (`local`), Ollama, the ChatGPT plan (`chatgpt`) or an API key (`api`); `secrets` keeps keys encrypted per user. The provider never changes by itself. |
 | `keep`, `retention` | Packing kept audio as FLAC after the note is written, and the daily clean-up by the user's *keep audio* setting. |
-| `update`, `license`, `feedback` | Finding, downloading and verifying updates; the offline check of the licence file (organisation package or supporter) and the one-time support hint; feedback and crash reports as one envelope to Sentry (EU) without the Sentry SDK. |
+| `update`, `license`, `feedback` | Finding, downloading and verifying updates; the offline check of the licence file (support package or supporter) and the one-time support hint; feedback and crash reports as one envelope to Sentry (EU) without the Sentry SDK. |
 | `mcp` | `--mcp`: a read-only Model Context Protocol server over stdin and stdout (`search_meetings`, `list_meetings`, `read_meeting`). |
 | `http`, `logging`, `arch` | The one way onto the network (WinHTTP on Windows for PAC, WPAD and Windows sign-in at the proxy; reqwest with rustls elsewhere); a plain log with rotation that never holds transcript text or keys; the machine's real architecture (x64 on ARM64 counts as ARM64). |
 

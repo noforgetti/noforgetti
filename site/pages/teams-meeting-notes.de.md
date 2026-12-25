@@ -4,7 +4,7 @@ slug: teams-besprechung-protokollieren
 title: Teams-Meeting transkribieren ohne Copilot
 description: Noforgetti schreibt Teams-Besprechungen auf deinem Rechner mit: ohne Bot, ohne Teams-Aufzeichnung, ohne Premium- oder Copilot-Lizenz. Kostenlos für dich.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti schreibt deine Besprechungen und Anrufe in Microsoft Teams auf deinem eigenen Rechner ({{os}}) mit. Es merkt, wenn Teams dein Mikrofon nutzt, nimmt deine Seite und die Gegenseite als zwei getrennte Spuren auf und schreibt nach dem Gespräch eine Notiz mit Uhrzeiten und der Angabe, wer was gesagt hat. Kein Bot tritt der Besprechung bei. Noforgetti nutzt weder die Aufzeichnung noch die Transkription von Teams und auch nicht Copilot, braucht also keine dieser Lizenzen und keine Einstellung in Teams. Weil Teams davon nichts weiß, zeigt Teams den anderen auch nichts an: Sag deshalb Bescheid, dass du aufnimmst. Einen fertigen Satz für den Chat liefert Noforgetti mit.
@@ -54,7 +54,7 @@ Dasselbe tut der Eintrag *Hinweis für den Chat kopieren* im Menü am Symbol. De
 
 ## Im Unternehmen
 
-Noforgetti ist kostenlos und Open Source, für dich und für deine ganze Organisation, egal wie groß. Wer eine Rechnung und Support will, nimmt das Organisationspaket für 39 € pro Person und Jahr; ab 250 Personen bitten wir darum. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/). Die IT kann Einstellungen für alle festlegen, etwa über Gruppenrichtlinie oder Intune. Festgelegte Einstellungen zeigt die App mit einem Schloss an. Die Lizenzdatei des Organisationspakets legt die IT einmal für alle Benutzer eines Rechners ab.
+Noforgetti ist kostenlos und Open Source, für dich und für deine ganze Organisation, egal wie groß. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. Mehr dazu unter [Noforgetti für Firmen](/de/firmen/). Die IT kann Einstellungen für alle festlegen, etwa über Gruppenrichtlinie oder Intune. Festgelegte Einstellungen zeigt die App mit einem Schloss an. Die Lizenzdatei eines Support-Pakets legt die IT einmal für alle Benutzer eines Rechners ab.
 
 Die Einführung eines Werkzeugs, das Verhalten oder Leistung von Beschäftigten überwachen kann, ist in Deutschland in der Regel mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG). Mehr dazu unter [KI-Meetingprotokoll und DSGVO](/de/meeting-transkription-dsgvo/) und in den [Datenschutz-Unterlagen](/de/datenschutz-unterlagen/).
 

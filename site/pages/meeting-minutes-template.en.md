@@ -4,7 +4,7 @@ slug: meeting-minutes-template
 title: Meeting minutes template to copy, and minutes written from the call
 description: A meeting minutes template to copy, what belongs in it, and how Noforgetti drafts the minutes from the call itself, on your own computer.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Good minutes record what was decided and who does what by when. Below is a template for action minutes that you can copy into Word, OneNote or any editor. And if you'd rather not write the minutes yourself: Noforgetti takes notes during the call and turns them into a draft with decisions, action items and open questions, on your own computer.
@@ -76,4 +76,4 @@ Yes. Noforgetti needs no Teams licence and no Copilot. More under [Teams meeting
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year.
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year.

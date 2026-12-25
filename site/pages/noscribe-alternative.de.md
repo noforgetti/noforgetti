@@ -4,7 +4,7 @@ slug: noscribe-alternative
 title: noScribe-Alternative: Gespräche aufnehmen und lokal transkribieren
 description: noScribe und Noforgetti transkribieren beide auf deinem Rechner. Noforgetti nimmt Gespräche auch selbst auf. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 noScribe und Noforgetti haben das Wichtigste gemeinsam: Beide transkribieren auf deinem eigenen Rechner, nichts geht in eine Cloud. noScribe ist ein freies Programm für Interviews in der Forschung und verarbeitet Audio- und Videodateien, die du schon hast. Noforgetti nimmt deine Gespräche am Rechner selbst auf, erkennt Teams, Zoom und andere Apps und schreibt daraus Notizen mit Aufgaben und Zusammenfassung.
@@ -19,7 +19,7 @@ Jede Angabe zu noScribe stammt von den eigenen Seiten von noScribe. Sie stehen u
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. noScribe nimmt keine Gespräche auf, es transkribiert vorhandene Audio- und Videodateien [4]. |
 | Konto | Keins. | Die Seiten nennen kein Konto. Das Installationsprogramm ist etwa 3 GB groß, weil es die KI-Modelle enthält [2][6]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Windows ab 10, macOS ab 14 auf Apple Silicon, Linux und ein Docker-Image für Server [1][4][6]. Kein Handy, keine Erkennung von Meeting-Apps. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Kostenlos, Open Source unter der GPL-3.0, Spenden sind möglich [1]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Kostenlos, Open Source unter der GPL-3.0, Spenden sind möglich [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nichts verlässt den Rechner [1][4]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Rund 60 Sprachen über Whisper, ohne veröffentlichte Liste. Für Deutsch gibt es ein angepasstes Whisper-Modell [1][5]. |
 | Korrigieren | Ein Klick auf ein Wort springt im Ton dorthin. Ein Doppelklick öffnet die Zeile, mit `Strg + Leertaste` läuft der Ton beim Tippen mit, `Strg + Z` nimmt zurück. | Eigener Editor, der beim Korrigieren den Ton mitspielt [3][7]. |
@@ -33,7 +33,7 @@ Jede Angabe zu noScribe stammt von den eigenen Seiten von noScribe. Sie stehen u
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](@business).
+Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 Nimm noScribe, wenn dein Transkript Pausen und Überlappungen zeigen muss oder wenn du unter Linux arbeitest.
 

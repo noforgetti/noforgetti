@@ -4,7 +4,7 @@ slug: datenschutz-unterlagen
 title: Für Datenschutzbeauftragte und Betriebsräte
 description: Systembeschreibung, TOM, Muster fürs Verarbeitungsverzeichnis, DSFA-Vorprüfung, Hinweistexte und Anlage zur Betriebsvereinbarung für Noforgetti.
 kind: privacy
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 0.9 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
@@ -44,7 +44,7 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | ChatGPT-Anmeldung, nur wenn jemand sie nutzt: Tokens und Konto-E-Mail, mit DPAPI verschlüsselt | `chatgpt.json` im Datenordner | Bis *Abmelden* |
 | Stimmabdrücke, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` im Datenordner | Bis *Vergessen*. Abdrücke noch unbenannter Sprecher 90 Tage |
 | Eigene Vorlagen für Zusammenfassungen | `templates.json` im Datenordner | Bis der Benutzer sie löscht |
-| Lizenzdatei (Organisationspaket oder Unterstützer): Lizenz-ID, Name oder Firma, Zahl der Plätze, Enddatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json` | Bis zum Entfernen |
+| Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Zahl der Plätze, Enddatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json` | Bis zum Entfernen |
 | Regeln der Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT festgelegt |
 | Protokoll: App-, Geräte- und Fehlermeldungen, kein Transkripttext, keine Schlüssel oder Tokens. Der Titel eines Gesprächs kann in Dateinamen innerhalb von Fehlermeldungen vorkommen | `logs\noforgetti.log` | Ab 5 MB wird die Datei zu `noforgetti.old.log`, eine ältere Datei bleibt erhalten |
 | Absturznotiz nach einem Absturz, bereinigt | `error-report.json` im Datenordner | Beim nächsten Start entfernt, nachdem sie gesendet wurde (nur wenn der Benutzer Absturzberichte erlaubt hat) oder verworfen |
@@ -140,7 +140,7 @@ Wir erhalten keine Gesprächsdaten. Aufnahmen, Transkripte und Notizen entstehen
 
 | Dienst | Wofür | Welche Daten |
 |---|---|---|
-| Link, die Kasse von Stripe (Link, LLC und Stripe Payments Europe, Ltd.) | Zahlung für Organisationspaket und Unterstützer-Lizenz, Umsatzsteuer, Rechnung und Erstattung, nach der eigenen [Datenschutzerklärung von Link](https://link.com/privacy) | Kaufdaten |
+| Link, die Kasse von Stripe (Link, LLC und Stripe Payments Europe, Ltd.) | Zahlung für die Unterstützer-Lizenz, Umsatzsteuer, Rechnung und Erstattung, nach der eigenen [Datenschutzerklärung von Link](https://link.com/privacy) | Kaufdaten |
 | Cloudflare, Inc. | Betreibt für uns den Lizenz-Server `license.noforgetti.com` | Name oder Firma auf der Lizenz, E-Mail-Adresse, Zahl der Plätze, Laufzeit; bei der Verlängerung die Lizenz-ID |
 | GitHub, Inc. | Downloads, Update-Prüfung und die Website (GitHub Pages) | IP-Adresse beim Abruf, die App-Version im User-Agent |
 | Hugging Face | Download der Sprachmodelle aus öffentlichen Repositorys | IP-Adresse beim Abruf |

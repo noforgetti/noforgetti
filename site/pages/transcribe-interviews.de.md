@@ -4,7 +4,7 @@ slug: interview-transkribieren
 title: Interview transkribieren, kostenlos und auf dem eigenen Rechner
 description: Interviews für Abschlussarbeit und Forschung lokal in Text umwandeln: Sprecher getrennt, mit Zeitstempeln, ohne Upload. Kostenlos für Studierende.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti macht aus der Aufnahme eines Interviews ein Transkript, auf deinem eigenen Rechner ({{os}}). Du ziehst die Datei ins Fenster, Noforgetti trennt die Stimmen in *Teilnehmer 1* und *Teilnehmer 2*, setzt an jede Zeile einen Zeitstempel und legt das Ergebnis als Textdatei ab. Die Aufnahme wird nirgends hochgeladen, und du brauchst kein Konto. Für Studierende und privat ist Noforgetti kostenlos.
@@ -52,7 +52,7 @@ noScribe ist ein freies Programm, das Interviews ebenfalls lokal transkribiert u
 
 ### Ist Noforgetti für meine Abschlussarbeit kostenlos?
 
-Ja. Für dich privat und im Studium ist Noforgetti kostenlos, ohne Testzeit und ohne Sperre. Auch für Hochschulen, die es für ihre Leute einsetzen; wer eine Rechnung braucht, nimmt das [Organisationspaket](@business).
+Ja. Für dich privat und im Studium ist Noforgetti kostenlos, ohne Testzeit und ohne Sperre. Auch für Hochschulen, die es für ihre Leute einsetzen; wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
 ### Kann ich ein Videointerview direkt mitschreiben?
 

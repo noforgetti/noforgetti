@@ -4,7 +4,7 @@ slug: transcribe-voice-messages
 title: Turn voice messages into text on your computer
 description: Turn WhatsApp and Telegram voice messages into text on your computer: drop the file in, transcribe it locally, nothing is uploaded.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 To turn a voice message into text with Noforgetti, get the file onto your computer ({{os}}) and drag it onto the Noforgetti window. It reads WhatsApp voice messages (`.opus`), Telegram voice messages (`.oga` or `.ogg`), iPhone voice memos (`.m4a`) and the recordings of Android recorder apps (`.m4a`, `.wav`, `.3gp`, `.amr`). The text is written on your computer with a local speech model, so the message is not uploaded anywhere, and even a five-second message gets its own note. Noforgetti is free for you, privately and at your job.
@@ -81,7 +81,7 @@ Yes, once the speech model is downloaded (about 670 MB for Parakeet).
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year. More in [Noforgetti for companies](/business/).
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year. More in [Noforgetti for companies](/business/).
 
 ### Does it run on the phone?
 

@@ -1,6 +1,7 @@
-// Licence server for Noforgetti's organisation package (and the one-time support payment), a Cloudflare Worker.
+// Licence server for Noforgetti's supporter licence, a Cloudflare Worker. It also hands out renewed licence files
+// of support packages.
 //
-// Stripe sells the annual subscription (Managed Payments, so Stripe handles VAT and invoices) and
+// Stripe sells the supporter licence (Managed Payments, so Stripe handles VAT and invoices) and
 // tells this Worker through signed webhooks. The Worker turns each paid period into a licence file
 // signed with an ECDSA P-256 key; the app checks the signature offline. The Worker holds no Stripe
 // API key: everything it needs arrives in the webhook payloads.
@@ -22,8 +23,7 @@ const ROUTES = {
   "/license": { method: "GET", limiter: "RL_PAGE", run: (c) => licensePage(c.url, c.env, c.request) },
   "/license/file": { method: "GET", limiter: "RL_LOOKUP", run: (c) => licenseFile(c.url, c.env) },
   "/license/latest": { method: "GET", limiter: "RL_LOOKUP", run: (c) => latest(c.url, c.env) },
-  "/buy": { method: "GET", limiter: "RL_PAGE", run: (c) => buy(c.env, c.request) },
-  "/buy/go": { method: "GET", limiter: "RL_PAGE", run: (c) => buyGo(c.env, c.url) },
+  "/buy": { method: "GET", limiter: "RL_PAGE", run: (c) => buy(c.request) },
   "/portal": { method: "GET", limiter: "RL_PAGE", run: (c) => portal(c.env) },
   "/support": { method: "GET", limiter: "RL_PAGE", run: (c) => support(c.env, c.request) },
   "/support/m3": { method: "GET", limiter: "RL_PAGE", run: (c) => supportGo(c.env, c.url, "m3") },
@@ -345,43 +345,10 @@ async function licensePage(url, env, request) {
   );
 }
 
-// The organisation package is sold to businesses only (§ 14 BGB), so the checkout comes after a plain notice and a
-// checkbox that is not ticked in advance; Stripe's checkout cannot show its own text with Managed Payments.
-// Stripe's Managed Payments terms (3.2) want price, period, automatic renewal and how to cancel stated before the purchase.
-function buy(env, request) {
+// Support packages for companies are ordered by email and paid by invoice; the page with the prices is on the website.
+function buy(request) {
   const de = (request.headers.get("accept-language") || "").toLowerCase().startsWith("de");
-  const T = (en, deText) => (de ? deText : en);
-  if (env.BUY_URL) {
-    return page(
-      T("Buy the Noforgetti organisation package", "Noforgetti-Organisationspaket kaufen"),
-      `<p>${T("39 € per person and year, plus VAT where it applies. Invoice, support by email and one licence file for the whole team; seats can be changed any time.",
-              "39 € pro Person und Jahr, zuzüglich Umsatzsteuer, wo sie anfällt. Rechnung, Support per E-Mail und eine Lizenzdatei fürs ganze Team, Plätze jederzeit änderbar.")}</p>
-       <p>${T("The subscription renews every year at the same price until you cancel. Cancel any time in the customer portal; it then ends with the paid year.",
-              "Das Abo verlängert sich jedes Jahr zum selben Preis, bis du kündigst. Kündigen geht jederzeit im Kundenportal, es endet dann mit dem bezahlten Jahr.")}</p>
-       <p>${T("Noforgetti is open source (GPL 3.0) and free for everyone; the package unlocks nothing. It pays for the work on Noforgetti, and we ask organisations with 250 or more people to buy it.",
-              "Noforgetti ist Open Source (GPL 3.0) und für alle kostenlos; das Paket schaltet nichts frei. Es finanziert die Arbeit an Noforgetti, und Organisationen ab 250 Personen bitten wir darum.")}</p>
-       <form action="/buy/go" method="get">
-         <label class="check"><input type="checkbox" name="business" value="yes" required>
-           <span>${T("I am buying as a business or for my self-employed work (§ 14 BGB), not as a consumer.",
-                     "Ich kaufe als Unternehmen oder für meine selbstständige Tätigkeit (§ 14 BGB), nicht als Verbraucher.")}</span></label>
-         <button class="button" type="submit">${T("Continue to checkout", "Weiter zur Kasse")}</button>
-       </form>
-       <p class="small">${T("Terms:", "Bedingungen:")} <a href="https://github.com/noforgetti/noforgetti/blob/main/ORGANISATION-PACKAGE.md">${T("organisation package", "Organisationspaket")}</a>.
-       ${T("The checkout is Link's, Stripe's checkout, which takes the payment and handles VAT and invoices.", "Die Kasse ist die von Link, der Kasse von Stripe, die die Zahlung annimmt und Umsatzsteuer und Rechnung übernimmt.")}
-       ${T("Questions about buying for a company:", "Fragen zum Kauf für eine Firma:")} <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a>.</p>`,
-    );
-  }
-  return page(
-    de ? "Bald erhältlich" : "Coming soon",
-    de
-      ? "<p>Das Organisationspaket ist in wenigen Tagen erhältlich. Noforgetti selbst ist und bleibt für alle kostenlos.</p>"
-      : "<p>The organisation package goes on sale in a few days. Noforgetti itself is and stays free for everyone.</p>",
-  );
-}
-
-function buyGo(env, url) {
-  if (env.BUY_URL && url.searchParams.get("business") === "yes") return redirect(env.BUY_URL);
-  return redirect(new URL("/buy", url).toString());
+  return redirect(`https://noforgetti.com/${de ? "de/firmen" : "business"}/#packages`);
 }
 
 // Supporting Noforgetti, open to everyone: monthly or once, three amounts or your own each. Each buys a

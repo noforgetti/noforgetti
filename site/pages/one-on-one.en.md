@@ -4,7 +4,7 @@ slug: one-on-one-meeting-notes
 title: 1:1 and appraisal notes, without recording the talk
 description: What you may record in 1:1s and appraisals, what you better not, and how to still get good notes: dictated, local, in your own folder.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 After a 1:1 you want to keep what was agreed: goals, feedback, next steps. Recording the conversation itself is rarely the right way to get there. This page separates when a recording can be considered and when not, and shows how Noforgetti still gets you a clean note. It is not legal advice.
@@ -45,7 +45,7 @@ No. Even a recording just for yourself needs the other person's consent (§ 201 
 
 ### What does it cost?
 
-Noforgetti is free and open source, in large organisations too. An invoice and support come with the [organisation package](@business).
+Noforgetti is free and open source, in large organisations too. Help by email and an invoice come with a [support package](@business).
 
 ## Sources
 

@@ -1,5 +1,5 @@
-//! Everything the app shows about the licence: the page in the settings, the line in the sidebar when an
-//! organisation package ran out, the one-time support hint, and the daily renewal near the end date. The wording
+//! Everything the app shows about the licence: the page in the settings, the line in the sidebar when a
+//! support package ran out, the one-time support hint, and the daily renewal near the end date. The wording
 //! and the rules live in `noforgetti_core::license`; this only draws them. Nothing here ever locks anything.
 
 use super::MainView;
@@ -186,7 +186,7 @@ fn pick_file(cx: &mut App) {
     .detach();
 }
 
-/// The pill at the foot of the sidebar, only when an organisation package ran out: the line and "Verlängern" when
+/// The pill at the foot of the sidebar, only when a support package ran out: the line and "Verlängern" when
 /// there is something to press (IT's case has none). A click on the text opens Settings → Licence. Never a lock,
 /// never a window that opens by itself.
 pub fn pill(m: &Model, cx: &App) -> Option<AnyElement> {

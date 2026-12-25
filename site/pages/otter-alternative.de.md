@@ -4,7 +4,7 @@ slug: otter-alternative
 title: Otter-Alternative: lokal auf deinem Rechner
 description: Noforgetti transkribiert Gespräche auf deinem Rechner: ohne Bot, ohne Konto, ohne Upload. Der Vergleich mit Otter, jede Angabe zu Otter mit Quelle.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Dabei tritt kein Bot dem Gespräch bei, es wird kein Ton hochgeladen, und du brauchst kein Konto. Otter arbeitet mit Cloud-Anbietern und verlangt ein Konto, hat dafür aber Apps fürs Handy, gemeinsame Arbeitsbereiche und Anbindungen, die Noforgetti nicht hat.
@@ -19,7 +19,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Der Notetaker kann Meetings in Zoom, Microsoft Teams und Google Meet automatisch betreten [3]. Die Desktop-App für Mac und Windows nimmt ohne Bot auf [3][4]. |
 | Konto | Keins. | Für die meisten Funktionen ist eine Registrierung nötig [6]. |
 | Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Desktop-Apps für macOS 13 oder neuer und Windows 10 oder neuer [4], Apps für iOS und Android [3][5], eine Chrome-Erweiterung [8]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Für Organisationen gibt es ein Paket mit Rechnung und Support für 39 € pro Person und Jahr. Gesperrt wird nie etwas. | Basic ist kostenlos, mit 300 Minuten im Monat und 30 Minuten pro Gespräch. Pro kostet 16,99 $ im Monat oder 8,33 $ im Monat bei jährlicher Zahlung. Business kostet 30 $ im Monat oder 19,99 $ im Monat bei jährlicher Zahlung. Enterprise hat individuelle Preise [2]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic ist kostenlos, mit 300 Minuten im Monat und 30 Minuten pro Gespräch. Pro kostet 16,99 $ im Monat oder 8,33 $ im Monat bei jährlicher Zahlung. Business kostet 30 $ im Monat oder 19,99 $ im Monat bei jährlicher Zahlung. Enterprise hat individuelle Preise [2]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Die Datenschutzerklärung nennt als Verwendung, Otters eigene KI mit Tonaufnahmen, die Otter als „de-identified“ bezeichnet, und mit Transkripten zu trainieren. Otter schreibt, es werde nicht versuchen, die Daten wieder einer Person zuzuordnen [1]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 17 Sprachen, darunter Deutsch. 14 weitere sind angekündigt, zusammen 31 [2][7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Basic exportiert mp3 und txt. Pro bringt pdf, docx und srt dazu [2]. |
@@ -34,7 +34,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 
 ## Wer was wählen sollte
 
-Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton auf deinem Rechner bleiben soll. Es passt auch, wenn du keinen Bot im Gespräch und kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer eine Rechnung und Support will, nimmt das [Organisationspaket](/de/firmen/).
+Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton auf deinem Rechner bleiben soll. Es passt auch, wenn du keinen Bot im Gespräch und kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](/de/firmen/).
 
 Nimm Otter, wenn du heute Apps für Mac oder Handy brauchst, einen Bot, der bei geplanten Meetings beitritt, gemeinsame Arbeitsbereiche für ein Team oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 

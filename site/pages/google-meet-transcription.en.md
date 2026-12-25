@@ -4,7 +4,7 @@ slug: google-meet-transcription
 title: Transcribe Google Meet without a bot or a paid Workspace plan
 description: Take notes in Google Meet, as a guest and without paid Workspace: Noforgetti transcribes on your own computer, with no bot. And what Google offers itself.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Google Meet can transcribe by itself, but only with an eligible Workspace edition, and not everyone may start it [1]. If you are a guest in someone else's meeting, or your account lacks the feature, taking notes is up to you. Noforgetti records the call on your own computer ({{os}}), transcribes it there and writes a note. No bot joins, nothing is uploaded, and you need neither a Google plan nor a Noforgetti account.
@@ -43,7 +43,7 @@ No. Noforgetti records the sound on your computer, whatever account you are in t
 
 ### What does Noforgetti cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year.
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year.
 
 ## Sources
 

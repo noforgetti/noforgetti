@@ -4,7 +4,7 @@ slug: teams-meeting-notes
 title: Transcribe Teams meetings without Copilot
 description: Noforgetti writes Teams meetings on your computer: no bot, no Teams recording, no Premium or Copilot licence. Free for you.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti writes notes of your Microsoft Teams meetings and calls on your own computer ({{os}}). It notices when Teams uses your microphone, records your side and the other side as two separate tracks, and after the call writes a note with timestamps and who said what. No bot joins the meeting, and Noforgetti does not use Teams' recording, transcription or Copilot, so it needs none of their licences and no setting from the organiser. Because Teams knows nothing about it, Teams also tells nobody: say that you are recording, and Noforgetti gives you a sentence for the chat.
@@ -54,7 +54,7 @@ The entry *Copy the notice for the chat* in the icon's menu does the same. You c
 
 ## Using it at work
 
-Noforgetti is free and open source, for you and for your whole organisation, whatever its size. If you want an invoice and support, take the organisation package for €39 per person and year; we ask organisations with 250 or more people to buy it. Nothing is ever locked. More in [Noforgetti for companies](/business/). IT can fix settings for everyone, for example through Group Policy or Intune; the app shows a lock on fixed settings. IT can also place the organisation package's licence file once for all users of a computer.
+Noforgetti is free and open source, for you and for your whole organisation, whatever its size. If you want help by email and an invoice, take a support package from €490 a year. Nothing is ever locked. More in [Noforgetti for companies](/business/). IT can fix settings for everyone, for example through Group Policy or Intune; the app shows a lock on fixed settings. IT can also place a support package's licence file once for all users of a computer.
 
 In Germany, introducing a tool that can monitor employees' behaviour or performance usually needs the works council's agreement (§ 87 (1) no. 6 BetrVG). See [AI meeting minutes and the GDPR](/gdpr-meeting-transcription/) and the [privacy pack](/privacy-pack/).
 

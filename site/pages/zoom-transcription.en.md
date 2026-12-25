@@ -4,7 +4,7 @@ slug: zoom-transcription
 title: Transcribe Zoom meetings locally, no bot
 description: Write Zoom meetings live and transcribe Zoom recordings afterwards, on your computer and without an upload. Free for you.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti transcribes Zoom on your own computer ({{os}}) in two ways. During a call it notices that Zoom uses your microphone, records your side and the other side as two tracks, and writes a note with who said what once you leave. For a recording you already have, you drag the MP4 or M4A file onto its window. Both use speech models that run on the computer, offline after a one-time model download, and no bot joins your meeting. The audio does not leave the computer. Noforgetti is free for you, privately and at your job.
@@ -71,7 +71,7 @@ On {{os}}. There is no phone app.
 
 ### What does it cost?
 
-Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Organisations that want an invoice and support take the [organisation package](@business) for €39 per person and year. More in [Noforgetti for companies](/business/).
+Nothing, for everyone, at work and in large organisations too; Noforgetti is open source. Companies that want help by email and an invoice take a [support package](@business) from €490 a year. More in [Noforgetti for companies](/business/).
 
 ## Download
 

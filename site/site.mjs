@@ -11,7 +11,7 @@ export const MAC_READY = false;
 // every push to main and so is a release, so the two never point past each other.
 export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8").match(/\[workspace\.package\][^[]*?\nversion = "([^"]+)"/)[1];
 // Content date shown on every page and in its structured data. Bump when the texts change.
-export const UPDATED = "2026-12-20";
+export const UPDATED = "2026-12-25";
 
 export const T = (lang, en, de) => (lang === "de" ? de : en);
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

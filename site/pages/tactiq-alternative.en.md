@@ -4,7 +4,7 @@ slug: tactiq-alternative
 title: Tactiq alternative: transcripts without a cloud account
 description: Bot-free like Tactiq, but without an account or a cloud: Noforgetti transcribes on your computer. Compared with Tactiq, every statement sourced.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Tactiq is bot-free too: its browser extension reads the meeting platform's captions and its desktop app records your computer's sound. The transcripts then live in Tactiq's cloud on Google Cloud in the United States, and the AI features run on Azure OpenAI. In return Tactiq has many integrations and shared spaces for teams.
@@ -19,7 +19,7 @@ Every statement about Tactiq comes from Tactiq's own pages, listed under Sources
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. The Chrome and Edge extension uses the meeting platform's captions, which must stay on [7]. The desktop app records the computer's sound [9]. |
 | Account | None. | Required for the desktop app [9]. Free costs nothing and needs no credit card [1]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Google Meet, Teams and Zoom in Chrome or Edge; Zoom through the extension only in the browser, not in the Zoom app [7][8]. Desktop apps for Mac and Windows cover Teams, Zoom and Slack huddles [9]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Free with 10 transcripts a month. Pro €6.67, Team €13.33, Business €25.50, Enterprise on request [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 10 transcripts a month. Pro €6.67, Team €13.33, Business €25.50, Enterprise on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Tactiq says transcripts and outcomes never train models [4], and that Azure OpenAI does not use the data it receives for training [5]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 60 languages according to the home page [6]; the help center says more than 50, German included. They depend on the platform's captions [10]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF and TXT, one transcript at a time [11]. Plus integrations with Slack, Notion, Jira, HubSpot and others [6]. |
@@ -33,7 +33,7 @@ Every statement about Tactiq comes from Tactiq's own pages, listed under Sources
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Tactiq if your calls mostly run in the browser, transcripts should be shared in a team and storage in the United States suits you.
 

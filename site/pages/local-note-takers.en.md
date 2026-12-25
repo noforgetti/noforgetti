@@ -4,7 +4,7 @@ slug: local-ai-note-takers-windows
 title: Local AI note takers for Windows compared
 description: Meetily, Yogurt, anarlog, Hex, OpenWhispr, meetergo Log, Quill, Talat and Noforgetti: what they do locally, what they cost and when to pick which.
 kind: solution
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
 Call notes without a cloud now come from several directions: open-source projects on GitHub, programs by small companies, and features of larger tools. All of the ones here record without a bot and transcribe on your own computer. They differ in whether they notice calls by themselves, how they separate speakers, where notes end up and what they cost. This page compares them by the projects' own statements, as of 2026-12-19. Noforgetti is our own program, so we also say when another one fits better.
@@ -13,7 +13,7 @@ Call notes without a cloud now come from several directions: open-source project
 
 | Tool | Licence and price | Windows | Notices calls | Speakers | Notes | Account |
 |---|---|---|---|---|---|---|
-| Noforgetti | GPL-3.0, free for everyone; organisation package €39/person/year | x64 and ARM64 | In 23 apps, starts by itself | Two tracks, other side separated, voices recognised if you like | Text files in your folder, Word, PDF, SRT | None |
+| Noforgetti | GPL-3.0, free for everyone; support package for companies from €490/year | x64 and ARM64 | In 23 apps, starts by itself | Two tracks, other side separated, voices recognised if you like | Text files in your folder, Word, PDF, SRT | None |
 | Meetily | MIT, Pro $10/person/month [1] | x64 [1] | Pro only [1] | Speaker identification is sold as a Pro feature [1] | Stored locally, format not stated [1] | Not stated |
 | [Yogurt](@yogurt-alternative) | MIT, free [2] | x64 [2] | Offers to record: Zoom, Teams and Meet according to the maker, in the source code also Webex, Slack, Discord, WhatsApp [2] | Names from Zoom, Teams and Meet, otherwise "Them" [2] | Own library, Markdown copies in a folder if you like [2] | None [2] |
 | anarlog (formerly Hyprnote) | MIT with commercial parts, Pro $14 a month [3] | x64, beta [3] | Not described for Windows [3] | Not stated | Local database, Markdown export [3] | For sync [3] |

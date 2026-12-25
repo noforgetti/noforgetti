@@ -4,7 +4,7 @@ slug: deploy
 title: Deploying Noforgetti
 description: Rules for IT, the licence for every user of a computer, starting values, updates, offline mode and every network address Noforgetti contacts.
 kind: business
-updated: 2026-12-18
+updated: 2026-12-25
 ---
 
 Noforgetti runs on {{os}}. It runs per user and needs no service and no driver. This guide is for IT: how to start and remove it, the rules that fix settings for everyone, the licence file for every user of a computer, starting values, updates, offline mode, every network connection the app makes, and what the missing code signature means. It describes Noforgetti 0.9 (December 2026).
@@ -61,7 +61,7 @@ Detection rules: the licence by "file `C:\ProgramData\Noforgetti\license.json` e
 
 ## Licence for every user of a computer
 
-A licence file from the customer portal is named `<name>.nflicense`. For all users of a computer, copy it to the machine folder under the name `license.json`. This step may run as SYSTEM or admin:
+You get the licence file of a support package by email on request. It is named `<name>.nflicense`. For all users of a computer, copy it to the machine folder under the name `license.json`. This step may run as SYSTEM or admin:
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:ProgramData\Noforgetti" | Out-Null
@@ -74,9 +74,9 @@ Every user of the computer is then covered. **Settings → Licence** shows the l
 
 Which file counts when a user has their own licence as well: Noforgetti checks both. A valid licence beats an expired one; of two valid ones, the one with the later end date counts; with the same date, the user's file. Files with a broken or foreign signature are ignored and noted in the log. A licence file is a few hundred bytes; files over 64 KB are not read.
 
-Renewals need nothing from you. From 45 days before until 60 days after the end date, the app asks the licence server for the renewed file a few minutes after start and then once a day, and sends only the licence ID (`GET /license/latest?id=<licence ID>`). It saves the renewed file in the user's `%APPDATA%\Noforgetti\license.json`, which from then on counts because of its later end date, and still shows it as provided by IT. The file in `ProgramData` stays as it is; you can replace it with the new file from your licence page, but you do not have to. The end date in the app lies 30 days after the end of the paid period, so a late renewal never shows as expired. If your network blocks `license.noforgetti.com`, or Offline mode is on, nothing is locked; place the renewed file yourself.
+Renewals need nothing from you. From 45 days before until 60 days after the end date, the app asks the licence server for the renewed file a few minutes after start and then once a day, and sends only the licence ID (`GET /license/latest?id=<licence ID>`). It saves the renewed file in the user's `%APPDATA%\Noforgetti\license.json`, which from then on counts because of its later end date, and still shows it as provided by IT. The file in `ProgramData` stays as it is; you can replace it with the new file, but you do not have to. The end date in the app lies 30 days after the end of the paid period, so a late renewal never shows as expired. If your network blocks `license.noforgetti.com`, or Offline mode is on, nothing is locked; place the renewed file yourself.
 
-An installation that has any rule counts as managed by the organisation. There, Noforgetti never asks for support. Noforgetti is open source (GPL 3.0) and free for every organisation; the organisation package's licence file is proof of invoice and support and unlocks nothing.
+An installation that has any rule counts as managed by the organisation. There, Noforgetti never asks for support. Noforgetti is open source (GPL 3.0) and free for every organisation; a support package's licence file is only a proof and unlocks nothing.
 
 ## Rules for IT
 

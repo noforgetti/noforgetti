@@ -4,7 +4,7 @@ slug: lokale-notetaker-windows
 title: Lokale KI-Notetaker unter Windows im Vergleich
 description: Meetily, Yogurt, anarlog, Hex, OpenWhispr, meetergo Log, Quill, Talat und Noforgetti: was sie lokal können, was sie kosten und wann welches passt.
 kind: solution
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
 Gesprächsnotizen ohne Cloud gibt es inzwischen von mehreren Seiten: als Open-Source-Projekte auf GitHub, als Programme kleiner Firmen und als Teil größerer Werkzeuge. Alle hier nehmen ohne Bot auf und transkribieren auf dem eigenen Rechner. Sie unterscheiden sich darin, ob sie Anrufe selbst erkennen, wie sie Sprecher trennen, wo die Notizen landen und was sie kosten. Diese Seite vergleicht sie nach den Angaben der Projekte selbst, Stand 2026-12-19. Noforgetti ist unser eigenes Programm; wir sagen deshalb auch, wann ein anderes besser passt.
@@ -13,7 +13,7 @@ Gesprächsnotizen ohne Cloud gibt es inzwischen von mehreren Seiten: als Open-So
 
 | Werkzeug | Lizenz und Preis | Windows | Erkennt Anrufe | Sprecher | Notizen | Konto |
 |---|---|---|---|---|---|---|
-| Noforgetti | GPL-3.0, kostenlos für alle; Organisationspaket 39 €/Person/Jahr | x64 und ARM64 | In 23 Apps, startet von selbst | Zwei Spuren, Gegenseite getrennt, Stimmen auf Wunsch wiedererkannt | Textdateien in deinem Ordner, Word, PDF, SRT | Keins |
+| Noforgetti | GPL-3.0, kostenlos für alle; Support-Paket für Firmen ab 490 €/Jahr | x64 und ARM64 | In 23 Apps, startet von selbst | Zwei Spuren, Gegenseite getrennt, Stimmen auf Wunsch wiedererkannt | Textdateien in deinem Ordner, Word, PDF, SRT | Keins |
 | Meetily | MIT, Pro 10 $/Person/Monat [1] | x64 [1] | Nur in Pro [1] | Sprechererkennung wird als Pro-Funktion beworben [1] | Lokal gespeichert, Format nicht genannt [1] | Nicht genannt |
 | [Yogurt](@yogurt-alternative) | MIT, kostenlos [2] | x64 [2] | Bietet die Aufnahme an: laut Hersteller in Zoom, Teams und Meet, im Quellcode auch Webex, Slack, Discord, WhatsApp [2] | Namen aus Zoom, Teams und Meet, sonst „Them“ [2] | Eigene Bibliothek, auf Wunsch Markdown-Kopien in einem Ordner [2] | Keins [2] |
 | anarlog (früher Hyprnote) | MIT mit kommerziellen Teilen, Pro 14 $ im Monat [3] | x64, Beta [3] | Unter Windows nicht beschrieben [3] | Nicht genannt | Lokale Datenbank, Export als Markdown [3] | Für die Synchronisation [3] |

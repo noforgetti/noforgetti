@@ -4,7 +4,7 @@ slug: mitarbeitergespraech-1zu1
 title: Mitarbeitergespräch und 1:1 dokumentieren, ohne aufzuzeichnen
 description: Was du bei Mitarbeitergesprächen aufnehmen darfst, was besser nicht, und wie du trotzdem gute Notizen bekommst: diktiert, lokal, in deinem Ordner.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Nach einem Mitarbeitergespräch willst du festhalten, was vereinbart wurde: Ziele, Rückmeldungen, nächste Schritte. Das Gespräch selbst aufzuzeichnen, ist dafür selten der richtige Weg. Diese Seite unterscheidet, wann eine Aufnahme in Frage kommt und wann nicht, und zeigt, wie du mit Noforgetti trotzdem zu einer sauberen Notiz kommst. Sie ersetzt keine Rechtsberatung.
@@ -45,7 +45,7 @@ Nein. Auch eine Aufnahme nur für dich selbst braucht die Einwilligung deines Ge
 
 ### Was kostet das?
 
-Noforgetti ist kostenlos und Open Source, auch in großen Organisationen. Rechnung und Support gibt es mit dem [Organisationspaket](@business).
+Noforgetti ist kostenlos und Open Source, auch in großen Organisationen. Hilfe per E-Mail und eine Rechnung gibt es mit einem [Support-Paket](@business).
 
 ## Quellen
 

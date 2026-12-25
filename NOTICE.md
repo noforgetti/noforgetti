@@ -6,7 +6,7 @@ Noforgetti is free software: you can redistribute it and/or modify it under the 
 
 Noforgetti is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License in [LICENSE](LICENSE) for more details.
 
-Free for everyone means everyone: privately, at work, in organisations of any size. Nothing is ever locked. Organisations that want an invoice and support can buy the [organisation package](ORGANISATION-PACKAGE.md); it pays for the work on Noforgetti and unlocks nothing.
+Free for everyone means everyone: privately, at work, in organisations of any size. Nothing is ever locked. Companies that want help by email and an invoice can buy a [support package](SUPPORT-PACKAGE.md); it pays for the work on Noforgetti and unlocks nothing.
 
 ## Name and logo
 
@@ -73,4 +73,4 @@ Name und Logo „Noforgetti“ bleiben geschützt: Unveränderte offizielle Fass
 
 Beiträge (Pull Requests, Übersetzungen, Texte, Bilder) lizenzierst du an alle, auch an den Betreiber, unter der MIT-Lizenz oben. Dein Name bleibt in der Versionsgeschichte.
 
-Organisationen, die eine Rechnung und Support wollen, können das [Organisationspaket](ORGANISATION-PACKAGE.md) kaufen. Es finanziert die Arbeit an Noforgetti und schaltet nichts frei.
+Firmen, die Hilfe per E-Mail und eine Rechnung wollen, können ein [Support-Paket](SUPPORT-PACKAGE.md) kaufen. Es finanziert die Arbeit an Noforgetti und schaltet nichts frei.

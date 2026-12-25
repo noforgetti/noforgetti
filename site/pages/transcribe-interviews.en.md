@@ -4,7 +4,7 @@ slug: transcribe-interviews
 title: Transcribe interviews on your own computer, free
 description: Turn research and thesis interviews into text locally: speakers separated, timestamps, no upload, no account. Free for students.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti turns an interview recording into a transcript on your own computer ({{os}}). You drop the file into the window, Noforgetti separates the voices into *Participant 1* and *Participant 2*, puts a timestamp on every line and saves the result as a text file. The recording is never uploaded and you need no account. For students and private use Noforgetti is free.
@@ -50,7 +50,7 @@ noScribe is a free program that also transcribes interviews locally and comes wi
 
 ### Is Noforgetti free for my thesis?
 
-Yes. For you privately and for your studies Noforgetti is free, with no trial period and nothing locked. The same for universities that roll it out to their people; if you need an invoice, take the [organisation package](@business).
+Yes. For you privately and for your studies Noforgetti is free, with no trial period and nothing locked. The same for universities that roll it out to their people; if you want help by email and an invoice, take a [support package](@business).
 
 ### Can I transcribe a video interview live?
 

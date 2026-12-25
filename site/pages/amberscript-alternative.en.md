@@ -4,7 +4,7 @@ slug: amberscript-alternative
 title: Amberscript alternative: transcription without uploads
 description: Amberscript transcribes in the cloud; Noforgetti does it on your computer, with no account and no upload. Compared, every statement sourced.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-25
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Amberscript is a transcription service in the browser: you upload files, a machine or, if you want, a person writes the text, and according to Amberscript the data stays in Europe. For meetings it has a separate product, Amber Notes, with a bot or a desktop app.
@@ -19,7 +19,7 @@ Every statement about Amberscript comes from Amberscript's own pages, listed und
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The transcription service takes files only. Amber Notes joins Teams and Google Meet as a bot, or records with its desktop app without one [6]. |
 | Account | None. | Required [3]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Web app and API. Amber Notes as a desktop app for macOS and Windows and as an app for iOS and Android [3][6]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Organisations can get a package with invoice and support for €39 per person and year. Nothing is ever locked. | Starter €19 a month for 5 hours, Pro €29 for 10, Power €49 for 25; one-off €10 per hour. Written by people from €1.85 per minute [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Starter €19 a month for 5 hours, Pro €29 for 10, Power €49 for 25; one-off €10 per hour. Written by people from €1.85 per minute [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Amberscript never used to train the language models [2]; Amber Notes does not use audio, transcripts or summaries for training [6]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 90 languages by machine according to the pricing page, more than 18 by people, German in both [1]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Word, TXT, JSON, VTT, SRT and EBU-STL [4][5]. |
@@ -34,7 +34,7 @@ Every statement about Amberscript comes from Amberscript's own pages, listed und
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want an invoice and support, take the [organisation package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Amberscript if a person should check the transcript, if you need many languages or if you deliver subtitles for broadcast.
 
