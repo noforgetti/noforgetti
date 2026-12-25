@@ -32,7 +32,7 @@ Die Minute Audio war auf einem Laptop nach 14 Sekunden fertig. Kleine Fehler kom
 
 Noforgetti schreibt ein geglättetes Transkript: ganze Sätze mit Satzzeichen, ohne Pausenangaben, ohne Markierung von Überlappungen oder Lachen. Brauchst du auch jedes „äh“ und jedes doppelte Wort, wählst du unter *Einstellungen → Transkription* das Sprachmodell Cohere Transcribe (braucht 16 GB Arbeitsspeicher) und schaltest „Jedes Wort wie gesprochen“ ein. Für viele Abschlussarbeiten reicht das, wenn deine Methode eine inhaltlich-semantische Transkription erlaubt. Verlangt dein Lehrstuhl Regeln wie Dresing und Pehl oder GAT mit Pausen und Betonungen, nimm das Transkript als Rohfassung und ergänze die Zeichen von Hand.
 
-- **Sprecher:** Noforgetti unterscheidet die Stimmen in der Reihenfolge, in der sie zuerst sprechen. Bei zwei ähnlichen Stimmen oder schlechtem Ton kann es kurze Antworten vertauschen.
+- **Sprecher:** Noforgetti unterscheidet die Stimmen in der Reihenfolge, in der sie zuerst sprechen. Bei zwei ähnlichen Stimmen oder schlechtem Ton kann es kurze Antworten vertauschen. Am sichersten sind zwei Ansteckmikrofone in einer Stereo-Datei, eins links, eins rechts: Dann hört Noforgetti jede Person für sich.
 - **Dialekt und Fachbegriffe:** Das Standardmodell kennt 25 europäische Sprachen und erkennt sie selbst. Starker Dialekt und seltene Fachwörter brauchen mehr Korrektur.
 - **Auswertung:** Unter „Exportieren“ gibt es ein Interview-Transkript als Word-Dokument, mit dem Sprecher am Anfang und der Zeit am Ende jedes Absatzes. MAXQDA und ATLAS.ti lesen Word-Dokumente.
 

@@ -38,7 +38,9 @@ It depends on the computer and the model. As a guide, an hour of audio takes abo
 
 ## Who said what
 
-A file is one mixed recording, so Noforgetti treats everyone in it like the other side of a call. With **Tell speakers apart** (on by default, under *Settings → Transcription*) the voices become *Participant 1*, *Participant 2* and so on, in the order they first speak. Your own voice gets a number too, because a file has no separate microphone track. If Noforgetti hears only one voice, it is called *Participants*. Click a name in the note and type who it is; the name then changes throughout the note.
+Most files are one mixed recording, so Noforgetti treats everyone in it like the other side of a call. With **Tell speakers apart** (on by default, under *Settings → Transcription*) the voices become *Participant 1*, *Participant 2* and so on, in the order they first speak. Your own voice gets a number too, because a file has no separate microphone track. If Noforgetti hears only one voice, it is called *Participants*. Click a name in the note and type who it is; the name then changes throughout the note.
+
+If the left and the right channel hold one side of the talk each, as with call recorders and interviews with two clip-on microphones, Noforgetti notices it and listens to each side by itself. Then even two people talking at once stay apart.
 
 Two similar voices on a poor phone line can still be mixed up in short replies.
 

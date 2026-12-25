@@ -540,16 +540,17 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
             let seconds = audio_file::convert(file, &out)?;
             Ok((out, seconds))
         };
-        let mic = mic.map(|m| wav(m, "mic.wav")).transpose()?;
+        let Some(mic) = mic else { return transcribe_import(system, work, &settings, progress, cancel) };
+        let mic = Some(wav(mic, "mic.wav")?);
         let (system, seconds) = wav(system, "system.wav")?;
         let mut transcript = transcribe::transcribe_call(mic.as_ref().map(|(p, _)| p.as_path()), Some(&system), &window, &settings, progress, cancel)?;
         if config.transcription.people == 0 && mic.is_some() && !transcript.room && one_to_one(&invited, &call_title, &window) {
             one_voice_unless_clear(&mut transcript);
         }
-        Ok::<_, anyhow::Error>((transcript, seconds))
+        Ok::<_, anyhow::Error>((seconds, transcript))
     })();
     let _ = std::fs::remove_dir_all(work);
-    let (transcript, seconds) = transcript?;
+    let (seconds, transcript) = transcript?;
 
     let lines = lines(&transcript);
     let mut kept = HashMap::new();
@@ -595,9 +596,7 @@ pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut
     }
     let work = paths::recordings_dir().join(work);
     std::fs::create_dir_all(&work)?;
-    let wav = work.join("audio.wav");
-    let converted = audio_file::convert(file, &wav);
-    let transcript = converted.and_then(|seconds| Ok((seconds, transcribe::transcribe_file(&wav, &config.transcription, progress, cancel)?)));
+    let transcript = transcribe_import(file, &work, &config.transcription, progress, cancel);
     let _ = std::fs::remove_dir_all(&work);
     let (seconds, transcript) = transcript?;
     let start = file_time(file);
@@ -614,6 +613,30 @@ pub fn import(file: &Path, work: &str, config: &Config, progress: &mut dyn FnMut
         pauses: Vec::new(),
     };
     Ok((meeting, transcript, seconds))
+}
+
+/// The length and transcript of one audio file. Where left and right are the two sides of a call or an interview, each is
+/// heard by itself: who said what is known then, and nothing is lost when both talk at once. `work` is a scratch folder.
+fn transcribe_import(file: &Path, work: &Path, settings: &config::Transcription, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(f64, Transcript)> {
+    // A file that cannot be read says so in `convert`.
+    if !settings.separate_speakers || settings.people == 1 || !audio_file::two_sides(file).unwrap_or(false) {
+        let wav = work.join("audio.wav");
+        let seconds = audio_file::convert(file, &wav)?;
+        return Ok((seconds, transcribe::transcribe_file(&wav, settings, progress, cancel)?));
+    }
+    log::info!("left and right are two sides of a talk");
+    let (left, right) = (work.join("left.wav"), work.join("right.wav"));
+    let seconds = audio_file::convert_channel(file, Some(0), &left)?;
+    audio_file::convert_channel(file, Some(1), &right)?;
+    // With two people it is one on each side; how more of them are spread nobody said.
+    let settings = config::Transcription { people: u8::from(settings.people == 2), ..settings.clone() };
+    let mut side = |own: &Path, other: &Path, from: f32| {
+        let mut side = transcribe::transcribe_side(own, other, &settings, &mut |p| progress(from + p / 2.0), cancel)?;
+        one_voice_unless_clear(&mut side);
+        Ok::<_, anyhow::Error>(side)
+    };
+    let sides = [side(&left, &right, 0.0)?, side(&right, &left, 0.5)?];
+    Ok((seconds, transcribe::join_sides(sides)))
 }
 
 /// The automatic summary of a note, as one more job: the line says so, "Abbrechen" stops it.

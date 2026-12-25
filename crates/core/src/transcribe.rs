@@ -1079,6 +1079,61 @@ pub fn transcribe_file(wav: &Path, settings: &config::Transcription, progress: &
     transcribe_call(None, Some(wav), &[], settings, progress, cancel)
 }
 
+/// Silences the moments in which this side only hears the `other` one: that one is clearly louder (10 dB) for a fifth of a
+/// second around them. Whoever talks at the same time is louder on their own side than that and stays, untouched.
+fn silence_other_side(side: &mut [f32], other: &[f32]) {
+    const AROUND: usize = 10;
+    let (mine, theirs) = (echo::levels(side), echo::levels(other));
+    let loudest = |levels: &[f32], i: usize| levels[i.saturating_sub(AROUND).min(levels.len())..(i + AROUND + 1).min(levels.len())].iter().fold(0.0f32, |a, &b| a.max(b));
+    for (i, frame) in side.chunks_mut(echo::FRAME).enumerate() {
+        if loudest(&mine, i) * 3.16 < loudest(&theirs, i) {
+            frame.fill(0.0);
+        }
+    }
+}
+
+/// One side of a recording that keeps two apart. What it hears of the `other` one is taken out first.
+pub fn transcribe_side(wav: &Path, other: &Path, settings: &config::Transcription, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<Transcript> {
+    let own = wav.with_extension("own.wav");
+    let mut side = read_wav(wav)?;
+    silence_other_side(&mut side, &read_wav(other)?);
+    let mut out = crate::recorder::WavWriter::create(&own)?;
+    out.append(&side.iter().map(|s| (s * i16::MAX as f32).round() as i16).collect::<Vec<_>>())?;
+    out.finalize()?;
+    drop(side);
+    transcribe_file(&own, settings, progress, cancel)
+}
+
+/// Both sides as one transcript, the people numbered in the order they speak. A saved voice keeps its name.
+pub fn join_sides(sides: [Transcript; 2]) -> Transcript {
+    /// Before a label that only means something on its own side.
+    const OF_SIDE: char = '\u{1}';
+    let mut all = Transcript { told_apart: true, ..Default::default() };
+    let mut voices = Vec::new();
+    for (i, side) in sides.into_iter().enumerate() {
+        let of = |label: String| if label == others_label() || speakers::is_numbered(&label) { format!("{OF_SIDE}{i}{label}") } else { label };
+        all.lines.extend(side.lines.into_iter().map(|line| Line { speaker: of(line.speaker), ..line }));
+        voices.extend(side.voiceprints.into_iter().map(|(label, print)| (of(label), print)));
+        all.language = all.language.or(side.language);
+        all.unheard += side.unheard;
+    }
+    all.lines = turns(all.lines);
+    let mut names: HashMap<String, String> = HashMap::new();
+    let mut number = 0;
+    for line in &mut all.lines {
+        let name = names.entry(line.speaker.clone()).or_insert_with(|| {
+            if !line.speaker.starts_with(OF_SIDE) {
+                return line.speaker.clone();
+            }
+            number += 1;
+            speakers::participant(number)
+        });
+        line.speaker = name.clone();
+    }
+    all.voiceprints = voices.into_iter().filter_map(|(label, print)| Some((names.get(&label)?.clone(), print))).collect();
+    all
+}
+
 /// Lines of both tracks in time order, consecutive lines of one speaker joined: reads like a conversation. A turn
 /// stops growing after a minute, so a long talk (a lecture, a monologue) keeps a time stamp now and then to jump to.
 fn turns(mut lines: Vec<Line>) -> Vec<Line> {
@@ -1112,6 +1167,32 @@ mod tests {
 
     fn line(start: f32, end: f32, speaker: &str, text: &str) -> Line {
         Line { start, end, speaker: speaker.into(), text: text.into(), words: vec![start; text.split_whitespace().count()] }
+    }
+
+    #[test]
+    fn a_side_keeps_its_own_voice_and_loses_the_other_one() {
+        // A second each: I talk, they talk, both at once with me the quieter one, nobody.
+        let voice = |loud: [f32; 4], pitch: f32| -> Vec<f32> { (0..64_000).map(|i| (i as f32 * pitch).sin() * loud[i / 16_000]).collect() };
+        let (me, they) = (voice([0.3, 0.0, 0.15, 0.0], 0.1), voice([0.0, 0.3, 0.3, 0.0], 0.17));
+        let mut side: Vec<f32> = me.iter().zip(&they).map(|(m, t)| m + 0.12 * t).collect();
+        let before = side.clone();
+        silence_other_side(&mut side, &they.iter().zip(&me).map(|(t, m)| t + 0.12 * m).collect::<Vec<_>>());
+        assert_eq!(side[..16_000], before[..16_000], "my words stay as they are");
+        assert!(side[20_000..28_000].iter().all(|&s| s == 0.0), "theirs are gone");
+        assert_eq!(side[32_000..48_000], before[32_000..48_000], "both at once stays");
+    }
+
+    #[test]
+    fn two_sides_become_one_talk_with_numbered_people() {
+        let side = |lines: Vec<Line>, voice: &str| Transcript { lines, voiceprints: HashMap::from([(voice.to_string(), vec![voice.len() as f32])]), ..Default::default() };
+        let (both, second) = (others_label(), speakers::participant(2));
+        let right = side(vec![line(0.0, 1.0, both, "Hello."), line(5.0, 6.0, both, "Yes.")], both);
+        let left = side(vec![line(2.0, 3.0, &second, "Hi."), line(5.5, 7.0, "Mia Berg", "Good.")], &second);
+        let all = join_sides([left, right]);
+        let said: Vec<(&str, &str)> = all.lines.iter().map(|l| (l.speaker.as_str(), l.text.as_str())).collect();
+        let (one, two) = (speakers::participant(1), speakers::participant(2));
+        assert_eq!(said, [(one.as_str(), "Hello."), (&two, "Hi."), (&one, "Yes."), ("Mia Berg", "Good.")]);
+        assert_eq!(all.voiceprints, HashMap::from([(one.clone(), vec![both.len() as f32]), (two.clone(), vec![second.len() as f32])]));
     }
 
     #[test]

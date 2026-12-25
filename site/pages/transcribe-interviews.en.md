@@ -30,7 +30,7 @@ The minute of audio was done after 14 seconds on a laptop. Small mistakes happen
 
 Noforgetti writes a smoothed transcript: full sentences with punctuation, no pause lengths, no marks for overlaps or laughter. If you also need every "um" and every repeated word, choose the speech model Cohere Transcribe under *Settings → Transcription* (it needs 16 GB of memory) and switch on "Every word as spoken". For many theses that is enough if your method allows a content-focused transcription. If your department asks for a notation system with pauses and stress, use the transcript as a first draft and add the marks by hand.
 
-- **Speakers:** Noforgetti tells voices apart in the order they first speak. With two similar voices or poor audio it can swap short answers.
+- **Speakers:** Noforgetti tells voices apart in the order they first speak. With two similar voices or poor audio it can swap short answers. Safest are two clip-on microphones in one stereo file, one left and one right: Noforgetti then listens to each person by themselves.
 - **Accents and jargon:** the standard model knows 25 European languages and detects them by itself. Strong accents and rare technical terms need more correction.
 - **Analysis:** **Export** offers an interview transcript as a Word document, with the speaker at the start and the time at the end of each paragraph. MAXQDA and ATLAS.ti read Word documents.
 

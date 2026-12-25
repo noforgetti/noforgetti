@@ -40,7 +40,6 @@ pub use devices::list as list_devices;
 pub use monitor::Warning;
 pub use session::{Decision, Pause, Session, State, Unfinished, find_waiting, folders, mark_done, recover, unix_now};
 pub use wav::Tail;
-#[cfg(test)]
 pub(crate) use wav::WavWriter;
 
 pub const RATE: u32 = 16_000;

@@ -143,7 +143,7 @@ impl Watched {
 /// The whole file as 16 kHz mono samples (-1..1). Hours of audio take 230 MB per hour; [`convert`] streams instead.
 pub fn decode(path: &Path) -> Result<Vec<f32>> {
     let mut all = Vec::new();
-    pump(path, &mut |chunk| {
+    pump(path, None, &mut |chunk| {
         all.extend_from_slice(chunk);
         Ok(())
     })?;
@@ -153,9 +153,14 @@ pub fn decode(path: &Path) -> Result<Vec<f32>> {
 /// Writes the file as a 16 kHz mono 16-bit WAV, decoding as it goes so memory stays small for files of any length.
 /// Returns the length in seconds. On failure the half-written WAV is removed.
 pub fn convert(path: &Path, wav: &Path) -> Result<f64> {
+    convert_channel(path, None, wav)
+}
+
+/// [`convert`] for one channel alone (0 is the left one), or for all of them mixed.
+pub fn convert_channel(path: &Path, channel: Option<usize>, wav: &Path) -> Result<f64> {
     let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
     let mut writer = hound::WavWriter::create(wav, spec).with_context(|| format!("create {}", wav.display()))?;
-    let result = pump(path, &mut |chunk| {
+    let result = pump(path, channel, &mut |chunk| {
         chunk.iter().try_for_each(|&s| writer.write_sample(to_i16(s)))?;
         Ok(())
     });
@@ -168,13 +173,61 @@ pub fn convert(path: &Path, wav: &Path) -> Result<f64> {
     }
 }
 
+/// Whether the file keeps two sides of a talk apart, one left and one right, as call recorders and interviews with two
+/// clip-on microphones do. Decodes a stereo file, a mono one is only opened.
+pub fn two_sides(path: &Path) -> Result<bool> {
+    let mut source = open(path)?;
+    let (mut samples, mut levels) = (Vec::new(), Vec::new());
+    let (mut left, mut right, mut frames) = (0.0f32, 0.0f32, 0);
+    let mut look = LOOK;
+    while let Some((rate, channels)) = source.next(&mut samples)? {
+        if channels != 2 {
+            return Ok(false);
+        }
+        for frame in samples.chunks_exact(2) {
+            left += frame[0] * frame[0];
+            right += frame[1] * frame[1];
+            frames += 1;
+            if frames >= rate / 10 {
+                levels.push(((left / frames as f32).sqrt(), (right / frames as f32).sqrt()));
+                (left, right, frames) = (0.0, 0.0, 0);
+            }
+        }
+        // Most stereo files hold the same sound twice: known after a few minutes, without reading hours to the end.
+        if levels.len() >= look {
+            if clear_sides(&levels).0 < 0.4 {
+                return Ok(false);
+            }
+            look *= 4;
+        }
+    }
+    let (clear, quieter_side) = clear_sides(&levels);
+    Ok(clear >= 0.7 && quieter_side >= 0.05)
+}
+
+/// Tenths of a second after which `two_sides` looks for the first time: three minutes.
+const LOOK: usize = 1800;
+
+/// Of the moments in which something can be heard: in how many one side is clearly the louder one (10 dB), and how many
+/// of all belong to the side that has fewer. Two microphones in one room, or music, reach a fifth.
+fn clear_sides(levels: &[(f32, f32)]) -> (f32, f32) {
+    let mut loudest: Vec<f32> = levels.iter().map(|(l, r)| l.max(*r)).collect();
+    loudest.sort_unstable_by(f32::total_cmp);
+    let audible = (loudest.get(loudest.len() * 95 / 100).copied().unwrap_or(0.0) * 0.1).max(0.002);
+    let heard: Vec<&(f32, f32)> = levels.iter().filter(|(l, r)| l.max(*r) > audible).collect();
+    let share = |n: usize| n as f32 / heard.len().max(1) as f32;
+    let left = share(heard.iter().filter(|(l, r)| *l > 3.16 * r).count());
+    let right = share(heard.iter().filter(|(l, r)| *r > 3.16 * l).count());
+    (left + right, left.min(right))
+}
+
 /// Length in seconds, from the file's header when it has one (fast), otherwise by decoding it.
 /// Fails with the same clear message as [`decode`] when the file cannot be read.
 pub fn duration(path: &Path) -> Result<f64> {
     let header = open(path).map_err(|e| unreadable(path, e))?.duration().filter(|&s| s > 0.0);
     match header {
         Some(seconds) => Ok(seconds),
-        None => Ok(pump(path, &mut |_| Ok(()))? as f64 / RATE as f64),
+        None => Ok(pump(path, None, &mut |_| Ok(()))? as f64 / RATE as f64),
     }
 }
 
@@ -212,16 +265,17 @@ fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     cause.context(message)
 }
 
-/// Decodes, mixes down and resamples, handing 16 kHz pieces to `sink`; returns the number of samples.
-fn pump(path: &Path, sink: &mut dyn FnMut(&[f32]) -> Result<()>) -> Result<u64> {
+/// Decodes, takes one channel or mixes all, and resamples, handing 16 kHz pieces to `sink`; returns the number of samples.
+fn pump(path: &Path, channel: Option<usize>, sink: &mut dyn FnMut(&[f32]) -> Result<()>) -> Result<u64> {
     let fail = |e| unreadable(path, e);
     let mut source = open(path).map_err(fail)?;
-    let (mut mono, mut out) = (Vec::new(), Vec::new());
+    let (mut samples, mut mono, mut out) = (Vec::new(), Vec::new(), Vec::new());
     let mut resampler: Option<(u32, Resampler)> = None;
     let mut total = 0u64;
     loop {
         out.clear();
-        let rate = source.next(&mut mono).map_err(fail)?;
+        let next = source.next(&mut samples).map_err(fail)?;
+        let rate = next.map(|(rate, _)| rate);
         // The rate can change inside a file (joined MP3s): flush the old resampler and start a new one.
         if let Some((current, r)) = resampler.as_mut()
             && Some(*current) != rate
@@ -229,7 +283,8 @@ fn pump(path: &Path, sink: &mut dyn FnMut(&[f32]) -> Result<()>) -> Result<u64> 
             r.finish(&mut out);
             resampler = None;
         }
-        if let Some(rate) = rate {
+        if let Some((rate, channels)) = next {
+            downmix(&samples, channels, channel, &mut mono);
             let (_, r) = match resampler.as_mut() {
                 Some(r) => r,
                 None => resampler.insert((rate, Resampler::new(rate).map_err(fail)?)),
@@ -248,10 +303,11 @@ fn pump(path: &Path, sink: &mut dyn FnMut(&[f32]) -> Result<()>) -> Result<u64> 
     Ok(total)
 }
 
-/// One file being decoded, as mono pieces at the file's own rate.
+/// One file being decoded, in pieces at the file's own rate.
 trait Source {
-    /// Fills `mono` with the next piece and returns its sample rate; `None` at the end.
-    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>>;
+    /// Fills `samples` with the next piece, channel after channel for each moment, and returns its sample rate and number of
+    /// channels; `None` at the end.
+    fn next(&mut self, samples: &mut Vec<f32>) -> Result<Option<(u32, usize)>>;
     /// Length in seconds as the header states it.
     fn duration(&self) -> Option<f64>;
 }
@@ -276,10 +332,14 @@ fn open(path: &Path) -> Result<Box<dyn Source>> {
     Err(symphonia_error)
 }
 
-/// Averages all channels into one (5.1 included).
-fn downmix(interleaved: &[f32], channels: usize, mono: &mut Vec<f32>) {
+/// Takes one channel, or averages all into one (5.1 included).
+fn downmix(interleaved: &[f32], channels: usize, wanted: Option<usize>, mono: &mut Vec<f32>) {
     mono.clear();
     let channels = channels.max(1);
+    if let Some(wanted) = wanted {
+        mono.extend(interleaved.chunks_exact(channels).map(|frame| frame[wanted.min(channels - 1)]));
+        return;
+    }
     mono.extend(interleaved.chunks_exact(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
 }
 
@@ -297,7 +357,6 @@ struct Symphonia {
     decoder: Box<dyn AudioDecoder>,
     track: u32,
     duration: Option<f64>,
-    interleaved: Vec<f32>,
 }
 
 impl Symphonia {
@@ -317,12 +376,12 @@ impl Symphonia {
             .map(|t| t.as_secs_f64())
             .or_else(|| Some(track.num_frames? as f64 / params.sample_rate? as f64));
         let track = track.id;
-        Ok(Self { format, decoder, track, duration, interleaved: Vec::new() })
+        Ok(Self { format, decoder, track, duration })
     }
 }
 
 impl Source for Symphonia {
-    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
+    fn next(&mut self, samples: &mut Vec<f32>) -> Result<Option<(u32, usize)>> {
         let mut damaged = 0;
         loop {
             let packet = match self.format.next_packet() {
@@ -341,9 +400,8 @@ impl Source for Symphonia {
             match self.decoder.decode(&packet) {
                 Ok(audio) if audio.frames() > 0 => {
                     let (rate, channels) = (audio.spec().rate(), audio.spec().channels().count());
-                    audio.copy_to_vec_interleaved(&mut self.interleaved);
-                    downmix(&self.interleaved, channels, mono);
-                    return Ok(Some(rate));
+                    audio.copy_to_vec_interleaved(samples);
+                    return Ok(Some((rate, channels)));
                 }
                 Ok(_) => {}
                 // One bad packet in a long recording is skipped; a file of nothing but bad packets is garbage.
@@ -390,10 +448,10 @@ impl Amr {
 }
 
 impl Source for Amr {
-    fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
-        Ok(self.0.take().map(|samples| {
-            *mono = samples;
-            8_000
+    fn next(&mut self, samples: &mut Vec<f32>) -> Result<Option<(u32, usize)>> {
+        Ok(self.0.take().map(|all| {
+            *samples = all;
+            (8_000, 1)
         }))
     }
 
@@ -405,7 +463,7 @@ impl Source for Amr {
 /// Windows' own decoders, for what symphonia cannot read.
 #[cfg(windows)]
 mod media_foundation {
-    use super::{Source, downmix};
+    use super::Source;
     use anyhow::{Result, bail};
     use std::path::Path;
     use std::sync::OnceLock;
@@ -452,7 +510,7 @@ mod media_foundation {
     }
 
     impl Source for MediaFoundation {
-        fn next(&mut self, mono: &mut Vec<f32>) -> Result<Option<u32>> {
+        fn next(&mut self, samples: &mut Vec<f32>) -> Result<Option<(u32, usize)>> {
             loop {
                 let (mut flags, mut sample) = (0u32, None);
                 unsafe { self.reader.ReadSample(AUDIO, 0, None, Some(&mut flags), None, Some(&mut sample))? };
@@ -465,12 +523,12 @@ mod media_foundation {
                         let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
                         buffer.Lock(&mut data, None, Some(&mut len))?;
                         let bytes = std::slice::from_raw_parts(data, len as usize);
-                        let floats: Vec<f32> = bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+                        samples.clear();
+                        samples.extend(bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])));
                         buffer.Unlock()?;
-                        downmix(&floats, self.channels, mono);
                     }
-                    if !mono.is_empty() {
-                        return Ok(Some(self.rate));
+                    if !samples.is_empty() {
+                        return Ok(Some((self.rate, self.channels)));
                     }
                 }
                 if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
@@ -557,6 +615,42 @@ mod tests {
             assert!((duration(&path).unwrap() - 1.5).abs() < 0.001);
             std::fs::remove_file(&path).unwrap();
         }
+    }
+
+    /// Two people taking turns, five seconds each: `far` is how loud each is on the other's side.
+    fn talk_wav(path: &Path, seconds: usize, far: f32) {
+        let spec = hound::WavSpec { channels: 2, sample_rate: 8_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut w = hound::WavWriter::create(path, spec).unwrap();
+        for i in 0..seconds * 8_000 {
+            let v = (i as f32 * 300.0 * std::f32::consts::TAU / 8_000.0).sin() * 0.3;
+            let (left, right) = if i / 40_000 % 2 == 0 { (v, v * far) } else { (v * far, v) };
+            w.write_sample(to_i16(left)).unwrap();
+            w.write_sample(to_i16(right)).unwrap();
+        }
+        w.finalize().unwrap();
+    }
+
+    #[test]
+    fn two_sides_of_a_talk_are_known_from_ordinary_stereo() {
+        let (path, side) = (temp("sides.wav"), temp("side.wav"));
+        // Each on a side of their own; a room heard by two microphones; the same sound twice, longer than the first look.
+        for (seconds, far, apart) in [(60, 0.05, true), (60, 0.6, false), (200, 1.0, false)] {
+            talk_wav(&path, seconds, far);
+            assert_eq!(two_sides(&path).unwrap(), apart, "{far} on the other side");
+        }
+        // One side that says nothing is no talk between two.
+        talk_wav(&path, 5, 0.05);
+        assert!(!two_sides(&path).unwrap());
+        tone_wav(&path, 16_000, 1, 16, false, 1.0);
+        assert!(!two_sides(&path).unwrap());
+
+        talk_wav(&path, 10, 0.0);
+        convert_channel(&path, Some(1), &side).unwrap();
+        let samples = decode(&side).unwrap();
+        let peak = |from: usize| samples[from..from + 32_000].iter().fold(0f32, |m, s| m.max(s.abs()));
+        assert!(peak(8_000) < 0.001 && peak(100_000) > 0.25, "the right side speaks second");
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(&side).unwrap();
     }
 
     #[test]
