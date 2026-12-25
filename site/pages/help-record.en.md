@@ -37,7 +37,7 @@ Your IT can fix the mode. **Pause auto-record** in the menu at the icon offers "
 
 ## The small display
 
-The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a pencil for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
+The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
 
 "Discard" is not on the small display, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
 

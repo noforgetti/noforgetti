@@ -12,13 +12,13 @@ Every call becomes one note in your notes folder. Conversations lists them, and 
 
 ## Conversations
 
-Conversations is the start page. At the top is the large search field, with the button for **Transcribe a file…** at its end. Below, the list orders your calls by day: Today, Yesterday, This week, then months. Each row shows a mark for the app, the title, the label "Summary" if there is one, the app and length below, and the time or day on the right.
+Conversations is the start page. At the top right is the button **Transcribe a file…**, below it the large search field. The list orders your calls by day: Today, Yesterday, This week, then months. Each row shows a mark for the app, the title, below it the app, the length and "with summary" if there is one, and the time or day on the right.
 
 ![The list of conversations](/images/app/history-en.png)
 
 *Conversations, by day.*
 
-The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to the bin. A call that is still being processed sits at the top under "Being processed". The row shows "Transcribing … 40 %" with a bar, or "Downloading the speech model". If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". You open the notes folder from the **Noforgetti** menu at the foot of the sidebar.
+The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to the bin. A right-click offers the same as a menu and also copies the summary without opening the conversation. A call that is still being processed sits at the top under "Being processed". The row shows "Transcribing … 40 %" with a bar, or "Downloading the speech model". If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". You open the notes folder from the **Noforgetti** menu at the foot of the sidebar.
 
 ## Search
 

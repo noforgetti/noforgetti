@@ -12,13 +12,13 @@ Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ l
 
 ## Gespräche
 
-„Gespräche“ ist die Startseite. Oben steht das große Suchfeld, rechts darin der Knopf für „Datei transkribieren…“. Darunter ordnet die Liste deine Gespräche nach Tagen: Heute, Gestern, Diese Woche, danach Monate. Jede Zeile zeigt ein Kürzel der App, den Titel, die Marke „Kurzfassung“, falls es eine gibt, darunter App und Dauer, rechts die Uhrzeit oder den Tag.
+„Gespräche“ ist die Startseite. Oben rechts steht der Knopf „Datei transkribieren…“, darunter das große Suchfeld. Darunter ordnet die Liste deine Gespräche nach Tagen: Heute, Gestern, Diese Woche, danach Monate. Jede Zeile zeigt ein Kürzel der App, den Titel, darunter App und Dauer und „mit Zusammenfassung“, falls es eine gibt, rechts die Uhrzeit oder den Tag.
 
 ![Die Liste der Gespräche](/images/app/history.png)
 
 *Die Gespräche, nach Tagen geordnet.*
 
-Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Sprachmodell wird geladen“. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
+Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Rechtsklick bietet das alles auch als Menü an und kopiert die Zusammenfassung, ohne dass du das Gespräch öffnest. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Sprachmodell wird geladen“. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
 
 ## Suche
 

@@ -29,7 +29,7 @@ Das Fenster zeigt nur den aktuellen Schritt. Unten siehst du, wie weit das Sprac
 1. Willkommen. „Du redest. Noforgetti schreibt mit.“ Oben links wählst du Deutsch oder Englisch. Noforgetti nimmt das Sprachmodell, das zu deiner Sprache und deinem Rechner passt, für Deutsch und Englisch meist Parakeet mit etwa 670 MB. Es wird einmal geladen, danach braucht die Transkription kein Internet mehr.
 2. Kurz zu dir. Dein Name steht dann in der Notiz statt „Ich“. Und wenn du magst, verbindest du deinen Kalender: Gespräche heißen dann wie deine Termine. Beides geht auch später.
 3. Windows sperrt das Mikrofon. Dieser Schritt erscheint nur, wenn das so ist. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
-4. Was soll passieren, wenn ein Gespräch beginnt? Drei Karten: „Erst fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
+4. Wenn ein Gespräch beginnt. Drei Karten: „Erst fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
 5. Alles bereit. Hier schaltest du die Zusammenfassung zu jedem Gespräch ein oder aus, holst das Symbol in die Taskleiste, wählst den Notizen-Ordner und prüfst den Ton mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt.
 
 Legt deine IT den Modus per Regel fest, fällt Schritt 4 weg. Ein Konto gibt es nicht. Die Zusammenfassung entsteht auf deinem Rechner und braucht dafür einmal einen größeren Download; wie groß er ist, steht neben dem Schalter.

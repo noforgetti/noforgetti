@@ -45,7 +45,7 @@ Nimm Noforgetti, wenn du unter Windows arbeitest und wissen willst, wer was gesa
 
 1. Schalte in Yogurt unter „Einstellungen“, „Speicher & Sicherung“ die Option „Eine Kopie jedes Meetings in einem Ordner sichern“ ein.
 2. Klick bei „Frühere Meetings sichern“ auf „Speichern“, damit auch die alten Gespräche dabei sind.
-3. Leg die Dateien in den Ordner `Meetings` in deinem Notizordner von Noforgetti.
+3. Leg die Dateien in den Ordner `Meetings` in deinem Notizen-Ordner von Noforgetti.
 
 Danach stehen sie in deiner Gesprächsliste, mit Zusammenfassung, eigenen Notizen und Transkript, und lassen sich durchsuchen. Liegt der Ton daneben, kannst du ihn auch abspielen.
 

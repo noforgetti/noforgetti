@@ -29,7 +29,7 @@ The window shows only the current step. At the bottom you see how far the speech
 1. Welcome. "You talk. Noforgetti takes notes." In the top left corner you choose English or German. Noforgetti picks the speech model that fits your language and your computer, for English and German mostly Parakeet with about 670 MB. It is downloaded once. After that, transcription needs no internet.
 2. A little about you. Your name then stands in the note instead of "Me". And if you like, you connect your calendar: conversations are then called like your appointments. Both can wait until later.
 3. Windows blocks the microphone. This step appears only if that is the case. It shows the way in the Windows settings (Privacy & security → Microphone) and a button **Open settings**. Without access your voice is missing from the note.
-4. What should happen when a call starts? Three cards: ask first (the default), always record and only by hand. [Recording](/help/recording/) describes the three modes.
+4. When a call starts. Three cards: ask first (the default), always record and only by hand. [Recording](/help/recording/) describes the three modes.
 5. All set. Here you switch the summary for every conversation on or off, bring the icon into the taskbar, choose the notes folder and check the sound with two levels that should move when you speak and when something plays.
 
 If your IT fixes the mode by rule, step 4 is skipped. There is no account. The summary is written on your computer and needs one larger download for that; its size stands next to the switch.

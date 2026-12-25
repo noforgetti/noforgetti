@@ -30,7 +30,7 @@ Im Standardmodus **Erst fragen** startet die Aufnahme sofort, noch bevor jemand 
 
 Die anderen Modi stehen unter *Automatik → Wenn ein Gespräch beginnt*. Bei **Immer aufnehmen** erscheint keine Karte, sondern gleich die kleine Anzeige. Bei **Nur von Hand** startet nichts von selbst.
 
-Über den Stift in der kleinen Anzeige (*Notizen machen*) öffnest du während des Gesprächs die Seite *Live*. Sie zeigt, was gesagt wird, ein paar Sekunden versetzt, als Vorschau. Die fertige Notiz mit getrennten Stimmen kommt nach dem Gespräch. Auf der Seite kannst du eigene Notizen tippen. Die landen in der Notiz im Abschnitt *Meine Notizen*.
+Über das Notizblatt in der kleinen Anzeige (*Notizen machen*) öffnest du während des Gesprächs die Seite *Live*. Sie zeigt, was gesagt wird, ein paar Sekunden versetzt, als Vorschau. Die fertige Notiz mit getrennten Stimmen kommt nach dem Gespräch. Auf der Seite kannst du eigene Notizen tippen. Die landen in der Notiz im Abschnitt *Meine Notizen*.
 
 ## Das Protokoll nach dem Gespräch
 

@@ -90,7 +90,7 @@ These paths lie outside Noforgetti and belong in your own rules:
 - Feedback goes out only on a click. Crash reports go out only if the user switched them on, which is off by default. Before sending, Noforgetti removes the user folder, user and computer name, email addresses, everything in quotes and the file names in paths. A report carries a fixed local address instead of the sender's, and Sentry's project is set not to store IP addresses. There are no usage statistics.
 - On Windows, Noforgetti encrypts API keys and the ChatGPT sign-in tokens with DPAPI for the signed-in Windows user. A copied data folder or backup does not reveal them, and they never appear in the log.
 - Audio is kept for a limited time and then deleted: by default 30 days after the note is written. With *Never* it is deleted as soon as the note is written. You can set the number of days by rule. Recordings under 20 seconds are deleted without a note (a setting too), and a recording stops by itself after six hours.
-- In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small display shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause automation*. Recurring meetings can be set to "never record", and single apps switched off entirely.
+- In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small display shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause auto-record*. Recurring meetings can be set to "never record", and single apps switched off entirely.
 - The consent notice for the chat is one click away, on the card and in the menu at the icon under *Copy the notice for the chat*. If you like, the card also shows "Does everyone know?" when recording starts (off by default; policy `privacy.consent_reminder` = `1` switches it on for everyone). You can reword the notice under *Privacy*.
 - *Recognise voices* is off by default. Saved voices can be deleted one by one with *Forget*.
 - Logs contain no transcript text, no keys and no tokens. Call titles are not logged on purpose; one can still appear inside a file name in an error message.
@@ -271,7 +271,7 @@ Among other things, the GDD concept calls for consent of external participants, 
 - The separate tracks for the user's microphone and the other side are a separation by channel. *Tell speakers apart* additionally separates the other side by voice features. To follow the concept strictly, switch it off.
 - *Recognise voices* is off by default. Voice profiles exist only if someone switches it on.
 - The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written.
-- *Discard*, the shortcut Ctrl+Alt+F10 and *Pause automation* are the emergency stop.
+- *Discard*, the shortcut Ctrl+Alt+F10 and *Pause auto-record* are the emergency stop.
 - For no-go areas, use the start mode *Only when I start it*, or for recurring meetings the tick "Don't ask again for this meeting" on the card together with *Discard*.
 - The notices above ask external participants for consent.
 

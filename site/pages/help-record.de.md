@@ -37,7 +37,7 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 ## Die kleine Anzeige
 
-Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, einen Stift für Notizen (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
+Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
 
 „Verwerfen“ steht bewusst nicht auf der kleinen Anzeige, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Kleine Anzeige zeigen“ unter Einstellungen → Aufnahme schaltest du sie ab.
 

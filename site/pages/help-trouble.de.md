@@ -92,7 +92,7 @@ Entferne Noforgetti in Windows unter Einstellungen → Apps. Dabei fragt es, ob 
 
 ### Feedback senden
 
-Einstellungen → Info → Hilfe → „Feedback senden“ oder Fehlerbehebung → „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Alles geht direkt an das Projekt, ohne Konto. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Fehlerprotokolls an. Ordner, Benutzer- und Rechnername, E-Mail-Adressen und alles in Anführungszeichen werden vorher entfernt; Titel von Gesprächen können trotzdem darin stehen. Keine Aufnahmen, keine Transkripte. Eine Idee kannst du stattdessen auch öffentlich in GitHub Discussions stellen, dort stimmen andere dafür. Im Offline-Modus lässt sich nichts senden, der Weg zu GitHub bleibt offen.
+Einstellungen → Info → Hilfe → „Feedback senden“ oder „Feedback senden…“ im Menü am Symbol öffnet das Formular. Wähle „Etwas klemmt“, „Eine Idee“ oder „Lob“. Alles geht direkt an das Projekt, ohne Konto. Version, System, Architektur, Sprachmodell und App-Sprache gehen mit, und das Formular zeigt sie vor dem Senden. Mit einem Häkchen hängst du die letzten 300 Zeilen des Fehlerprotokolls an. Ordner, Benutzer- und Rechnername, E-Mail-Adressen und alles in Anführungszeichen werden vorher entfernt; Titel von Gesprächen können trotzdem darin stehen. Keine Aufnahmen, keine Transkripte. Eine Idee kannst du stattdessen auch öffentlich in GitHub Discussions stellen, dort stimmen andere dafür. Im Offline-Modus lässt sich nichts senden, der Weg zu GitHub bleibt offen.
 
 ### Kontakt
 

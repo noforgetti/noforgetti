@@ -30,7 +30,7 @@ In the default mode **Ask first**, recording starts at once, before anyone has a
 
 The other modes are under *Auto-record → When a call starts*. With **Always record** no card appears, only the small display. With **Only by hand** nothing starts by itself.
 
-The pencil on the small display (*Take notes*) opens the Live page during the call. It shows what is being said a few seconds behind, as a preview. The finished note, with everyone told apart, comes after the call. You can type your own notes on that page. They end up in the note as a *My notes* section.
+The sheet of paper on the small display (*Take notes*) opens the Live page during the call. It shows what is being said a few seconds behind, as a preview. The finished note, with everyone told apart, comes after the call. You can type your own notes on that page. They end up in the note as a *My notes* section.
 
 ## The note after the call
 
