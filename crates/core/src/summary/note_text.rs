@@ -237,7 +237,7 @@ fn without_empty_sections(summary: &str) -> String {
 /// What a summary needs before it goes into a note. The sections of the user's `own` template stay as the model filled
 /// them: "Signed? No." is an answer there.
 pub fn clean(summary: &str, own: bool) -> String {
-    let mut tasks = false;
+    let (mut tasks, mut decisions) = (false, false);
     let fixed: Vec<String> = bare(summary)
         .split('\n')
         .map(|line| {
@@ -248,6 +248,11 @@ pub fn clean(summary: &str, own: bool) -> String {
             }
             if line.starts_with("### ") {
                 tasks = ["### Aufgaben", "### Action items"].contains(&line.trim_end());
+                decisions = !own && ["### Entscheidungen", "### Decisions"].contains(&line.trim_end());
+            }
+            // A decision is made, there is nothing to tick off.
+            if decisions && let Some((mark, text)) = line.split_once("[ ] ") && mark.chars().all(|c| " \t*+-".contains(c)) {
+                return format!("- {text}");
             }
             // Small models sometimes wrap a checkbox in a bullet ("* - [ ] …"); Markdown then shows no checkbox.
             let bare = line.trim_start_matches([' ', '\t']);
@@ -472,6 +477,9 @@ mod tests {
         let raw = "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- Offen: Schlüssel abholen\n- - Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n* **Ich**: Strom\n\n### Offene Fragen\n*   Keine offenen Fragen wurden gestellt.\n";
         assert_eq!(clean(raw, false), "### Kurzfassung\nEin Schlüssel.\n\n### Entscheidungen\n- Kein Umzug im März\n\n### Aufgaben\n- [ ] Offen: Schlüssel abholen\n- [ ] Eva: Post\n- [ ] Mia: Angebot\n  - bis Freitag\n- [ ] **Ich**: Strom");
         // Nothing under it, or nothing said; a heading over smaller headings stays.
+        let raw = "### Decisions\n- [ ] Mia: Quote by Wednesday\n* - [ ] Moves in [ ] March\n\n### Action items\n- [ ] Ben: Laptops";
+        assert_eq!(clean(raw, false), "### Decisions\n- Mia: Quote by Wednesday\n- Moves in [ ] March\n\n### Action items\n- [ ] Ben: Laptops");
+        assert_eq!(clean(raw, true).matches("- [ ]").count(), 3, "the user's own template stays as filled");
         assert_eq!(clean("### Short summary\nA key.\n### Decisions\n\n### Action items\n- None.\n### Topics\n#### Price\n#1 is fine\n#### Date\nN/A", false), "### Short summary\nA key.\n### Topics\n#### Price\n#1 is fine");
         assert_eq!(clean("   ", false), "");
         let raw = "### Entscheidungen\n- Keine klaren Entscheidungen getroffen.\n### Aufgaben\n- Offen: Keine spezifischen Aufgaben wurden übernommen oder zugewiesen; das Gespräch endete früh.\n- Mia: Post\n### Offene Fragen\n- Wer zahlt?";
