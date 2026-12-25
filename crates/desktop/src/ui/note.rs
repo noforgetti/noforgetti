@@ -5,16 +5,16 @@
 //! The view lives as long as the window; `show` points it at a note. The jobs (summary, translation) run on their
 //! own threads and report back through `job`.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::job::{self, Progress};
 use super::note_doc::{self, Doc, Item};
-use super::widgets::muted;
+use super::widgets::{entry, entry_danger, muted};
 use crate::app::{self, Model, Route, Tone};
 use crate::player::{self, Player};
 use crate::shell::FocusSearch;
 use crate::theme::{Brand, scaled};
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::dialog::DialogButtonProps;
 use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
@@ -666,7 +666,7 @@ impl NoteView {
                 .gap_1()
                 .pb_2()
                 .items_center()
-                .child(div().flex_1().child(Input::new(&self.find_input).own_menu().small().prefix(Icon::new(IconName::Search).small()).aria_label(t("Search the transcript", "Transkript durchsuchen"))))
+                .child(div().flex_1().child(Input::new(&self.find_input).field(cx).small().prefix(Icon::new(IconName::Search).small()).aria_label(t("Search the transcript", "Transkript durchsuchen"))))
                 .child(div().px_2().child(muted(self.find_count(cx), cx)))
                 .child(
                     Button::new("find-previous")
@@ -806,7 +806,7 @@ impl NoteView {
             }
             let typed = input.read(cx).value().trim().to_string();
             let label = if everywhere { t("Name in this note", "Name in dieser Notiz") } else { t("Name", "Name") };
-            let mut body = v_flex().gap_3().w_full().child(muted(label, cx)).child(Input::new(&input).own_menu().aria_label(label));
+            let mut body = v_flex().gap_3().w_full().child(muted(label, cx)).child(Input::new(&input).field(cx).aria_label(label));
             if !invited.is_empty() {
                 body = body.child(h_flex().flex_wrap().gap_2().children(invited.iter().enumerate().map(|(i, name)| {
                     let (input, person) = (input.clone(), name.clone());
@@ -821,15 +821,17 @@ impl NoteView {
             }
             if me || voice {
                 let ticked = ticked.clone();
-                let shown = joined.clone().unwrap_or(if typed.is_empty() { t("this person", "dieser Mensch").to_string() } else { typed.clone() });
+                let shown = joined.clone().unwrap_or(if typed.is_empty() { t("this person", "diese Person").to_string() } else { typed.clone() });
                 body = body.child(
-                    Checkbox::new("remember-voice")
-                        .checked(ticked.get())
-                        .label(if me {
+                    super::widgets::check(
+                        "remember-voice",
+                        if me {
                             t("That is my name, in all conversations.", "So heiße ich, in allen Gesprächen.").to_string()
                         } else {
                             t("Recognise this voice in future conversations. Only if {} agrees.", "Diese Stimme in künftigen Gesprächen erkennen. Nur, wenn {} einverstanden ist.").replace("{}", &shown)
-                        })
+                        },
+                    )
+                        .checked(ticked.get())
                         .on_click(move |on, _, _| ticked.set(*on)),
                 );
             }
@@ -1294,14 +1296,15 @@ impl NoteView {
         let people = Rc::new(Cell::new(0u8));
         window.open_alert_dialog(cx, move |dialog, _, cx| {
             let (path, title) = (path.clone(), title.clone());
-            let choice = h_flex().gap_1().flex_wrap().children((0..=noforgetti_core::speakers::MOST_PEOPLE).map(|n| {
+            let choices = (0..=noforgetti_core::speakers::MOST_PEOPLE).map(|n| {
                 let (chosen, people) = (people.get() == n, people.clone());
                 let label = if n == 0 { t("Automatic", "Automatisch").to_string() } else { n.to_string() };
-                Button::new(("people", usize::from(n))).small().label(label).toggled(chosen).when(chosen, |b| b.primary()).when(!chosen, |b| b.ghost()).on_click(move |_, window, _| {
+                super::segment(Button::new(("people", usize::from(n))).label(label), chosen, cx).on_click(move |_, window, _| {
                     people.set(n);
                     window.refresh();
                 })
-            }));
+            });
+            let choice = h_flex().child(super::segments(choices.collect::<Vec<_>>(), cx).flex_shrink(1.).flex_wrap());
             let people = people.clone();
             dialog
                 .child(
@@ -1592,28 +1595,9 @@ impl Render for NoteView {
                     .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.back(cx))),
             )
             .when(can_edit, |el| {
-                el.child(
-                    h_flex()
-                        .gap_1()
-                        .child(
-                            Button::new("mode-read")
-                                .small()
-                                .label(t("Read", "Lesen"))
-                                .toggled(!editing)
-                                .when(!editing, |b| b.primary())
-                                .when(editing, |b| b.ghost())
-                                .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Read, window, cx))),
-                        )
-                        .child(
-                            Button::new("mode-edit")
-                                .small()
-                                .label(t("Edit", "Bearbeiten"))
-                                .toggled(editing)
-                                .when(editing, |b| b.primary())
-                                .when(!editing, |b| b.ghost())
-                                .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Edit, window, cx))),
-                        ),
-                )
+                let read = super::segment(Button::new("mode-read").label(t("Read", "Lesen")), !editing, cx).on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Read, window, cx)));
+                let edit = super::segment(Button::new("mode-edit").label(t("Edit", "Bearbeiten")), editing, cx).on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Edit, window, cx)));
+                el.child(super::segments([read, edit], cx))
             });
 
         let body = if editing {
@@ -1626,7 +1610,7 @@ impl Render for NoteView {
                 .gap_2()
                 .child(self.title_block(window, cx))
                 .child(muted(if self.saved { t("Saved", "Gespeichert") } else { t("Not saved", "Nicht gespeichert") }, cx))
-                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).own_menu().h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
+                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).field(cx).h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
                 .into_any_element()
         } else {
             let rows_view = view.clone();
@@ -1756,7 +1740,7 @@ impl NoteView {
                 let heading = if heading.is_empty() { t("Added", "Ergänzt") } else { heading };
                 column(self.card(heading, None, text.trim().to_string(), &format!("own-{i}"), cx))
             }
-            Row::TranscriptHead => column(div().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_lg().font_semibold())),
+            Row::TranscriptHead => column(self.transcript_head(cx)),
             Row::Empty => column(muted(t("No speech was detected in this recording.", "In dieser Aufnahme wurde keine Sprache erkannt."), cx)),
             // Named per line: with one name for all of them a screen reader would read only the first line of the call.
             Row::Item(i) => column(div().id(("line", i)).child(self.item(i, cx))),
@@ -1768,7 +1752,7 @@ impl NoteView {
         let entry = self.entry.clone();
         let meta = entry.as_ref().map(|e| meta_line(e)).unwrap_or_default();
         let title = if self.renaming {
-            Input::new(&self.title_input).own_menu().aria_label(t("Title", "Titel")).into_any_element()
+            Input::new(&self.title_input).field(cx).aria_label(t("Title", "Titel")).into_any_element()
         } else if self.text.is_some() {
             div()
                 .id("note-title")
@@ -1779,13 +1763,13 @@ impl NoteView {
                 .hover(|s| s.bg(cx.theme().list_hover))
                 .tooltip(|window, cx| Tooltip::new(t("Click to rename", "Klicken zum Umbenennen")).build(window, cx))
                 .on_click(cx.listener(|this, _, window, cx| this.start_rename(window, cx)))
-                .child(Label::new(self.title.clone()).text_2xl().font_semibold())
+                .child(Label::new(self.title.clone()).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold())
                 .into_any_element()
         } else {
-            Label::new(self.title.clone()).text_2xl().font_semibold().into_any_element()
+            Label::new(self.title.clone()).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold().into_any_element()
         };
         v_flex()
-            .gap_1()
+            .gap(px(6.))
             .pt_2()
             .child(title)
             .child(
@@ -1860,25 +1844,13 @@ impl NoteView {
                 .into_any_element()
         };
 
-        let transcript_copied = self.copied == Some("transcript");
         let icons = h_flex()
             .gap_1()
-            .child(
-                Button::new("copy-transcript")
-                    .ghost()
-                    .icon(if transcript_copied { IconName::Check } else { IconName::Copy })
-                    .accessibility_label(t("Copy transcript", "Transkript kopieren"))
-                    .tooltip(t("Copy transcript", "Transkript kopieren"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        let transcript = this.text.as_deref().map(noforgetti_core::history::transcript_text).unwrap_or_default();
-                        this.copy("transcript", transcript, cx)
-                    })),
-            )
             .child({
                 let view = view.clone();
                 Button::new("translate")
                     .ghost()
-                    .icon(IconName::Globe)
+                    .icon(Lucide::Languages)
                     .accessibility_label(t("Translate: choose a language", "Übersetzen: Sprache wählen"))
                     .tooltip(t("Translate", "Übersetzen"))
                     .dropdown_menu(move |mut menu, _, _| {
@@ -1893,20 +1865,20 @@ impl NoteView {
                 let view = view.clone();
                 Button::new("export")
                     .ghost()
-                    .icon(IconName::ExternalLink)
+                    .icon(Lucide::Download)
                     .accessibility_label(t("Export", "Exportieren"))
                     .tooltip(t("Export", "Exportieren"))
                     .dropdown_menu(move |menu, _, _| {
                         let entries = [
-                            (ExportKind::Word, t("Word document (.docx)", "Word-Dokument (.docx)")),
-                            (ExportKind::Pdf, t("PDF document (.pdf)", "PDF-Dokument (.pdf)")),
-                            (ExportKind::Interview, t("Interview transcript, for MAXQDA and others (.docx)", "Interview-Transkript, etwa für MAXQDA (.docx)")),
-                            (ExportKind::Srt, t("Subtitles (.srt)", "Untertitel (.srt)")),
-                            (ExportKind::Vtt, t("Subtitles (.vtt)", "Untertitel (.vtt)")),
+                            (ExportKind::Word, Lucide::FileText, t("Word document (.docx)", "Word-Dokument (.docx)")),
+                            (ExportKind::Pdf, Lucide::FileText, t("PDF document (.pdf)", "PDF-Dokument (.pdf)")),
+                            (ExportKind::Interview, Lucide::Quote, t("Interview transcript, for MAXQDA and others (.docx)", "Interview-Transkript, etwa für MAXQDA (.docx)")),
+                            (ExportKind::Srt, Lucide::Captions, t("Subtitles (.srt)", "Untertitel (.srt)")),
+                            (ExportKind::Vtt, Lucide::Captions, t("Subtitles (.vtt)", "Untertitel (.vtt)")),
                         ];
-                        entries.into_iter().fold(menu, |menu, (kind, label)| {
+                        entries.into_iter().fold(menu, |menu, (kind, icon, label)| {
                             let view = view.clone();
-                            menu.item(PopupMenuItem::new(label).on_click(move |_, _, cx| view.update(cx, |this, cx| this.export(kind, cx))))
+                            menu.item(entry(icon, label).on_click(move |_, _, cx| view.update(cx, |this, cx| this.export(kind, cx))))
                         })
                     })
             })
@@ -1922,25 +1894,61 @@ impl NoteView {
                     .accessibility_label(t("More", "Mehr"))
                     .tooltip(t("More", "Mehr"))
                     .dropdown_menu(move |menu, _, _| {
-                        let (v1, v2, v3, v4, p1, p2) = (view.clone(), view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
+                        let (v1, v2, v3, v4, v5, p1, p2) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
                         let menu = if transcript {
-                            menu.item(PopupMenuItem::new(t("Search the transcript", "Transkript durchsuchen")).on_click(move |_, window, cx| v4.update(cx, |this, cx| this.open_find(window, cx))))
+                            menu.item(entry(IconName::Copy, t("Copy transcript", "Transkript kopieren")).on_click(move |_, _, cx| v5.update(cx, |this, cx| this.copy_transcript(cx))))
+                                .item(entry(IconName::Search, t("Search the transcript", "Transkript durchsuchen")).on_click(move |_, window, cx| v4.update(cx, |this, cx| this.open_find(window, cx))))
+                                .item(PopupMenuItem::separator())
                         } else {
                             menu
                         };
-                        let menu = menu.item(PopupMenuItem::new(t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))));
+                        let menu = menu.item(entry(Lucide::Pencil, t("Rename", "Umbenennen")).on_click(move |_, window, cx| v1.update(cx, |this, cx| this.start_rename(window, cx))));
                         let menu = if again {
-                            menu.item(PopupMenuItem::new(t("Transcribe again", "Neu transkribieren")).on_click(move |_, window, cx| v3.update(cx, |this, cx| this.confirm_transcribe_again(window, cx))))
+                            menu.item(entry(IconName::RefreshCw, t("Transcribe again", "Neu transkribieren")).on_click(move |_, window, cx| v3.update(cx, |this, cx| this.confirm_transcribe_again(window, cx))))
                         } else {
                             menu
                         };
-                        menu.item(PopupMenuItem::new(t("Open in another app", "In anderem Programm öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
-                            .item(PopupMenuItem::new(t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
+                        menu.item(entry(IconName::ExternalLink, t("Open in another app", "In anderem Programm öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
+                            .item(entry(IconName::FolderOpen, t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
                             .item(PopupMenuItem::separator())
-                            .item(PopupMenuItem::new(t("Delete", "Löschen")).danger().on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))
+                            .item(entry_danger(Lucide::Trash, t("Delete", "Löschen")).on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))
                     })
             });
-        h_flex().w_full().py_2().gap_3().items_center().justify_between().flex_wrap().child(main).child(icons)
+        h_flex().w_full().py(px(12.)).gap_3().items_center().justify_between().flex_wrap().child(main).child(icons)
+    }
+
+    fn copy_transcript(&mut self, cx: &mut Context<Self>) {
+        let transcript = self.text.as_deref().map(noforgetti_core::history::transcript_text).unwrap_or_default();
+        self.copy("transcript", transcript, cx);
+    }
+
+    /// "Transkript", and beside it what one does with it.
+    fn transcript_head(&self, cx: &mut Context<Self>) -> Div {
+        let copied = self.copied == Some("transcript");
+        h_flex()
+            .pt_4()
+            .pb_1()
+            .gap_1()
+            .items_center()
+            .child(Label::new(t("Transcript", "Transkript")).flex_1().text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
+            .child(
+                Button::new("find-transcript")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Search)
+                    .accessibility_label(t("Search the transcript", "Transkript durchsuchen"))
+                    .tooltip(t("Search the transcript", "Transkript durchsuchen"))
+                    .on_click(cx.listener(|this, _, window, cx| this.open_find(window, cx))),
+            )
+            .child(
+                Button::new("copy-transcript")
+                    .ghost()
+                    .small()
+                    .icon(if copied { IconName::Check } else { IconName::Copy })
+                    .accessibility_label(t("Copy transcript", "Transkript kopieren"))
+                    .tooltip(t("Copy transcript", "Transkript kopieren"))
+                    .on_click(cx.listener(|this, _, _, cx| this.copy_transcript(cx))),
+            )
     }
 
     /// "Neu zusammenfassen" with the choice of template.
@@ -1972,7 +1980,7 @@ impl NoteView {
         v_flex()
             .gap_2()
             .p_3()
-            .rounded_lg()
+            .rounded(px(12.))
             .border_1()
             .border_color(danger)
             .child(h_flex().gap_2().items_center().child(Icon::new(IconName::TriangleAlert).small().text_color(danger)).child(Label::new(t("The summary did not work", "Die Zusammenfassung hat nicht geklappt")).font_semibold()))
@@ -2029,9 +2037,10 @@ impl NoteView {
     fn card(&self, heading: &str, mark: Option<String>, markdown: String, id: &str, cx: &App) -> Div {
         v_flex()
             .gap_2()
-            .p_4()
+            .px(px(20.))
+            .py(px(16.))
             .my_2()
-            .rounded_lg()
+            .rounded(px(12.))
             .border_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().group_box)
@@ -2041,9 +2050,10 @@ impl NoteView {
                     .id(SharedString::from(format!("{id}-heading")))
                     .gap_2()
                     .items_center()
+                    .justify_between()
                     .flex_wrap()
-                    .child(Label::new(heading.to_string()).font_semibold())
-                    .when_some(mark, |el, m| el.child(super::badge(&m, cx))),
+                    .child(Label::new(heading.to_string()).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
+                    .when_some(mark, |el, m| el.child(muted(m, cx).text_xs())),
             )
             .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true))
     }
@@ -2057,7 +2067,7 @@ impl NoteView {
                     .gap_2()
                     .p_4()
                     .my_2()
-                    .rounded_lg()
+                    .rounded(px(12.))
                     .border_1()
                     .border_color(cx.theme().border)
                     .bg(cx.theme().group_box)
@@ -2103,7 +2113,7 @@ impl NoteView {
                     .gap_2()
                     .p_4()
                     .my_2()
-                    .rounded_lg()
+                    .rounded(px(12.))
                     .border_1()
                     .border_color(cx.theme().border)
                     .bg(cx.theme().group_box)
@@ -2137,7 +2147,7 @@ impl NoteView {
             Translation::Failed(message) => v_flex()
                 .gap_2()
                 .p_3()
-                .rounded_lg()
+                .rounded(px(12.))
                 .border_1()
                 .border_color(cx.theme().danger)
                 .child(Label::new(t("The translation did not work", "Die Übersetzung hat nicht geklappt")).font_semibold())
@@ -2152,15 +2162,12 @@ impl NoteView {
     }
 
     fn shares(&self, cx: &App) -> Div {
-        // The first voice in the brand colour, the others in clearly different greys, and the same colour as a dot
-        // before each name: two shades of one green could not be told apart.
-        let color = |i: usize| if i == 0 { Brand::accent(cx) } else { cx.theme().foreground.opacity((0.75 - (i - 1) as f32 * 0.2).max(0.25)) };
         v_flex()
             .gap_2()
             .py_2()
             .child(
                 h_flex().w_full().h(px(8.)).rounded_full().overflow_hidden().gap(px(2.)).children(self.doc.shares.iter().enumerate().map(|(i, (_, share))| {
-                    div().h_full().w(relative(*share)).bg(color(i))
+                    div().h_full().w(relative(*share)).bg(Brand::voice(i, cx))
                 })),
             )
             .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().enumerate().map(|(i, (who, share))| {
@@ -2168,7 +2175,7 @@ impl NoteView {
                     .id(("share", i))
                     .gap_1p5()
                     .items_center()
-                    .child(div().size(px(8.)).rounded_full().bg(color(i)))
+                    .child(div().size(px(8.)).rounded_full().bg(Brand::voice(i, cx)))
                     .child(muted(format!("{who} {} %", (share * 100.0).round() as u32), cx))
             })))
     }
@@ -2206,10 +2213,6 @@ impl NoteView {
                     .mx(px(-8.))
                     .rounded_md()
                     .items_start()
-                    // A bar as well as the tint: in the light theme the tint alone is easy to miss.
-                    .border_l_2()
-                    .pl(px(6.))
-                    .border_color(if current || hit { Brand::accent(cx) } else { transparent_black() })
                     .when(current || hit, |el| el.bg(Brand::accent_soft(cx)))
                     .child(div().w(scaled(72.)).flex_none().child(time))
                     .child({
@@ -2304,7 +2307,7 @@ impl NoteView {
         }
         // Letters and line breaks stay where they were: the frame, with the field's own margins of 10 and 8, stands out
         // around the text instead of pushing it aside.
-        let field = Textarea::new(&self.line_input).own_menu().appearance(false).p_0().text_base().aria_label(t("Correct the line", "Zeile korrigieren"));
+        let field = Textarea::new(&self.line_input).field(cx).appearance(false).p_0().text_base().aria_label(t("Correct the line", "Zeile korrigieren"));
         let frame = div().mx(px(-11.)).mt(px(-9.)).rounded(cx.theme().radius).border_1().border_color(cx.theme().foreground).bg(cx.theme().background).child(field);
         v_flex().gap_1().child(frame).child(muted(keys, cx)).into_any_element()
     }

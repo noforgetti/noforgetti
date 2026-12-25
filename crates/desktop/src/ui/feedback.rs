@@ -2,11 +2,10 @@
 //! an idea, praise. Everything goes straight to the project (core `feedback`), no account needed; an idea
 //! can also go to GitHub Discussions instead, where others vote. What goes along is listed before sending.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use crate::app;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -61,7 +60,7 @@ pub fn show(window: &mut Window, cx: &mut App) {
 
 fn placeholder(choice: Choice) -> &'static str {
     match choice {
-        Choice::Problem => t("What did you do, what did you expect, and what happened instead?", "Was hast du gemacht, was hast du erwartet, und was ist stattdessen passiert?"),
+        Choice::Problem => t("What did you do, and what happened then?", "Was hast du gemacht, und was ist dann passiert?"),
         Choice::Idea => t("What should Noforgetti do?", "Was soll Noforgetti können?"),
         Choice::Praise => t("What do you like?", "Was gefällt dir?"),
     }
@@ -110,20 +109,14 @@ impl Render for FeedbackForm {
             (Choice::Idea, t("An idea", "Eine Idee")),
             (Choice::Praise, t("Praise", "Lob")),
         ];
-        let tabs = h_flex().gap_1().children(choices.into_iter().enumerate().map(|(i, (choice, label))| {
-            let chosen = self.choice == choice;
-            Button::new(("feedback-kind", i))
-                .small()
-                .label(label)
-                .toggled(chosen)
-                .when(chosen, |b| b.primary())
-                .when(!chosen, |b| b.ghost())
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.choice = choice;
-                    this.text.update(cx, |s, cx| s.set_placeholder(placeholder(choice), window, cx));
-                    cx.notify();
-                }))
-        }));
+        let choices = choices.into_iter().enumerate().map(|(i, (choice, label))| {
+            super::segment(Button::new(("feedback-kind", i)).label(label), self.choice == choice, cx).on_click(cx.listener(move |this, _, window, cx| {
+                this.choice = choice;
+                this.text.update(cx, |s, cx| s.set_placeholder(placeholder(choice), window, cx));
+                cx.notify();
+            }))
+        });
+        let tabs = h_flex().child(super::segments(choices.collect::<Vec<_>>(), cx));
         let fine_print = t("Version and system are included. No recordings, no transcripts.", "Version und System gehen mit. Keine Aufnahmen, keine Transkripte.");
         let facts = feedback::facts(&app::model(cx).read(cx).config)
             .into_iter()
@@ -136,11 +129,10 @@ impl Render for FeedbackForm {
             .gap_3()
             .child(tabs)
             .when(self.choice == Choice::Problem, |el| el.child(Label::new(t("What happened?", "Was ist passiert?")).font_medium()))
-            .child(Textarea::new(&self.text).own_menu().aria_label(t("Your message", "Deine Nachricht")).h(px(140.)))
+            .child(Textarea::new(&self.text).field(cx).aria_label(t("Your message", "Deine Nachricht")).h(px(140.)))
             .when(self.choice == Choice::Problem, |el| {
                 el.child(
-                    Checkbox::new("feedback-log")
-                        .label(t("Attach the last 300 lines of the error log. May contain call titles.", "Die letzten 300 Zeilen des Fehlerprotokolls anhängen. Kann Titel von Gesprächen enthalten."))
+                    super::widgets::check("feedback-log", t("Attach the last 300 lines of the error log. May contain call titles.", "Die letzten 300 Zeilen des Fehlerprotokolls anhängen. Kann Titel von Gesprächen enthalten."))
                         .checked(self.with_log)
                         .on_click(cx.listener(|this, checked: &bool, _, cx| {
                             this.with_log = *checked;

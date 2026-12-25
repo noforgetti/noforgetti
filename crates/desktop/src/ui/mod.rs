@@ -35,7 +35,6 @@ use gpui_kit::*;
 use noforgetti_core::config::Config;
 use noforgetti_core::i18n::t;
 use crate::shell;
-use widgets::muted;
 
 /// Marks the in-window messages, so one with the same text replaces the other.
 struct Toast;
@@ -436,29 +435,37 @@ pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {
     div().px_2().py_0p5().rounded_sm().border_1().border_color(cx.theme().border).child(Label::new(text).text_sm())
 }
 
-/// A small set of exclusive choices as a row of buttons; the chosen one is marked.
+/// A few exclusive choices side by side in a quiet trough; the chosen one lies on top.
+pub fn segments(choices: impl IntoIterator<Item = Button>, cx: &App) -> Div {
+    h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(cx.theme().radius).bg(cx.theme().muted).children(choices)
+}
+
+/// One choice of `segments`.
+pub fn segment(button: Button, chosen: bool, cx: &App) -> Button {
+    let button = button.small().rounded(px(6.)).toggled(chosen);
+    if !chosen {
+        return button.ghost();
+    }
+    let on = if cx.theme().mode.is_dark() { cx.theme().accent } else { cx.theme().group_box };
+    button.custom(ButtonCustomVariant::new(cx).color(on).foreground(cx.theme().foreground).hover(on).active(on)).border_1().border_color(cx.theme().input)
+}
+
+/// A setting with a few exclusive choices.
 pub fn segmented<T: PartialEq + Clone + 'static>(
     id: &'static str,
     options: Vec<(T, String)>,
     current: T,
     locked: bool,
     set: fn(&mut Config, T),
-    _cx: &App,
+    cx: &App,
 ) -> impl IntoElement {
-    h_flex().gap_1().children(options.into_iter().enumerate().map(move |(i, (value, label))| {
-        let chosen = value == current;
-        Button::new((id, i))
-            .small()
-            .label(label)
-            .toggled(chosen)
-            .when(chosen, |b| b.primary())
-            .when(!chosen, |b| b.ghost())
-            .disabled(locked)
-            .on_click(move |_, _, cx| {
-                let value = value.clone();
-                app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, value)));
-            })
-    }))
+    let choices = options.into_iter().enumerate().map(|(i, (value, label))| {
+        segment(Button::new((id, i)).label(label), value == current, cx).disabled(locked).on_click(move |_, _, cx| {
+            let value = value.clone();
+            app::model(cx).update(cx, |m, cx| m.set(cx, |c| set(c, value)));
+        })
+    });
+    segments(choices.collect::<Vec<_>>(), cx)
 }
 
 /// The questions that something outside this window wants asked.

@@ -3,7 +3,7 @@
 //! user did is saved after every step (`onboarding.step` = the last step finished), so a restart continues
 //! at the same step. Rules from the organisation skip the steps they already answer.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::widgets::{group, muted, row, wide_row};
 use crate::app::{self, Model, Route, Tone};
 use crate::theme::{Brand, scaled};
@@ -299,6 +299,7 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
     let step = m.onboarding_step();
     let steps = m.onboarding_steps();
     let first = steps.first() == Some(&step);
+    let still = cx.reduce_motion();
     let body = match step {
         WELCOME => welcome(height, cx),
         YOU => you(m, cx),
@@ -360,7 +361,12 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
                             .items_center()
                             .track_scroll(&m.shell.scroll)
                             .overflow_y_scroll()
-                            .child(v_flex().flex_none().w_full().max_w(px(CARDS + 64.)).px(px(32.)).items_center().child(body)),
+                            .child(v_flex().flex_none().w_full().max_w(px(CARDS + 64.)).px(px(32.)).items_center().child(body).with_animation(
+                                ("step", usize::from(step)),
+                                Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
+                                // Each step comes in softly from below, where the button is.
+                                move |el, t| el.opacity(t).when(!still, |el| el.mt(px(10. * (1. - t)))),
+                            )),
                     ),
                 )
                 .child(div().flex_none().w_full().flex().justify_center().px(px(32.)).pt(px(if height < px(640.) { 16. } else { 32. })).pb(px(8.)).child(buttons))
@@ -404,18 +410,26 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
     v_flex()
         .w_full()
         .items_center()
-        .gap(px(8.))
+        .gap(px(12.))
         .pb(px(20.))
         .pt(px(8.))
         .child(dots)
         .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("onboarding-live", said)))
-        .when(step != WELCOME, |el| el.child(download_line(m, cx)))
         .child(
             h_flex()
-                .gap(px(6.))
+                .gap_x(px(24.))
+                .gap_y(px(6.))
+                .flex_wrap()
                 .items_center()
-                .child(Icon::new(Lucide::Lock).size(px(13.)).text_color(cx.theme().muted_foreground))
-                .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Rechner."), cx)),
+                .justify_center()
+                .child(
+                    h_flex()
+                        .gap(px(6.))
+                        .items_center()
+                        .child(Icon::new(Lucide::Lock).size(px(13.)).text_color(cx.theme().muted_foreground))
+                        .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Rechner."), cx)),
+                )
+                .when(step != WELCOME, |el| el.child(download_line(m, cx))),
         )
 }
 
@@ -534,7 +548,7 @@ fn you(m: &Model, cx: &App) -> AnyElement {
     let mut rows = vec![row(
         t("Your name", "Dein Name"),
         Some(t("Appears in the note instead of “Me”.", "Steht in der Notiz statt „Ich“.").into()),
-        div().w(scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))),
+        div().w(scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).field(cx).aria_label(t("Your name", "Dein Name"))),
         cx,
     )];
     rows.extend(crate::calendar::rows(m, cx));
@@ -569,25 +583,29 @@ fn access(cx: &App) -> AnyElement {
 fn start_mode(m: &Model, cx: &App) -> AnyElement {
     let mode = |id: &'static str, title: &str, body: &str, badge: Option<&str>, value: &'static str| {
         let chosen = m.config.recording.start_mode == value;
+        let choose = move |cx: &mut App| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.recording.start_mode = value.into()));
+        // The whole card can be clicked, not only the words in it.
         div()
+            .id((id, 0usize))
             .w_full()
             .px(px(20.))
             .py(px(16.))
-            .rounded(px(14.))
+            .rounded(px(12.))
             .border_1()
             .border_color(if chosen { cx.theme().ring } else { cx.theme().border })
-            .bg(if chosen { Brand::accent_soft(cx) } else { cx.theme().group_box })
+            .bg(if chosen { cx.theme().group_box.blend(Brand::accent_soft(cx).opacity(0.45)) } else { cx.theme().group_box })
+            .when(!chosen, |el| el.cursor_pointer().hover(|el| el.border_color(cx.theme().input)))
+            .on_click(move |_, _, cx| choose(cx))
             .child(
-                Radio::new(id).w_full().checked(chosen).on_click(move |_, _, cx| {
-                    app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.recording.start_mode = value.into()));
-                })
+                Radio::new(id).w_full().checked(chosen).on_click(move |_, _, cx| choose(cx))
                 .child(
                     v_flex()
                         .pr(px(24.)) // the radio's dot and gap push its text column 24 px past the right edge
                         .flex_1()
                         .min_w_0()
-                        .gap(px(4.))
-                        .child(h_flex().gap_2().items_center().child(Label::new(title.to_string()).text_size(scaled(15.)).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
+                        .gap(px(6.))
+                        // As high as the kit's own first line, or the mark sits above the middle of the words.
+                        .child(h_flex().h(scaled(17.5)).gap_2().items_center().child(Label::new(title.to_string()).text_size(scaled(15.)).font_semibold()).when_some(badge, |el, b| el.child(super::badge(b, cx))))
                         .child(Label::new(body.to_string()).text_sm().line_height(scaled(22.)).text_color(cx.theme().muted_foreground)),
                 ),
             )
@@ -596,14 +614,14 @@ fn start_mode(m: &Model, cx: &App) -> AnyElement {
         .w_full()
         .max_w(px(600.))
         .gap(px(28.))
-        .child(head(t("What should happen when a call starts?", "Was soll passieren, wenn ein Gespräch beginnt?"), t("Just let everyone know you are taking notes.", "Sag allen kurz Bescheid, dass du mitschreiben lässt."), cx))
+        .child(head(t("When a call starts", "Wenn ein Gespräch beginnt"), t("Just let everyone know you are taking notes.", "Sag allen kurz Bescheid, dass du mitschreiben lässt."), cx))
         .child(
             v_flex()
                 .gap(px(12.))
                 .child(mode(
                     "mode-ask",
                     t("Ask first", "Erst fragen"),
-                    t("Records at once and asks: keep or discard? If you discard it, it is gone.", "Nimmt sofort auf und fragt dich: Behalten oder verwerfen? Beim Verwerfen ist alles weg."),
+                    t("Records at once and asks you: keep or discard?", "Nimmt sofort auf und fragt dich: behalten oder verwerfen?"),
                     None,
                     "Ask",
                 ))
@@ -679,7 +697,7 @@ fn done(m: &Model, cx: &App) -> AnyElement {
             )),
             Some(row(
                 t("Notes go to", "Notizen landen in"),
-                Some(folder.into()),
+                Some(super::settings::middle_cut(&folder, 60).into()),
                 Button::new("onboarding-folder").outline().label(t("Change…", "Ändern…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
                 cx,
             )),

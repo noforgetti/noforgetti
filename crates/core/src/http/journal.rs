@@ -31,13 +31,14 @@ impl Entry {
         purpose(&self.host, &self.path)
     }
 
-    /// How it ended, for people: "OK", "HTTP 404", "Failed", "Blocked (offline mode)".
+    /// How it ended, for people: "Done", "Passed on" (to a download server), "Error 404", "Failed", "Blocked (offline mode)".
     pub fn result(&self) -> String {
         match self.outcome.as_str() {
             "offline" => t("Blocked (offline mode)", "Blockiert (Offline-Modus)").into(),
             "error" => t("Failed", "Fehlgeschlagen").into(),
-            s if s.starts_with('2') => "OK".into(),
-            s => format!("HTTP {s}"),
+            s if s.starts_with('2') => t("Done", "Erledigt").into(),
+            s if s.starts_with('3') => t("Passed on", "Weitergeleitet").into(),
+            s => format!("{} {s}", t("Error", "Fehler")),
         }
     }
 }
@@ -145,13 +146,13 @@ mod tests {
         let entries = read(&log, 5);
         assert_eq!(entries.len(), 2);
         assert_eq!((entries[0].host.as_str(), entries[0].result()), ("api.openai.com", "Failed".to_string()));
-        assert_eq!((entries[1].purpose(), entries[1].result()), ("Download a speech or AI model", "OK".to_string()));
+        assert_eq!((entries[1].purpose(), entries[1].result()), ("Download a speech or AI model", "Done".to_string()));
         assert_eq!(read(&log, 1).len(), 1);
 
         std::fs::write(&log, vec![b'x'; MAX_BYTES as usize + 1]).unwrap();
         append(&log, "2026-12-19 10:02:00\tGET\tgithub.com\t/x/latest.json\t404\n").unwrap();
         assert!(dir.join("logs").join("connections.1.log").exists());
-        assert_eq!(read(&log, 5)[0].result(), "HTTP 404");
+        assert_eq!(read(&log, 5)[0].result(), "Error 404");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

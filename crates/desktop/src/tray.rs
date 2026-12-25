@@ -1,14 +1,17 @@
 //! The icon next to the clock and its menu. Windows: left click brings the window
-//! forward without changing the view, right click opens the menu. The icon shows five states (ready, recording,
-//! paused, automatic paused, working, problem) and the menu changes with them. Texts match everywhere they are
+//! forward without changing the view, right click opens the menu (`tray_menu.rs`; elsewhere the system's own). The icon
+//! shows six states (ready, recording, paused, automatic paused, working, problem) and the menu changes with them. Texts match everywhere they are
 //! mentioned: "das Menü am Symbol", "Automatik pausieren".
 
-use crate::app::{self, Route};
+use crate::app;
 use crate::recording as rec;
+use gpui_kit::assets::IconName as Lucide;
+use gpui_kit::component::{Icon, IconName};
 use gpui_kit::*;
 use noforgetti_core::config::Config;
 use noforgetti_core::i18n::{clock, german, t};
-use tray_icon::menu::{IsMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+#[cfg(not(windows))]
+use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 /// What the icon shows. Problem beats recording beats working beats a paused automatic.
@@ -27,6 +30,7 @@ struct Tray {
     icon: TrayIcon,
     /// What the icon and menu were last built for; nothing is redone while it stays the same.
     built: Option<Built>,
+    #[cfg(not(windows))]
     status: Option<MenuItem>,
     tooltip: String,
     /// The recording loop for the current size and colours, and the frame shown now.
@@ -38,58 +42,80 @@ struct Tray {
 }
 impl Global for Tray {}
 
-#[derive(Clone, PartialEq)]
+#[derive(PartialEq)]
 struct Built {
-    /// "14:00 · Weekly sync": the next conversation in the calendar.
-    next: Option<String>,
     look: Look,
-    /// Recording at all, and paused or not: the menu offers different entries.
-    running: Option<bool>,
     light: bool,
     /// Pixels per side Windows draws the icon at; changes with the display scale.
     size: u32,
-    german: bool,
-    /// "Aktuell", "Update 1.0.1 verfügbar": the line under the version.
-    update_line: String,
-    automatic_until: Option<u64>,
-    hotkey: String,
-    /// The version of a newer Noforgetti, and whether it is downloaded and checked, ready to install.
-    update: Option<(String, bool)>,
+    /// The texts of the system's own menu. On Windows the menu is made when it opens.
+    #[cfg(not(windows))]
+    menu: String,
 }
 
 enum Ev {
-    Menu(MenuId),
+    /// An entry of the system's own menu.
+    #[cfg(not(windows))]
+    Picked(String),
+    /// A right click: where the icon is on the screen.
+    #[cfg(windows)]
+    Menu(Bounds<Pixels>),
     Open,
+}
+
+/// One line of the menu at the icon.
+pub enum Line {
+    /// What is picked goes to `act` by its id; the texts change with the language and the state.
+    Entry { id: &'static str, text: String, icon: Icon, keys: String, danger: bool },
+    /// An entry that opens a second menu.
+    More { text: String, icon: Icon, entries: Vec<(&'static str, String)> },
+    Separator,
 }
 
 pub fn setup(cx: &mut App) -> anyhow::Result<()> {
     let tray = TrayIconBuilder::new()
-        .with_menu(Box::new(Menu::new()))
         .with_menu_on_left_click(false)
         .with_tooltip(format!("Noforgetti – {}", t("Ready", "Bereit")))
         .with_icon(draw(Look::Ready, taskbar_is_light(), icon_size()))
         .build()?;
-    cx.set_global(Tray { icon: tray, built: None, status: None, tooltip: String::new(), frames: Vec::new(), frame: 0, anim: None, anim_count: 0 });
+    cx.set_global(Tray {
+        icon: tray,
+        built: None,
+        #[cfg(not(windows))]
+        status: None,
+        tooltip: String::new(),
+        frames: Vec::new(),
+        frame: 0,
+        anim: None,
+        anim_count: 0,
+    });
 
     // tray-icon calls these on the UI thread inside the message loop; hand them to a GPUI task, no polling.
     let (tx, rx) = async_channel::unbounded();
-    let tx2 = tx.clone();
-    MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
-        let _ = tx.send_blocking(Ev::Menu(e.id));
-    })));
+    #[cfg(not(windows))]
+    {
+        let tx = tx.clone();
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
+            let _ = tx.send_blocking(Ev::Picked(e.id.as_ref().to_string()));
+        })));
+    }
     TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
-        if matches!(
-            e,
-            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } | TrayIconEvent::DoubleClick { button: MouseButton::Left, .. }
-        ) {
-            let _ = tx2.send_blocking(Ev::Open);
-        }
+        let ev = match e {
+            TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } | TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => Ev::Open,
+            #[cfg(windows)]
+            TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, rect, position, .. } => Ev::Menu(on_screen(rect, position)),
+            _ => return,
+        };
+        let _ = tx.send_blocking(ev);
     }));
     cx.spawn(async move |cx| {
         while let Ok(ev) = rx.recv().await {
             cx.update(|cx| match ev {
                 Ev::Open => crate::open_main(cx),
-                Ev::Menu(id) => act(id.as_ref(), cx),
+                #[cfg(not(windows))]
+                Ev::Picked(id) => act(&id, cx),
+                #[cfg(windows)]
+                Ev::Menu(icon) => crate::tray_menu::open(icon, cx),
             });
         }
     })
@@ -106,8 +132,20 @@ pub fn setup(cx: &mut App) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What a menu entry does. Ids are the stable part; the texts change with the language and the state.
-fn act(id: &str, cx: &mut App) {
+/// The icon's place in the units windows are placed in. Without one (Windows does not always know it) the mouse says where.
+#[cfg(windows)]
+fn on_screen(rect: tray_icon::Rect, mouse: tray_icon::dpi::PhysicalPosition<f64>) -> Bounds<Pixels> {
+    let scale = f64::from(screen_dpi()) / 96.;
+    let at = |x: f64, y: f64| point(px((x / scale) as f32), px((y / scale) as f32));
+    if rect.size.width == 0 {
+        return Bounds::new(at(mouse.x, mouse.y), size(px(0.), px(0.)));
+    }
+    let (x, y) = (rect.position.x, rect.position.y);
+    Bounds::from_corners(at(x, y), at(x + f64::from(rect.size.width), y + f64::from(rect.size.height)))
+}
+
+/// What a menu entry does.
+pub fn act(id: &str, cx: &mut App) {
     let model = app::model(cx);
     match id {
         "record" => rec::toggle(cx),
@@ -115,12 +153,6 @@ fn act(id: &str, cx: &mut App) {
         "pause" => rec::pause_or_resume(cx),
         "discard" => rec::request_discard(cx),
         "open" => crate::open_main(cx),
-        "last" => {
-            if let Some(path) = model.read(cx).entries.first().map(|e| e.path.clone()) {
-                model.update(cx, |m, cx| m.open_note(path, Route::History, cx));
-                crate::open_main(cx);
-            }
-        }
         "file" => {
             let picked = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: None });
             cx.spawn(async move |cx| {
@@ -145,17 +177,7 @@ fn act(id: &str, cx: &mut App) {
             model.update(cx, |m, cx| m.open_settings_last(cx));
             crate::open_main(cx);
         }
-        "update" => model.update(cx, |m, cx| m.restart_and_install(cx)),
-        "show-update" => {
-            model.update(cx, |m, cx| m.open_settings(app::Section::About, cx));
-            crate::open_main(cx);
-        }
-        "check-update" => model.update(cx, |m, cx| m.check_updates(cx)),
-        "logs" => {
-            let dir = noforgetti_core::paths::logs_dir();
-            let _ = std::fs::create_dir_all(&dir);
-            cx.open_with_system(&dir);
-        }
+        "update" => model.update(cx, |m, cx| m.update_now(cx)),
         "feedback" => crate::ui::feedback::open(cx),
         "quit" => rec::request_quit(cx),
         _ => {}
@@ -228,26 +250,20 @@ pub fn refresh(cx: &mut App) {
         return;
     }
     let look = look_of(cx);
-    let (config, update_line, update) = {
-        let m = app::model(cx).read(cx);
-        let update = match &m.updates.state {
-            crate::update::State::Ready(u, _) => Some((u.version.to_string(), true)),
-            crate::update::State::Available(u) => Some((u.version.to_string(), false)),
-            _ => None,
-        };
-        (m.config.clone(), update_status(m), update)
-    };
-    let running = rec::read(cx, |c| c.active.as_ref().map(|a| (a.seconds(), a.paused)));
-    let until = automatic_paused_until(&config);
     let light = taskbar_is_light();
     let size = icon_size();
-    // A combination another program holds is not advertised.
-    let hotkey = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { config.recording.hotkey_record.clone() } else { String::new() };
-    let next = app::model(cx).read(cx).next_appointment().map(|a| format!("{} · {}", crate::calendar::when(a.start), a.title));
-    let built = Built { next: next.clone(), look, running: running.map(|r| r.1), light, size, german: german(), update_line: update_line.clone(), automatic_until: until, hotkey: hotkey.clone(), update: update.clone() };
-
-    let status = status_text(look, running, until);
-    let tooltip = format!("Noforgetti – {}", tooltip_text(look, running, until));
+    let tooltip = format!("Noforgetti – {}", status(cx));
+    #[cfg(not(windows))]
+    let (lines, status) = (lines(cx), status(cx));
+    let built = Built {
+        look,
+        light,
+        size,
+        #[cfg(not(windows))]
+        menu: lines.iter().map(Line::words).chain(next(cx)).collect::<Vec<_>>().join("\n"),
+    };
+    #[cfg(not(windows))]
+    let next = next(cx);
 
     let tray = cx.global_mut::<Tray>();
     if tray.built.as_ref() != Some(&built) {
@@ -260,12 +276,17 @@ pub fn refresh(cx: &mut App) {
                 let _ = tray.icon.set_icon(Some(draw(look, light, size)));
             }
         }
-        let (menu, status_item) = build_menu(running, &status, &update_line, until, &hotkey, update.as_ref(), next);
-        tray.icon.set_menu(Some(Box::new(menu)));
-        tray.status = Some(status_item);
+        #[cfg(not(windows))]
+        {
+            let (menu, item) = system_menu(&lines, next);
+            tray.icon.set_menu(Some(Box::new(menu)));
+            tray.status = Some(item);
+        }
         tray.built = Some(built);
-    } else if let Some(item) = &tray.status {
-        item.set_text(&status);
+    }
+    #[cfg(not(windows))]
+    if let Some(item) = &tray.status {
+        item.set_text(status);
     }
     if tray.tooltip != tooltip {
         let _ = tray.icon.set_tooltip(Some(&tooltip));
@@ -282,14 +303,20 @@ pub fn refresh(cx: &mut App) {
     }
 }
 
-fn status_text(look: Look, running: Option<(u64, bool)>, until: Option<u64>) -> String {
-    match (look, running) {
-        (Look::Recording | Look::Problem, Some((s, false))) => format!("● {} · {}", t("Recording", "Aufnahme läuft"), clock(s)),
+/// Whether a recording runs and is not paused.
+pub fn recording(cx: &App) -> bool {
+    rec::read(cx, |c| c.active.as_ref().is_some_and(|a| !a.paused))
+}
+
+/// "Bereit", "Aufnahme läuft · 3:07", "Automatik pausiert bis 18:00": the line under the name.
+pub fn status(cx: &App) -> String {
+    let until = automatic_paused_until(&app::model(cx).read(cx).config);
+    match (look_of(cx), rec::read(cx, |c| c.active.as_ref().map(|a| (a.seconds(), a.paused)))) {
+        (_, Some((s, false))) => format!("{} · {}", t("Recording", "Aufnahme läuft"), clock(s)),
         (_, Some((s, true))) => format!("{} · {}", t("Paused", "Pausiert"), clock(s)),
         (Look::Problem, None) => t("Please have a look", "Bitte kurz nachsehen").to_string(),
         (Look::Working, None) => t("Writing the note …", "Notiz wird geschrieben …").to_string(),
-        (Look::AutomaticPaused, None) => match until {
-            Some(u64::MAX) => t("Auto-record paused", "Automatik pausiert").to_string(),
+        (Look::AutomaticPaused, None) => match until.filter(|u| *u != u64::MAX) {
             Some(until) => format!("{} {}", t("Auto-record paused until", "Automatik pausiert bis"), until_text(until)),
             None => t("Auto-record paused", "Automatik pausiert").to_string(),
         },
@@ -297,12 +324,10 @@ fn status_text(look: Look, running: Option<(u64, bool)>, until: Option<u64>) -> 
     }
 }
 
-fn tooltip_text(look: Look, running: Option<(u64, bool)>, until: Option<u64>) -> String {
-    match running {
-        Some((s, false)) => format!("{} ({})", t("Recording", "Aufnahme läuft"), clock(s)),
-        Some((s, true)) => format!("{} ({})", t("Paused", "Pausiert"), clock(s)),
-        None => status_text(look, None, until),
-    }
+/// "Als Nächstes: 14:00 · Weekly sync": the next conversation in the calendar.
+pub fn next(cx: &App) -> Option<String> {
+    let next = app::model(cx).read(cx).next_appointment()?;
+    Some(format!("{} {} · {}", t("Next:", "Als Nächstes:"), crate::calendar::when(next.start), next.title))
 }
 
 /// "Strg+Alt+R" in German, "Ctrl+Alt+R" otherwise.
@@ -313,84 +338,87 @@ fn shortcut(combo: &str) -> String {
     }).collect::<Vec<_>>().join("+")
 }
 
-/// The menu at the icon, laid out like Granola's: what one does most at the top, then the version and its
-/// update, then the tools, troubleshooting in a submenu, and quitting at the bottom.
-fn build_menu(running: Option<(u64, bool)>, status: &str, update_line: &str, until: Option<u64>, hotkey: &str, update: Option<&(String, bool)>, next: Option<String>) -> (Menu, MenuItem) {
-    let item = |id: &str, text: String| MenuItem::with_id(id, text, true, None);
-    let note = |id: &str, text: String| MenuItem::with_id(id, text, false, None);
-    let sep = || PredefinedMenuItem::separator();
-    let status_item = MenuItem::with_id("status", status, false, None);
-    let menu = Menu::new();
-    let mut items: Vec<Box<dyn IsMenuItem>> = Vec::new();
-    if let Some((_, paused)) = running {
-        items.push(Box::new(status_item.clone()));
-        items.push(Box::new(item("stop", t("Stop recording", "Aufnahme beenden").to_string())));
-        items.push(Box::new(item("pause", if paused { t("Resume", "Weiter") } else { t("Pause", "Pause") }.to_string())));
-        items.push(Box::new(item("discard", t("Discard recording…", "Aufnahme verwerfen…").to_string())));
-        items.push(Box::new(sep()));
+/// What the menu at the icon offers now: a waiting update, the recording, the tools, the app.
+pub fn lines(cx: &App) -> Vec<Line> {
+    let entry = |id: &'static str, text: &str, icon: Icon| Line::Entry { id, text: text.to_string(), icon, keys: String::new(), danger: false };
+    let model = app::model(cx).read(cx);
+    let red = crate::theme::Brand::recording(cx);
+    let mut lines = Vec::new();
+    if let Some(version) = model.waiting_update() {
+        lines.push(Line::Separator);
+        lines.push(entry("update", &t("Install update {}", "Update {} installieren").replace("{}", &version), Icon::new(Lucide::Download)));
     }
-    if let Some(next) = next {
-        let next = if next.chars().count() > 50 { next.chars().take(48).collect::<String>() + "…" } else { next };
-        items.push(Box::new(note("next", format!("{} {}", t("Next:", "Als Nächstes:"), next.replace('&', "&&")))));
-        items.push(Box::new(sep()));
+    lines.push(Line::Separator);
+    if let Some(paused) = rec::read(cx, |c| c.active.as_ref().map(|a| a.paused)) {
+        lines.push(entry("stop", t("Stop recording", "Aufnahme beenden"), crate::filled("square").text_color(red)));
+        lines.push(if paused { entry("pause", t("Resume", "Weiter"), crate::filled("play")) } else { entry("pause", t("Pause", "Pause"), crate::filled("pause")) });
+        lines.push(Line::Entry { id: "discard", text: t("Discard recording…", "Aufnahme verwerfen…").into(), icon: Icon::new(Lucide::Trash), keys: String::new(), danger: true });
+    } else {
+        // A combination another program holds is not advertised.
+        let keys = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { shortcut(&model.config.recording.hotkey_record) } else { String::new() };
+        lines.push(Line::Entry { id: "record", text: t("Start recording", "Aufnahme starten").into(), icon: crate::filled("circle").text_color(red), keys, danger: false });
     }
-    items.push(Box::new(item("open", t("Open Noforgetti", "Noforgetti öffnen").to_string())));
-    if running.is_none() {
-        items.push(Box::new(item("record", [t("Start recording", "Aufnahme starten").to_string(), shortcut(hotkey)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\t"))));
+    lines.push(entry("open", t("Open Noforgetti", "Noforgetti öffnen"), Icon::new(Lucide::AppWindow)));
+    lines.push(Line::Separator);
+    lines.push(entry("file", t("Transcribe a file…", "Datei transkribieren…"), Icon::new(Lucide::FileUp)));
+    lines.push(entry("chat", t("Copy the notice for the chat", "Hinweis für den Chat kopieren"), Icon::new(Lucide::ClipboardCopy)));
+    if automatic_paused_until(&model.config).is_some() {
+        lines.push(entry("auto-on", t("Switch auto-record back on", "Automatik wieder einschalten"), Icon::new(Lucide::Zap)));
+    } else {
+        lines.push(Line::More {
+            text: t("Pause auto-record", "Automatik pausieren").into(),
+            icon: Icon::new(Lucide::Zap),
+            entries: vec![
+                ("auto-hour", t("For an hour", "Für eine Stunde").into()),
+                ("auto-tomorrow", t("Until tomorrow", "Bis morgen").into()),
+                ("auto-off", t("Until I switch it back on", "Bis ich sie wieder einschalte").into()),
+            ],
+        });
     }
-    items.push(Box::new(item("settings", t("Settings…", "Einstellungen…").to_string())));
-    items.push(Box::new(sep()));
-    items.push(Box::new(note("version", format!("Noforgetti {}", env!("CARGO_PKG_VERSION")))));
-    items.push(Box::new(note("update-line", update_line.to_string())));
-    match update {
-        Some((version, false)) => items.push(Box::new(item("show-update", t("Get update {}…", "Update {} holen…").replace("{}", version)))),
-        Some((version, true)) => items.push(Box::new(item("update", t("Install update {}", "Update {} installieren").replace("{}", version)))),
-        None => items.push(Box::new(item("check-update", t("Check for updates", "Nach Updates suchen").to_string()))),
-    }
-    items.push(Box::new(sep()));
-    if until.is_some() {
-        items.push(Box::new(item("auto-on", t("Switch auto-record back on", "Automatik wieder einschalten").to_string())));
-    } else if let Ok(sub) = Submenu::with_items(
-        t("Pause auto-record", "Automatik pausieren"),
-        true,
-        &[
-            &item("auto-hour", t("For an hour", "Für eine Stunde").to_string()) as &dyn IsMenuItem,
-            &item("auto-tomorrow", t("Until tomorrow", "Bis morgen").to_string()),
-            &item("auto-off", t("Until I switch it back on", "Bis ich sie wieder einschalte").to_string()),
-        ],
-    ) {
-        items.push(Box::new(sub));
-    }
-    items.push(Box::new(item("file", t("Transcribe a file…", "Datei transkribieren…").to_string())));
-    items.push(Box::new(item("chat", t("Copy the notice for the chat", "Hinweis für den Chat kopieren").to_string())));
-    if let Ok(sub) = Submenu::with_items(
-        t("Troubleshooting", "Fehlerbehebung"),
-        true,
-        &[
-            &item("feedback", t("Send feedback…", "Feedback senden…").to_string()) as &dyn IsMenuItem,
-            &item("logs", t("Open the error log", "Fehlerprotokoll öffnen").to_string()),
-        ],
-    ) {
-        items.push(Box::new(sub));
-    }
-    items.push(Box::new(sep()));
-    items.push(Box::new(item("quit", t("Quit Noforgetti", "Noforgetti beenden").to_string())));
-    for i in &items {
-        let _ = menu.append(i.as_ref());
-    }
-    (menu, status_item)
+    lines.push(Line::Separator);
+    lines.push(entry("settings", t("Settings…", "Einstellungen…"), Icon::new(IconName::Settings)));
+    lines.push(entry("feedback", t("Send feedback…", "Feedback senden…"), Icon::new(Lucide::MessageSquare)));
+    lines.push(Line::Separator);
+    lines.push(entry("quit", t("Quit Noforgetti", "Noforgetti beenden"), Icon::new(Lucide::Power)));
+    lines
 }
 
-/// The line under the version: "Aktuelle Version", "Update 1.0.1 verfügbar", "Prüfe …".
-fn update_status(m: &app::Model) -> String {
-    use crate::update::State;
-    match &m.updates.state {
-        State::Available(u) | State::Downloading(u, _) | State::Ready(u, _) => t("Update {} available", "Update {} verfügbar").replace("{}", &u.version.to_string()),
-        State::UpToDate(_) => t("Latest version", "Aktuelle Version").into(),
-        State::Checking => t("Checking …", "Prüfe …").into(),
-        State::Failed(_) => t("Update check failed", "Update-Prüfung fehlgeschlagen").into(),
-        State::Unchecked => t("Not checked yet", "Noch nicht geprüft").into(),
+#[cfg(not(windows))]
+impl Line {
+    /// Its texts, to see whether the menu has changed.
+    fn words(&self) -> String {
+        match self {
+            Line::Entry { text, keys, .. } => format!("{text}\t{keys}"),
+            Line::More { text, .. } => text.clone(),
+            Line::Separator => String::new(),
+        }
     }
+}
+
+/// The same lines as a menu of the system, under what the app is doing now.
+#[cfg(not(windows))]
+fn system_menu(lines: &[Line], next: Option<String>) -> (Menu, MenuItem) {
+    let menu = Menu::new();
+    let status = MenuItem::with_id("status", "", false, None);
+    let _ = menu.append(&status);
+    if let Some(next) = next {
+        let next = if next.chars().count() > 60 { next.chars().take(58).collect::<String>() + "…" } else { next };
+        let _ = menu.append(&MenuItem::with_id("next", next.replace('&', "&&"), false, None));
+    }
+    for line in lines {
+        let _ = match line {
+            Line::Separator => menu.append(&PredefinedMenuItem::separator()),
+            Line::Entry { id, text, .. } => menu.append(&MenuItem::with_id(*id, text, true, None)),
+            Line::More { text, entries, .. } => {
+                let more = Submenu::new(text, true);
+                for (id, text) in entries {
+                    let _ = more.append(&MenuItem::with_id(*id, text, true, None));
+                }
+                menu.append(&more)
+            }
+        };
+    }
+    (menu, status)
 }
 
 // ---- the icon itself ----------------------------------------------------------------------------------
@@ -412,25 +440,26 @@ pub(crate) fn taskbar_is_light() -> bool {
     false
 }
 
+/// The scale of the main screen, where the taskbar with the clock is: 96 is 100 %.
+#[cfg(windows)]
+fn screen_dpi() -> u32 {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    let (mut dpi, mut unused) = (96u32, 96u32);
+    // Safety: a plain query with valid out pointers.
+    let failed = unsafe { GetDpiForMonitor(MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &mut dpi, &mut unused) } != 0;
+    if failed || dpi == 0 { 96 } else { dpi }
+}
+
 /// The pixel size Windows draws notification-area icons at: 16 at 100 %, 20 at 125 %, 24 at 150 %, 32 at 200 %.
 /// Drawn at exactly this size the bars stay crisp; a bigger picture would be scaled down and blur.
 #[cfg(windows)]
 fn icon_size() -> u32 {
-    use windows_sys::Win32::Foundation::POINT;
-    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTOPRIMARY, MonitorFromPoint};
-    use windows_sys::Win32::UI::HiDpi::{GetDpiForMonitor, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
+    use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
     use windows_sys::Win32::UI::WindowsAndMessaging::SM_CXSMICON;
-    // The taskbar with the clock sits on the primary screen; GetSystemMetrics alone would keep the DPI of the
-    // sign-in and miss a scale change while the app runs.
-    let (mut dpi, mut unused) = (96u32, 96u32);
-    // Safety: plain queries with valid out pointers.
-    let size = unsafe {
-        let monitor = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
-        if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut unused) != 0 {
-            dpi = 96;
-        }
-        GetSystemMetricsForDpi(SM_CXSMICON, dpi)
-    };
+    // GetSystemMetrics alone would keep the DPI of the sign-in and miss a scale change while the app runs.
+    let size = unsafe { GetSystemMetricsForDpi(SM_CXSMICON, screen_dpi()) };
     if size > 0 { size as u32 } else { 16 }
 }
 
@@ -571,8 +600,8 @@ fn palette(light: bool) -> Palette {
 const LOGO: [f32; 4] = [0.45, 0.78, 1.0, 0.45];
 
 /// Four bars on whole pixels, the tallest nearly the full height of the square, like the system's own glyphs.
-/// With a badge in the corner, a bar that would show only a stub above it is left out: a two-pixel speck next
-/// to the dot reads as dirt, not as a bar.
+/// With a badge in the corner, a bar behind it always shows a good piece above it: a two-pixel speck next to the dot
+/// reads as dirt, and a bar that comes and goes makes the moving icon flicker.
 fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f32, f32, f32)>) {
     let n = c.n as i32;
     let w = ((n as f32 * 0.14).round_ties_even() as i32).max(2);
@@ -583,14 +612,15 @@ fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f
     let r = if w >= 3 { w as f32 / 2.0 } else { 0.0 };
     for (i, f) in heights.iter().enumerate() {
         let h = (((tallest * f / 2.0).round_ties_even() as i32) * 2).max(w);
-        let (x, top) = ((x0 + i as i32 * (w + gap)) as f32, ((n - h) / 2) as f32);
+        let (x, mut top) = ((x0 + i as i32 * (w + gap)) as f32, ((n - h) / 2) as f32);
+        let bottom = top + h as f32;
         if let Some((bx, by, br, bgap)) = badge {
             let (left, cut) = (bx - br - bgap, by - br - bgap);
-            if x + w as f32 > left && top + h as f32 > cut && cut - top < 1.5 * w as f32 {
-                continue;
+            if x + w as f32 > left && bottom > cut {
+                top = top.min((cut - 1.75 * w as f32).floor());
             }
         }
-        c.paint(color, &rrect(x, top, w as f32, h as f32, r));
+        c.paint(color, &rrect(x, top, w as f32, bottom - top, r));
     }
 }
 
@@ -657,7 +687,7 @@ fn canvas(look: Look, light: bool, n: u32) -> Canvas {
 fn recording_canvas(frame: usize, light: bool, n: u32) -> Canvas {
     let p = palette(light);
     let t = frame as f32 * std::f32::consts::TAU / FRAMES as f32;
-    let heights = std::array::from_fn(|bar| 0.62 + 0.38 * (t - bar as f32 * 1.1).sin());
+    let heights = std::array::from_fn(|bar| 0.76 + 0.24 * (t - bar as f32 * 1.1).sin());
     let mut c = Canvas::new(n);
     bars(&mut c, p.ink, heights, Some(badge(n)));
     let (x, y, r, gap) = badge(n);
@@ -698,7 +728,7 @@ mod tests {
             assert!(w >= 75 && h >= 85, "ready at {n}: {w} x {h} %");
             for f in 0..FRAMES {
                 let (w, h) = span(&recording_canvas(f, false, n));
-                // The bars move, so a frame may be a little lower; the bars beside the dot can drop out (see `bars`).
+                // The bars move, so a frame may be a little lower.
                 assert!(w >= 85 && h >= 65, "recording frame {f} at {n}: {w} x {h} %");
             }
             for look in [Look::RecordingPaused, Look::AutomaticPaused, Look::Working, Look::Problem] {

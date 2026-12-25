@@ -2,7 +2,7 @@
 //! the controls, the title, two level meters, the live transcript on the left and the user's own notes on the
 //! right. After the stop it says that the note is being written, then opens it.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::widgets::muted;
 use crate::app::{self, JobState, Route};
 use crate::recording::{self as rec, After, Call, LiveStatus};
@@ -10,7 +10,7 @@ use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::DropdownMenu as _;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -41,7 +41,7 @@ impl LiveView {
         let call = rec::state(cx);
         let title = cx.new(|cx| InputState::new(window, cx).placeholder(t("Title of the conversation", "Titel des Gesprächs")));
         let notes = cx.new(|cx| {
-            TextareaState::new(window, cx).rows(14).placeholder(t("One point per line. The summary builds on them.", "Ein Punkt pro Zeile. Die Zusammenfassung baut darauf auf."))
+            TextareaState::new(window, cx).rows(14).placeholder(t("One point per line", "Ein Punkt pro Zeile"))
         });
         let _subs = vec![
             cx.observe(&call, |_, _, cx| cx.notify()),
@@ -134,14 +134,14 @@ fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App)
         .items_center()
         .px_4()
         .py_3()
-        .rounded_lg()
+        .rounded(px(12.))
         .border_1()
         .border_color(cx.theme().warning)
         .bg(cx.theme().group_box)
         .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning))
         // A long text wraps instead of pushing the button out of the box.
         .child(div().flex_1().min_w_0().child(Label::new(text)))
-        .when_some(button, |el, (id, label, act)| el.child(Button::new(id).flex_shrink_0().label(label).on_click(move |_, _, cx| act(cx))))
+        .when_some(button, |el, (id, label, act)| el.child(Button::new(id).outline().small().flex_shrink_0().label(label).on_click(move |_, _, cx| act(cx))))
 }
 
 impl Render for LiveView {
@@ -178,16 +178,41 @@ impl Render for LiveView {
         } else {
             (cx.theme().warning, t("Starting …", "Starte …").to_string())
         };
+        // The title as large as on the finished note, to be typed over. The field is as wide as its words, so the pencil
+        // stands right behind them.
+        let words = self.title.read(cx).value();
+        let font = Font { weight: FontWeight::SEMIBOLD, ..window.text_style().font() };
+        let run = TextRun { len: words.len(), font, color: cx.theme().foreground, background_color: None, underline: None, strikethrough: None };
+        let wide = if words.is_empty() { px(280.) } else { window.text_system().shape_line(words, scaled(24.).to_pixels(window.rem_size()), &[run], None).width + px(48.) };
+        let title = Input::new(&self.title)
+            .field(cx)
+            .aria_label(t("Title", "Titel"))
+            .suffix(Icon::new(gpui_kit::assets::IconName::Pencil).small().text_color(cx.theme().muted_foreground))
+            .border_color(transparent_black())
+            .bg(transparent_black())
+            .h(scaled(40.))
+            .w(wide)
+            .max_w_full()
+            .px(px(0.))
+            .text_size(scaled(24.))
+            .line_height(scaled(34.))
+            .font_semibold();
         let header = h_flex()
             .w_full()
             .items_center()
-            .gap_3()
-            .child(div().size(px(10.)).rounded_full().bg(dot.opacity(0.22)).flex().items_center().justify_center().child(div().size(px(6.)).rounded_full().bg(dot)))
-            .child(Label::new(state_text).text_size(scaled(22.)).line_height(scaled(30.)).font_semibold())
-            .child(div().flex_1())
+            .gap_2()
+            .child(
+                v_flex().flex_1().min_w_0().gap(px(2.)).child(title).child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(div().size(px(8.)).flex_none().rounded_full().bg(dot))
+                        .child(Label::new(state_text).text_sm().font_medium()),
+                ),
+            )
             // The card's question can be answered here too: the card itself is out of reach for the keyboard.
             .when(a.asking, |el| {
-                el.child(Button::new("live-keep").rounded_full().px(px(16.)).label(t("Keep", "Behalten")).on_click(|_, _, cx| rec::keep(cx, false)))
+                el.child(Button::new("live-keep").outline().rounded_full().px(px(16.)).label(t("Keep", "Behalten")).on_click(|_, _, cx| rec::keep(cx, false)))
             })
             // "Verwerfen" is one step away in a menu, not a neighbour of Pause and Stop that a hurried click can hit.
             .child(
@@ -197,13 +222,15 @@ impl Render for LiveView {
                     .accessibility_label(t("More", "Mehr"))
                     .tooltip(t("More", "Mehr"))
                     .dropdown_menu(|menu, _, _| {
-                        menu.item(PopupMenuItem::new(t("Discard recording…", "Aufnahme verwerfen…")).on_click(|_, _, cx| rec::request_discard(cx)))
+                        menu.item(super::widgets::entry_danger(gpui_kit::assets::IconName::Trash, t("Discard recording…", "Aufnahme verwerfen…")).on_click(|_, _, cx| rec::request_discard(cx)))
                     }),
             )
             .child(
                 Button::new("live-pause")
+                    .outline()
                     .rounded_full()
                     .px(px(16.))
+                    .icon(crate::filled(if a.paused { "play" } else { "pause" }).small())
                     .label(if a.paused { t("Resume", "Weiter") } else { t("Pause", "Pause") })
                     .on_click(|_, _, cx| rec::pause_or_resume(cx)),
             )
@@ -212,6 +239,7 @@ impl Render for LiveView {
                     .primary()
                     .rounded_full()
                     .px(px(18.))
+                    .icon(crate::filled("square").small().text_color(cx.theme().primary_foreground))
                     .child(Label::new(t("Stop", "Stopp")).text_sm().font_semibold().text_color(cx.theme().primary_foreground))
                     .accessibility_label(t("Stop", "Stopp"))
                     .on_click(|_, _, cx| rec::stop(cx)),
@@ -260,6 +288,10 @@ impl Render for LiveView {
             LiveStatus::Running if lines.is_empty() => Some(t("Waiting for speech …", "Warte auf Sprache …")),
             LiveStatus::Running => None,
         };
+        // The two columns fill the window, and stay usable in a low one.
+        let tall = px((f32::from(window.viewport_size().height) - 330.).clamp(260., 900.));
+        let same = |i: usize| i > 0 && lines[i - 1].side == lines[i].side;
+        let follows: Vec<bool> = (0..lines.len()).map(same).collect();
         let said = v_flex()
             .flex_1()
             .min_w_0()
@@ -270,8 +302,7 @@ impl Render for LiveView {
                     .id("live-lines")
                     .track_scroll(&self.lines)
                     .overflow_y_scroll()
-                    .h(px(330.))
-                    .gap(px(10.))
+                    .h(tall)
                     .p(px(16.))
                     .rounded(px(12.))
                     .border_1()
@@ -285,12 +316,14 @@ impl Render for LiveView {
                         v_flex()
                             .id(("live-line", first + i))
                             .gap_0p5()
-                            .child(Label::new(who.to_string()).text_xs().font_semibold().text_color(if l.side == Side::Mic { Brand::accent(cx) } else { cx.theme().muted_foreground }))
+                            .when(i > 0, |el| el.pt(px(if follows[i] { 4. } else { 14. })))
+                            // The name once, over everything somebody says in a row.
+                            .when(!follows[i], |el| el.child(Label::new(who.to_string()).text_xs().font_semibold().text_color(if l.side == Side::Mic { Brand::accent(cx) } else { cx.theme().muted_foreground })))
                             .child(Label::new(l.text))
                             .into_any_element()
                     })),
             )
-            .child(muted(t("A preview. The finished note, with everyone told apart, comes after the call.", "Vorschau. Die fertige Notiz mit getrennten Stimmen kommt nach dem Gespräch."), cx));
+            .child(muted(t("A preview. The finished note follows.", "Vorschau. Die fertige Notiz folgt."), cx));
         let notes = v_flex()
             .flex_1()
             .min_w_0()
@@ -299,18 +332,17 @@ impl Render for LiveView {
             // As tall as the transcript beside it but quieter: no filled box, only a fine edge, so the transcript reads
             // as the main thing and this as a sheet to write on. The hint is the placeholder, so both columns end level.
             .child(
-                Textarea::new(&self.notes).own_menu()
+                Textarea::new(&self.notes).field(cx)
                     .aria_label(t("Your notes", "Deine Notizen"))
-                    .h(px(330.))
+                    .h(tall)
+                    .rounded(px(12.))
                     .bg(transparent_black())
                     .border_color(cx.theme().border.opacity(0.6)),
             )
-            .child(muted(t("Saved as you type.", "Wird beim Tippen gespeichert."), cx));
+            .child(muted(t("The summary builds on them.", "Fließt in die Zusammenfassung ein."), cx));
 
         page.child(header)
-            // A pencil says the title can be changed; otherwise the field reads like fixed text.
-            .child(Input::new(&self.title).own_menu().aria_label(t("Title", "Titel")).prefix(Icon::new(gpui_kit::assets::IconName::Pencil).small().text_color(cx.theme().muted_foreground)))
-            .child(h_flex().w_full().gap(px(16.)).child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, cx)))
+            .child(h_flex().w_full().gap(px(24.)).child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, cx)))
             .child(warnings)
             .children(device_notice)
             .child(h_flex().w_full().items_start().gap_6().child(said).child(notes))
@@ -322,7 +354,7 @@ impl LiveView {
     /// What the page says without a running call: the note being written, the note ready, or nothing to see.
     fn after(&self, call: &Call, m: &app::Model, cx: &App) -> AnyElement {
         let card = |body: AnyElement| {
-            v_flex().gap_3().p_5().rounded_lg().border_1().border_color(cx.theme().border).bg(cx.theme().group_box).child(body)
+            v_flex().gap_3().p_5().rounded(px(12.)).border_1().border_color(cx.theme().border).bg(cx.theme().group_box).child(body)
         };
         match &call.after {
             After::Writing { job, .. } => {
@@ -335,7 +367,7 @@ impl LiveView {
                         .gap_3()
                         .child(Label::new(format!("{}{}", t("Recorded. Writing the note …", "Aufgenommen. Die Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %")))).text_lg().font_semibold())
                         .child(Progress::new("live-progress").value(percent.unwrap_or(0) as f32))
-                        .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                        .child(h_flex().child(Button::new("to-history").outline().label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
                         .into_any_element(),
                 )
                 .into_any_element()
@@ -374,7 +406,7 @@ impl LiveView {
                     .gap_3()
                     .child(Label::new(t("The note could not be written", "Die Notiz ließ sich nicht schreiben")).text_lg().font_semibold())
                     .child(muted(error.clone(), cx))
-                    .child(h_flex().child(Button::new("to-history").label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
+                    .child(h_flex().child(Button::new("to-history").outline().label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
                     .into_any_element(),
             )
             .into_any_element(),

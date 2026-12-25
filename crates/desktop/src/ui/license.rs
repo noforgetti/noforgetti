@@ -103,18 +103,21 @@ fn card_view(card: &Card, id: &'static str, cx: &App) -> Div {
     v_flex()
         .gap_3()
         .p_5()
-        .rounded_lg()
+        .rounded(px(12.))
         .border_1()
         .border_color(if card.warn { cx.theme().warning } else { cx.theme().border })
         .bg(cx.theme().group_box)
         .when(!card.kicker.is_empty(), |el| el.child(Label::new(card.kicker.clone()).text_sm().font_medium().text_color(tone)))
-        .child(Label::new(card.title.clone()).text_xl().font_semibold())
-        .child(Label::new(card.body.clone()).text_color(cx.theme().muted_foreground))
+        .child(Label::new(card.title.clone()).text_size(crate::theme::scaled(18.)).line_height(crate::theme::scaled(26.)).font_semibold())
+        .child(muted(card.body.clone(), cx).line_height(crate::theme::scaled(22.)))
         .when(!card.actions.is_empty(), |el| el.child(buttons(&card.actions, id, false)))
 }
 
 fn buttons(actions: &[Action], id: &'static str, in_dialog: bool) -> Div {
-    h_flex().gap_2().flex_wrap().items_center().children(actions.iter().enumerate().map(|(i, action)| button(*action, (id, i), in_dialog)))
+    // Links last, after the buttons.
+    let mut actions = actions.to_vec();
+    actions.sort_by_key(|a| matches!(a, Action::ForOrganisations | Action::OtherAmount));
+    h_flex().pt_1().gap_2().flex_wrap().items_center().children(actions.iter().enumerate().map(|(i, action)| button(*action, (id, i), in_dialog)))
 }
 
 fn button(action: Action, id: impl Into<ElementId>, in_dialog: bool) -> Button {
@@ -141,7 +144,7 @@ fn open_card_dialog(card: Card, id: &'static str, window: &mut Window, cx: &mut 
         dialog
             .title(card.title.clone())
             .width(px(540.))
-            .child(Label::new(card.body.clone()).text_color(cx.theme().muted_foreground))
+            .child(muted(card.body.clone(), cx).line_height(crate::theme::scaled(22.)))
             .child(
                 v_flex()
                     .pt_3()

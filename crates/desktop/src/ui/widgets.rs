@@ -3,8 +3,10 @@
 //! high). Descriptions are always visible under the title, never only in a tooltip.
 
 use crate::theme::{Brand, scaled};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Copy, Cut, Editor, Input, Paste, SelectAll, Textarea};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -28,25 +30,33 @@ pub fn page(title: impl Into<SharedString>, lead: Option<&str>, cx: &App) -> Div
         )
 }
 
-/// The right-click menu of a text field in the language of the app: the kit has no German one.
-pub trait OwnMenu {
-    fn own_menu(self) -> Self;
+/// A checkbox with its words. The kit gives them a line so low that the tails of "g" and "p" are cut off.
+pub fn check(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Checkbox {
+    let text = text.into();
+    Checkbox::new(id).accessibility_label(text.clone()).child(Label::new(text).line_height(relative(1.45)).mt(px(-1.5)))
+}
+
+/// What every text field has here: an edge that stands out from the page more than a button's does, and the right-click
+/// menu in the language of the app (the kit has no German one).
+pub trait Field {
+    fn field(self, cx: &App) -> Self;
 }
 
 fn edit_menu(menu: NativeMenu, _: &mut Window, _: &mut App) -> NativeMenu {
     menu.menu("Ausschneiden", Box::new(Cut)).menu("Kopieren", Box::new(Copy)).menu("Einfügen", Box::new(Paste)).separator().menu("Alles auswählen", Box::new(SelectAll))
 }
 
-macro_rules! own_menu {
+macro_rules! fields {
     ($($field:ty),*) => {
-        $(impl OwnMenu for $field {
-            fn own_menu(self) -> Self {
-                if noforgetti_core::i18n::german() { self.context_menu(edit_menu) } else { self }
+        $(impl Field for $field {
+            fn field(self, cx: &App) -> Self {
+                let field = self.border_color(Brand::field_edge(cx));
+                if noforgetti_core::i18n::german() { field.context_menu(edit_menu) } else { field }
             }
         })*
     };
 }
-own_menu!(Input, Textarea, Editor);
+fields!(Input, Textarea, Editor);
 
 /// The column of the settings and the other pages; the history and "Fragen" are a little wider.
 pub const PAGE_WIDTH: f32 = 704.;
@@ -66,7 +76,6 @@ pub fn group(title: Option<&str>, locked: bool, rows: Vec<AnyElement>, cx: &App)
     let header = (title.is_some() || locked).then(|| {
         let line = h_flex()
             .gap_2()
-            .px(px(4.))
             .items_center()
             .when_some(title, |el, t| el.child(Label::new(t.to_string()).text_size(scaled(13.)).line_height(scaled(18.)).font_medium().text_color(cx.theme().muted_foreground)))
             .when(locked, |el| el.child(locked_badge(cx)));
@@ -170,7 +179,7 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
                 .min_w_0()
                 .gap(px(2.))
                 .child(Label::new(title).text_sm().line_height(scaled(20.)).font_medium())
-                .when_some(description, |el, d| el.child(Label::new(d).text_size(scaled(13.)).line_height(scaled(18.)).text_color(cx.theme().muted_foreground))),
+                .when_some(description, |el, d| el.child(hint(d, cx))),
         )
         .child(div().flex_none().child(control));
     if found {
@@ -183,6 +192,55 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
 /// A row whose content spans the whole width (radio lists, text fields).
 pub fn wide_row(content: impl IntoElement) -> AnyElement {
     div().w_full().px(px(16.)).py(px(14.)).child(content).into_any_element()
+}
+
+/// What stands at the right end of a menu entry.
+pub enum Tail {
+    None,
+    /// The keys that do the same.
+    Keys(SharedString),
+    /// It leads to more entries.
+    More,
+}
+
+/// An entry of a menu of things to do: a 16 px icon with room beside it, in a row high enough to hit.
+pub fn entry(icon: impl Into<Icon>, text: impl Into<SharedString>) -> PopupMenuItem {
+    entry_with(icon.into(), text.into(), Tail::None, false)
+}
+
+/// An entry that deletes something: in red, and the last of its menu.
+pub fn entry_danger(icon: impl Into<Icon>, text: impl Into<SharedString>) -> PopupMenuItem {
+    entry_with(icon.into(), text.into(), Tail::None, true)
+}
+
+pub fn entry_with(icon: Icon, text: SharedString, tail: Tail, danger: bool) -> PopupMenuItem {
+    let name = match &tail {
+        Tail::Keys(keys) => format!("{text}, {keys}").into(),
+        _ => text.clone(),
+    };
+    PopupMenuItem::element(move |_, cx| {
+        let quiet = cx.theme().muted_foreground;
+        h_flex()
+            .w_full()
+            .h(scaled(32.))
+            .gap(px(10.))
+            .items_center()
+            .when(danger, |el| el.text_color(cx.theme().danger))
+            .child(icon.clone().size(px(16.)).flex_none())
+            .child(div().flex_1().whitespace_nowrap().child(text.clone()))
+            .map(|el| match &tail {
+                Tail::None => el,
+                Tail::Keys(keys) => el.child(div().pl_4().text_xs().text_color(quiet).child(keys.clone())),
+                Tail::More => el.child(Icon::new(IconName::ChevronRight).size(px(14.)).text_color(quiet)),
+            })
+    })
+    .accessibility_label(name)
+}
+
+/// The words under a title, in rows and choices alike.
+#[track_caller]
+pub fn hint(text: impl Into<SharedString>, cx: &App) -> Label {
+    muted(text, cx).text_size(scaled(13.)).line_height(scaled(18.))
 }
 
 /// A quiet line. Named by where it is called (`track_caller`): with one name for all of them a screen reader would read

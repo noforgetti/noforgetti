@@ -18,6 +18,8 @@ mod recording;
 mod shell;
 mod theme;
 mod tray;
+#[cfg(windows)]
+mod tray_menu;
 mod ui;
 mod update;
 
@@ -76,6 +78,9 @@ fn main() {
         // Enter in a dialog presses the button that has the focus. The kit's own rule confirms whatever is focused, so
         // Enter on "Cancel" deleted.
         cx.bind_keys([KeyBinding::new("enter", NoAction, Some("Dialog"))]);
+        // For pictures: menus are windows of their own otherwise, and those cannot be taken while the screen is locked.
+        #[cfg(feature = "driver")]
+        gpui_kit::base::set_popups_beyond_window(std::env::var_os("NOFORGETTI_MENUS_INSIDE").is_none(), cx);
         // Tooltips name icon buttons ("Kopieren", "Mehr"): they show the moment the pointer is on one, not half a
         // second later.
         gpui_kit::base::TooltipDefaults::default().with_show_delay(std::time::Duration::ZERO).install(cx);
@@ -226,7 +231,8 @@ fn arg_value(name: &str) -> Option<String> {
 gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
     FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
-    FolderInput, Pencil, Lock, CalendarDays, Quote
+    FolderInput, Pencil, Lock, CalendarDays, Quote, Captions, ShieldCheck, BadgeCheck, MessageCircleQuestionMark, Download, ClipboardCopy,
+    Trash, AppWindow, Circle
 ]);
 
 struct AppAssets;
@@ -327,7 +333,7 @@ pub fn open_main(cx: &mut App) {
 }
 
 /// Without a window the app only waits for the next call: what the window needed is given back.
-fn rest_in(time: Duration, cx: &mut App) {
+pub fn rest_in(time: Duration, cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.background_executor().timer(time).await;
         if cx.update(|cx| cx.windows().is_empty()) && !noforgetti_core::recorder::running() {

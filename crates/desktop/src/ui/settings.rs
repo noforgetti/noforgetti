@@ -4,7 +4,7 @@
 //! (what happens when a call starts; it is a place of its own, not a settings page) and the dispatch;
 //! Transcription and Summary live in `settings_speech.rs` and `settings_summary.rs`.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::settings_state::ui;
 use super::widgets::{group, muted, page, row, row_i, wide_row};
 use crate::app::{self, Model, Section, Tone};
@@ -154,16 +154,18 @@ pub(super) fn choice(
             .child(
                 v_flex()
                     .pr(px(24.)) // the radio's dot and gap push its text column 24 px past the right edge
-                    .gap_0p5()
+                    .gap_1()
                     .flex_1()
                     .min_w_0()
                     .child(
+                        // As high as the kit's own first line, or the mark sits above the middle of the words.
                         h_flex()
+                            .h(crate::theme::scaled(17.5))
                             .gap_2()
-                            .child(Label::new(title.to_string()).font_medium())
+                            .child(Label::new(title.to_string()).text_sm().font_medium())
                             .when_some(badge, |el, b| el.child(super::badge(b, cx))),
                     )
-                    .child(muted(description.to_string(), cx)),
+                    .child(super::widgets::hint(description.to_string(), cx)),
             ),
     )
 }
@@ -209,9 +211,10 @@ pub(super) fn select<V: Clone + PartialEq + 'static>(
             .collect()
     })
 }
-/// "5 von 5 ›": opens or closes the list under the row.
+
+/// "5 von 5" with an arrow: opens or closes the list under the row.
 pub(super) fn opener(id: &'static str, label: String, open: bool) -> impl IntoElement {
-    Button::new(id).label(format!("{label} {}", if open { "⌄" } else { "›" })).small().outline().aria_expanded(open).on_click(move |_, _, cx| {
+    Button::new(id).label(label).small().outline().dropdown_caret(true).aria_expanded(open).on_click(move |_, _, cx| {
         app::model(cx).update(cx, |m, cx| m.toggle_open(id, cx));
     })
 }
@@ -248,7 +251,7 @@ fn meter(id: &'static str, name: &str, level: f32, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn middle_cut(path: &str, max: usize) -> String {
+pub(super) fn middle_cut(path: &str, max: usize) -> String {
     let chars: Vec<char> = path.chars().collect();
     if chars.len() <= max {
         return path.to_string();
@@ -331,7 +334,7 @@ pub fn auto_page(m: &Model, cx: &App) -> AnyElement {
         .child(
             group(Some(t("When a call starts", "Wenn ein Gespräch beginnt")), mode_locked, vec![
                 mode("mode-ask", t("Ask first", "Erst fragen"),
-                    t("Records at once and asks: keep or discard? If you discard it, it is gone.", "Nimmt sofort auf und fragt dich: Behalten oder verwerfen? Beim Verwerfen ist alles weg."),
+                    t("Records at once and asks you: keep or discard?", "Nimmt sofort auf und fragt dich: behalten oder verwerfen?"),
                     Some(t("Recommended", "Empfohlen")), "Ask"),
                 mode("mode-always", t("Always record", "Immer aufnehmen"),
                     t("Every detected call is recorded.", "Jedes erkannte Gespräch wird aufgenommen."),
@@ -481,7 +484,7 @@ fn general(m: &Model, cx: &App) -> Div {
         ], cx))
         .child(group(Some(t("You", "Du")), false, vec![
             row_i(Lucide::UserRound, t("Your name", "Dein Name"), Some(t("Appears in new notes and summaries instead of “Me”.", "Steht in neuen Notizen und Zusammenfassungen statt „Ich“.").into()),
-                div().w(crate::theme::scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).own_menu().aria_label(t("Your name", "Dein Name"))), cx),
+                div().w(crate::theme::scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).field(cx).aria_label(t("Your name", "Dein Name"))), cx),
         ], cx))
         .child(group(Some(t("Calendar", "Kalender")), false, crate::calendar::rows(m, cx), cx))
         .child(group(Some(t("Language and appearance", "Sprache und Darstellung")), false, vec![
@@ -513,13 +516,14 @@ fn assistants(m: &Model, cx: &App) -> Div {
     let snippet = format!("{{\n  \"mcpServers\": {{\n    \"noforgetti\": {{\n      \"command\": {},\n      \"args\": [\"--mcp\"]\n    }}\n  }}\n}}", serde_json_string(&exe));
     let copy = snippet.clone();
     page(t("AI assistants", "KI-Assistenten"), Some(t(
-        "An assistant you run (Claude Desktop, VS Code …) can read your notes through a local channel. It cannot change them. What it reads goes to its own provider; Noforgetti itself sends nothing.",
-        "Ein Assistent, den du selbst nutzt (Claude Desktop, VS Code …), kann deine Notizen über einen lokalen Kanal lesen. Ändern kann er sie nicht. Was er liest, geht an seinen eigenen Anbieter; Noforgetti selbst sendet nichts.")), cx)
-        .child(group(Some(t("For AI assistants (MCP)", "Für KI-Assistenten (MCP)")), false, vec![
+        "Let Claude Desktop, VS Code and others look things up in your notes. They can read, but not change anything.",
+        "Lass Claude Desktop, VS Code und andere in deinen Notizen nachschlagen. Sie können lesen, aber nichts ändern.")), cx)
+        .child(group(Some(t("Connect an assistant (MCP)", "Assistenten verbinden (MCP)")), false, vec![
             wide_row(v_flex().gap_3()
                 .child(muted(t("Add this to the settings of your assistant:", "Trag das in die Einstellungen deines Assistenten ein:"), cx))
-                .child(div().p_3().rounded(px(8.)).bg(cx.theme().muted).font_family("monospace").child(Label::new(snippet).text_sm()))
-                .child(h_flex().child(Button::new("mcp-copy").label(t("Copy", "Kopieren")).small().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(copy.clone())))))),
+                .child(div().p_3().rounded(px(8.)).bg(cx.theme().muted).font_family(cx.theme().mono_font_family.clone()).child(Label::new(snippet).text_sm()))
+                .child(h_flex().child(Button::new("mcp-copy").label(t("Copy", "Kopieren")).small().outline().on_click(move |_, _, cx| crate::clipboard::copy_text(copy.clone(), cx))))),
+            wide_row(muted(t("What the assistant reads goes to its own provider. Noforgetti itself sends nothing.", "Was der Assistent liest, geht an seinen eigenen Anbieter. Noforgetti selbst sendet nichts."), cx)),
         ], cx))
 }
 
@@ -528,13 +532,25 @@ fn serde_json_string(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// "25.12. 16:20" from the log's "2026-12-25 16:20:07".
+fn when(at: &str) -> String {
+    let parts = || {
+        let date = at.get(..10)?;
+        let mut n = date.split('-').map(|p| p.parse::<i32>().ok());
+        let (y, m, d) = (n.next()??, n.next()??, n.next()??);
+        let day = time::Date::from_calendar_date(y, u8::try_from(m).ok()?.try_into().ok()?, u8::try_from(d).ok()?).ok()?;
+        Some(format!("{} {}", crate::tray::day(day, false), at.get(11..16)?))
+    };
+    parts().unwrap_or_else(|| at.to_string())
+}
+
 // ---- Privacy -----------------------------------------------------------------------------------------------------------
 
 fn privacy(m: &Model, cx: &App) -> Div {
     let p = &m.config.privacy;
     let offline = p.offline;
     let state = |text: &str| muted(text.to_string(), cx).into_any_element();
-    let off = || state(t("off", "aus"));
+    let off = || state(t("Off", "Aus"));
     let speech = noforgetti_core::models::selected(&m.config.transcription.model);
     let speech_done = noforgetti_core::models::missing(speech, m.config.transcription.separate_speakers).is_empty();
     let online = matches!(m.config.summary.provider.as_str(), "chatgpt" | "api") && noforgetti_core::summary::destination(&m.config) != noforgetti_core::summary::Destination::Computer;
@@ -544,7 +560,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             switch(m, "privacy.offline", offline, |c, v| c.privacy.offline = v), cx),
         row_i(Lucide::ArrowDown, t("Download speech models", "Sprachmodelle laden"),
             Some(t("Once, from Hugging Face and GitHub.", "Einmalig, von Hugging Face und GitHub.").into()),
-            if speech_done { state(t("done", "erledigt")) } else if offline { off() } else { state(t("on", "an")) }, cx),
+            if speech_done { state(t("Done", "Erledigt")) } else if offline { off() } else { state(t("On", "An")) }, cx),
         row_i(Lucide::RefreshCw, t("Check for updates", "Nach Updates suchen"),
             Some(t("At the start and once a day at GitHub, without personal data.", "Beim Start und einmal am Tag bei GitHub, ohne persönliche Daten.").into()),
             if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).label(t("Check for updates", "Nach Updates suchen")).into_any_element() }, cx),
@@ -555,7 +571,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
                 _ => t("Not set up.", "Nicht eingerichtet.").into(),
             }),
             h_flex().gap_3().items_center()
-                .child(if online && !offline { state(t("on", "an")) } else { off() })
+                .child(if online && !offline { state(t("On", "An")) } else { off() })
                 .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
         row_i(Lucide::CalendarDays, t("Read your calendar", "Deinen Kalender lesen"),
             Some(if m.calendar.links.is_empty() {
@@ -563,7 +579,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
             } else {
                 t("Fetched from your calendar at start, with each recording and every quarter of an hour. Nothing from your conversations is sent.", "Wird beim Start, bei jeder Aufnahme und jede Viertelstunde von deinem Kalender geholt. Aus deinen Gesprächen wird nichts gesendet.").into()
             }),
-            if m.calendar.links.is_empty() || offline { off() } else { state(t("on", "an")) }, cx),
+            if m.calendar.links.is_empty() || offline { off() } else { state(t("On", "An")) }, cx),
         row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),
             Some(t("Without names, recordings or transcripts.", "Ohne Namen, Aufnahmen oder Transkripte.").into()),
             if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).label(t("Send crash reports", "Absturzberichte senden")).into_any_element() }, cx),
@@ -571,7 +587,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
     if noforgetti_core::license::current(noforgetti_core::license::today()).is_some() {
         rows.push(row_i(Lucide::KeyRound, t("Renew licence", "Lizenz verlängern"),
             Some(t("Shortly before it runs out, sends only the licence number.", "Kurz vor Ablauf, sendet nur die Lizenznummer.").into()),
-            if offline { off() } else { state(t("on", "an")) }, cx));
+            if offline { off() } else { state(t("On", "An")) }, cx));
     }
     if offline {
         rows.push(wide_row(muted(t("Offline mode is on: no updates, no online summaries, no feedback.", "Offline-Modus ist an: keine Updates, keine Online-Zusammenfassung, kein Feedback."), cx)));
@@ -579,6 +595,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
     rows.push(wide_row(muted(t("There are no other connections. Each one is written down below as it happens.",
         "Mehr Verbindungen gibt es nicht. Jede steht unten im Protokoll, sobald sie passiert."), cx)));
     let notice_text = m.config.consent_notice();
+    let notice_default = notice_text == noforgetti_core::config::default_consent_notice();
     let journal = noforgetti_core::http::journal::recent(8);
     let latest = if journal.is_empty() {
         wide_row(muted(t("None yet. Every connection to the internet appears here with its time, server and result.",
@@ -588,8 +605,8 @@ fn privacy(m: &Model, cx: &App) -> Div {
             h_flex().id(("connection", i)).gap_4().items_center().justify_between()
                 .child(v_flex().min_w_0().gap(px(2.))
                     .child(Label::new(e.purpose()).text_sm().font_medium())
-                    .child(muted(format!("{} · {}", e.host, e.at.get(..16).unwrap_or(&e.at)), cx).text_size(crate::theme::scaled(13.))))
-                .child(muted(e.result(), cx).flex_none())
+                    .child(super::widgets::hint(format!("{} · {}", e.host, when(&e.at)), cx)))
+                .child(super::widgets::hint(e.result(), cx).flex_none())
         })))
     };
     let connections = vec![
@@ -619,13 +636,13 @@ fn privacy(m: &Model, cx: &App) -> Div {
             row_i(Lucide::MessageSquare, t("Notice for the chat", "Hinweis für den Chat"),
                 Some(t("Copied with one click from the card or the icon.", "Über die Karte oder das Symbol mit einem Klick kopiert.").into()),
                 h_flex().gap_2()
-                    .child(Button::new("notice-copy").label(t("Copy", "Kopieren")).small().outline().on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(notice_text.clone()))))
-                    .child(Button::new("notice-reset").label(t("Reset", "Zurücksetzen")).small().outline().on_click(|_, window, cx| {
+                    .child(Button::new("notice-copy").label(t("Copy", "Kopieren")).small().outline().on_click(move |_, _, cx| crate::clipboard::copy_text(notice_text.clone(), cx)))
+                    .child(Button::new("notice-reset").label(t("Reset", "Zurücksetzen")).small().outline().disabled(notice_default).on_click(|_, window, cx| {
                         app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.privacy.consent_notice = String::new()));
                         let text = noforgetti_core::config::default_consent_notice();
                         ui(cx).notice.clone().update(cx, |f, cx| f.set_value(text, window, cx));
                         app::model(cx).update(cx, |m, _| m.say(Tone::Success, t("Default text restored", "Standardtext wiederhergestellt")));
                     })), cx),
-            wide_row(Textarea::new(&ui(cx).notice).own_menu().aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
+            wide_row(Textarea::new(&ui(cx).notice).field(cx).aria_label(t("Notice for the chat", "Hinweis für den Chat"))),
         ], cx))
 }

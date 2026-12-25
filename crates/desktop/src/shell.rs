@@ -123,7 +123,7 @@ pub struct SpeechDownload {
 
 impl SpeechDownload {
     pub fn title(&self) -> &'static str {
-        if self.source == Source::Summary { t("Downloading the AI for summaries", "KI für die Zusammenfassung wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
+        if self.source == Source::Summary { t("Downloading the AI", "KI wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
     }
 
     /// The settings page that shows more about it.
@@ -204,6 +204,12 @@ impl Model {
     pub fn selected_note(&self) -> Option<PathBuf> {
         let p = self.shell.selected.as_ref()?;
         self.visible_notes().into_iter().find(|n| n == p)
+    }
+
+    /// Opens the note with its title ready to type.
+    pub fn rename_note(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        self.shell.rename_on_open = true;
+        self.open_note(path, crate::app::Route::History, cx);
     }
 
     // ---- Settings: search and jump ------------------------------------------------------------------------------
@@ -327,7 +333,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::General), "Appearance", "Darstellung", "dark light theme dunkel hell"),
     (Page(Section::General), "Start at login", "Beim Anmelden starten", "autostart startup"),
     (Page(Section::General), "Notifications", "Benachrichtigungen", "meldungen"),
-    (Page(Section::Assistants), "For AI assistants (MCP)", "Für KI-Assistenten (MCP)", "claude chatgpt agent mcp"),
+    (Page(Section::Assistants), "Connect an assistant (MCP)", "Assistenten verbinden (MCP)", "ki ai claude chatgpt agent mcp"),
     (Page(Section::About), "Settings file", "Einstellungsdatei", "json"),
     (Page(Section::Privacy), "Offline mode", "Offline-Modus", "internet network netzwerk"),
     (Page(Section::Privacy), "Download speech models", "Sprachmodelle laden", "internet"),

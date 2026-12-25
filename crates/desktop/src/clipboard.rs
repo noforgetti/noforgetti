@@ -4,6 +4,25 @@
 use gpui_kit::{App, ClipboardItem};
 use noforgetti_core::export;
 
+/// Copies plain text and says so.
+pub fn copy_text(text: String, cx: &mut App) {
+    cx.write_to_clipboard(ClipboardItem::new_string(text));
+    say_copied(cx);
+}
+
+/// Copies Markdown with its formatting and says so.
+pub fn copy_formatted(markdown: &str, cx: &mut App) {
+    copy_markdown(markdown, cx);
+    say_copied(cx);
+}
+
+fn say_copied(cx: &mut App) {
+    crate::app::model(cx).update(cx, |m, cx| {
+        m.say(crate::app::Tone::Success, noforgetti_core::i18n::t("Copied", "Kopiert"));
+        cx.notify();
+    });
+}
+
 pub fn copy_markdown(markdown: &str, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(export::plain_text(markdown)));
     #[cfg(windows)]

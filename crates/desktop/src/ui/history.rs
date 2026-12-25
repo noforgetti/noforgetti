@@ -2,14 +2,15 @@
 //! on top. Jobs that are still being transcribed sit on top with their progress; a failed one says why and offers to
 //! try again. One calm column in the middle of the window, rows without boxes, the time on the right.
 
-use super::widgets::OwnMenu as _;
-use super::widgets::muted;
+use super::widgets::Field as _;
+use super::widgets::{entry, entry_danger, muted};
 use crate::app::{self, JobState, JobView, Model, Route};
 use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -28,7 +29,6 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .w_full()
         .gap(px(10.))
         .items_center()
-        .child(Icon::empty().path(crate::MARK_ICON).size(px(20.)).text_color(cx.theme().muted_foreground))
         .child(Label::new(t("Conversations", "Gespräche")).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold())
         // Beside the title the bare number; during a search what it found ("3 Treffer für „Angebot“").
         .when(!nothing_yet, |el| el.child(muted(match hits {
@@ -42,7 +42,6 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
             Button::new("transcribe-file")
                 .outline()
                 .small()
-                .rounded_full()
                 .flex_none()
                 .icon(Icon::new(Lucide::FileUp).small())
                 .label(t("Transcribe a file…", "Datei transkribieren…"))
@@ -66,7 +65,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .child(
             // The arrow keys and Enter reach the list from here too.
             div().flex_1().min_w_0().key_context(crate::shell::LIST).child(
-                Input::new(search).own_menu()
+                Input::new(search).field(cx)
                     .appearance(false)
                     .cleanable(true)
                     .accessibility_id("search")
@@ -211,8 +210,8 @@ fn empty(cx: &App) -> impl IntoElement {
             h_flex()
                 .pt(px(8.))
                 .gap_2()
-                .child(Button::new("empty-record").primary().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
-                .child(Button::new("empty-file").ghost().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
+                .child(Button::new("empty-record").primary().label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
+                .child(Button::new("empty-file").outline().label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
         )
 }
 
@@ -221,7 +220,7 @@ fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
         .gap(px(12.))
         .py(px(32.))
         .items_center()
-        .child(Label::new(t("The notes folder cannot be reached", "Der Notizordner ist nicht erreichbar")).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
+        .child(Label::new(t("The notes folder cannot be reached", "Der Notizen-Ordner ist nicht erreichbar")).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
         .child(div().max_w(px(460.)).text_center().child(muted(
             format!(
                 "{}\n{}",
@@ -235,7 +234,7 @@ fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
         ).line_height(scaled(22.))))
         .child(
             h_flex().pt(px(8.)).child(
-                Button::new("unreachable-pick").ghost().rounded_full().h(scaled(36.)).px(px(16.)).label(t("Choose another folder…", "Anderen Ordner wählen…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
+                Button::new("unreachable-pick").outline().label(t("Choose another folder…", "Anderen Ordner wählen…")).on_click(|_, window, cx| super::pick_notes_folder(window, cx)),
             ),
         )
 }
@@ -300,11 +299,12 @@ struct Place<'a> {
 }
 
 fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: &App) -> AnyElement {
-    let path = e.path.clone();
+    let (path, menu_path, has_summary) = (e.path.clone(), e.path.clone(), e.has_summary);
     let position = list.next.get() + 1;
     list.next.set(position);
     let selected = list.selected == Some(e.path.as_path());
-    let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64()))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let summary = e.has_summary.then(|| t("with summary", "mit Zusammenfassung").to_string());
+    let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64())), summary].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     // What was searched for stands out where it was found.
     let marked = |text: &str, marks: &[std::ops::Range<usize>]| {
         let style = HighlightStyle { color: Some(Brand::accent(cx).into()), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
@@ -355,7 +355,6 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
                                 .min_w_0()
                                 .items_center()
                                 .child(div().text_sm().line_height(scaled(20.)).font_semibold().truncate().child(title))
-                                .when(e.has_summary, |el| el.child(super::badge(t("Summary", "Zusammenfassung"), cx)))
                                 .when(e.recovered, |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
                         )
                         .child(muted(meta, cx).text_size(scaled(13.)).line_height(scaled(18.)))
@@ -363,7 +362,67 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
                 )
                 .child(Label::new(when(e.start, today)).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
         )
+        .context_menu(move |menu, _, cx| row_menu(menu, &menu_path, has_summary, cx))
         .into_any_element()
+}
+
+/// The right-click menu of a row: what one does with a conversation without opening it.
+fn row_menu(menu: PopupMenu, path: &std::path::Path, summary: bool, cx: &mut App) -> PopupMenu {
+    app::model(cx).update(cx, |m, cx| {
+        // The frame shows which row the menu is for.
+        m.shell.selected = Some(path.to_path_buf());
+        cx.notify();
+    });
+    let to = |act: fn(&std::path::Path, &mut Window, &mut App)| {
+        let path = path.to_path_buf();
+        move |_: &ClickEvent, window: &mut Window, cx: &mut App| act(&path, window, cx)
+    };
+    let menu = menu.min_w(px(240.)).item(entry(IconName::FileText, t("Open", "Öffnen")).on_click(to(|path, _, cx| {
+        app::model(cx).update(cx, |m, cx| m.open_note(path.to_path_buf(), Route::History, cx))
+    })));
+    let menu = if summary {
+        menu.item(entry(IconName::Copy, t("Copy summary", "Zusammenfassung kopieren")).on_click(to(|path, _, cx| {
+            match std::fs::read_to_string(path).map(|text| noforgetti_core::note::summary_text(&text)) {
+                Ok(Some(text)) => crate::clipboard::copy_formatted(&text, cx),
+                Ok(None) => {}
+                Err(e) => app::model(cx).update(cx, |m, _| m.say(app::Tone::Error, e.to_string())),
+            }
+        })))
+    } else {
+        menu
+    };
+    menu.item(entry(Lucide::Pencil, t("Rename", "Umbenennen")).on_click(to(|path, _, cx| app::model(cx).update(cx, |m, cx| m.rename_note(path.to_path_buf(), cx)))))
+        .item(PopupMenuItem::separator())
+        .item(entry(IconName::ExternalLink, t("Open in another app", "In anderem Programm öffnen")).on_click(to(|path, _, cx| cx.open_with_system(path))))
+        .item(entry(IconName::FolderOpen, t("Show in folder", "Im Ordner zeigen")).on_click(to(|path, _, cx| super::note::show_in_folder(path, cx))))
+        .item(PopupMenuItem::separator())
+        .item(entry_danger(Lucide::Trash, t("Delete", "Löschen")).on_click(to(confirm_delete)))
+}
+
+/// Del in the list, or its right-click menu: the same question as in the open note.
+pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &mut App) {
+    let recordings = noforgetti_core::paths::recordings_dir();
+    let Some(entry) = history::entry(path, &recordings) else { return };
+    let with_audio = history::deletes_audio(&entry, &app::model(cx).read(cx).entries, &recordings);
+    let text = if with_audio {
+        t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
+    } else if entry.app.is_some() {
+        t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
+    } else {
+        t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
+    };
+    super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
+        let entry = entry.clone();
+        app::model(cx).update(cx, |m, cx| match history::delete(&entry, &m.entries, &noforgetti_core::paths::recordings_dir()) {
+            Ok(()) => {
+                let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
+                m.shell.selected = None;
+                m.refresh_history(cx);
+                m.say(app::Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt"));
+            }
+            Err(e) => m.say(app::Tone::Error, format!("{e:#}")),
+        });
+    });
 }
 
 /// "13:50" today and yesterday, the weekday this week, the date before.
@@ -388,7 +447,8 @@ fn app_badge(app: Option<&str>, cx: &App) -> impl IntoElement {
         .size(px(36.))
         .flex_none()
         .rounded(px(10.))
-        .bg(cx.theme().muted)
+        // See-through, so it also stands out on the highlighted row.
+        .bg(cx.theme().foreground.opacity(0.07))
         .flex()
         .items_center()
         .justify_center()

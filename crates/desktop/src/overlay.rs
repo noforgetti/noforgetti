@@ -8,7 +8,6 @@ use crate::app;
 use crate::recording::{self as rec, After, Call};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::label::Label;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -154,7 +153,7 @@ fn size_of(key: Key, cx: &App) -> Size<Pixels> {
     let s = match key {
         Key::Pill(mode) => size(px(mode.width() + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
         Key::Card { discarded: true, .. } => size(px(CARD_WIDTH), px(96.)),
-        Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(190. + if reminder { 22. } else { 0. } + if remember_box { 32. } else { 0. })),
+        Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(174. + if reminder { 28. } else { 0. } + if remember_box { 37. } else { 0. })),
     };
     let scale = f32::from(cx.theme().font_size) / 16.;
     s.map(|side| side * scale)
@@ -179,6 +178,9 @@ fn open(key: Key, cx: &mut App) {
     let s = size_of(key, cx);
     let origin = origin_of(key, s, cx.global::<Overlays>().anchor, cx);
     let hide = app::model(cx).read(cx).config.recording.hide_in_screen_share;
+    // Windows may have switched between light and dark while only the icon was there.
+    let appearance = app::model(cx).read(cx).config.general.appearance.clone();
+    crate::theme::apply(&appearance, None, cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, s))),
         titlebar: None,
@@ -231,7 +233,7 @@ fn open(key: Key, cx: &mut App) {
 /// The kit paints every window's root surface in the theme background; behind the round pill and the card with its
 /// shadow that showed as a dark rectangle with corners. Take the paint off (right after the window is built, before
 /// its first frame) so only the shapes of the views are there.
-fn see_through(window: &mut Window, cx: &mut App) {
+pub fn see_through(window: &mut Window, cx: &mut App) {
     flatten_frame(window);
     window.defer(cx, |window, cx| {
         if let Some(Some(root)) = window.root::<gpui_kit::base::Root>() {
@@ -381,7 +383,7 @@ impl Render for Card {
                         }))),
                 )
                 .when(!a.stand_in, |el| {
-                    el.child(Checkbox::new("remember").min_h(px(28.)).label(remember_label).checked(self.remember).on_click(cx.listener(|this, checked: &bool, _, cx| {
+                    el.child(crate::ui::widgets::check("remember", remember_label).py(px(4.)).checked(self.remember).on_click(cx.listener(|this, checked: &bool, _, cx| {
                         this.remember = *checked;
                         cx.notify();
                     })))

@@ -4,7 +4,7 @@
 use crate::app::{self, Model};
 use crate::recording;
 use crate::ui::settings_state;
-use crate::ui::widgets::{muted, row_i, wide_row};
+use crate::ui::widgets::{Field as _, hint, row_i, wide_row};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -268,12 +268,12 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
                 v_flex()
                     .gap(px(2.))
                     .child(Label::new(title).text_sm().line_height(crate::theme::scaled(20.)).font_medium())
-                    .child(muted(t("Conversations are then called like your appointments, and the note knows who was invited.", "Gespräche heißen dann wie deine Termine, und die Notiz weiß, wer eingeladen war."), cx).text_size(crate::theme::scaled(13.)).line_height(crate::theme::scaled(18.))),
+                    .child(hint(t("Conversations are then called like your appointments, and the note knows who was invited.", "Gespräche heißen dann wie deine Termine, und die Notiz weiß, wer eingeladen war."), cx)),
             )
             .child(
                 h_flex()
                     .gap_2()
-                    .child(div().flex_1().min_w_0().child(Input::new(&field).aria_label(t("Calendar link", "Kalender-Link"))))
+                    .child(div().flex_1().min_w_0().child(Input::new(&field).field(cx).aria_label(t("Calendar link", "Kalender-Link"))))
                     .child(Button::new("calendar-on").outline().label(t("Connect", "Verbinden")).loading(s.connecting).disabled(empty).on_click(|_, _, cx| {
                         app::model(cx).update(cx, |m, cx| m.connect_calendar(None, cx))
                     })),
@@ -303,7 +303,7 @@ fn steps(cx: &App) -> Vec<Div> {
                     .min_w_0()
                     .gap(px(2.))
                     .child(Label::new(name).text_sm().font_medium())
-                    .child(muted(how, cx).text_size(crate::theme::scaled(13.)).line_height(crate::theme::scaled(18.))),
+                    .child(hint(how, cx)),
             )
             .child(Button::new(id).small().ghost().label(t("Open", "Öffnen")).on_click(move |_, _, cx| cx.open_url(url)))
     };

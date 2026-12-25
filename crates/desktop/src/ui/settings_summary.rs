@@ -1,7 +1,7 @@
 //! The Summary page: who writes the summary (this computer, the ChatGPT plan, an API
 //! key, Ollama), what each way needs, the templates, and the one-time consent for summaries in the background.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::settings::{Pick, choice, confirm, menu, select};
 use super::settings_state::{Test, ui};
 use super::widgets::{group, muted, page, row, wide_row, row_i};
@@ -153,8 +153,9 @@ pub fn render(m: &Model, cx: &App) -> Div {
         Destination::Online(name) => t("The transcript goes to {}.", "Das Transkript geht an {}.").replace("{}", &name),
     };
     who_rows.push(wide_row(v_flex().gap_1()
-        .child(muted(t("Also applies to “Ask” and “Translate”.", "Gilt auch für „Fragen“ und „Übersetzen“."), cx))
-        .child(Label::new(goes).text_sm().font_medium())));
+        // The built-in model says so itself, right above.
+        .when(c.provider != "local", |el| el.child(Label::new(goes).text_sm().font_medium()))
+        .child(super::widgets::hint(t("Also applies to “Ask” and “Translate”.", "Gilt auch für „Fragen“ und „Übersetzen“."), cx))));
 
     let mut p = page(t("Summary", "Zusammenfassung"),
         Some(t("At the top of every note: a short version, decisions, action items. Marked as AI-generated.",
@@ -200,16 +201,17 @@ fn local_group(m: &Model, cx: &App) -> Div {
         let id = model.id;
         let installed = local::is_installed(model);
         let loading = s.llm.as_ref().filter(|j| j.id == id);
-        let mut facts = vec![i18n::size(if installed { model.bytes } else { local::download_size(model).max(model.bytes) })];
+        let mut facts = Vec::new();
+        if id == recommended {
+            facts.push(t("recommended for this computer", "empfohlen für diesen Rechner").to_string());
+        }
+        facts.push(i18n::size(if installed { model.bytes } else { local::download_size(model).max(model.bytes) }));
         if id == "qwen3.5-9b" {
             facts.push(t("makes up less", "erfindet weniger").to_string());
         }
         facts.push(t("needs {} GB of memory", "braucht {} GB Arbeitsspeicher").replace("{}", &model.ram_gb.to_string()));
         if ram > 0 && model.ram_gb > ram {
             facts.push(t("this computer has {} GB", "dieser Rechner hat {} GB").replace("{}", &ram.to_string()));
-        }
-        if id == recommended {
-            facts.push(t("recommended for this computer", "empfohlen für diesen Rechner").to_string());
         }
         let remove = Button::new(SharedString::from(format!("llm-remove-{id}"))).label(t("Remove", "Entfernen")).small().outline().on_click(move |_, window, cx| {
             let bytes = local::MODELS.iter().find(|m| m.id == id).map_or(0, |m| m.bytes);
@@ -228,13 +230,14 @@ fn local_group(m: &Model, cx: &App) -> Div {
         } else if installed {
             h_flex().gap_2().items_center()
                 .when(id == used, |el| el.child(muted(t("In use", "Wird genutzt"), cx)))
-                .when(id != used, |el| el.child(Button::new(SharedString::from(format!("llm-use-{id}"))).label(t("Use", "Nutzen")).small().primary()
+                .when(id != used, |el| el.child(Button::new(SharedString::from(format!("llm-use-{id}"))).label(t("Use", "Nutzen")).small().outline()
                     .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.local_model = id.into())))))
                 .when(!local::for_everyone(model), |el| el.child(remove))
                 .into_any_element()
         } else {
-            let size = i18n::size(local::download_size(model));
-            Button::new(SharedString::from(format!("llm-load-{id}"))).label(format!("{} ({size})", t("Download", "Herunterladen"))).small().primary().disabled(s.llm.is_some())
+            // One button stands out, and only while there is no model yet.
+            let first = id == recommended && !local::MODELS.iter().any(local::is_installed);
+            Button::new(SharedString::from(format!("llm-load-{id}"))).label(t("Download", "Herunterladen")).small().map(|b| if first { b.primary() } else { b.outline() }).disabled(s.llm.is_some())
                 .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.install_llm(id, cx))).into_any_element()
         };
         rows.push(row(model.name, Some(facts.join(" · ").into()), control, cx));
@@ -301,10 +304,9 @@ fn chatgpt_group(m: &Model, cx: &App) -> Div {
 // ---- API key ------------------------------------------------------------------------------------------------------------
 
 /// A text field with a list of known names next to it: the field always works, the list helps when there is one.
-fn name_field(id: &'static str, field: &Entity<InputState>, names: Vec<String>, current: String, locked: bool, apply: fn(&mut Window, &mut App, String, &'static str)) -> impl IntoElement {
-    let _ = locked;
+fn name_field(id: &'static str, field: &Entity<InputState>, names: Vec<String>, current: String, apply: fn(&mut Window, &mut App, String, &'static str), cx: &App) -> impl IntoElement {
     h_flex().gap_2().items_center()
-        .child(div().w(crate::theme::scaled(200.)).child(Input::new(field).own_menu().aria_label(t("Model", "Modell"))))
+        .child(div().w(crate::theme::scaled(200.)).child(Input::new(field).field(cx).aria_label(t("Model", "Modell"))))
         .when(!names.is_empty(), |el| {
             let field = field.clone();
             el.child(menu(id, t("List", "Liste"), false, move || {
@@ -351,7 +353,7 @@ fn api_group(m: &Model, cx: &App) -> Div {
         } else {
             div().into_any_element()
         })
-        .child(div().w(crate::theme::scaled(200.)).child(Input::new(&ui(cx).api_key).own_menu().aria_label(t("API key", "API-Schlüssel")).mask_toggle()));
+        .child(div().w(crate::theme::scaled(200.)).child(Input::new(&ui(cx).api_key).field(cx).aria_label(t("API key", "API-Schlüssel")).mask_toggle()));
     let model_desc = if s.api_models.is_empty() {
         t("The list appears once the key is saved; you can also type the name.", "Die Liste erscheint, sobald der Schlüssel gespeichert ist; du kannst den Namen auch eintippen.")
     } else {
@@ -369,13 +371,13 @@ fn api_group(m: &Model, cx: &App) -> Div {
     ];
     if custom {
         rows.push(row(t("Address", "Adresse"), Some(t("LM Studio, vLLM or any server with an OpenAI interface.", "LM Studio, vLLM oder ein anderer Server mit OpenAI-Schnittstelle.").into()),
-            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).custom_endpoint).own_menu().aria_label(t("Address", "Adresse"))), cx));
+            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).custom_endpoint).field(cx).aria_label(t("Address", "Adresse"))), cx));
     }
     rows.push(row(t("API key", "API-Schlüssel"), Some(key_desc.into()), key_control, cx));
     rows.push(row(t("Model", "Modell"), Some(model_desc.into()),
-        name_field("api-models", &ui(cx).api_model, s.api_models.clone(), c.api_model.clone(), false, |_, cx, n, _| {
+        name_field("api-models", &ui(cx).api_model, s.api_models.clone(), c.api_model.clone(), |_, cx, n, _| {
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.summary.api_model = n));
-        }), cx));
+        }, cx), cx));
     group(Some(t("API key", "API-Schlüssel")), false, rows, cx)
 }
 
@@ -385,12 +387,12 @@ fn ollama_group(m: &Model, cx: &App) -> Div {
     let c = &m.config.summary;
     group(Some("Ollama"), false, vec![
         row(t("Address", "Adresse"), Some(t("Where Ollama runs, usually on this computer.", "Wo Ollama läuft, meist auf diesem Rechner.").into()),
-            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).ollama_url).own_menu().aria_label(t("Address", "Adresse"))), cx),
+            div().w(crate::theme::scaled(220.)).child(Input::new(&ui(cx).ollama_url).field(cx).aria_label(t("Address", "Adresse"))), cx),
         row(t("Model", "Modell"), Some(t("Download it once with: ollama pull <model>", "Einmalig laden mit: ollama pull <Modell>").into()),
-            name_field("ollama-models", &ui(cx).ollama_model, m.settings.ollama_models.clone(), c.ollama_model.clone(), false, |window, cx, n, _| {
+            name_field("ollama-models", &ui(cx).ollama_model, m.settings.ollama_models.clone(), c.ollama_model.clone(), |window, cx, n, _| {
                 set_ollama_model(n, cx);
                 check_consent(window, cx);
-            }), cx),
+            }, cx), cx),
     ], cx)
 }
 
@@ -493,9 +495,9 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
             .w(px(448.))
             .child(
                 v_flex().gap_3()
-                    .child(field(t("Name", "Name"), Input::new(&name).own_menu().aria_label(t("Name", "Name")).into_any_element(), cx))
-                    .child(field(t("Use when the title contains", "Verwenden, wenn der Titel enthält"), Input::new(&words).own_menu().aria_label(t("Use when the title contains", "Verwenden, wenn der Titel enthält")).into_any_element(), cx))
-                    .child(field(t("What the summary should contain", "Was die Zusammenfassung enthalten soll"), Textarea::new(&text).own_menu().aria_label(t("What the summary should contain", "Was die Zusammenfassung enthalten soll")).into_any_element(), cx))
+                    .child(field(t("Name", "Name"), Input::new(&name).field(cx).aria_label(t("Name", "Name")).into_any_element(), cx))
+                    .child(field(t("Use when the title contains", "Verwenden, wenn der Titel enthält"), Input::new(&words).field(cx).aria_label(t("Use when the title contains", "Verwenden, wenn der Titel enthält")).into_any_element(), cx))
+                    .child(field(t("What the summary should contain", "Was die Zusammenfassung enthalten soll"), Textarea::new(&text).field(cx).aria_label(t("What the summary should contain", "Was die Zusammenfassung enthalten soll")).into_any_element(), cx))
                     .child(muted(t("Write the sections as “### Heading”, each with a line on what belongs there. The language follows the note.",
                         "Schreib die Abschnitte als „### Überschrift“, jeweils mit einer Zeile, was hineingehört. Die Sprache richtet sich nach der Notiz."), cx))
                     .children(delete),

@@ -3,24 +3,24 @@
 //! card, the window shortcuts and the control for the global shortcuts.
 //! `mod.rs` keeps the window itself; this file is what is drawn at its edges.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::entry;
 use super::{MainView, logo, menu_item};
-use crate::app::{self, Model, Route, Section, Tone};
+use crate::app::{self, Model, Route, Section};
 use crate::hotkeys::Which;
 use crate::recording as rec;
 use crate::shell::{self, DeleteSelected, FocusSearch, OpenPalette, GoAsk, GoAuto, GoBack, GoHistory, ListDown, ListFirst, ListLast, ListUp, OpenSelected, OpenSettings, RenameSelected, SpeechDownload, Step, ToggleRecord, TranscribeFile};
 use crate::theme::{Brand, scaled};
+use crate::update::State;
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::sidebar::{Sidebar, SidebarCollapsible, SidebarGroup, SidebarMenu, SidebarMenuItem};
+use gpui_kit::component::sidebar::{Sidebar, SidebarCollapsible, SidebarMenu, SidebarMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use noforgetti_core::history;
 use noforgetti_core::i18n::{german, t};
 
 /// Below this window width the sidebar shows only its icons.
@@ -64,7 +64,8 @@ impl MainView {
             .flex_none()
             .items_center()
             .gap_0p5()
-            .px(px(8.))
+            // Wide, so that the icon and the word stand exactly over those of the places below.
+            .px(px(if narrow { 8. } else { 11. }))
             .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
             // The title bar is the window's drag area; a button has to cover it, or Windows takes the click to move
             // the window and the button never hears it.
@@ -97,7 +98,7 @@ impl MainView {
         SidebarMenu::new().gap(px(2.)).child(menu_item("history", t("Conversations", "Gespräche"), Icon::empty().path(crate::MARK_ICON), matches!(&m.route, Route::History) || note_from(false), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::History, cx))
         }))
-        .child(menu_item("ask", t("Ask", "Fragen"), IconName::Bot, matches!(&m.route, Route::Ask) || note_from(true), |cx| {
+        .child(menu_item("ask", t("Ask", "Fragen"), Lucide::MessageCircleQuestionMark, matches!(&m.route, Route::Ask) || note_from(true), |cx| {
             app::model(cx).update(cx, |m, cx| m.go(Route::Ask, cx))
         }))
         .child(menu_item("auto", t("Auto-record", "Automatik"), Lucide::Zap, matches!(&m.route, Route::Auto), |cx| {
@@ -120,6 +121,7 @@ impl MainView {
                     .w_full()
                     .gap(px(10.))
                     .children(download.map(|d| download_card(&d, cx)))
+                    .children(update_card(m, cx))
                     .children(super::license::pill(m, cx))
                     // Where most people look for them: a gear at the bottom.
                     .child(
@@ -128,7 +130,7 @@ impl MainView {
                             .accessibility_label(t("Settings", "Einstellungen"))
                             .w_full()
                             .h(scaled(32.))
-                            .px(px(10.))
+                            .px(px(9.))
                             .child(
                                 h_flex()
                                     .w_full()
@@ -188,7 +190,7 @@ impl MainView {
                         icon_button("download", IconName::ArrowDown, &text, move |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(section, cx)))
                     }))
                     .children(m.lic.state.status.sidebar().map(|text| {
-                        icon_button("licence-line", IconName::Building2, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
+                        icon_button("licence-line", Lucide::BadgeCheck, &text, |_, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::License, cx)))
                     }))
                     .child(icon_button("sidebar-settings", IconName::Settings, t("Settings", "Einstellungen"), |_, cx| {
                         app::model(cx).update(cx, |m, cx| m.open_settings_last(cx))
@@ -200,14 +202,13 @@ impl MainView {
             .into_any_element()
     }
 
-    /// The product at the top (logo, name, version), then the pages in two groups: how a call becomes a note and the
-    /// app, then "Noforgetti" with the licence and the about page. With something typed in the search, the rows it
-    /// finds instead of the pages.
+    /// The search, then the pages: the app and how a call becomes a note, and a little apart the licence and the about
+    /// page. With something typed in the search, the rows it finds instead of the pages.
     fn settings_sidebar(&self, m: &Model, current: Section, collapsed: bool, cx: &App) -> AnyElement {
         let mut bar = Sidebar::new("settings-nav").collapsible(collapsed).collapsed(collapsed).border_0().bg(transparent_black()).when(!collapsed, |b| b.w(px(Self::sidebar_width(false, cx))));
         let running = rec::clock_text(cx);
         if collapsed {
-            bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarGroup::new(t("Search", "Suchen")).child(SidebarMenu::new().child(
+            bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarMenu::new().child(
                 SidebarMenuItem::new(t("Search settings", "Einstellungen durchsuchen"))
                     .id("settings-search-open")
                     .icon(IconName::Search)
@@ -215,7 +216,7 @@ impl MainView {
                         let search = self.settings_search.clone();
                         move |_, window, cx| open_search(search.clone(), window, cx)
                     }),
-            )));
+            ));
         } else {
             // The way back and the name sit in the title bar; the sidebar starts with its search.
             bar = bar.header(
@@ -226,7 +227,8 @@ impl MainView {
                     .children(running.is_some().then(|| self.record_button(cx)))
                     .child(
                         div().rounded_full().child(
-                            Input::new(&self.settings_search).own_menu()
+                            // As quiet as the search over the conversations; the icon and the words say what it is.
+                            Input::new(&self.settings_search)
                                 .prefix(Icon::new(IconName::Search).small())
                                 .cleanable(true)
                                 .rounded_full()
@@ -253,14 +255,10 @@ impl MainView {
                         .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to(target, title, cx)))
                 }))
             };
-            return bar.child(SidebarGroup::new(t("Found", "Gefunden")).child(menu)).into_any_element();
+            return bar.child(menu).into_any_element();
         }
         let page = |s: Section| menu_item(s.id(), s.title(), s.icon(), s == current, move |cx| app::model(cx).update(cx, |m, cx| m.open_settings(s, cx)));
-        let first = SidebarMenu::new().gap(px(2.)).children(
-            [Section::General, Section::Recording, Section::Transcription, Section::Summary, Section::Privacy, Section::Assistants].map(page),
-        );
-        let second = SidebarMenu::new().gap(px(2.)).children([Section::License, Section::About].map(page));
-        bar.child(SidebarGroup::new(t("Sections", "Bereiche")).child(first)).child(SidebarGroup::new("Noforgetti").child(second)).into_any_element()
+        bar.child(SidebarMenu::new().gap(px(2.)).children(Section::ALL.map(page))).into_any_element()
     }
 }
 
@@ -271,7 +269,6 @@ fn back_button(narrow: bool) -> Button {
     Button::new("settings-back")
         .ghost()
         .small()
-        .rounded_full()
         .icon(Icon::new(IconName::ChevronLeft).small())
         .accessibility_label(t("Back to the app", "Zurück zur App"))
         .tooltip(label)
@@ -303,12 +300,8 @@ fn search_button(narrow: bool, cx: &App) -> Button {
 /// version and update, templates, transcribing a file, the notes folder, the guide, feedback. The settings have their
 /// own place in the sidebar, right above.
 fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
-    use crate::update::State;
-    let ready = match &m.updates.state {
-        State::Ready(u, _) => Some(u.version.to_string()),
-        _ => None,
-    };
-    let waiting = matches!(m.updates.state, State::Available(_) | State::Downloading(..) | State::Ready(..));
+    let update = m.waiting_update();
+    let waiting = update.is_some() || matches!(m.updates.state, State::Downloading(..));
     let version = crate::update::version_line(m);
     let dot = |cx: &App| div().size(px(6.)).flex_none().rounded_full().bg(Brand::accent(cx));
     let button = Button::new("app-menu")
@@ -316,10 +309,10 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
         .accessibility_label(t("Noforgetti menu", "Noforgetti-Menü"))
         .when(icon_only, |b| b.size(px(36.)).p_0().tooltip(t("Noforgetti menu", "Noforgetti-Menü")).child(logo(20.)))
         .when(!icon_only, |b| {
-            b.w_full().h(scaled(36.)).px(px(6.)).child(
+            b.w_full().h(scaled(36.)).px(px(7.)).child(
                 h_flex()
                     .w_full()
-                    .gap(px(10.))
+                    .gap(px(8.))
                     .items_center()
                     .child(logo(20.))
                     .child(Label::new("Noforgetti").text_sm().font_semibold())
@@ -333,6 +326,7 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
         let head = {
             let version = version.clone();
+            let name = format!("Noforgetti, {version}");
             PopupMenuItem::element(move |_, _| {
                 h_flex()
                     .gap(px(10.))
@@ -341,33 +335,33 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
                     .child(logo(28.))
                     .child(v_flex().child(Label::new("Noforgetti").text_sm().font_semibold()).child(Label::new(version.clone()).text_xs().text_color(muted)))
             })
+            .accessibility_label(name)
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::About, cx)))
         };
         let guide = if german() { "https://noforgetti.com/de/hilfe/" } else { "https://noforgetti.com/help/" };
         menu.min_w(px(256.))
             .item(head)
-            .when_some(ready.clone(), |menu, v| {
+            .when_some(update.clone(), |menu, v| {
                 menu.item(
-                    PopupMenuItem::new(format!("{} {v} {}", t("Install update", "Update"), t("now", "installieren")))
-                        .icon(IconName::ArrowDown)
-                        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.restart_and_install(cx))),
+                    entry(Lucide::Download, t("Install update {}", "Update {} installieren").replace("{}", &v))
+                        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.update_now(cx))),
                 )
             })
             .item(PopupMenuItem::separator())
-            .item(PopupMenuItem::new(t("Transcribe a file…", "Datei transkribieren…")).icon(IconName::FileText).on_click(|_, _, cx| super::history::pick_files(cx)))
-            .item(PopupMenuItem::new(t("Open the notes folder", "Notizordner öffnen")).icon(IconName::FolderOpen).on_click(|_, _, cx| super::open_notes_folder(cx)))
+            .item(entry(Lucide::FileUp, t("Transcribe a file…", "Datei transkribieren…")).on_click(|_, _, cx| super::history::pick_files(cx)))
+            .item(entry(IconName::FolderOpen, t("Open the notes folder", "Notizen-Ordner öffnen")).on_click(|_, _, cx| super::open_notes_folder(cx)))
             .item(
-                PopupMenuItem::new(t("Manage templates", "Vorlagen verwalten")).icon(IconName::LayoutDashboard)
+                entry(Lucide::LayoutTemplate, t("Manage templates", "Vorlagen verwalten"))
                     .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.jump_to_setting(Section::Summary, t("Templates", "Vorlagen"), cx))),
             )
             .item(PopupMenuItem::separator())
-            .item(PopupMenuItem::link(t("Guide", "Anleitung"), guide).icon(IconName::BookOpen))
-            .item(PopupMenuItem::new(t("Send feedback…", "Feedback senden…")).icon(Lucide::MessageSquare).on_click(|_, window, cx| super::feedback::show(window, cx)))
+            .item(entry(IconName::BookOpen, t("Guide", "Anleitung")).on_click(move |_, _, cx| cx.open_url(guide)))
+            .item(entry(Lucide::MessageSquare, t("Send feedback…", "Feedback senden…")).on_click(|_, window, cx| super::feedback::show(window, cx)))
     })
 }
 
 /// An icon-only button in the narrow sidebar: its name is both the tooltip and what a screen reader says.
-fn icon_button(id: &'static str, icon: IconName, label: &str, go: impl Fn(&mut Window, &mut App) + 'static) -> Button {
+fn icon_button(id: &'static str, icon: impl Into<Icon>, label: &str, go: impl Fn(&mut Window, &mut App) + 'static) -> Button {
     Button::new(id).ghost().w_full().icon(icon).accessibility_label(label.to_string()).tooltip(label.to_string()).on_click(move |_, window, cx| go(window, cx))
 }
 
@@ -384,59 +378,90 @@ fn download_text(d: &SpeechDownload) -> String {
     format!("{} · {}", d.title(), d.text)
 }
 
-/// "Sprachmodell wird geladen · 42 % · 12 MB/s" with an X. A click on the text opens Settings → Transcription,
-/// the X stops the download and the model that was active stays.
-fn download_card(d: &SpeechDownload, cx: &App) -> AnyElement {
-    let (name, section) = (download_text(d), d.section());
+/// A small card at the foot of the sidebar: two lines that lead to the page with more about it, an X, and what comes below.
+#[allow(clippy::too_many_arguments)]
+fn side_card(
+    id: &'static str,
+    title: String,
+    text: String,
+    section: Section,
+    close: &'static str,
+    on_close: impl Fn(&mut Model, &mut Context<Model>) + 'static,
+    below: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
     v_flex()
-        .id("download-card")
+        .id(id)
         .w_full()
-        .gap_1()
-        .p_1()
-        .rounded_md()
+        .gap(px(8.))
+        .p(px(10.))
+        .rounded(px(10.))
         .border_1()
         .border_color(cx.theme().border)
-        .bg(cx.theme().muted)
+        .bg(cx.theme().group_box)
         .child(
             h_flex()
                 .w_full()
                 .items_start()
                 .gap_1()
                 .child(
-                    Button::new("download-open")
-                        .ghost()
-                        .small()
-                        .h_auto()
-                        .py_1()
+                    v_flex()
+                        .id((id, 0usize))
                         .flex_1()
                         .min_w_0()
-                        .accessibility_label(name)
-                        .child(
-                            v_flex()
-                                .w_full()
-                                .items_start()
-                                .child(Label::new(d.title()).text_sm())
-                                .child(super::muted(d.text.clone(), cx)),
-                        )
+                        .cursor_pointer()
+                        .role(Role::Button)
+                        .aria_label(format!("{title}, {text}"))
+                        .child(Label::new(title).text_sm().line_height(scaled(20.)).font_medium().truncate())
+                        .child(Label::new(text).text_xs().line_height(scaled(16.)).text_color(cx.theme().muted_foreground).truncate())
                         .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(section, cx))),
                 )
                 .child(
-                    Button::new("download-cancel")
+                    Button::new((id, 1usize))
                         .ghost()
-                        .small()
-                        .icon(IconName::Close)
-                        .min_w(px(28.))
-                        .min_h(scaled(28.))
-                        .accessibility_label(t("Cancel download", "Download abbrechen"))
-                        .tooltip(t("Cancel download", "Download abbrechen"))
-                        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_speech_download(cx))),
+                        .xsmall()
+                        .icon(Icon::new(IconName::Close).text_color(cx.theme().muted_foreground))
+                        .min_w(px(24.))
+                        .min_h(scaled(24.))
+                        .accessibility_label(close)
+                        .tooltip(close)
+                        .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| on_close(m, cx))),
                 ),
         )
-        .child(div().px_1().pb_1().child(match d.percent {
-            Some(p) => Progress::new("download-bar").value(f32::from(p)).h_1(),
-            None => Progress::new("download-bar").loading(true).h_1(),
-        }))
+        .child(below)
         .into_any_element()
+}
+
+/// "Sprachmodell wird geladen", "42 % · 12 MB/s". The X stops the download and the model that was active stays.
+fn download_card(d: &SpeechDownload, cx: &App) -> AnyElement {
+    let bar = Progress::new("download-bar").value(d.percent.map_or(0., f32::from)).loading(d.percent.is_none()).h_1();
+    side_card("download-card", d.title().to_string(), d.text.clone(), d.section(), t("Cancel download", "Download abbrechen"), |m, cx| m.cancel_speech_download(cx), bar, cx)
+}
+
+/// "Noforgetti 1.0.1 ist da" with the one button that loads and installs it. The text leads to what is new.
+fn update_card(m: &Model, cx: &App) -> Option<AnyElement> {
+    let u = &m.updates;
+    if m.updates_managed() || u.card_closed {
+        return None;
+    }
+    let (title, text, below) = match &u.state {
+        State::Downloading(_, p) => {
+            let amount = p.percent().map_or_else(|| noforgetti_core::i18n::size(p.done), |c| format!("{c} %"));
+            let bar = Progress::new("update-bar").value(p.percent().map_or(0., f32::from)).loading(p.total.is_none()).h_1();
+            return Some(side_card("update-card", t("Loading the update", "Update wird geladen").into(), amount, Section::About, t("Cancel download", "Download abbrechen"), |m, cx| m.cancel_download(cx), bar, cx));
+        }
+        State::Ready(..) if u.install_when_idle => (t("The update is ready", "Das Update ist bereit").to_string(), t("Installs after the recording", "Kommt nach der Aufnahme"), None),
+        State::Available(found) | State::Ready(found, _) => {
+            let button = Button::new("update-now").primary().small().w_full().label(t("Update", "Aktualisieren")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.update_now(cx)));
+            (t("Noforgetti {} is here", "Noforgetti {} ist da").replace("{}", &found.version.to_string()), t("What's new?", "Was ist neu?"), Some(button))
+        }
+        _ => return None,
+    };
+    let close = |m: &mut Model, cx: &mut Context<Model>| {
+        m.updates.card_closed = true;
+        cx.notify();
+    };
+    Some(side_card("update-card", title, text.to_string(), Section::About, t("Later", "Später"), close, div().children(below), cx))
 }
 
 // ---- Window shortcuts ------------------------------------------------------------------------------------------------
@@ -479,12 +504,15 @@ impl MainView {
             .on_action(cx.listener(|this, _: &RenameSelected, _, cx| {
                 this.model.update(cx, |m, cx| {
                     if let Some(path) = m.selected_note() {
-                        m.shell.rename_on_open = true;
-                        m.open_note(path, Route::History, cx);
+                        m.rename_note(path, cx);
                     }
                 })
             }))
-            .on_action(cx.listener(|this, _: &DeleteSelected, window, cx| this.confirm_delete_selected(window, cx)))
+            .on_action(cx.listener(|this, _: &DeleteSelected, window, cx| {
+                if let Some(path) = this.model.read(cx).selected_note() {
+                    super::history::confirm_delete(&path, window, cx);
+                }
+            }))
     }
 
     /// Strg + F: the field of the page (the conversations' search, the settings search); on a page without one, the
@@ -526,33 +554,6 @@ impl MainView {
             Route::Note { .. } | Route::Settings { .. } => self.model.update(cx, |m, cx| m.back(cx)),
             _ => {}
         }
-    }
-
-    /// Del in the history: the same question as in the open note.
-    fn confirm_delete_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(path) = self.model.read(cx).selected_note() else { return };
-        let recordings = noforgetti_core::paths::recordings_dir();
-        let Some(entry) = history::entry(&path, &recordings) else { return };
-        let with_audio = history::deletes_audio(&entry, &self.model.read(cx).entries, &recordings);
-        let text = if with_audio {
-            t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
-        } else if entry.app.is_some() {
-            t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
-        } else {
-            t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
-        };
-        super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
-            let entry = entry.clone();
-            app::model(cx).update(cx, |m, cx| match history::delete(&entry, &m.entries, &noforgetti_core::paths::recordings_dir()) {
-                Ok(()) => {
-                    let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
-                    m.shell.selected = None;
-                    m.refresh_history(cx);
-                    m.say(Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt"));
-                }
-                Err(e) => m.say(Tone::Error, format!("{e:#}")),
-            });
-        });
     }
 }
 

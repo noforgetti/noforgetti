@@ -100,7 +100,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.muted = hex(0x3E3E3D);
         c.muted_foreground = hex(0xB4B4AE);
         c.border = hex(0x424242);
-        c.input = hex(0x858580);
+        c.input = hex(0x565654); // the edge of a button and, half as strong, its hover
         // Buttons are light pills on the dark surface; lime is kept for accents (switches, marks, highlights).
         c.primary = hex(0xEAEBE5);
         c.primary_hover = hex(0xF6F6F2);
@@ -157,7 +157,7 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.muted = hex(0xEFEFE9);
         c.muted_foreground = hex(0x63635E);
         c.border = hex(0xE3E3DB);
-        c.input = hex(0x8C8C84);
+        c.input = hex(0xD5D5CC); // the edge of a button and, half as strong, its hover
         // Buttons are dark pills on the light surface; lime is kept for accents.
         c.primary = hex(0x292929);
         c.primary_hover = hex(0x3A3A39);
@@ -246,6 +246,11 @@ impl Brand {
     pub fn accent(cx: &App) -> Hsla {
         if cx.theme().mode.is_dark() { hex(0xD7F477) } else { hex(0x362344) }
     }
+    /// The colour of one voice in the bar that shows who spoke how much: brand colours first, then greys.
+    pub fn voice(i: usize, cx: &App) -> Hsla {
+        let voices = if cx.theme().mode.is_dark() { [0xD7F477, 0xA98CC4, 0xD2D2CC, 0x8E8E88, 0x5E5E5B] } else { [0x362344, 0xB4DA34, 0xA98CC4, 0x8C8C84, 0xC9C9BF] };
+        hex(voices[i.min(voices.len() - 1)])
+    }
     /// Lime highlights: badges ("Kurzfassung"), the passage being played, search hits.
     pub fn accent_soft(cx: &App) -> Hsla {
         if cx.theme().mode.is_dark() { hex(0x393D25) } else { hex(0xEFF9CE) }
@@ -253,6 +258,10 @@ impl Brand {
     /// A switch that is on: the brand's lime; on white a deeper lime, so it does not fade into the page.
     pub fn switch_on(cx: &App) -> Hsla {
         if cx.theme().mode.is_dark() { hex(0xD7F477) } else { hex(0xB4DA34) }
+    }
+    /// The edge of a text field: as easy to see as a switch that is off.
+    pub fn field_edge(cx: &App) -> Hsla {
+        cx.theme().switch
     }
     pub fn aubergine() -> Hsla {
         hex(0x362344)

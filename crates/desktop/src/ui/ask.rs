@@ -2,7 +2,7 @@
 //! a source opens that note at the time, and "‹ Fragen" brings one back to the same answer. The state lives in
 //! the model, so it survives a visit to a note or the settings, and a running question goes on meanwhile.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::job::{self, Progress};
 use super::widgets::muted;
 use crate::app::{self, Model, Route, Section, Tone};
@@ -112,7 +112,7 @@ impl AskView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let draft = app::model(cx).read(cx).ask.draft.clone();
         let input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder(t("What was agreed about the budget?", "Was wurde zum Budget vereinbart?"));
+            let mut s = InputState::new(window, cx).placeholder(t("Ask something about your conversations", "Frag etwas zu deinen Gesprächen"));
             s.set_value(draft, window, cx);
             s
         });
@@ -194,7 +194,7 @@ impl Render for AskView {
             .border_1()
             .border_color(cx.theme().border)
             .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
-            .child(div().flex_1().min_w_0().child(Input::new(&self.input).own_menu().appearance(false).aria_label(t("Your question", "Deine Frage"))))
+            .child(div().flex_1().min_w_0().child(Input::new(&self.input).field(cx).appearance(false).aria_label(t("Your question", "Deine Frage"))))
             .child(if busy {
                 Button::new("ask-cancel").ghost().rounded_full().h(crate::theme::scaled(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
             } else {
@@ -230,10 +230,10 @@ impl Render for AskView {
                             .items_center()
                             .justify_center()
                             .mb(px(8.))
-                            .child(Icon::new(IconName::Bot).text_color(cx.theme().muted_foreground)),
+                            .child(Icon::new(gpui_kit::assets::IconName::MessageCircleQuestionMark).text_color(cx.theme().muted_foreground)),
                     )
                     .child(Label::new(t("Ask", "Fragen")).text_size(crate::theme::scaled(28.)).line_height(crate::theme::scaled(36.)).font_semibold())
-                    .child(muted(t("Ask your conversations. Answers come from your notes, with their source.", "Frag deine Gespräche. Geantwortet wird aus deinen Notizen, mit Quelle."), cx).text_size(crate::theme::scaled(13.))),
+                    .child(muted(t("Answers come from your notes, with their source.", "Die Antworten kommen aus deinen Notizen, mit Quelle."), cx).text_size(crate::theme::scaled(13.))),
             )
             .child(field)
             .when(idle && !not_set, |el| {
@@ -259,7 +259,7 @@ impl Render for AskView {
                     .justify_center()
                     .gap_2()
                     .items_center()
-                    .child(Icon::new(if matches!(destination, Destination::Computer) { IconName::EyeOff } else { IconName::Info }).xsmall().text_color(cx.theme().muted_foreground))
+                    .child(Icon::new(if matches!(destination, Destination::Computer) { Icon::new(gpui_kit::assets::IconName::Lock) } else { Icon::new(IconName::Info) }).xsmall().text_color(cx.theme().muted_foreground))
                     .child(muted(line, cx).text_xs()),
             ))
             .child(div().w_full().pt(px(8.)).child(result))

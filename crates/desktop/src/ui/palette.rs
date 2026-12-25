@@ -254,7 +254,7 @@ fn actions(cx: &App) -> Vec<Row> {
         },
         Row {
             icon: Icon::new(IconName::FolderOpen),
-            label: t("Open the notes folder", "Notizordner öffnen").into(),
+            label: t("Open the notes folder", "Notizen-Ordner öffnen").into(),
             keywords: "notes notizen folder ordner explorer finder markdown",
             detail: None,
             end: End::None,
@@ -267,7 +267,7 @@ fn places() -> Vec<Row> {
     let go = |route: Route| -> Run { Rc::new(move |_, cx| app::model(cx).update(cx, |m, cx| m.go(route.clone(), cx))) };
     vec![
         Row { icon: Icon::empty().path(crate::MARK_ICON), label: t("Conversations", "Gespräche").into(), keywords: "conversations gespräche history verlauf meetings calls", detail: None, end: End::Keys("1"), run: go(Route::History) },
-        Row { icon: Icon::new(IconName::Bot), label: t("Ask", "Fragen").into(), keywords: "ask fragen question frage chat ai ki", detail: None, end: End::Keys("2"), run: go(Route::Ask) },
+        Row { icon: Icon::new(Lucide::MessageCircleQuestionMark), label: t("Ask", "Fragen").into(), keywords: "ask fragen question frage chat ai ki", detail: None, end: End::Keys("2"), run: go(Route::Ask) },
         Row { icon: Icon::new(Lucide::Zap), label: t("Auto-record", "Automatik").into(), keywords: "auto automatik automatic automatisch detect erkennen", detail: None, end: End::Keys("3"), run: go(Route::Auto) },
         Row {
             icon: Icon::new(IconName::Settings),

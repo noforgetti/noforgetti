@@ -88,11 +88,11 @@ impl Section {
         match self {
             Section::Recording => Icon::new(IconName::Mic),
             Section::Transcription => Icon::new(IconName::FileText),
-            Section::Summary => Icon::new(IconName::BookOpen),
+            Section::Summary => Icon::new(Lucide::Sparkles),
             Section::General => Icon::new(IconName::Settings2),
-            Section::Privacy => Icon::new(IconName::EyeOff),
-            Section::Assistants => Icon::new(Lucide::Sparkles),
-            Section::License => Icon::new(IconName::Building2),
+            Section::Privacy => Icon::new(Lucide::ShieldCheck),
+            Section::Assistants => Icon::new(Lucide::Plug),
+            Section::License => Icon::new(Lucide::BadgeCheck),
             Section::About => Icon::new(IconName::Info),
         }
     }
@@ -124,7 +124,7 @@ pub enum JobState {
     Waiting,
     Model(String),
     Transcribing(f32),
-    /// Another step with its own words: "Wird zusammengefasst …", "Notizordner nicht erreichbar …".
+    /// Another step with its own words: "Wird zusammengefasst …", "Notizen-Ordner nicht erreichbar …".
     Status(String),
     Failed(String),
 }

@@ -1,7 +1,7 @@
 //! The Transcription page: language, the model list with download, delete and the
 //! "selected" radio, speaker separation, the word list and what the models take on the disk.
 
-use super::widgets::OwnMenu as _;
+use super::widgets::Field as _;
 use super::settings::{confirm, opener, select, switch, switch_row};
 use super::settings_state::ui;
 use super::widgets::{group, muted, page, row, row_i, wide_row};
@@ -91,7 +91,7 @@ fn bars(n: u8, cx: &App) -> impl IntoElement {
 
 #[track_caller]
 fn rating(name: &str, n: u8, cx: &App) -> impl IntoElement {
-    h_flex().gap_2().items_center().child(muted(name.to_string(), cx)).child(bars(n, cx))
+    h_flex().gap_2().items_center().child(super::widgets::hint(name.to_string(), cx)).child(bars(n, cx))
 }
 
 pub fn render(m: &Model, cx: &App) -> Div {
@@ -155,15 +155,16 @@ pub fn render(m: &Model, cx: &App) -> Div {
                     .min_w_0()
                     .pr(px(24.))
                     .child(
+                        // As high as the kit's own first line, or the mark sits above the middle of the words.
                         h_flex()
+                            .h(crate::theme::scaled(17.5))
                             .gap_2()
-                            .child(Label::new(model.name).font_medium())
+                            .child(Label::new(model.name).text_sm().font_medium())
                             .when(model.id == recommended, |el| el.child(super::badge(t("Recommended", "Empfohlen"), cx)))
                             .when(is_active && pending.is_some(), |el| el.child(super::badge(t("Active until the download has finished", "Aktiv, bis der Download fertig ist"), cx))),
                     )
-                    .child(muted(model.about().to_string(), cx))
-                    .child(h_flex().gap_4().child(rating(t("Accuracy", "Genauigkeit"), model.accuracy, cx)).child(rating(t("Speed", "Tempo"), model.speed, cx)))
-                    .child(muted(facts.join(" · "), cx)),
+                    .child(super::widgets::hint(model.about().to_string(), cx))
+                    .child(h_flex().pt_1().gap_x_4().gap_y_1().flex_wrap().child(rating(t("Accuracy", "Genauigkeit"), model.accuracy, cx)).child(rating(t("Speed", "Tempo"), model.speed, cx))),
             );
         // Under the radio, outside it: its buttons must not also choose the model.
         let state: AnyElement = if let Some(job) = loading {
@@ -183,8 +184,9 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 .child(muted(why.clone(), cx))
                 .into_any_element()
         } else if installed {
-            h_flex().gap_3().items_center()
-                .child(Label::new(t("Downloaded", "Geladen")).text_sm().text_color(cx.theme().success))
+            facts.push(t("downloaded", "geladen").to_string());
+            h_flex().gap_3().items_center().justify_between()
+                .child(super::widgets::hint(facts.join(" · "), cx))
                 .when(!is_active && pending.is_none() && !model.for_everyone(), |el| el.child(Button::new(SharedString::from(format!("speech-delete-{id}"))).label(t("Remove", "Entfernen")).small().outline()
                     .on_click(move |_, window, cx| {
                         let size = i18n::size(models::size_on_disk(models::get(id).unwrap_or(&models::SPEECH[0])));
@@ -196,7 +198,8 @@ pub fn render(m: &Model, cx: &App) -> Div {
                     })))
                 .into_any_element()
         } else {
-            muted(format!("{}, {}", i18n::size(model.size()), t("downloads when chosen", "lädt bei Auswahl")), cx).into_any_element()
+            facts.push(format!("{}, {}", i18n::size(model.size()), t("downloads when chosen", "lädt bei Auswahl")));
+            super::widgets::hint(facts.join(" · "), cx).into_any_element()
         };
         models_rows.push(wide_row(v_flex().gap_2().child(head).child(div().pl(px(24.)).child(state))));
     }
@@ -265,7 +268,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(group(Some(t("Speakers", "Sprecher")), false, speaker_rows, cx))
         .child(group(Some(t("Word list", "Wortliste")), m.policy.locked("transcription.vocabulary"), vec![
             row_i(Lucide::Tags, t("Names and technical terms", "Namen und Fachbegriffe"), Some(t("Whatever often comes out wrong, one term per line.", "Was oft falsch ankommt, ein Begriff pro Zeile.").into()), div(), cx),
-            wide_row(Textarea::new(&ui(cx).vocabulary).own_menu().aria_label(t("Names and technical terms", "Namen und Fachbegriffe")).disabled(m.policy.locked("transcription.vocabulary"))),
+            wide_row(Textarea::new(&ui(cx).vocabulary).field(cx).aria_label(t("Names and technical terms", "Namen und Fachbegriffe")).disabled(m.policy.locked("transcription.vocabulary"))),
             wide_row(muted(if active.takes_vocabulary() {
                 t("{} listens out for these words, and the summary spells them this way.", "{} achtet gezielt auf diese Wörter, und die Zusammenfassung schreibt sie so.")
             } else {

@@ -9,7 +9,7 @@ use crate::update::State;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -45,7 +45,6 @@ pub fn render(m: &Model, cx: &App) -> Div {
     let lang = |en: &'static str, de: &'static str| if german() { de } else { en };
     page(t("About", "Info"), None, cx)
         .child(card(m, cx))
-        .child(this_computer(cx))
         .child(group(Some(t("Updates", "Updates")), m.policy.locked("updates.auto") || m.policy.locked("updates.beta"), vec![
             switch_row(Lucide::RefreshCw, t("Check for updates automatically", "Automatisch nach Updates suchen"),
                 Some(t("At the start, then once a day. Nothing is ever installed during a recording.", "Beim Start und dann einmal am Tag. Installiert wird nie während einer Aufnahme.").into()),
@@ -59,15 +58,15 @@ pub fn render(m: &Model, cx: &App) -> Div {
             row_i(Lucide::BookOpen, t("Guide", "Anleitung"), None,
                 link_button("guide", t("Open", "Öffnen"), lang("https://noforgetti.com/help/", "https://noforgetti.com/de/hilfe/")), cx),
             row_i(Lucide::MessageSquare, t("Send feedback", "Feedback senden"), Some(t("Something is stuck, or you like something?", "Etwas klemmt, oder etwas gefällt dir?").into()),
-                Button::new("feedback").label(t("Write…", "Schreiben…")).small().on_click(|_, window, cx| super::feedback::show(window, cx)), cx),
+                Button::new("feedback").label(t("Write…", "Schreiben…")).small().outline().on_click(|_, window, cx| super::feedback::show(window, cx)), cx),
             row_i(Lucide::ScrollText, t("Error log", "Fehlerprotokoll"), Some(t("Helps when something doesn't work.", "Hilft, wenn etwas nicht funktioniert.").into()),
-                Button::new("open-log").label(t("Open", "Öffnen")).small().on_click(|_, _, cx| {
+                Button::new("open-log").label(t("Open", "Öffnen")).small().outline().on_click(|_, _, cx| {
                     let dir = noforgetti_core::paths::logs_dir();
                     let _ = std::fs::create_dir_all(&dir);
                     cx.open_with_system(&dir);
                 }), cx),
             row_i(Lucide::FileCog, t("Settings file", "Einstellungsdatei"), Some(t("For options that don't appear here.", "Für Optionen, die hier nicht auftauchen.").into()),
-                Button::new("open-settings-file").label(t("Open", "Öffnen")).small().on_click(|_, _, cx| {
+                Button::new("open-settings-file").label(t("Open", "Öffnen")).small().outline().on_click(|_, _, cx| {
                     let file = noforgetti_core::paths::settings_file();
                     cx.open_with_system(&file);
                 }), cx),
@@ -86,6 +85,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 .child(link_button("privacy", t("Privacy", "Datenschutz"), lang("https://noforgetti.com/#privacy", "https://noforgetti.com/de/#privacy")))
                 .child(link_button("github", "GitHub", GITHUB))),
         ], cx))
+        .child(this_computer(cx))
 }
 
 /// "Dieser Rechner": what the computer brings and what that means, from the tiers measured on 2026-12-19
@@ -102,17 +102,17 @@ fn this_computer(cx: &App) -> Div {
     let hour = t("An hour of call is transcribed here in about {a} to {b} minutes.", "Eine Stunde Gespräch ist hier nach etwa {a} bis {b} Minuten transkribiert.")
         .replace("{a}", &low.to_string()).replace("{b}", &high.to_string());
     let (verdict, more) = match pc.fit() {
-        Fit::Good => (t("Well suited", "Gut geeignet"), hour),
-        Fit::Enough => (t("Good enough", "Reicht"), hour),
+        Fit::Good => (t("Well suited for Noforgetti", "Gut geeignet für Noforgetti"), hour),
+        Fit::Enough => (t("Good enough for Noforgetti", "Reicht für Noforgetti"), hour),
         Fit::Below => (
-            t("Below the recommendation", "Unter der Empfehlung"),
+            t("A little weak for Noforgetti", "Etwas schwach für Noforgetti"),
             format!("{} {}", t("Recording works, transcribing takes a while.", "Aufnehmen geht, das Transkribieren dauert."), hour),
         ),
     };
     let summary = match pc.local_summary() {
         LocalSummary::Large => t(
-            "Both models fit, Qwen 3.5 9B too. With graphics in the processor or a graphics card an hour of call is summarised in one to two minutes, without them it takes clearly longer.",
-            "Beide Modelle passen, auch Qwen 3.5 9B. Mit einer Grafik im Prozessor oder einer Grafikkarte ist eine Stunde Gespräch in ein bis zwei Minuten zusammengefasst, ohne dauert es deutlich länger.",
+            "Both models fit, the careful Qwen 3.5 9B too. An hour of call takes one to two minutes with a graphics chip, clearly longer without.",
+            "Beide Modelle passen, auch das sorgfältige Qwen 3.5 9B. Eine Stunde Gespräch dauert mit Grafikchip ein bis zwei Minuten, ohne deutlich länger.",
         ),
         LocalSummary::Small => t(
             "Qwen 3.5 4B fits. The more careful 9B needs 16 GB of memory.",
@@ -123,16 +123,11 @@ fn this_computer(cx: &App) -> Div {
             "Für Zusammenfassungen auf dem Rechner sind mindestens 8 GB Arbeitsspeicher nötig. Nimm dafür ChatGPT oder einen API-Schlüssel.",
         ),
     };
-    let ram = if pc.ram_gb == 0 { t("Unknown", "Unbekannt").to_string() } else { format!("{} GB", pc.ram_gb) };
+    let cpu = if pc.ram_gb == 0 { cpu } else { format!("{cpu} · {} GB {}", pc.ram_gb, t("of memory", "Arbeitsspeicher")) };
     group(Some(t("This computer", "Dieser Rechner")), false, vec![
-        row_i(Lucide::Cpu, t("Processor", "Prozessor"), Some(cpu.into()), div(), cx),
-        row_i(Lucide::MemoryStick, t("Memory", "Arbeitsspeicher"), Some(ram.into()), div(), cx),
-        row_i(Lucide::Timer, verdict, Some(more.into()), div(), cx),
-        row_i(Lucide::Sparkles, t("Summaries on this computer", "Zusammenfassung auf diesem Rechner"), Some(summary.into()), div(), cx),
-        wide_row(muted(t(
-            "Recommended: 16 GB of memory and a processor with 8 threads or more. At least: 8 GB and 4 threads. While transcribing the speech model uses about 1.5 GB of memory; each model takes 1 to 6 GB on the disk.",
-            "Empfohlen: 16 GB Arbeitsspeicher und ein Prozessor mit 8 Threads oder mehr. Mindestens: 8 GB und 4 Threads. Beim Transkribieren belegt das Sprachmodell rund 1,5 GB Arbeitsspeicher, jedes Modell braucht 1 bis 6 GB auf der Festplatte.",
-        ), cx)),
+        row_i(Lucide::Cpu, verdict, Some(cpu.into()), div(), cx),
+        row_i(Lucide::Timer, t("Transcribing", "Transkribieren"), Some(more.into()), div(), cx),
+        row_i(Lucide::Sparkles, t("Summaries without the internet", "Zusammenfassen ohne Internet"), Some(summary.into()), div(), cx),
     ], cx)
 }
 
@@ -162,7 +157,7 @@ fn card(m: &Model, cx: &App) -> Div {
     v_flex()
         .gap_3()
         .p_4()
-        .rounded_lg()
+        .rounded(px(12.))
         .border_1()
         .border_color(border)
         .bg(cx.theme().group_box)
@@ -177,17 +172,43 @@ fn card(m: &Model, cx: &App) -> Div {
         .children(extra)
 }
 
+/// The one click: load, check, restart with the new version.
+fn update_button() -> AnyElement {
+    Button::new("install-update")
+        .label(t("Update", "Aktualisieren"))
+        .small()
+        .primary()
+        .tooltip(t("Loads the update and restarts Noforgetti", "Lädt das Update und startet Noforgetti neu"))
+        .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.update_now(cx)))
+        .into_any_element()
+}
+
+/// What the new version brings, under the card's head.
+fn whats_new(notes: &str, cx: &App) -> Option<AnyElement> {
+    (!notes.trim().is_empty()).then(|| {
+        v_flex()
+            .gap_1()
+            .pt_3()
+            .border_t_1()
+            .border_color(cx.theme().border)
+            .child(Label::new(t("What's new", "Was ist neu")).text_sm().font_semibold())
+            .child(super::markdown("whats-new".into(), notes.to_string()).text_sm())
+            .into_any_element()
+    })
+}
+
 type Parts = (Div, Vec<AnyElement>, Option<AnyElement>);
 
 /// The status line, the buttons and what goes under the header of the card, for the current state.
 fn status(m: &Model, cx: &App) -> Parts {
     let u = &m.updates;
     let accent = Brand::accent(cx);
-    let line = |text: String| h_flex().gap_2().items_center().child(Label::new(text));
+    // Long ones (an error with its reason) go on in a second line instead of under the button.
+    let line = |text: String| h_flex().child(Label::new(text).text_sm().flex_1().min_w_0());
     let check = |id: &'static str, label: &str, disabled: bool| {
-        Button::new(id).label(label.to_string()).small().disabled(disabled).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.check_updates(cx))).into_any_element()
+        Button::new(id).label(label.to_string()).small().outline().disabled(disabled).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.check_updates(cx))).into_any_element()
     };
-    let muted_line = |text: String| h_flex().child(muted(text, cx));
+    let muted_line = |text: String| h_flex().child(muted(text, cx).flex_1().min_w_0());
 
     // The organisation or the offline switch decide before anything else, unless a download is already here.
     if m.updates_managed() {
@@ -197,6 +218,7 @@ fn status(m: &Model, cx: &App) -> Parts {
         let off = Button::new("offline-off")
             .label(t("Turn off offline mode", "Offline-Modus ausschalten"))
             .small()
+            .outline()
             .disabled(m.policy.locked("privacy.offline"))
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.privacy.offline = false)))
             .into_any_element();
@@ -215,44 +237,25 @@ fn status(m: &Model, cx: &App) -> Parts {
                 (_, true) => format!("vor {} Std.", ago / 60),
                 (_, false) => format!("{} h ago", ago / 60),
             };
-            let text = format!("✓ {} · {} {when}", t("Up to date", "Aktuell"), t("checked", "geprüft"));
-            (line(text).text_color(cx.theme().success), vec![check("check", t("Check now", "Jetzt prüfen"), false)], None)
+            let text = format!("{} · {} {when}", t("Up to date", "Aktuell"), t("checked", "geprüft"));
+            let head = h_flex().gap_1p5().items_center().child(Icon::new(IconName::CircleCheck).small().text_color(cx.theme().success)).child(muted(text, cx));
+            (head, vec![check("check", t("Check now", "Jetzt prüfen"), false)], None)
         }
         State::Available(found) => {
-            let notes = Button::new("whats-new")
-                .label(t("What's new?", "Was ist neu?"))
-                .small()
-                .ghost()
-                .tooltip(t("Opens the changes", "Öffnet die Änderungen"))
-                .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| {
-                    m.updates.notes_open = !m.updates.notes_open;
-                    cx.notify();
-                }))
-                .into_any_element();
-            let install = Button::new("install-update")
-                .label(t("Install", "Installieren"))
-                .small()
-                .primary()
-                .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.download_update(cx)))
-                .into_any_element();
             let head = h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(accent)).child(
-                Label::new(t("Version {v} is available", "Version {v} ist da").replace("{v}", &found.version.to_string())),
+                Label::new(t("Version {v} is available", "Version {v} ist da").replace("{v}", &found.version.to_string())).text_sm(),
             );
-            let notes_box = u.notes_open.then(|| {
-                let text = if found.notes.is_empty() { t("No notes for this version.", "Keine Hinweise zu dieser Version.").to_string() } else { found.notes.clone() };
-                div().p_3().rounded_md().bg(cx.theme().muted).child(Label::new(text).text_sm()).into_any_element()
-            });
-            (head, vec![notes, install], notes_box)
+            (head, vec![update_button()], whats_new(&found.notes, cx))
         }
-        State::Downloading(found, p) => {
+        State::Downloading(_, p) => {
             let amount = p.percent().map_or_else(|| noforgetti_core::i18n::size(p.done), |c| format!("{c} %"));
             let cancel = Button::new("cancel-download")
                 .label(t("Cancel", "Abbrechen"))
                 .small()
+                .outline()
                 .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_download(cx)))
                 .into_any_element();
             let bar = Progress::new("update-progress").value(p.percent().map_or(0.0, f32::from)).loading(p.total.is_none()).h_1().into_any_element();
-            let _ = found;
             (muted_line(format!("{} {amount}", t("Downloading update …", "Update wird geladen …"))), vec![cancel], Some(bar))
         }
         State::Ready(found, _) => {
@@ -261,26 +264,19 @@ fn status(m: &Model, cx: &App) -> Parts {
             } else {
                 t("Update {v} is ready.", "Update {v} ist bereit.").replace("{v}", &found.version.to_string())
             };
-            let restart = (!u.install_when_idle).then(|| {
-                Button::new("restart-install")
-                    .label(t("Restart and install", "Neu starten und installieren"))
-                    .small()
-                    .primary()
-                    .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.restart_and_install(cx)))
-                    .into_any_element()
-            });
-            (line(text), restart.into_iter().collect(), None)
+            (line(text), (!u.install_when_idle).then(update_button).into_iter().collect(), whats_new(&found.notes, cx))
         }
         State::Failed(why) => {
             let retry = Button::new("retry")
                 .label(t("Try again", "Erneut versuchen"))
                 .small()
+                .outline()
                 .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| {
                     m.updates.state = State::Unchecked;
                     m.check_updates(cx);
                 }))
                 .into_any_element();
-            (line(why.clone()).text_color(cx.theme().danger), vec![retry], None)
+            (line(why.clone()), vec![retry], None)
         }
     }
 }

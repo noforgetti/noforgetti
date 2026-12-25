@@ -420,10 +420,10 @@ pub fn hint_dialog(calls: u64, seconds: f64) -> Card {
 /// Under the card, always.
 pub fn fine_print() -> &'static str {
     t(
-        "Noforgetti is open source under the GNU GPL 3.0: you may use, study, change and share it. For \
+        "You may use, study, change and share Noforgetti. For \
          companies that want help by email and an invoice there is a support package; it unlocks nothing, because nothing \
          is locked.",
-        "Noforgetti ist Open Source unter der GNU GPL 3.0: Du darfst es nutzen, prüfen, ändern und weitergeben. Für \
+        "Du darfst Noforgetti nutzen, prüfen, ändern und weitergeben. Für \
          Firmen, die Hilfe per E-Mail und eine Rechnung wollen, gibt es ein Support-Paket; freigeschaltet wird damit \
          nichts, weil nichts gesperrt ist.",
     )

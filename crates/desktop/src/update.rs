@@ -32,10 +32,10 @@ pub enum State {
 
 pub struct Updates {
     pub state: State,
-    /// "What's new?" is open under the card.
-    pub notes_open: bool,
-    /// "Restart and install" was clicked during a recording: it installs when that is over.
+    /// "Update" was clicked: it installs once it is downloaded and nothing is being recorded or written.
     pub install_when_idle: bool,
+    /// The card in the sidebar was closed; until the next start the dot at the app's name is enough.
+    pub card_closed: bool,
     cancel: Arc<AtomicBool>,
     last_check: Option<Instant>,
     /// After a failed check (often the Wi-Fi is not up yet at sign-in): when to try again, long before the next day.
@@ -45,7 +45,7 @@ pub struct Updates {
 
 impl Default for Updates {
     fn default() -> Self {
-        Self { state: State::Unchecked, notes_open: false, install_when_idle: false, cancel: Arc::default(), last_check: None, retry_at: None, last_cleanup: None }
+        Self { state: State::Unchecked, install_when_idle: false, card_closed: false, cancel: Arc::default(), last_check: None, retry_at: None, last_cleanup: None }
     }
 }
 
@@ -101,8 +101,26 @@ impl Model {
         cx.notify();
     }
 
-    /// "Install": downloads the update (with progress) and proves it genuine.
-    pub fn download_update(&mut self, cx: &mut Context<Self>) {
+    /// The version that can be installed with one click.
+    pub fn waiting_update(&self) -> Option<String> {
+        match &self.updates.state {
+            State::Available(u) | State::Ready(u, _) if !self.updates_managed() => Some(u.version.to_string()),
+            _ => None,
+        }
+    }
+
+    /// "Update", the one click: downloads it, proves it genuine and installs it.
+    pub fn update_now(&mut self, cx: &mut Context<Self>) {
+        self.updates.install_when_idle = true;
+        self.updates.card_closed = false;
+        match self.updates.state {
+            State::Available(_) => self.download_update(cx),
+            _ => self.install_if_idle(cx),
+        }
+    }
+
+    /// Downloads the update (with progress) and proves it genuine.
+    fn download_update(&mut self, cx: &mut Context<Self>) {
         let State::Available(found) = self.updates.state.clone() else { return };
         self.updates.cancel.store(false, Ordering::Relaxed);
         self.updates.state = State::Downloading(found.clone(), Progress::default());
@@ -135,13 +153,17 @@ impl Model {
 
     fn downloaded(&mut self, found: Update, result: anyhow::Result<PathBuf>, cx: &mut Context<Self>) {
         self.updates.state = match result {
-            Ok(file) => State::Ready(found, file),
+            Ok(file) => {
+                self.updates.state = State::Ready(found, file);
+                return self.install_if_idle(cx);
+            }
             Err(_) if self.updates.cancel.load(Ordering::Relaxed) => State::Available(found),
             Err(e) => {
                 log::warn!("update download failed: {e:#}");
                 State::Failed(format!("{}: {e:#}", t("The update could not be loaded", "Das Update konnte nicht geladen werden")))
             }
         };
+        self.updates.install_when_idle = false;
         cx.notify();
     }
 
@@ -150,19 +172,32 @@ impl Model {
         cx.notify();
     }
 
-    /// "Restart and install": now, or after the recording when one is running.
-    pub fn restart_and_install(&mut self, cx: &mut Context<Self>) {
-        if self.busy(cx) {
-            self.updates.install_when_idle = true;
-            cx.notify();
-        } else {
-            self.install_ready(cx);
+    /// Installs what was asked for and is ready, now or (from `tick`) after the recording that is running.
+    fn install_if_idle(&mut self, cx: &mut Context<Self>) {
+        if self.updates.install_when_idle
+            && !self.busy(cx)
+            && let State::Ready(_, file) = self.updates.state.clone()
+        {
+            self.start_installer(&file, cx);
         }
+        cx.notify();
     }
 
-    fn install_ready(&mut self, cx: &mut Context<Self>) {
-        let State::Ready(_, file) = self.updates.state.clone() else { return };
-        self.start_installer(&file, cx);
+    /// One message for each new version, and none while a call runs: whoever has the window in front sees the card there.
+    fn tell_about_update(&mut self, cx: &mut Context<Self>) {
+        let State::Available(found) = &self.updates.state else { return };
+        let version = found.version.to_string();
+        if self.config.general.told_about_update == version || self.updates_managed() {
+            return;
+        }
+        self.set(cx, |c| c.general.told_about_update = version.clone());
+        if cx.active_window().is_none() && self.config.general.notifications {
+            // Afterwards: the message looks at the settings, which are being changed right now.
+            cx.defer(move |cx| {
+                let title = t("Noforgetti {} is here", "Noforgetti {} ist da").replace("{}", &version);
+                crate::notify::system(cx, "nf:settings:about", &title, t("Click to see what is new.", "Ein Klick zeigt, was neu ist."));
+            });
+        }
     }
 
     /// Starts the installer (the downloaded exe) and ends this app, which the installer then replaces.
@@ -185,8 +220,9 @@ impl Model {
     fn tick(&mut self, cx: &mut Context<Self>) {
         let busy = self.busy(cx);
         if !busy {
+            self.tell_about_update(cx);
             if self.updates.install_when_idle && matches!(self.updates.state, State::Ready(..)) {
-                return self.install_ready(cx);
+                return self.install_if_idle(cx);
             }
             // An update that arrived while a call was recorded (`--install` found the app busy).
             if let Some(staged) = crate::install::staged_update() {

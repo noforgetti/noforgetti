@@ -52,7 +52,7 @@ pub enum Event {
     /// A speech or speaker model is being downloaded before the job can start.
     Model { id: JobId, percent: Option<u8>, text: String },
     Progress { id: JobId, fraction: f32 },
-    /// Something other than transcribing is going on ("Wird zusammengefasst …", "Notizordner nicht erreichbar …").
+    /// Something other than transcribing is going on ("Wird zusammengefasst …", "Notizen-Ordner nicht erreichbar …").
     Status { id: JobId, text: String },
     Done { id: JobId, note: PathBuf, title: String, seconds: f64 },
     /// The recording was shorter than the minimum: no note, nothing kept.
@@ -441,7 +441,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 pauses: meta.pauses.clone(),
             };
             let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
-                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
+                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizen-Ordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
             // What the user typed during the call goes in before anyone reads the note (the summary builds on it).
             let typed_kept = notes.is_ok() && (typed.trim().is_empty() || add_typed_notes(&path, typed));
@@ -476,7 +476,7 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
         Source::File(file) => {
             let (meeting, transcript, seconds) = import(file, &format!("import-{id}"), &config, &mut progress, &job.cancel)?;
             let path = write_when_reachable(|| shared.lock().unwrap().notes_dir(), &meeting, &lines(&transcript), &job.cancel, FOLDER_RETRY, || {
-                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizordner ist nicht erreichbar. Neuer Versuch …").into() })
+                events(Event::Status { id, text: crate::i18n::t("The notes folder cannot be reached. Trying again …", "Der Notizen-Ordner ist nicht erreichbar. Neuer Versuch …").into() })
             })?;
             if let Some(audio) = meeting.audio.first() {
                 spoken::keep(audio, &transcript.lines);

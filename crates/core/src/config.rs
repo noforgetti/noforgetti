@@ -40,6 +40,8 @@ pub struct General {
     pub window: Option<WindowPlace>,
     /// The first time the window is closed, a notification says the app keeps running; only once.
     pub told_about_tray: bool,
+    /// The newest version a system message has announced: once for each.
+    pub told_about_update: String,
     /// A program and its arguments that runs after every note is written (`{note}`, `{title}`, `{date}` are filled
     /// in); for scripts that file or forward the note. Only in the settings file. Empty: none.
     pub after_note_command: String,
@@ -185,6 +187,7 @@ impl Default for General {
             notes_folder: String::new(),
             window: None,
             told_about_tray: false,
+            told_about_update: String::new(),
             after_note_command: String::new(),
             watch_folder: String::new(),
         }
