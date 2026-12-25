@@ -1044,6 +1044,11 @@ pub fn set_notes(cx: &mut App, text: &str) {
     });
 }
 
+/// The page of the system's settings where the microphone is allowed.
+pub fn open_mic_settings(cx: &mut App) {
+    cx.open_url(if cfg!(windows) { "ms-settings:privacy-microphone" } else { "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone" });
+}
+
 /// Where "Gerät wählen" goes.
 pub fn choose_device(cx: &mut App) {
     app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx));

@@ -510,7 +510,7 @@ impl Engine {
             let _ = self.events.send(Event::Levels { mic: mic.rms, system: system.rms });
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
-                for change in self.monitor.update(active, mic.peak, system.peak) {
+                for change in self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked) {
                     let _ = self.events.send(match change {
                         monitor::Change::Started(w) => Event::Warning(w),
                         monitor::Change::Ended(w) => Event::WarningEnded(w),

@@ -218,12 +218,17 @@ impl Render for LiveView {
             );
 
         // ---- problems ----
-        let mic_warn = a.warnings.contains(&Warning::MicSilent);
+        let mic_warn = a.warnings.iter().any(|w| matches!(w, Warning::MicSilent | Warning::MicBlocked));
         let sys_warn = a.warnings.contains(&Warning::SystemSilent);
         let warnings = v_flex()
             .gap_2()
             .children(a.warnings.iter().enumerate().map(|(i, w)| {
-                notice(w.text().to_string(), Some((if i == 0 { "device-a" } else { "device-b" }, t("Choose device", "Gerät wählen"), rec::choose_device)), cx).into_any_element()
+                let id = if i == 0 { "device-a" } else { "device-b" };
+                let button = match w {
+                    Warning::MicBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_mic_settings as fn(&mut App)),
+                    _ => (id, t("Choose device", "Gerät wählen"), rec::choose_device as fn(&mut App)),
+                };
+                notice(w.text().to_string(), Some(button), cx).into_any_element()
             }))
             .when_some(a.write_failed.clone(), |el, e| {
                 el.child(notice(format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz.")), None, cx))

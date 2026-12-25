@@ -560,7 +560,7 @@ fn access(cx: &App) -> AnyElement {
         .child(group(None, false, vec![row(
             t("Microphone access", "Mikrofonzugriff"),
             Some(t("Settings → Privacy & security → Microphone", "Einstellungen → Datenschutz und Sicherheit → Mikrofon").into()),
-            Button::new("open-mic-settings").outline().label(t("Open settings", "Einstellungen öffnen")).on_click(|_, _, cx| cx.open_url("ms-settings:privacy-microphone")),
+            Button::new("open-mic-settings").outline().label(t("Open settings", "Einstellungen öffnen")).on_click(|_, _, cx| crate::recording::open_mic_settings(cx)),
             cx,
         )], cx))
         .into_any_element()
