@@ -2,12 +2,58 @@
 id: deploy
 slug: deploy
 title: Deploying Noforgetti
-description: Rules for IT, the licence for every user of a computer, starting values, updates, offline mode and every network address Noforgetti contacts.
+description: One command for Intune, RMM or Group Policy, ADMX templates, models once per computer, updates, offline mode and every network address Noforgetti contacts.
 kind: business
 updated: 2026-12-25
 ---
 
-Noforgetti runs on {{os}}. It runs per user and needs no service and no driver. This guide is for IT: how to start and remove it, the rules that fix settings for everyone, the licence file for every user of a computer, starting values, updates, offline mode, every network connection the app makes, and what the missing code signature means. It describes Noforgetti 0.9 (December 2026).
+Noforgetti runs on {{os}} and needs no service and no driver. This page is for IT. The first section is enough to roll it out, the rest is there to look things up. It describes Noforgetti 0.9 (December 2026).
+
+## Rolled out in three steps
+
+**1. Install.** One command, as administrator or SYSTEM:
+
+```powershell
+.\Noforgetti-<version>-x64.exe --install --all-users --with-models --silent
+```
+
+Noforgetti is then in `C:\Program Files\Noforgetti`, for everyone who signs in on this computer. The speech model is in `C:\ProgramData\Noforgetti\models`, once for all of them (about 770 MB). The app starts in the tray at the next sign-in. Nobody needs administrator rights, and nobody waits for a download.
+
+**2. Set rules.** With the [templates for Group Policy and Intune](#templates-for-group-policy-and-intune), in the registry or as a file. Without rules, everyone decides for themselves.
+
+**3. Check.** On a computer, this command shows every rule, where it comes from and whether it counts. If something is mistyped, it says what is wrong:
+
+```powershell
+& "$env:ProgramFiles\Noforgetti\Noforgetti.exe" --policy | Out-Host
+```
+
+### Intune
+
+Pack the `.exe` into an `.intunewin` file with the [Microsoft Win32 Content Prep Tool](https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool) and create a **Windows app (Win32)**, one for x64 and one for ARM64:
+
+| Field | Value |
+|---|---|
+| Install command | `Noforgetti-<version>-x64.exe --install --all-users --with-models --silent` |
+| Uninstall command | `"C:\Program Files\Noforgetti\Noforgetti.exe" --uninstall --silent` |
+| Install behaviour | System |
+| Restart | Not needed |
+| Detection rule | File, path `C:\Program Files\Noforgetti`, file `Noforgetti.exe`, method "String (version)", greater than or equal to the version you roll out |
+
+### RMM tools
+
+The same command, run as SYSTEM. Exit code `0` means done, `1` means failed, and the reason is in the output. Under the system account Noforgetti never asks anything and always installs for everyone.
+
+### Group Policy
+
+Put the `.exe` on a share that computer accounts can read, and add this script under *Computer Configuration → Policies → Windows Settings → Scripts → Startup*. It installs only if the version is missing or older:
+
+```powershell
+$new  = "\\server\software\Noforgetti-x64.exe"
+$have = "$env:ProgramFiles\Noforgetti\Noforgetti.exe"
+if (-not (Test-Path $have) -or (Get-Item $have).VersionInfo.FileVersionRaw -lt (Get-Item $new).VersionInfo.FileVersionRaw) {
+    Start-Process $new "--install --all-users --with-models --silent" -Wait
+}
+```
 
 ## At a glance
 
@@ -15,18 +61,18 @@ Noforgetti runs on {{os}}. It runs per user and needs no service and no driver. 
 |---|---|
 | Systems | Windows 10 and 11, x64 and ARM64 |
 | Hardware | Recommended: 16 GB of memory and a processor with 8 threads; at least 8 GB and 4 threads. While transcribing the speech model uses about 1.5 GB, each model takes 1 to 6 GB of disk space. The app shows under *Settings → Info* how well the computer suits it |
-| Program | Runs per user in the user's session. No service, no driver, nothing written under `HKLM`; the app only reads rules there |
+| Program | `C:\Program Files\Noforgetti`, installed for everyone. Without `--all-users` for one user, without administrator rights, in `%LOCALAPPDATA%\Programs\Noforgetti`. It always runs in the user's session, with no service and no driver |
 | Settings | `%APPDATA%\Noforgetti\settings.json` |
 | Other data of the user | `%APPDATA%\Noforgetti`: `secrets.json` (API keys), `chatgpt.json`, `voices.json`, `templates.json`, `logs\`, `models\`, `recordings\` |
 | Notes | The notes folder, by default `Documents\Noforgetti`. The notes lie in `Meetings\<year-month>` below it |
-| Machine folder | `C:\ProgramData\Noforgetti`: `policy.json` (rules) and `license.json` (licence for all users of the computer) |
+| Machine folder | `C:\ProgramData\Noforgetti`: `models\` (models for everyone), `policy.json` (rules) and `license.json` (licence for all users of the computer) |
 | Rules | Registry `HKLM\SOFTWARE\Policies\Noforgetti` (also `HKCU\SOFTWARE\Policies\Noforgetti` per user) or `policy.json` in the machine folder |
-| Autostart | Value `Noforgetti` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Autostart | Value `Noforgetti` under `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, installed for one user under `HKCU` |
 | Window | Noforgetti's own window. It needs no WebView2 and no browser component |
 
 For a Mac, the code uses these places: `~/Library/Application Support/Noforgetti` for the data, `~/Documents/Noforgetti` for the notes and `/Library/Application Support/Noforgetti` for `policy.json` and `license.json`. Rules from the registry exist only on Windows.
 
-`%APPDATA%` is the roaming folder. With roaming profiles or folder redirection, keep `Noforgetti\models` and `Noforgetti\recordings` out of the profile: the models take several gigabytes.
+`%APPDATA%` is the roaming folder. With roaming profiles or folder redirection, keep `Noforgetti\models` and `Noforgetti\recordings` out of the profile. With the models on the computer for everyone, the first folder stays almost empty.
 
 ## Download
 
@@ -46,19 +92,19 @@ Command line:
 - Files given as arguments are handled by the running copy: licence files (`.nflicense` or `.json`) are loaded, audio and video files are transcribed.
 - `--transcribe <file or folder>... --out <folder>` transcribes without a window and ends, for scripts. [More about it](@whisper-windows).
 
-Autostart is the per-user value `Noforgetti` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, with the program's path and `--tray`. The app sets it when **Start when signing in** (`general.autostart`) is on, which it is by default, and removes it when the setting is off. You can fix the setting by rule.
+Noforgetti starts in the tray by itself at sign-in. Users who do not want that switch off **Start when signing in**, or you fix `general.autostart` by rule.
 
-To remove Noforgetti, start it with `--uninstall --silent`; with `--remove-data`, `%APPDATA%\Noforgetti` goes too. That folder holds settings, keys, logs, models, kept audio and voiceprints. The notes in the notes folder stay. If a user was signed in with ChatGPT, deleting the folder leaves Noforgetti's access at OpenAI in place. Only **Sign out** in the app revokes it.
+To remove Noforgetti for everyone, start it as administrator or SYSTEM with `--uninstall --silent`. The program, its entries and the computer's models go; the settings and notes of the users stay. Where it is installed for one user, `--remove-data` also takes `%APPDATA%\Noforgetti`: settings, keys, logs, models, kept audio and voiceprints. The notes in the notes folder stay even then. If a user was signed in with ChatGPT, Noforgetti's access at OpenAI remains until they click **Sign out** in the app.
 
-## Intune and other tools
+### If somebody already has Noforgetti
 
-Software distribution and RMM tools can roll out everything on this page that is a file or a registry value:
+When you install it for everyone, a user's own copy hands over to the shared one as soon as it has nothing to do, and removes itself. Settings and notes stay. After that, Noforgetti refuses a second installation for a single user.
 
-- the licence file: a script in a Win32 app with install behaviour **System** (see the next section)
-- the rules: registry values under `HKLM\SOFTWARE\Policies\Noforgetti` or `policy.json`, also from a script run as **System**, or from Group Policy preferences (see [Rules for IT](#rules-for-it))
-- starting values and a copied models folder: both live in the user's profile, so the script runs in the context of the signed-in user, which many tools call "run as logged-on user"
+## Models once per computer
 
-Detection rules: the licence by "file `C:\ProgramData\Noforgetti\license.json` exists", the rules by "registry value exists" under `HKLM\SOFTWARE\Policies\Noforgetti`.
+`--with-models` loads the speech model and the model that tells speakers apart. Rules that are already set count: another speech model from `transcription.model`, and with `summary.provider` on `local` also the built-in AI model for summaries (a few gigabytes). If the download fails, Noforgetti is installed all the same, and each user loads their model at the first start.
+
+Without internet on the target computers: run the command on a computer with internet and copy `C:\ProgramData\Noforgetti\models` from there to the same place on the others, as administrator or SYSTEM. Noforgetti only uses files that belong to the administrators or the system, so that no user can swap anything there.
 
 ## Licence for every user of a computer
 
@@ -81,17 +127,26 @@ An installation that has any rule counts as managed by the organisation. There, 
 
 ## Rules for IT
 
-Noforgetti has no ADMX templates. Instead, any setting can be fixed by rule, from the registry or from a file. A fixed setting shows a lock and "Set by your organisation" in the app, and users cannot change it. The rules are applied on top of the user's `settings.json` at every start. A hand-edited file does not override them.
+Any setting can be fixed by rule, with the templates, in the registry or as a file. A fixed setting shows a lock and "Set by your organisation" in the app, and users cannot change it. The rules are applied on top of the user's `settings.json` at every start. A hand-edited file does not override them.
+
+### Templates for Group Policy and Intune
+
+The ADMX templates in English and German are [on GitHub](https://github.com/noforgetti/noforgetti/tree/main/crates/core/policies) and come with every version as `Noforgetti-policy-templates.zip`. The program also writes them for you: `Noforgetti.exe --policy-templates <folder>`.
+
+- **Group Policy:** copy `Noforgetti.admx` and the folders `en-US` and `de-DE` into the central store, `\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`. The settings are then under *Administrative Templates → Noforgetti*, for computers and for users.
+- **Intune:** under *Devices → Configuration → Import ADMX*, upload `Noforgetti.admx` and `en-US\Noforgetti.adml`; no other file has to be there first, and Intune only takes the English language file. Then create a policy: *Windows 10 and later → Templates → Imported Administrative templates*.
+
+### Registry and file
 
 Where the rules come from:
 
-- Registry `HKLM\SOFTWARE\Policies\Noforgetti` for everyone on the computer. Group Policy preferences, Intune scripts or any other tool can write it.
+- Registry `HKLM\SOFTWARE\Policies\Noforgetti` for everyone on the computer. The templates, Intune scripts or any other tool can write it.
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` for single users.
 - `policy.json` in the machine folder, `C:\ProgramData\Noforgetti\policy.json`, for tools that find files easier than registry values. The folder and the file must belong to the administrators or the system, and users may only read there; otherwise Noforgetti ignores the file and says so in the error log.
 
 If the same setting is in several places, `HKLM` beats `HKCU`, and the registry beats `policy.json`. Rules are read once at start, so a changed rule applies the next time Noforgetti starts.
 
-Every value is named after one setting, as `group.setting`, for example `recording.start_mode`. Strings are `REG_SZ` or `REG_EXPAND_SZ`. Switches and numbers are `REG_DWORD`: `1` is on, `0` is off. A list, such as `recording.disabled_apps`, is one string with the entries separated by semicolons. In `policy.json` the values are plain JSON: `true`, numbers, strings and arrays. A name for a whole group such as `summary`, a name that is no setting and a value of the wrong kind are ignored, and the log notes the name.
+Every value is named after one setting, as `group.setting`, for example `recording.start_mode`. Strings are `REG_SZ` or `REG_EXPAND_SZ`. Switches and numbers are `REG_DWORD`: `1` is on, `0` is off. A list, such as `recording.disabled_apps`, is a `REG_MULTI_SZ` or one string with the entries separated by semicolons. Strings under `general` can hold variables, for example `%USERPROFILE%\Noforgetti` for `general.notes_folder`. In `policy.json` the values are plain JSON: `true`, numbers, strings and arrays. A name for a whole group such as `summary`, a name that is no setting and a value the setting does not know are ignored. `--policy` and the log give the name and the reason.
 
 ```powershell
 # Rules for everyone on this computer, run as admin or SYSTEM
@@ -128,6 +183,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people |
 | `transcription.verbatim` | `0`, `1` | `0` | Also writes "um" and words said twice (`cohere` only) |
 | `summary.provider` | `local`, `chatgpt`, `api`, `ollama` | not set | Who writes summaries, answers *Ask* and translates. `local` is the built-in model |
+| `summary.local_model` | `qwen3.5-4b`, `qwen3.5-9b` | the larger one that fits the computer's memory | The built-in model for summaries |
 | `summary.api_provider` | `anthropic`, `openrouter`, `openai`, `gemini`, `mistral`, `groq`, `deepseek`, `xai`, `custom` | `anthropic` | Provider when `summary.provider` is `api`. `custom` is your own OpenAI-compatible server |
 | `summary.custom_endpoint`, `summary.ollama_url` | address | empty, `http://localhost:11434` | Your own server for summaries, and the Ollama address |
 | `summary.auto` | `0`, `1` | `0` | Summarise every conversation without a click |
@@ -139,8 +195,8 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `updates.beta` | `0`, `1` | `0` | Receive beta versions |
 | `general.language` | `auto`, `de`, `en` | `auto` | Language of the app and of new notes |
 | `general.name` | Text | empty | The user's name in the note. Empty means “Me” |
-| `general.notes_folder` | full path | empty | Notes folder. Empty means `Documents\Noforgetti`, which lies in OneDrive if *Documents* is redirected there |
-| `general.watch_folder` | full path | empty | Watched folder: new audio files in it are transcribed by themselves (not what is there when it is set). Empty means off |
+| `general.notes_folder` | full path, with variables | empty | Notes folder. Empty means `Documents\Noforgetti`, which lies in OneDrive if *Documents* is redirected there |
+| `general.watch_folder` | full path, with variables | empty | Watched folder: new audio files in it are transcribed by themselves (not what is there when it is set). Empty means off |
 | `general.autostart` | `0`, `1` | `1` | Start when signing in |
 
 To keep transcripts on the computer, fix `summary.provider` to `local`, or to `ollama` together with a `summary.ollama_url` that points to this computer. A user then cannot pick a cloud provider.
@@ -149,7 +205,7 @@ To keep transcripts on the computer, fix `summary.provider` to `local`, or to `o
 
 If you only want to give users a starting point they may change, put a `settings.json` into `%APPDATA%\Noforgetti` before the first start. Missing settings take their defaults. The file is nested JSON: `{ "recording": { "keep_audio_days": 0 } }` sets `recording.keep_audio_days`. Things to know:
 
-- Write full paths. Noforgetti does not expand variables such as `%USERPROFILE%`, so create the file per user with a script that runs as that user.
+- Write full paths. In this file Noforgetti does not expand variables such as `%USERPROFILE%`, so create the file per user with a script that runs as that user.
 - Write UTF-8 without a byte order mark. A file that cannot be read is kept as `settings.json.broken`, and the app starts with its defaults.
 - Put the file in place while Noforgetti is closed. The app writes the whole file again whenever a user changes a setting.
 - Changes by hand apply at the next start of Noforgetti.
@@ -170,7 +226,9 @@ if (-not (Test-Path $file)) {
 
 ## Updates
 
-By default Noforgetti checks for a new version once a day at GitHub, without personal data. If one exists, the **About** page and the menu at the icon offer it. The user installs it with **Install**. An update is never installed during a recording; it waits until the recording is done. Before it installs, Noforgetti checks the update's signature against the public key built into the app, and discards the download if the check fails.
+**Installed for everyone:** Noforgetti never looks for updates itself and asks nobody. You roll out the new version with the same command, without removing the old one first. If the app is open, it keeps running and changes over by itself as soon as it is not recording and no window is in front. To get the newest version without a package of your own, run `"C:\Program Files\Noforgetti\Noforgetti.exe" --update --silent` as SYSTEM, for example as a scheduled task.
+
+**Installed for one user:** By default Noforgetti checks for a new version once a day at GitHub, without personal data. If one exists, the **About** page and the menu at the icon offer it. The user installs it with **Install**. An update is never installed during a recording; it waits until the recording is done. Before it installs, Noforgetti checks the update's signature against the public key built into the app, and discards the download if the check fails.
 
 To manage versions yourself, fix `updates.auto` to `0` by rule, or let users untick **Check for updates automatically** on the *About* page. **Check now** on the *About* page still works on demand. Offline mode stops every check.
 
@@ -180,7 +238,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 
 | Host | When | What is sent | To avoid it |
 |---|---|---|---|
-| `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after switching the speech model, for the model that recognises voices, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | Copy the models folder (below) |
+| `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after switching the speech model, for the model that recognises voices, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | `--with-models`, or copy the models folder (below) |
 | `github.com` and GitHub's download servers | The model that tells speakers apart, and the runtime of the built-in AI model and of the speech model `cohere` along with them | Download requests | Copy the models folder |
 | `github.com` and GitHub's download servers, with `updates.beta` also `api.github.com` | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
 | `license.noforgetti.com` | Only with a licence that has an end date, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
@@ -196,18 +254,18 @@ Locally, Noforgetti listens only on `127.0.0.1`: for up to five minutes during a
 
 ### Without access to the model downloads
 
-Some filters, such as Zscaler, block large downloads from unknown programs. Noforgetti then says so. Install it on a computer where the download works, pick the same speech model there and, if needed, download the built-in AI model, then copy `%APPDATA%\Noforgetti\models` to the same place on the other computers while Noforgetti is closed there. Only whole files count, so a half-copied folder is not mistaken for a finished one. Intune or any other software distribution can roll out the folder. Copy between computers of the same architecture: the speech models fit x64 and ARM64, the runtime of the built-in AI model (folder `models\llm`) does not.
+Some filters such as Zscaler block large downloads by unknown programs. Noforgetti then says so. Load the models on a computer where the download works and copy the folder to the others, as described under [Models once per computer](#models-once-per-computer). Only complete files count, so a half-copied folder is not taken for finished. Copy between computers of the same architecture: the speech models fit x64 and ARM64, the runtime of the built-in AI model (folder `models\llm`) does not.
 
 ### Fully offline
 
-Switch on Offline mode (`privacy.offline`, under **Settings → Privacy**, also by rule), and copy the models folder first, because Offline mode also stops the model downloads. Recording and transcription need no internet anyway. Summaries then work with the built-in model or with Ollama on the same computer, or stay off. A server in your network does not work in Offline mode. If you need one, leave Offline mode off and fix the rules instead: `updates.auto` to `0`, `privacy.crash_reports` to `0` and `summary.provider` to the server you allow.
+Switch on Offline mode (`privacy.offline`, under **Settings → Privacy**, also by rule), and provide the models first, because Offline mode also stops the model downloads. Installing with `--with-models` loads them even if the rule is already set. Recording and transcription need no internet anyway. Summaries then work with the built-in model or with Ollama on the same computer, or stay off. A server in your network does not work in Offline mode. If you need one, leave Offline mode off and fix the rules instead: `updates.auto` to `0`, `privacy.crash_reports` to `0` and `summary.provider` to the server you allow.
 
 ## Code signing, SmartScreen and application control
 
 The program is not yet signed with an Authenticode certificate. Updates carry the project's own ECDSA signature, which the app checks before it installs one.
 
 - SmartScreen may warn about an unknown publisher on the first start of a downloaded file. **More info**, then **Run anyway** continues.
-- AppLocker's default rules let normal users run programs only under `%WINDIR%` and `%PROGRAMFILES%`. A per-user installation lies in the user profile, so Noforgetti needs its own rule. A publisher rule is not possible without a signature, which leaves a hash rule or a path rule. A hash rule is the safer choice, but the hash changes with every version: fix `updates.auto` to `0` and add the new hash with each version you roll out. A path rule survives updates, but points into the user profile, which users can write to, and Microsoft advises against path rules for such places. AppLocker understands only its own path variables such as `%OSDRIVE%`, not `%LOCALAPPDATA%`.
+- The default rules of AppLocker allow programs below `%PROGRAMFILES%`. Installed for everyone, Noforgetti therefore needs no rule of its own. Installed for one user it is in the user profile and needs one: a publisher rule does not work without a signature, and with a hash rule you enter the new hash with every version.
 - App Control for Business (WDAC) and Smart App Control may block the program as well. For App Control, a hash rule works the same way as above.
 
 ## Help

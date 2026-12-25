@@ -40,6 +40,8 @@ function markdown(rewriteLink) {
     if (/^https?:\/\//.test(tokens[i].attrGet("href") ?? "") && !tokens[i].attrGet("href").startsWith(SITE)) tokens[i].attrSet("rel", "noopener");
     return link(tokens, i, options, env, self);
   };
+  // `--with-models` stays on one line; a browser would break it after the dashes.
+  md.renderer.rules.code_inline = (tokens, i) => `<code>${md.utils.escapeHtml(tokens[i].content).replace(/--[\w-]+/g, '<span class="nb">$&</span>')}</code>`;
   const image = md.renderer.rules.image;
   md.renderer.rules.image = (tokens, i, options, env, self) => {
     tokens[i].attrSet("loading", "lazy");

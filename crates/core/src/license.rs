@@ -72,6 +72,12 @@ pub fn current(today: Date) -> Option<License> {
     Store::installed().current(today)
 }
 
+/// The licence IT placed for every user of this computer, if its file is genuine.
+pub fn for_everyone() -> Option<License> {
+    let store = Store::installed();
+    store.load(&store.machine, true)
+}
+
 /// "Load licence file…" and a double-click on a `.nflicense`: checks the file and, when it is genuine, keeps
 /// a copy as the user's file. The error is a sentence for the user.
 pub fn import(path: &Path) -> Result<License> {

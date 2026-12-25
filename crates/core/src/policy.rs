@@ -3,13 +3,14 @@
 //!
 //! - Windows registry `HKLM\SOFTWARE\Policies\Noforgetti` (Group Policy, Intune), then `HKCU\...` for per-user
 //!   rules; each value is named after the setting, e.g. `recording.start_mode` = "Manual",
-//!   `privacy.offline` = 1 (DWORD for switches and numbers).
+//!   `privacy.offline` = 1 (DWORD for switches and numbers). The templates in `policies/` write the same values.
 //! - `policy.json` in the machine folder (`paths::machine_dir()`): `{ "privacy.offline": true }`.
 //!
 //! A key that names a whole group (`"summary"`) is not allowed: rules name single settings, so the list in
 //! the admin guide is the complete list of what can be fixed.
 
-use crate::{config::Config, paths};
+use crate::i18n::t;
+use crate::{config::Config, detect, models, paths, summary};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -29,19 +30,13 @@ impl Policy {
 
     fn read() -> Self {
         let mut values = BTreeMap::new();
-        let file = paths::machine_dir().join("policy.json");
-        if !file.exists() {
-            // No rules from a file.
-        } else if !(placed_by_admin(&file) && placed_by_admin(&paths::machine_dir())) {
-            log::warn!("policy.json ignored: it and its folder must belong to the administrators or the system");
-        } else if let Ok(text) = paths::read_text(&file) {
-            match serde_json::from_str::<Map<String, Value>>(&text) {
-                Ok(map) => values.extend(map),
-                Err(e) => log::warn!("policy.json unreadable: {e}"),
-            }
+        match from_file() {
+            Ok(rules) => values.extend(rules),
+            Err(why) => log::warn!("policy.json ignored: {why}"),
         }
-        #[cfg(windows)]
-        values.extend(registry());
+        for (_, rules) in registry() {
+            values.extend(rules);
+        }
         if !values.is_empty() {
             log::info!("organisation rules: {}", values.keys().cloned().collect::<Vec<_>>().join(", "));
         }
@@ -69,17 +64,128 @@ impl Policy {
         let Ok(mut tree) = serde_json::to_value(&*config) else { return };
         // One rule at a time, each checked: a rule with a value of the wrong kind must not sink the others.
         for (key, value) in &self.values {
-            let mut trial = tree.clone();
-            if set(&mut trial, key, value) && serde_json::from_value::<Config>(trial.clone()).is_ok() {
-                tree = trial;
-            } else {
-                log::warn!("organisation rule {key} names no setting or has the wrong type, ignored");
+            match lay(&tree, key, value) {
+                Ok(with_it) => tree = with_it,
+                Err(why) => log::warn!("organisation rule {key} ignored: {why}"),
             }
         }
         if let Ok(fixed) = serde_json::from_value(tree) {
             *config = fixed;
         }
     }
+}
+
+/// The words a setting knows, where it does not take any text. Empty: it does.
+fn choices(key: &str) -> Vec<&'static str> {
+    match key {
+        "general.appearance" => vec!["System", "Light", "Dark"],
+        "general.language" => vec!["auto", "de", "en"],
+        "recording.start_mode" => vec!["Ask", "Always", "Manual"],
+        "summary.api_provider" => summary::api::PROVIDERS.iter().map(|p| p.id).collect(),
+        "summary.local_model" => summary::local::MODELS.iter().map(|m| m.id).collect(),
+        "summary.provider" => vec!["local", "ollama", "api", "chatgpt"],
+        "transcription.model" => models::SPEECH.iter().map(|m| m.id).collect(),
+        _ => vec![],
+    }
+}
+
+/// The settings with this one rule laid over them, or why it does not count.
+fn lay(tree: &Value, key: &str, value: &Value) -> Result<Value, String> {
+    if !tree.pointer(&format!("/{}", key.replace('.', "/"))).is_some_and(|there| !there.is_object()) {
+        return Err(t("there is no setting of this name", "eine Einstellung mit diesem Namen gibt es nicht").into());
+    }
+    let mut value = value.clone();
+    if let Value::String(text) = &mut value {
+        let known = choices(key);
+        if let Some(word) = known.iter().find(|w| w.eq_ignore_ascii_case(text.trim())) {
+            *text = word.to_string(); // "manual" means "Manual"
+        } else if !known.is_empty() && !text.is_empty() {
+            return Err(format!("{} {}", t("it can only be", "möglich ist nur"), known.join(", ")));
+        } else if key.starts_with("general.") {
+            *text = with_variables(text);
+        }
+    }
+    let mut trial = tree.clone();
+    if set(&mut trial, key, &value) && serde_json::from_value::<Config>(trial.clone()).is_ok() { Ok(trial) } else { Err(t("the value is of the wrong kind", "der Wert ist von der falschen Art").into()) }
+}
+
+/// One rule for all users can name each one's own folder: `%USERPROFILE%\Noforgetti`.
+fn with_variables(text: &str) -> String {
+    let variable = regex::Regex::new("%([^%]+)%").expect("a fixed pattern");
+    variable.replace_all(text, |found: &regex::Captures| std::env::var(&found[1]).unwrap_or_else(|_| found[0].into())).into_owned()
+}
+
+/// What `--policy` prints: every rule, where it comes from and whether it counts, then what lies on the computer for
+/// everyone. False when a rule or the file does not count.
+pub fn report() -> (String, bool) {
+    let mut lines = Vec::new();
+    let mut good = true;
+    // The strongest first.
+    let mut places: Vec<(&str, BTreeMap<String, Value>)> = registry().into_iter().rev().collect();
+    match from_file() {
+        Ok(rules) => places.push(("policy.json", rules)),
+        Err(why) => {
+            good = false;
+            lines.push(format!("{}  {}: {why}", t("IGNORED ", "IGNORIERT"), paths::machine_dir().join("policy.json").display()));
+        }
+    }
+    let defaults = serde_json::to_value(Config::default()).unwrap_or_default();
+    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
+    for (place, rules) in &places {
+        for (key, value) in rules {
+            let shown = value.as_str().map_or_else(|| value.to_string(), String::from);
+            let (word, why) = match (seen.get(key), lay(&defaults, key, value)) {
+                (_, Err(why)) => (t("IGNORED ", "IGNORIERT"), Some(why)),
+                (Some(stronger), _) => (t("replaced", "ersetzt  "), Some(t("the value from {} counts", "es gilt der Wert aus {}").replace("{}", stronger))),
+                (None, Ok(tree)) => (t("counts  ", "gilt     "), unknown_apps(key, &tree)),
+            };
+            good &= why.is_none() || seen.contains_key(key);
+            seen.entry(key.clone()).or_insert(place);
+            lines.push(format!("{word}  {key} = {shown}  ({place}){}", why.map(|w| format!(": {w}")).unwrap_or_default()));
+        }
+    }
+    if lines.is_empty() {
+        lines.push(t("No rules.", "Keine Regeln.").into());
+    }
+    lines.push(String::new());
+    let folder = paths::computer_models_dir();
+    for model in models::SPEECH.iter().filter(|m| m.installed_in(&folder)) {
+        let usable = model.files.iter().all(|f| placed_by_admin(&folder.join(f.path)));
+        good &= usable;
+        lines.push(format!("{} {}{}", t("Speech model for everyone:", "Sprachmodell für alle:"), model.name,
+            if usable { "" } else { t(" (IGNORED: the files must belong to the administrators or the system)", " (IGNORIERT: Die Dateien müssen den Administratoren oder dem System gehören)") }));
+    }
+    let license = paths::machine_dir().join("license.json");
+    if license.exists() {
+        lines.push(match crate::license::for_everyone() {
+            Some(l) => format!("{} {}, {} {}", t("Licence for everyone:", "Lizenz für alle:"), l.name, t("until", "bis"), l.valid_until),
+            None => {
+                good = false;
+                format!("{} {}", license.display(), t("is not a valid licence file", "ist keine gültige Lizenzdatei"))
+            }
+        });
+    }
+    (lines.join("\n").trim_end().to_string(), good)
+}
+
+/// Names in the list of switched-off apps that no app has. The others in the list still count.
+fn unknown_apps(key: &str, tree: &Value) -> Option<String> {
+    let list = tree.pointer("/recording/disabled_apps").filter(|_| key == "recording.disabled_apps")?;
+    let unknown: Vec<&str> = list.as_array()?.iter().filter_map(Value::as_str).filter(|id| !detect::apps::APPS.iter().any(|a| a.id.eq_ignore_ascii_case(id))).collect();
+    (!unknown.is_empty()).then(|| format!("{} {}", t("no app is called", "keine App heißt"), unknown.join(", ")))
+}
+
+/// The rules in `policy.json`, or why the file does not count.
+fn from_file() -> Result<BTreeMap<String, Value>, String> {
+    let file = paths::machine_dir().join("policy.json");
+    if !file.exists() {
+        return Ok(BTreeMap::new());
+    }
+    if !(placed_by_admin(&file) && placed_by_admin(&paths::machine_dir())) {
+        return Err(t("the file and its folder must belong to the administrators or the system", "die Datei und ihr Ordner müssen den Administratoren oder dem System gehören").into());
+    }
+    let text = paths::read_text(&file).map_err(|e| e.to_string())?;
+    serde_json::from_str::<Map<String, Value>>(&text).map(|rules| rules.into_iter().collect()).map_err(|e| e.to_string())
 }
 
 /// Whether an administrator or a deployment tool put this there. Every user may make folders in ProgramData, and rules
@@ -141,28 +247,48 @@ fn set(tree: &mut Value, key: &str, value: &Value) -> bool {
     false
 }
 
+/// The rules in the registry. The machine-wide ones come last, because they win over a user's for the same setting.
 #[cfg(windows)]
-fn registry() -> BTreeMap<String, Value> {
+fn registry() -> Vec<(&'static str, BTreeMap<String, Value>)> {
     use winreg::enums::*;
-    let mut out = BTreeMap::new();
-    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
-        let Ok(key) = winreg::RegKey::predef(root).open_subkey("SOFTWARE\\Policies\\Noforgetti") else { continue };
+    let read = |root| {
+        let mut out = BTreeMap::new();
+        let Ok(key) = winreg::RegKey::predef(root).open_subkey("SOFTWARE\\Policies\\Noforgetti") else { return out };
         for (name, raw) in key.enum_values().flatten() {
-            // The machine-wide rule wins over a per-user one for the same setting.
-            if out.contains_key(&name) {
-                continue;
-            }
             let value = match raw.vtype {
-                REG_DWORD => key.get_value::<u32, _>(&name).map(|n| Value::from(n)).ok(),
+                REG_DWORD => key.get_value::<u32, _>(&name).map(Value::from).ok(),
                 REG_SZ | REG_EXPAND_SZ => key.get_value::<String, _>(&name).map(Value::String).ok(),
+                REG_MULTI_SZ => key.get_value::<Vec<String>, _>(&name).map(Value::from).ok(),
                 _ => None,
             };
-            if let Some(v) = value {
-                out.insert(name, v);
-            }
+            // Of another type it is reported as of the wrong kind.
+            out.insert(name, value.unwrap_or(Value::Null));
         }
+        out
+    };
+    vec![("HKCU", read(HKEY_CURRENT_USER)), ("HKLM", read(HKEY_LOCAL_MACHINE))]
+}
+
+#[cfg(not(windows))]
+fn registry() -> Vec<(&'static str, BTreeMap<String, Value>)> {
+    vec![]
+}
+
+/// The templates for Group Policy and Intune, by their place in a `PolicyDefinitions` folder.
+const TEMPLATES: [(&str, &str); 3] = [
+    ("Noforgetti.admx", include_str!("../policies/Noforgetti.admx")),
+    ("en-US/Noforgetti.adml", include_str!("../policies/en-US/Noforgetti.adml")),
+    ("de-DE/Noforgetti.adml", include_str!("../policies/de-DE/Noforgetti.adml")),
+];
+
+/// Writes the templates into `folder`.
+pub fn write_templates(folder: &std::path::Path) -> std::io::Result<()> {
+    for (name, text) in TEMPLATES {
+        let file = folder.join(name);
+        std::fs::create_dir_all(file.parent().unwrap_or(folder))?;
+        std::fs::write(file, text)?;
     }
-    out
+    Ok(())
 }
 
 #[cfg(test)]
@@ -187,5 +313,63 @@ mod tests {
         assert_eq!(c.recording.disabled_apps, vec!["whatsapp", "signal"]);
         assert!(policy.locked("privacy.offline") && !policy.locked("privacy.crash_reports"));
         assert!(policy.managed());
+    }
+
+    #[test]
+    fn a_rule_is_understood_in_any_case_and_a_mistyped_one_is_not_guessed() {
+        let rules = |key: &str, value: Value| {
+            let mut c = Config::default();
+            Policy::from_map(BTreeMap::from([(key.to_string(), value)])).apply(&mut c);
+            c
+        };
+        assert_eq!(rules("recording.start_mode", "manual ".into()).recording.start_mode, "Manual");
+        assert_eq!(rules("recording.start_mode", "Never".into()).recording.start_mode, "Ask");
+        assert_eq!(rules("recording.keep_audio_days", "-1".into()).recording.keep_audio_days, -1);
+        assert_eq!(rules("recording.disabled_apps", vec!["Zoom", "3CX"].into()).recording.disabled_apps, ["Zoom", "3CX"]);
+        assert_eq!(rules("general.name", Value::Null).general.name, "");
+        let home = std::env::var("PATH").unwrap();
+        assert_eq!(rules("general.notes_folder", r"%PATH%\Notes".into()).general.notes_folder, format!(r"{home}\Notes"));
+        assert_eq!(rules("general.notes_folder", "%no such%".into()).general.notes_folder, "%no such%");
+    }
+
+    /// The templates, the settings and the admin guide in both languages name the same things.
+    #[test]
+    fn the_templates_fit_the_settings_and_the_guide() {
+        let find = |pattern: &str, text: &str| -> Vec<String> { regex::Regex::new(pattern).unwrap().captures_iter(text).map(|c| c[1].to_string()).collect() };
+        let sorted = |mut all: Vec<String>| {
+            all.sort();
+            all.dedup();
+            all
+        };
+        let admx = TEMPLATES[0].1;
+        let tree = serde_json::to_value(Config::default()).unwrap();
+        for policy in admx.split("<policy ").skip(1) {
+            let key = &find("valueName=\"([^\"]+)\"", policy)[0];
+            let there = tree.pointer(&format!("/{}", key.replace('.', "/"))).unwrap_or_else(|| panic!("no setting {key}"));
+            let words = find("<string>([^<]+)</string>", policy);
+            let fits = match there {
+                Value::Bool(_) => policy.contains("<enabledValue>"),
+                Value::Array(_) => policy.contains("<multiText "),
+                Value::Number(_) => policy.contains("<decimal id") || !words.is_empty(),
+                _ => policy.contains("<text ") || !words.is_empty(),
+            };
+            assert!(fits, "{key} has another kind of value");
+            for word in &words {
+                lay(&tree, key, &Value::from(word.as_str())).unwrap_or_else(|e| panic!("{key} = {word}: {e}"));
+            }
+            if !choices(key).is_empty() {
+                assert_eq!(sorted(words), sorted(choices(key).into_iter().map(String::from).collect()), "{key}");
+            }
+        }
+        for (name, adml) in &TEMPLATES[1..] {
+            assert_eq!(sorted(find(r"\$\(string\.([^)]+)\)", admx)), sorted(find("<string id=\"([^\"]+)\"", adml)), "{name}");
+            assert_eq!(sorted(find(r"\$\(presentation\.([^)]+)\)", admx)), sorted(find("<presentation id=\"([^\"]+)\"", adml)), "{name}");
+            assert_eq!(sorted(find("<(?:enum|text|decimal|multiText) id=\"([^\"]+)\"", admx)), sorted(find("refId=\"([^\"]+)\"", adml)), "{name}");
+        }
+        for guide in [include_str!("../../../site/pages/deploy.en.md"), include_str!("../../../site/pages/deploy.de.md")] {
+            let table: String = guide.lines().filter(|l| l.starts_with("| `")).filter_map(|l| l.split('|').nth(1)).collect();
+            let settings = find("`((?:recording|transcription|summary|privacy|updates|general)\\.[a-z_]+)`", &table);
+            assert_eq!(sorted(settings), sorted(find("valueName=\"([^\"]+)\"", admx)));
+        }
     }
 }

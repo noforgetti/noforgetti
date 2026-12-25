@@ -54,7 +54,7 @@ The workspace (`Cargo.toml`) has two crates.
 | `ui/` | The main window: `mod` (sidebar and routes), `history`, `note` (the note view and its editor), `live`, `ask`, `settings*`, `onboarding` (first start), `license`, `about`, `feedback`, `chrome` (shared window parts), `widgets`. `theme` holds the colours. |
 | `tray`, `hotkeys`, `autostart`, `capture` | The icon and its menu; shortcuts that work with the window closed; start with the system; keeping the card and pill out of screen sharing. |
 | `player` | Plays the note's audio: both tracks mixed, from any point. |
-| `install`, `update` | The program installs, updates and removes itself per user without admin rights (the exe is its own installer); the daily update check and the daily audio clean-up. |
+| `install`, `update` | The program installs, updates and removes itself (the exe is its own installer), per user without admin rights or for everyone on the computer; the daily update check and the daily audio clean-up. |
 
 ## Data flow: from a call to a note
 
@@ -128,7 +128,7 @@ The UI thread never blocks. Work that waits (recording, transcription, downloads
 ## Updates, install and licence
 
 - **Updates.** Each release publishes `latest.json` (and `latest-beta.json`) with a SHA-256 and an ECDSA P-256 signature per architecture. `update` uses a download only if both check out against the key compiled into the program; `install` replaces the running exe by itself, never during a recording.
-- **Install.** The exe is its own installer: it copies itself to `%LOCALAPPDATA%\Programs\Noforgetti`, makes a Start menu entry and registers in *Apps and features*, per user.
+- **Install.** The exe is its own installer: it copies itself to `%LOCALAPPDATA%\Programs\Noforgetti`, makes a Start menu entry and registers in *Apps and features*, per user. With `--all-users` (or started by the system account) it does the same in Program Files and HKLM. That copy never updates itself; a user's own copy hands over to it and removes itself. Models in the computer's folder (`paths::computer_models_dir`) are used where they lie, if they belong to an administrator.
 - **Licence.** A licence file is signed by the licence server (ECDSA P-256) and verified offline. Nothing is ever locked. The server only issues files and renewals, and holds no Stripe API key.
 
 ## Localisation

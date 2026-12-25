@@ -50,7 +50,7 @@ The same kind of hint appears when the other side is silent. On Windows, Noforge
 
 A hint above the history says "The speech model could not be downloaded" and offers **Try again**. Recordings wait until the model is there. A download continues where it stopped, retries by itself and checks the file at the end. Common causes:
 
-- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` from a computer where the download worked, while Noforgetti is closed. [Deploying Noforgetti](/deploy/) describes it.
+- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` from a computer where the download worked, while Noforgetti is closed. For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
 - Offline mode is on. The message says "Offline mode is on: Noforgetti opens no connections." Switch it off under Settings → Privacy.
 - Not enough free disk space. The default model is about 670 MB. Under Settings → Transcription → Storage, **Delete unused** frees space.
 

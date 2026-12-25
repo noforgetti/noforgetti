@@ -2,12 +2,58 @@
 id: deploy
 slug: verteilen
 title: Noforgetti im Unternehmen verteilen
-description: Regeln für die IT, Lizenz für alle Benutzer eines Rechners, Startwerte, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
+description: Ein Befehl für Intune, RMM oder Gruppenrichtlinie, ADMX-Vorlagen, Modelle einmal pro Rechner, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
 kind: business
 updated: 2026-12-25
 ---
 
-Noforgetti läuft unter {{os}}. Es läuft pro Benutzer und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT: wie du es startest und entfernst, die Regeln, mit denen du Einstellungen für alle festlegst, die Lizenzdatei für alle Benutzer eines Rechners, Startwerte, Updates, der Offline-Modus, jede Netzwerkverbindung der App und was die fehlende Code-Signatur bedeutet. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
+Noforgetti läuft unter {{os}} und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT. Zum Ausrollen reicht der erste Abschnitt, der Rest ist zum Nachschlagen. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
+
+## In drei Schritten ausgerollt
+
+**1. Installieren.** Ein Befehl, als Administrator oder SYSTEM:
+
+```powershell
+.\Noforgetti-<Version>-x64.exe --install --all-users --with-models --silent
+```
+
+Danach liegt Noforgetti in `C:\Program Files\Noforgetti`, für alle, die sich an diesem Rechner anmelden. Das Sprachmodell liegt einmal für alle in `C:\ProgramData\Noforgetti\models` (rund 770 MB). Beim nächsten Anmelden startet die App im Infobereich. Niemand braucht Adminrechte, und niemand wartet auf einen Download.
+
+**2. Regeln festlegen.** Mit den [Vorlagen für Gruppenrichtlinien und Intune](#vorlagen-für-gruppenrichtlinien-und-intune), per Registry oder als Datei. Ohne Regeln entscheidet jeder selbst.
+
+**3. Prüfen.** Dieser Befehl zeigt auf einem Rechner jede Regel, woher sie kommt und ob sie gilt. Bei einem Tippfehler sagt er, was nicht stimmt:
+
+```powershell
+& "$env:ProgramFiles\Noforgetti\Noforgetti.exe" --policy | Out-Host
+```
+
+### Intune
+
+Pack die `.exe` mit dem [Microsoft Win32 Content Prep Tool](https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool) in eine `.intunewin`-Datei und leg eine **Windows-App (Win32)** an, je eine für x64 und ARM64:
+
+| Feld | Wert |
+|---|---|
+| Installationsbefehl | `Noforgetti-<Version>-x64.exe --install --all-users --with-models --silent` |
+| Deinstallationsbefehl | `"C:\Program Files\Noforgetti\Noforgetti.exe" --uninstall --silent` |
+| Installationsverhalten | System |
+| Neustart | Nicht nötig |
+| Erkennungsregel | Datei, Pfad `C:\Program Files\Noforgetti`, Datei `Noforgetti.exe`, Methode „Zeichenfolge (Version)“, größer oder gleich der Version, die du ausrollst |
+
+### RMM-Werkzeuge
+
+Derselbe Befehl, als SYSTEM ausgeführt. Rückgabewert `0` heißt erledigt, `1` heißt fehlgeschlagen, und der Grund steht in der Ausgabe. Unter dem Systemkonto fragt Noforgetti nie etwas und installiert immer für alle.
+
+### Gruppenrichtlinie
+
+Leg die `.exe` auf eine Freigabe, die Computerkonten lesen dürfen, und trag dieses Skript unter *Computerkonfiguration → Richtlinien → Windows-Einstellungen → Skripts → Starten* ein. Es installiert nur, wenn die Version fehlt oder älter ist:
+
+```powershell
+$new  = "\\server\software\Noforgetti-x64.exe"
+$have = "$env:ProgramFiles\Noforgetti\Noforgetti.exe"
+if (-not (Test-Path $have) -or (Get-Item $have).VersionInfo.FileVersionRaw -lt (Get-Item $new).VersionInfo.FileVersionRaw) {
+    Start-Process $new "--install --all-users --with-models --silent" -Wait
+}
+```
 
 ## Auf einen Blick
 
@@ -15,18 +61,18 @@ Noforgetti läuft unter {{os}}. Es läuft pro Benutzer und braucht weder einen D
 |---|---|
 | Systeme | Windows 10 und 11, x64 und ARM64 |
 | Hardware | Empfohlen 16 GB Arbeitsspeicher und ein Prozessor mit 8 Threads, mindestens 8 GB und 4 Threads. Beim Transkribieren belegt das Sprachmodell rund 1,5 GB, jedes Modell braucht 1 bis 6 GB Platz. Die App zeigt unter *Einstellungen → Info*, wie gut der Rechner passt |
-| Programm | Läuft pro Benutzer in dessen Sitzung. Kein Dienst, kein Treiber, nichts unter `HKLM` geschrieben; die App liest dort nur Regeln |
+| Programm | `C:\Program Files\Noforgetti`, für alle installiert. Ohne `--all-users` für einen Benutzer, ohne Adminrechte, in `%LOCALAPPDATA%\Programs\Noforgetti`. Es läuft immer in der Sitzung des Benutzers, ohne Dienst und ohne Treiber |
 | Einstellungen | `%APPDATA%\Noforgetti\settings.json` |
 | Weitere Daten des Benutzers | `%APPDATA%\Noforgetti`: `secrets.json` (API-Schlüssel), `chatgpt.json`, `voices.json`, `templates.json`, `logs\`, `models\`, `recordings\` |
 | Notizen | Der Notizen-Ordner, standardmäßig `Dokumente\Noforgetti`. Darin liegen die Notizen unter `Meetings\<Jahr-Monat>` |
-| Rechner-Ordner | `C:\ProgramData\Noforgetti`: `policy.json` (Regeln) und `license.json` (Lizenz für alle Benutzer des Rechners) |
+| Rechner-Ordner | `C:\ProgramData\Noforgetti`: `models\` (Modelle für alle), `policy.json` (Regeln) und `license.json` (Lizenz für alle Benutzer des Rechners) |
 | Regeln | Registry `HKLM\SOFTWARE\Policies\Noforgetti` (für einzelne Benutzer auch `HKCU\SOFTWARE\Policies\Noforgetti`) oder `policy.json` im Rechner-Ordner |
-| Autostart | Wert `Noforgetti` unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| Autostart | Wert `Noforgetti` unter `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, bei einer Installation für einen Benutzer unter `HKCU` |
 | Fenster | Das eigene Fenster von Noforgetti. Es braucht kein WebView2 und keine Browser-Komponente |
 
 Für einen Mac nutzt der Code diese Orte: `~/Library/Application Support/Noforgetti` für die Daten, `~/Documents/Noforgetti` für die Notizen und `/Library/Application Support/Noforgetti` für `policy.json` und `license.json`. Regeln aus der Registry gibt es nur unter Windows.
 
-`%APPDATA%` ist der Roaming-Ordner. Bei servergespeicherten Profilen oder umgeleiteten Ordnern nimm `Noforgetti\models` und `Noforgetti\recordings` aus dem Profil heraus: Die Modelle brauchen mehrere Gigabyte.
+`%APPDATA%` ist der Roaming-Ordner. Bei servergespeicherten Profilen oder umgeleiteten Ordnern nimm `Noforgetti\models` und `Noforgetti\recordings` aus dem Profil heraus. Liegen die Modelle für alle auf dem Rechner, bleibt der erste Ordner fast leer.
 
 ## Herunterladen
 
@@ -46,19 +92,19 @@ Kommandozeile:
 - Dateien als Argument bearbeitet die laufende Kopie: Lizenzdateien (`.nflicense` oder `.json`) werden geladen, Audio- und Videodateien transkribiert.
 - `--transcribe <Datei oder Ordner>... --out <Ordner>` transkribiert ohne Fenster und endet dann, für Skripte. [Mehr dazu](@whisper-windows).
 
-Der Autostart ist der Wert `Noforgetti` des Benutzers unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, mit dem Pfad des Programms und `--tray`. Die App setzt ihn, wenn **Beim Anmelden starten** (`general.autostart`) an ist, was standardmäßig der Fall ist, und entfernt ihn, wenn die Einstellung aus ist. Du kannst die Einstellung per Regel festlegen.
+Beim Anmelden startet Noforgetti von selbst im Infobereich. Wer das nicht will, schaltet **Beim Anmelden starten** aus, oder du legst `general.autostart` per Regel fest.
 
-Um Noforgetti zu entfernen, startest du es mit `--uninstall --silent`; mit `--remove-data` geht auch `%APPDATA%\Noforgetti`. In dem Ordner liegen Einstellungen, Schlüssel, Protokolle, Modelle, behaltenes Audio und Stimmabdrücke. Die Notizen im Notizen-Ordner bleiben. War ein Benutzer mit ChatGPT angemeldet, bleibt der Zugriff von Noforgetti bei OpenAI nach dem Löschen des Ordners bestehen. Widerrufen wird er nur mit **Abmelden** in der App.
+Um Noforgetti für alle zu entfernen, starte es als Administrator oder SYSTEM mit `--uninstall --silent`. Programm, Einträge und die Modelle des Rechners gehen, die Einstellungen und Notizen der Benutzer bleiben. Bei einer Installation für einen Benutzer nimmt `--remove-data` auch `%APPDATA%\Noforgetti` mit: Einstellungen, Schlüssel, Protokolle, Modelle, behaltenes Audio und Stimmabdrücke. Die Notizen im Notizen-Ordner bleiben auch dann. War ein Benutzer mit ChatGPT angemeldet, bleibt der Zugriff von Noforgetti bei OpenAI bestehen, bis er in der App auf **Abmelden** klickt.
 
-## Intune und andere Werkzeuge
+### Wenn jemand Noforgetti schon hat
 
-Werkzeuge zur Softwareverteilung und RMM-Werkzeuge können alles ausrollen, was auf dieser Seite eine Datei oder ein Registry-Wert ist:
+Installierst du es für alle, übergibt die eigene Kopie eines Benutzers an die gemeinsame, sobald sie nichts zu tun hat, und entfernt sich. Einstellungen und Notizen bleiben. Eine zweite Installation nur für einen Benutzer lehnt Noforgetti danach ab.
 
-- die Lizenzdatei: ein Skript in einer Win32-App mit dem Installationsverhalten **System** (siehe nächster Abschnitt)
-- die Regeln: Registry-Werte unter `HKLM\SOFTWARE\Policies\Noforgetti` oder `policy.json`, ebenfalls aus einem Skript als **System** oder über Gruppenrichtlinien-Einstellungen (siehe [Regeln für die IT](#regeln-für-die-it))
-- Startwerte und ein kopierter Modellordner: Beides liegt im Profil des Benutzers, also läuft das Skript im Kontext des angemeldeten Benutzers. Viele Werkzeuge nennen das „als angemeldeter Benutzer ausführen“.
+## Modelle einmal pro Rechner
 
-Erkennungsregeln: die Lizenz mit „Datei `C:\ProgramData\Noforgetti\license.json` ist vorhanden“, die Regeln mit „Registry-Wert ist vorhanden“ unter `HKLM\SOFTWARE\Policies\Noforgetti`.
+`--with-models` lädt das Sprachmodell und das Modell, das Sprecher unterscheidet. Regeln, die schon gesetzt sind, zählen dabei: ein anderes Sprachmodell aus `transcription.model`, und mit `summary.provider` auf `local` auch das eingebaute KI-Modell für Zusammenfassungen (einige Gigabyte). Klappt der Download nicht, ist Noforgetti trotzdem installiert, und jeder Benutzer lädt sein Modell beim ersten Start selbst.
+
+Ohne Internet auf den Zielrechnern: Führ den Befehl auf einem Rechner mit Internet aus und kopier von dort `C:\ProgramData\Noforgetti\models` an dieselbe Stelle auf die anderen, als Administrator oder SYSTEM. Noforgetti nutzt nur Dateien, die den Administratoren oder dem System gehören, damit kein Benutzer dort etwas austauschen kann.
 
 ## Lizenz für alle Benutzer eines Rechners
 
@@ -81,17 +127,26 @@ Eine Installation, für die es irgendeine Regel gibt, gilt als von der Organisat
 
 ## Regeln für die IT
 
-Noforgetti hat keine ADMX-Vorlagen. Stattdessen lässt sich jede Einstellung per Regel festlegen, aus der Registry oder aus einer Datei. Eine festgelegte Einstellung zeigt in der App ein Schloss und „Von deiner Organisation festgelegt“, und Benutzer können sie nicht ändern. Die Regeln liegen bei jedem Start über der `settings.json` des Benutzers. Eine von Hand geänderte Datei setzt sie nicht außer Kraft.
+Jede Einstellung lässt sich per Regel festlegen, mit den Vorlagen, in der Registry oder als Datei. Eine festgelegte Einstellung zeigt in der App ein Schloss und „Von deiner Organisation festgelegt“, und Benutzer können sie nicht ändern. Die Regeln liegen bei jedem Start über der `settings.json` des Benutzers. Eine von Hand geänderte Datei setzt sie nicht außer Kraft.
+
+### Vorlagen für Gruppenrichtlinien und Intune
+
+Die ADMX-Vorlagen auf Deutsch und Englisch liegen [auf GitHub](https://github.com/noforgetti/noforgetti/tree/main/crates/core/policies) und bei jeder Version als `Noforgetti-policy-templates.zip`. Das Programm schreibt sie dir auch: `Noforgetti.exe --policy-templates <Ordner>`.
+
+- **Gruppenrichtlinie:** Kopier `Noforgetti.admx` und die Ordner `de-DE` und `en-US` in den zentralen Speicher, `\\<Domäne>\SYSVOL\<Domäne>\Policies\PolicyDefinitions`. Die Einstellungen stehen dann unter *Administrative Vorlagen → Noforgetti*, für Computer und für Benutzer.
+- **Intune:** Unter *Geräte → Konfiguration → ADMX importieren* lädst du `Noforgetti.admx` und `en-US\Noforgetti.adml` hoch; andere Dateien braucht es vorher nicht, und Intune nimmt nur die englische Sprachdatei. Danach legst du eine Richtlinie an: *Windows 10 und höher → Vorlagen → Importierte administrative Vorlagen*.
+
+### Registry und Datei
 
 Woher die Regeln kommen:
 
-- Registry `HKLM\SOFTWARE\Policies\Noforgetti` für alle auf dem Rechner. Gruppenrichtlinien-Einstellungen, Intune-Skripte oder jedes andere Werkzeug können sie schreiben.
+- Registry `HKLM\SOFTWARE\Policies\Noforgetti` für alle auf dem Rechner. Die Vorlagen, Intune-Skripte oder jedes andere Werkzeug können sie schreiben.
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` für einzelne Benutzer.
 - `policy.json` im Rechner-Ordner, `C:\ProgramData\Noforgetti\policy.json`, für Werkzeuge, die Dateien leichter ausrollen als Registry-Werte. Der Ordner und die Datei müssen den Administratoren oder dem System gehören, und Benutzer dürfen dort nur lesen; sonst beachtet Noforgetti die Datei nicht und schreibt das ins Fehlerprotokoll.
 
 Steht dieselbe Einstellung an mehreren Stellen, gilt `HKLM` vor `HKCU`, und die Registry geht vor `policy.json`. Die Regeln werden einmal beim Start gelesen, eine geänderte Regel gilt also beim nächsten Start von Noforgetti.
 
-Jeder Wert heißt nach genau einer Einstellung, als `Gruppe.Einstellung`, etwa `recording.start_mode`. Texte sind `REG_SZ` oder `REG_EXPAND_SZ`. Schalter und Zahlen sind `REG_DWORD`: `1` ist an, `0` ist aus. Eine Liste, etwa `recording.disabled_apps`, ist ein Text, dessen Einträge durch Semikolon getrennt sind. In `policy.json` stehen einfache JSON-Werte: `true`, Zahlen, Texte und Listen. Ein Name für eine ganze Gruppe wie `summary`, ein Name, der keine Einstellung ist, und ein Wert der falschen Art werden ignoriert, und das Protokoll nennt den Namen.
+Jeder Wert heißt nach genau einer Einstellung, als `Gruppe.Einstellung`, etwa `recording.start_mode`. Texte sind `REG_SZ` oder `REG_EXPAND_SZ`. Schalter und Zahlen sind `REG_DWORD`: `1` ist an, `0` ist aus. Eine Liste, etwa `recording.disabled_apps`, ist ein `REG_MULTI_SZ` oder ein Text, dessen Einträge durch Semikolon getrennt sind. In den Texten unter `general` gehen Variablen, etwa `%USERPROFILE%\Noforgetti` für `general.notes_folder`. In `policy.json` stehen einfache JSON-Werte: `true`, Zahlen, Texte und Listen. Ein Name für eine ganze Gruppe wie `summary`, ein Name, der keine Einstellung ist, und ein Wert, den die Einstellung nicht kennt, werden ignoriert. `--policy` und das Protokoll nennen den Namen und den Grund.
 
 ```powershell
 # Regeln für alle auf diesem Rechner, als Admin oder SYSTEM ausführen
@@ -128,6 +183,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen |
 | `transcription.verbatim` | `0`, `1` | `0` | Schreibt auch „äh“ und doppelte Wörter mit (nur `cohere`) |
 | `summary.provider` | `local`, `chatgpt`, `api`, `ollama` | nicht eingerichtet | Wer Zusammenfassungen schreibt, *Fragen* beantwortet und übersetzt. `local` ist das eingebaute Modell |
+| `summary.local_model` | `qwen3.5-4b`, `qwen3.5-9b` | das größere, das in den Arbeitsspeicher passt | Das eingebaute Modell für Zusammenfassungen |
 | `summary.api_provider` | `anthropic`, `openrouter`, `openai`, `gemini`, `mistral`, `groq`, `deepseek`, `xai`, `custom` | `anthropic` | Anbieter, wenn `summary.provider` `api` ist. `custom` ist euer eigener OpenAI-kompatibler Server |
 | `summary.custom_endpoint`, `summary.ollama_url` | Adresse | leer, `http://localhost:11434` | Euer eigener Server für Zusammenfassungen und die Ollama-Adresse |
 | `summary.auto` | `0`, `1` | `0` | Jedes Gespräch ohne Klick zusammenfassen |
@@ -139,8 +195,8 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `updates.beta` | `0`, `1` | `0` | Beta-Versionen erhalten |
 | `general.language` | `auto`, `de`, `en` | `auto` | Sprache der App und neuer Notizen |
 | `general.name` | Text | leer | Name des Benutzers in der Notiz. Leer heißt „Ich“ |
-| `general.notes_folder` | vollständiger Pfad | leer | Notizen-Ordner. Leer heißt `Dokumente\Noforgetti`, und das liegt in OneDrive, wenn *Dokumente* dorthin umgeleitet ist |
-| `general.watch_folder` | vollständiger Pfad | leer | Beobachteter Ordner: neue Audiodateien darin werden von selbst transkribiert (was beim Einstellen schon da ist, nicht). Leer heißt aus |
+| `general.notes_folder` | vollständiger Pfad, mit Variablen | leer | Notizen-Ordner. Leer heißt `Dokumente\Noforgetti`, und das liegt in OneDrive, wenn *Dokumente* dorthin umgeleitet ist |
+| `general.watch_folder` | vollständiger Pfad, mit Variablen | leer | Beobachteter Ordner: neue Audiodateien darin werden von selbst transkribiert (was beim Einstellen schon da ist, nicht). Leer heißt aus |
 | `general.autostart` | `0`, `1` | `1` | Beim Anmelden starten |
 
 Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` fest, oder auf `ollama` zusammen mit einer `summary.ollama_url`, die auf diesen Rechner zeigt. Ein Benutzer kann dann keinen Cloud-Anbieter wählen.
@@ -149,7 +205,7 @@ Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` f
 
 Willst du Benutzern nur einen Ausgangspunkt geben, den sie ändern dürfen, leg vor dem ersten Start eine `settings.json` in `%APPDATA%\Noforgetti`. Fehlende Einstellungen bekommen ihren Standardwert. Die Datei ist verschachteltes JSON: `{ "recording": { "keep_audio_days": 0 } }` setzt `recording.keep_audio_days`. Was du über die Datei wissen musst:
 
-- Schreib vollständige Pfade. Noforgetti löst keine Variablen wie `%USERPROFILE%` auf, leg die Datei also pro Benutzer mit einem Skript an, das als dieser Benutzer läuft.
+- Schreib vollständige Pfade. In dieser Datei löst Noforgetti keine Variablen wie `%USERPROFILE%` auf, leg die Datei also pro Benutzer mit einem Skript an, das als dieser Benutzer läuft.
 - Schreib UTF-8 ohne Byte-Order-Mark. Eine Datei, die sich nicht lesen lässt, bleibt als `settings.json.broken` erhalten, und die App startet mit ihren Standardwerten.
 - Leg die Datei ab, solange Noforgetti beendet ist. Die App schreibt die ganze Datei neu, sobald ein Benutzer eine Einstellung ändert.
 - Änderungen von Hand gelten beim nächsten Start von Noforgetti.
@@ -170,7 +226,9 @@ if (-not (Test-Path $file)) {
 
 ## Updates
 
-Standardmäßig sucht Noforgetti einmal am Tag bei GitHub nach einer neuen Version, ohne persönliche Daten. Gibt es eine, bieten die Seite **Info** und das Menü am Symbol sie an. Der Benutzer installiert sie mit **Installieren**. Ein Update wird nie während einer Aufnahme installiert, es wartet, bis die Aufnahme fertig ist. Vor der Installation prüft Noforgetti die Signatur des Updates gegen den öffentlichen Schlüssel, der in der App steckt, und verwirft den Download, wenn die Prüfung fehlschlägt.
+**Für alle installiert:** Noforgetti sucht nie selbst nach Updates und fragt niemanden. Du rollst die neue Version mit demselben Befehl aus, ohne die alte vorher zu entfernen. Ist die App gerade offen, läuft sie weiter und wechselt von selbst, sobald sie nichts aufnimmt und kein Fenster vorn ist. Willst du die neueste Version ohne eigenes Paket holen, lass `"C:\Program Files\Noforgetti\Noforgetti.exe" --update --silent` als SYSTEM laufen, etwa als geplante Aufgabe.
+
+**Für einen Benutzer installiert:** Standardmäßig sucht Noforgetti einmal am Tag bei GitHub nach einer neuen Version, ohne persönliche Daten. Gibt es eine, bieten die Seite **Info** und das Menü am Symbol sie an. Der Benutzer installiert sie mit **Installieren**. Ein Update wird nie während einer Aufnahme installiert, es wartet, bis die Aufnahme fertig ist. Vor der Installation prüft Noforgetti die Signatur des Updates gegen den öffentlichen Schlüssel, der in der App steckt, und verwirft den Download, wenn die Prüfung fehlschlägt.
 
 Willst du Versionen selbst steuern, lege `updates.auto` per Regel auf `0` fest, oder Benutzer entfernen auf der Seite *Info* den Haken bei **Automatisch nach Updates suchen**. **Jetzt prüfen** auf der Seite *Info* funktioniert weiterhin von Hand. Der Offline-Modus stoppt jede Prüfung.
 
@@ -180,7 +238,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 
 | Adresse | Wann | Was gesendet wird | Vermeiden |
 |---|---|---|---|
-| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für das Modell, das Stimmen wiedererkennt, und für das eingebaute KI-Modell, sobald ein Benutzer Zusammenfassungen damit einschaltet | Abruf von Modelldateien | Modellordner kopieren (unten) |
+| `huggingface.co` und die Download-Server, auf die es weiterleitet | Wenn ein Sprachmodell zum ersten Mal gebraucht wird, nach dem Wechsel des Sprachmodells, für das Modell, das Stimmen wiedererkennt, und für das eingebaute KI-Modell, sobald ein Benutzer Zusammenfassungen damit einschaltet | Abruf von Modelldateien | `--with-models` oder Modellordner kopieren (unten) |
 | `github.com` und die Download-Server von GitHub | Das Modell, das Sprecher unterscheidet, und mit dem eingebauten KI-Modell oder dem Sprachmodell `cohere` deren Laufzeit | Abruf von Dateien | Modellordner kopieren |
 | `github.com` und die Download-Server von GitHub, mit `updates.beta` auch `api.github.com` | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit einer Lizenz mit Enddatum, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
@@ -196,18 +254,18 @@ Auf dem Rechner selbst lauscht Noforgetti nur auf `127.0.0.1`: bis zu fünf Minu
 
 ### Ohne Zugang zu den Modell-Downloads
 
-Manche Filter wie Zscaler blocken große Downloads unbekannter Programme. Noforgetti sagt das dann. Installiere es auf einem Rechner, auf dem der Download klappt, wähle dort dasselbe Sprachmodell, lade bei Bedarf das eingebaute KI-Modell und kopiere dann `%APPDATA%\Noforgetti\models` an dieselbe Stelle auf die anderen Rechner, während Noforgetti dort beendet ist. Es zählen nur vollständige Dateien, ein halb kopierter Ordner wird also nicht für fertig gehalten. Den Ordner kannst du mit Intune oder jeder anderen Softwareverteilung ausrollen. Kopiere zwischen Rechnern derselben Architektur: Die Sprachmodelle passen auf x64 und ARM64, die Laufzeit des eingebauten KI-Modells (Ordner `models\llm`) nicht.
+Manche Filter wie Zscaler blocken große Downloads unbekannter Programme. Noforgetti sagt das dann. Lade die Modelle auf einem Rechner, auf dem der Download klappt, und kopier den Ordner auf die anderen, wie unter [Modelle einmal pro Rechner](#modelle-einmal-pro-rechner) beschrieben. Es zählen nur vollständige Dateien, ein halb kopierter Ordner wird also nicht für fertig gehalten. Kopiere zwischen Rechnern derselben Architektur: Die Sprachmodelle passen auf x64 und ARM64, die Laufzeit des eingebauten KI-Modells (Ordner `models\llm`) nicht.
 
 ### Ganz ohne Internet
 
-Schalte den Offline-Modus ein (`privacy.offline`, unter **Einstellungen → Datenschutz**, auch per Regel) und kopiere vorher den Modellordner, denn der Offline-Modus stoppt auch die Modell-Downloads. Aufnahme und Transkription brauchen ohnehin kein Internet. Zusammenfassungen laufen dann mit dem eingebauten Modell oder mit Ollama auf demselben Rechner, oder sie bleiben aus. Ein Server im Netz geht im Offline-Modus nicht. Brauchst du einen, lass den Offline-Modus aus und lege stattdessen Regeln fest: `updates.auto` auf `0`, `privacy.crash_reports` auf `0` und `summary.provider` auf den Server, den du erlaubst.
+Schalte den Offline-Modus ein (`privacy.offline`, unter **Einstellungen → Datenschutz**, auch per Regel) und stell vorher die Modelle bereit, denn der Offline-Modus stoppt auch die Modell-Downloads. Die Installation mit `--with-models` lädt sie auch dann, wenn die Regel schon gesetzt ist. Aufnahme und Transkription brauchen ohnehin kein Internet. Zusammenfassungen laufen dann mit dem eingebauten Modell oder mit Ollama auf demselben Rechner, oder sie bleiben aus. Ein Server im Netz geht im Offline-Modus nicht. Brauchst du einen, lass den Offline-Modus aus und lege stattdessen Regeln fest: `updates.auto` auf `0`, `privacy.crash_reports` auf `0` und `summary.provider` auf den Server, den du erlaubst.
 
 ## Code-Signatur, SmartScreen und Anwendungssteuerung
 
 Das Programm hat noch keine Authenticode-Signatur. Updates tragen die eigene ECDSA-Signatur des Projekts, die die App vor der Installation prüft.
 
 - SmartScreen kann beim ersten Start einer heruntergeladenen Datei vor einem unbekannten Herausgeber warnen. Mit **Weitere Informationen** und dann **Trotzdem ausführen** geht es weiter.
-- Die Standardregeln von AppLocker erlauben normalen Benutzern nur Programme unter `%WINDIR%` und `%PROGRAMFILES%`. Eine Installation pro Benutzer liegt im Benutzerprofil, Noforgetti braucht deshalb eine eigene Regel. Eine Herausgeberregel geht ohne Signatur nicht, bleiben Hash-Regel und Pfadregel. Die Hash-Regel ist die sicherere Wahl, aber der Hash ändert sich mit jeder Version: Lege `updates.auto` auf `0` fest und trag mit jeder Version, die du ausrollst, den neuen Hash ein. Eine Pfadregel übersteht Updates, zeigt aber ins Benutzerprofil, in das Benutzer schreiben können, und von Pfadregeln für solche Orte rät Microsoft ab. AppLocker versteht nur seine eigenen Pfadvariablen wie `%OSDRIVE%`, nicht `%LOCALAPPDATA%`.
+- Die Standardregeln von AppLocker erlauben Programme unter `%PROGRAMFILES%`. Für alle installiert braucht Noforgetti deshalb keine eigene Regel. Eine Installation für einen Benutzer liegt im Benutzerprofil und braucht eine: Eine Herausgeberregel geht ohne Signatur nicht, und bei einer Hash-Regel trägst du mit jeder Version den neuen Hash ein.
 - App Control for Business (WDAC) und Smart App Control können das Programm ebenfalls blockieren. Für App Control funktioniert eine Hash-Regel wie oben.
 
 ## Hilfe

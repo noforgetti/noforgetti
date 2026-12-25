@@ -2,13 +2,15 @@ name: Build
 
 # The app (crates/), built and unit-tested on Windows (x64 and ARM64) and macOS (Apple silicon)
 # on every change to it. End-to-end runs with real windows happen on the developers' machines
-# (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small.
+# (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small. Only the installation for
+# everyone on a computer runs here: it needs a machine that may be changed. A run by hand also loads the models.
 on:
   push:
     branches: [main]
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", ".github/workflows/rust.yml"]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
   pull_request:
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", ".github/workflows/rust.yml"]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -43,3 +45,8 @@ jobs:
 
       - name: Build the app
         run: cargo build -p noforgetti --features driver
+
+      - name: Install for everyone, as administrator and as SYSTEM
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/e2e-all-users.ps1 -Real -WithModels:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')

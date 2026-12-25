@@ -35,7 +35,7 @@
 - **Plain Markdown notes** in a folder you choose, ready for Obsidian or any editor. History, search, playback, export to Word, PDF and subtitles.
 - **Optional summaries** with decisions, action items and open questions: by a built-in model on your computer, Ollama, your ChatGPT plan or an API key. Ask questions across all your calls, translate notes, and let an AI assistant read them through the built-in MCP server.
 - **Hard to lose a call:** crash-safe recording, a warning when your microphone is muted, updates that wait until the call is over and are checked against a signature.
-- **For IT:** settings can be fixed by rule (registry or file), silent install, an offline mode, a [deployment guide](https://noforgetti.com/deploy/).
+- **For IT:** one command installs it for everyone on a computer (Intune, RMM, Group Policy), ADMX templates fix any setting, an offline mode, a [deployment guide](https://noforgetti.com/deploy/).
 
 ## Works with
 

@@ -1,6 +1,7 @@
 //! The command line for scripts, RMM tools, AutoHotkey and support:
 //! `--version`, `--help`, `--start-recording`, `--stop-recording`, `--toggle-recording`, `--show-live` (sent to the
-//! running Noforgetti), and `--transcribe`, `--summarize`, `--selftest` (headless: no window, a result and an exit code).
+//! running Noforgetti), and `--transcribe`, `--summarize`, `--selftest`, `--policy` (headless: no window, a result and an
+//! exit code).
 //! `--mcp`, `--install`, `--uninstall` and `--update` live where they always did (`main.rs`, `install.rs`, `update.rs`).
 //!
 //! The exe is a window app, so a script's console is attached first (`attach_console`), as `--update` does.
@@ -11,7 +12,7 @@ use noforgetti_core::i18n::t;
 use noforgetti_core::recorder::{self, Event, Options, Recording, Side};
 use noforgetti_core::summary::{self, Ctl, service};
 use noforgetti_core::transcribe::Line;
-use noforgetti_core::{audio_file, detect, export, keep, models, note, pipeline, spoken};
+use noforgetti_core::{audio_file, detect, export, keep, models, note, pipeline, policy, spoken};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -75,6 +76,23 @@ pub fn run(args: &[String]) -> Option<i32> {
         let seconds = value("--selftest", 1).and_then(|s| s.parse::<u64>().ok()).unwrap_or(6).clamp(2, 600);
         return Some(selftest(seconds));
     }
+    if has("--policy") {
+        attach_console();
+        let (report, good) = policy::report();
+        println!("{report}");
+        return Some(i32::from(!good));
+    }
+    if has("--policy-templates") {
+        attach_console();
+        return Some(match value("--policy-templates", 1).map(|folder| policy::write_templates(Path::new(&folder))) {
+            Some(Ok(())) => 0,
+            Some(Err(e)) => {
+                eprintln!("{e}");
+                1
+            }
+            None => usage_error("Noforgetti.exe --policy-templates <folder>"),
+        });
+    }
     #[cfg(windows)]
     if has("--call-window") {
         attach_console();
@@ -112,8 +130,13 @@ fn usage() -> String {
         "  Noforgetti.exe --selftest [seconds]  Check devices, call detection, recording and packing the audio.",
         "  Noforgetti.exe --call-window       What is recognised in a running Teams call, names and texts blanked out.",
         "  Noforgetti.exe --install [--silent] [--no-launch]       Install or update for this user.",
+        "  Noforgetti.exe --install --all-users [--with-models] [--silent]",
+        "                                       Install or update for everyone on this computer, as administrator or SYSTEM.",
+        "                                       --with-models also puts the models there, once for all of them.",
         "  Noforgetti.exe --uninstall [--silent] [--remove-data]   Remove Noforgetti (the notes stay).",
         "  Noforgetti.exe --update [--silent] [--beta]             Look for an update and install it.",
+        "  Noforgetti.exe --policy              Show the rules of the organisation on this computer and whether each one counts.",
+        "  Noforgetti.exe --policy-templates <folder>  Write the templates for Group Policy and Intune (ADMX) there.",
         "  Noforgetti.exe --mcp                 Let an AI assistant read your notes (stdin and stdout).",
         "",
         "Exit codes: 0 done, 1 failed or not running, 2 wrong use.",

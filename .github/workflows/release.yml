@@ -442,6 +442,9 @@ jobs:
             "$x64#Noforgetti $env:VERSION for Windows (x64, most PCs)",
             "$arm64#Noforgetti $env:VERSION for Windows on ARM",
             'publish/SHA256SUMS.txt')
+          # For Group Policy and Intune: unpacked into a PolicyDefinitions folder as it is.
+          Compress-Archive crates/core/policies/* publish/Noforgetti-policy-templates.zip
+          $assets += 'publish/Noforgetti-policy-templates.zip#Templates for Group Policy and Intune (ADMX)'
           $assets += @(Get-ChildItem publish -Filter *.sig | ForEach-Object { "publish/$($_.Name)" })
 
           if ($env:IS_DRAFT -eq 'true') {

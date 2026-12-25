@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Noforgetti</displayName>
+  <description>Einstellungen von Noforgetti für Organisationen</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_Noforgetti">Noforgetti 0.9 oder neuer</string>
+      <string id="Noforgetti">Noforgetti</string>
+      <string id="Cat_Recording">Aufnahme</string>
+      <string id="Cat_Transcription">Transkription</string>
+      <string id="Cat_Summaries">Zusammenfassungen</string>
+      <string id="Cat_Privacy">Datenschutz und Netz</string>
+      <string id="Cat_Updates">Updates</string>
+      <string id="Cat_General">Allgemein</string>
+      <string id="recording_start_mode">Wann eine Aufnahme beginnt</string>
+      <string id="recording_start_mode_Help">Was passiert, wenn Noforgetti ein Gespräch erkennt.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: Jedes Mal fragen.
+
+Registry-Wert: recording.start_mode</string>
+      <string id="recording_start_mode_0">Jedes Mal fragen</string>
+      <string id="recording_start_mode_1">Jedes Gespräch ohne Frage aufnehmen</string>
+      <string id="recording_start_mode_2">Nur wenn der Benutzer sie startet</string>
+      <string id="recording_disabled_apps">Apps, deren Gespräche nicht erkannt werden</string>
+      <string id="recording_disabled_apps_Help">Eine App pro Zeile. Mögliche Namen: Teams, GoogleMeet, Zoom, Webex, GoTo, Jitsi, Whereby, 3CX, PhoneLink, WhatsApp, Slack, RingCentral, Dialpad, Aircall, Swyx, Cloudya, Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: recording.disabled_apps</string>
+      <string id="recording_keep_audio_days">Wie lange Audio bleibt</string>
+      <string id="recording_keep_audio_days_Help">Wie lange das Audio nach dem Schreiben der Notiz auf dem Rechner bleibt. Die Notiz selbst bleibt.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: 30 Tage.
+
+Registry-Wert: recording.keep_audio_days</string>
+      <string id="recording_keep_audio_days_0">Sofort löschen</string>
+      <string id="recording_keep_audio_days_1">1 Tag</string>
+      <string id="recording_keep_audio_days_2">7 Tage</string>
+      <string id="recording_keep_audio_days_3">14 Tage</string>
+      <string id="recording_keep_audio_days_4">30 Tage</string>
+      <string id="recording_keep_audio_days_5">90 Tage</string>
+      <string id="recording_keep_audio_days_6">180 Tage</string>
+      <string id="recording_keep_audio_days_7">365 Tage</string>
+      <string id="recording_keep_audio_days_8">Für immer behalten</string>
+      <string id="recording_minimum_seconds">Aufnahmen verwerfen, die kürzer sind als (Sekunden)</string>
+      <string id="recording_minimum_seconds_Help">Kürzere Aufnahmen werden ohne Notiz verworfen. 0 behält jede Aufnahme.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist 20.
+
+Registry-Wert: recording.minimum_seconds</string>
+      <string id="recording_max_hours">Längste Aufnahme (Stunden)</string>
+      <string id="recording_max_hours_Help">Eine Aufnahme endet nach dieser Zeit von selbst.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist 6.
+
+Registry-Wert: recording.max_hours</string>
+      <string id="recording_hide_in_screen_share">Noforgetti in Bildschirmfreigaben verbergen</string>
+      <string id="recording_hide_in_screen_share_Help">Die Karte und die kleine Anzeige sind in Bildschirmfreigaben nicht zu sehen.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: recording.hide_in_screen_share</string>
+      <string id="recording_read_call_window">Namen aus dem Teams-Fenster lesen</string>
+      <string id="recording_read_call_window_Help">Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist an.
+
+Registry-Wert: recording.read_call_window</string>
+      <string id="transcription_model">Sprachmodell</string>
+      <string id="transcription_model_Help">Das Modell, das Sprache in Text umwandelt. Es läuft auf dem Rechner.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: Parakeet (empfohlen).
+
+Registry-Wert: transcription.model</string>
+      <string id="transcription_model_0">Parakeet (empfohlen)</string>
+      <string id="transcription_model_1">Cohere Transcribe (16 GB Arbeitsspeicher)</string>
+      <string id="transcription_model_2">Canary</string>
+      <string id="transcription_model_3">Omnilingual</string>
+      <string id="transcription_model_4">Whisper</string>
+      <string id="transcription_separate_speakers">Sprecher unterscheiden</string>
+      <string id="transcription_separate_speakers_Help">Teilt die anderen in Teilnehmer 1, Teilnehmer 2 und so weiter auf.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist an.
+
+Registry-Wert: transcription.separate_speakers</string>
+      <string id="transcription_remember_voices">Stimmen merken</string>
+      <string id="transcription_remember_voices_Help">Speichert Stimmabdrücke benannter Personen auf dem Rechner, damit sie im nächsten Gespräch erkannt werden.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: transcription.remember_voices</string>
+      <string id="transcription_verbatim">Jedes Wort wie gesprochen</string>
+      <string id="transcription_verbatim_Help">Schreibt auch „äh“ und doppelte Wörter mit. Nur mit dem Sprachmodell Cohere Transcribe.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: transcription.verbatim</string>
+      <string id="summary_provider">Wer Zusammenfassungen schreibt</string>
+      <string id="summary_provider_Help">Beantwortet auch Fragen zu Notizen und übersetzt. Mit dem eingebauten Modell oder mit Ollama auf diesem Rechner bleiben Transkripte auf dem Rechner.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: summary.provider</string>
+      <string id="summary_provider_0">Das eingebaute Modell auf diesem Rechner</string>
+      <string id="summary_provider_1">Ollama</string>
+      <string id="summary_provider_2">Ein Anbieter mit API-Schlüssel oder euer eigener Server</string>
+      <string id="summary_provider_3">Das ChatGPT-Abo des Benutzers</string>
+      <string id="summary_local_model">Eingebautes Modell</string>
+      <string id="summary_local_model_Help">Nicht konfiguriert: das größere, das in den Arbeitsspeicher des Rechners passt.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: summary.local_model</string>
+      <string id="summary_local_model_0">Qwen 3.5 4B (8 GB Arbeitsspeicher)</string>
+      <string id="summary_local_model_1">Qwen 3.5 9B (16 GB Arbeitsspeicher)</string>
+      <string id="summary_api_provider">Anbieter mit API-Schlüssel</string>
+      <string id="summary_api_provider_Help">Gilt, wenn ein Anbieter mit API-Schlüssel die Zusammenfassungen schreibt.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: Claude (Anthropic).
+
+Registry-Wert: summary.api_provider</string>
+      <string id="summary_api_provider_0">Claude (Anthropic)</string>
+      <string id="summary_api_provider_1">OpenRouter</string>
+      <string id="summary_api_provider_2">OpenAI</string>
+      <string id="summary_api_provider_3">Google Gemini</string>
+      <string id="summary_api_provider_4">Mistral</string>
+      <string id="summary_api_provider_5">Groq</string>
+      <string id="summary_api_provider_6">DeepSeek</string>
+      <string id="summary_api_provider_7">xAI (Grok)</string>
+      <string id="summary_api_provider_8">Euer eigener Server (OpenAI-kompatibel)</string>
+      <string id="summary_custom_endpoint">Adresse eures eigenen Servers</string>
+      <string id="summary_custom_endpoint_Help">Für einen OpenAI-kompatiblen Server, zum Beispiel https://ki.example.com/v1.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: summary.custom_endpoint</string>
+      <string id="summary_ollama_url">Adresse von Ollama</string>
+      <string id="summary_ollama_url_Help">Standard ist http://localhost:11434.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: summary.ollama_url</string>
+      <string id="summary_auto">Jedes Gespräch zusammenfassen</string>
+      <string id="summary_auto_Help">Schreibt nach jedem Gespräch ohne Klick die Zusammenfassung.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: summary.auto</string>
+      <string id="privacy_offline">Offline-Modus</string>
+      <string id="privacy_offline_Help">Keine Verbindung verlässt den Rechner. Die Modelle müssen schon da sein, etwa durch die Installation mit --with-models.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: privacy.offline</string>
+      <string id="privacy_crash_reports">Absturzberichte senden</string>
+      <string id="privacy_crash_reports_Help">Nach einem Absturz geht der bereinigte Fehler an den Entwickler.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: privacy.crash_reports</string>
+      <string id="privacy_consent_reminder">Erinnerung: Wissen alle Bescheid?</string>
+      <string id="privacy_consent_reminder_Help">Zeigt diese Zeile vor einer Aufnahme auf der Karte.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: privacy.consent_reminder</string>
+      <string id="privacy_consent_notice">Euer Hinweis für den Chat</string>
+      <string id="privacy_consent_notice_Help">Der Text, den Benutzer in den Chat der Besprechung einfügen können.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: privacy.consent_notice</string>
+      <string id="updates_auto">Nach Updates suchen</string>
+      <string id="updates_auto_Help">Sucht einmal am Tag nach einer neuen Version. Für alle auf einem Rechner installiert, tut Noforgetti das nie: Updates kommen von euch.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist an.
+
+Registry-Wert: updates.auto</string>
+      <string id="updates_beta">Beta-Versionen</string>
+      <string id="updates_beta_Help">Bietet auch Beta-Versionen an.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
+
+Registry-Wert: updates.beta</string>
+      <string id="general_language">Sprache</string>
+      <string id="general_language_Help">Sprache der App und neuer Notizen.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: Wie in Windows.
+
+Registry-Wert: general.language</string>
+      <string id="general_language_0">Wie in Windows</string>
+      <string id="general_language_1">Deutsch</string>
+      <string id="general_language_2">Englisch</string>
+      <string id="general_name">Name des Benutzers in Notizen</string>
+      <string id="general_name_Help">Sinnvoll pro Benutzer, zum Beispiel %USERNAME%. Nicht konfiguriert: „Ich“.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: general.name</string>
+      <string id="general_notes_folder">Ordner für Notizen</string>
+      <string id="general_notes_folder_Help">Vollständiger Pfad. Variablen gehen, zum Beispiel %USERPROFILE%\Noforgetti. Nicht konfiguriert: Noforgetti im Ordner Dokumente.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: general.notes_folder</string>
+      <string id="general_watch_folder">Beobachteter Ordner</string>
+      <string id="general_watch_folder_Help">Neue Audiodateien in diesem Ordner werden von selbst transkribiert. Vollständiger Pfad, Variablen gehen.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
+
+Registry-Wert: general.watch_folder</string>
+      <string id="general_autostart">Beim Anmelden starten</string>
+      <string id="general_autostart_Help">Startet Noforgetti im Infobereich, wenn sich der Benutzer anmeldet.
+
+Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist an.
+
+Registry-Wert: general.autostart</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="recording_start_mode">
+        <dropdownList refId="recording_start_mode" noSort="true" defaultItem="0">Wann eine Aufnahme beginnt</dropdownList>
+      </presentation>
+      <presentation id="recording_disabled_apps">
+        <multiTextBox refId="recording_disabled_apps">Apps, deren Gespräche nicht erkannt werden</multiTextBox>
+      </presentation>
+      <presentation id="recording_keep_audio_days">
+        <dropdownList refId="recording_keep_audio_days" noSort="true" defaultItem="4">Wie lange Audio bleibt</dropdownList>
+      </presentation>
+      <presentation id="recording_minimum_seconds">
+        <decimalTextBox refId="recording_minimum_seconds" defaultValue="20">Aufnahmen verwerfen, die kürzer sind als (Sekunden)</decimalTextBox>
+      </presentation>
+      <presentation id="recording_max_hours">
+        <decimalTextBox refId="recording_max_hours" defaultValue="6">Längste Aufnahme (Stunden)</decimalTextBox>
+      </presentation>
+      <presentation id="transcription_model">
+        <dropdownList refId="transcription_model" noSort="true" defaultItem="0">Sprachmodell</dropdownList>
+      </presentation>
+      <presentation id="summary_provider">
+        <dropdownList refId="summary_provider" noSort="true" defaultItem="0">Wer Zusammenfassungen schreibt</dropdownList>
+      </presentation>
+      <presentation id="summary_local_model">
+        <dropdownList refId="summary_local_model" noSort="true" defaultItem="1">Eingebautes Modell</dropdownList>
+      </presentation>
+      <presentation id="summary_api_provider">
+        <dropdownList refId="summary_api_provider" noSort="true" defaultItem="0">Anbieter mit API-Schlüssel</dropdownList>
+      </presentation>
+      <presentation id="summary_custom_endpoint">
+        <textBox refId="summary_custom_endpoint">
+          <label>Adresse eures eigenen Servers</label>
+        </textBox>
+      </presentation>
+      <presentation id="summary_ollama_url">
+        <textBox refId="summary_ollama_url">
+          <label>Adresse von Ollama</label>
+        </textBox>
+      </presentation>
+      <presentation id="privacy_consent_notice">
+        <textBox refId="privacy_consent_notice">
+          <label>Euer Hinweis für den Chat</label>
+        </textBox>
+      </presentation>
+      <presentation id="general_language">
+        <dropdownList refId="general_language" noSort="true" defaultItem="0">Sprache</dropdownList>
+      </presentation>
+      <presentation id="general_name">
+        <textBox refId="general_name">
+          <label>Name des Benutzers in Notizen</label>
+        </textBox>
+      </presentation>
+      <presentation id="general_notes_folder">
+        <textBox refId="general_notes_folder">
+          <label>Ordner für Notizen</label>
+        </textBox>
+      </presentation>
+      <presentation id="general_watch_folder">
+        <textBox refId="general_watch_folder">
+          <label>Beobachteter Ordner</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

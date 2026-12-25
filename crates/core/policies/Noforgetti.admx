@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Group Policy and Intune template for Noforgetti: https://noforgetti.com/deploy/ -->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="noforgetti" namespace="Noforgetti.Policies" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Noforgetti" displayName="$(string.SUPPORTED_Noforgetti)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Noforgetti" displayName="$(string.Noforgetti)" />
+    <category name="Recording" displayName="$(string.Cat_Recording)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+    <category name="Transcription" displayName="$(string.Cat_Transcription)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+    <category name="Summaries" displayName="$(string.Cat_Summaries)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+    <category name="Privacy" displayName="$(string.Cat_Privacy)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+    <category name="Updates" displayName="$(string.Cat_Updates)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+    <category name="General" displayName="$(string.Cat_General)">
+      <parentCategory ref="Noforgetti" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="recording_start_mode" class="Both" displayName="$(string.recording_start_mode)" explainText="$(string.recording_start_mode_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_start_mode)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="recording_start_mode" valueName="recording.start_mode" required="true">
+          <item displayName="$(string.recording_start_mode_0)">
+            <value>
+              <string>Ask</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_start_mode_1)">
+            <value>
+              <string>Always</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_start_mode_2)">
+            <value>
+              <string>Manual</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="recording_disabled_apps" class="Both" displayName="$(string.recording_disabled_apps)" explainText="$(string.recording_disabled_apps_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_disabled_apps)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <multiText id="recording_disabled_apps" valueName="recording.disabled_apps" required="true" />
+      </elements>
+    </policy>
+    <policy name="recording_keep_audio_days" class="Both" displayName="$(string.recording_keep_audio_days)" explainText="$(string.recording_keep_audio_days_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_keep_audio_days)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="recording_keep_audio_days" valueName="recording.keep_audio_days" required="true">
+          <item displayName="$(string.recording_keep_audio_days_0)">
+            <value>
+              <string>0</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_1)">
+            <value>
+              <string>1</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_2)">
+            <value>
+              <string>7</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_3)">
+            <value>
+              <string>14</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_4)">
+            <value>
+              <string>30</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_5)">
+            <value>
+              <string>90</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_6)">
+            <value>
+              <string>180</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_7)">
+            <value>
+              <string>365</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_audio_days_8)">
+            <value>
+              <string>-1</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="recording_minimum_seconds" class="Both" displayName="$(string.recording_minimum_seconds)" explainText="$(string.recording_minimum_seconds_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_minimum_seconds)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <decimal id="recording_minimum_seconds" valueName="recording.minimum_seconds" required="true" minValue="0" maxValue="3600" />
+      </elements>
+    </policy>
+    <policy name="recording_max_hours" class="Both" displayName="$(string.recording_max_hours)" explainText="$(string.recording_max_hours_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_max_hours)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <decimal id="recording_max_hours" valueName="recording.max_hours" required="true" minValue="1" maxValue="24" />
+      </elements>
+    </policy>
+    <policy name="recording_hide_in_screen_share" class="Both" displayName="$(string.recording_hide_in_screen_share)" explainText="$(string.recording_hide_in_screen_share_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="recording.hide_in_screen_share">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="recording_read_call_window" class="Both" displayName="$(string.recording_read_call_window)" explainText="$(string.recording_read_call_window_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="recording.read_call_window">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="transcription_model" class="Both" displayName="$(string.transcription_model)" explainText="$(string.transcription_model_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.transcription_model)">
+      <parentCategory ref="Transcription" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="transcription_model" valueName="transcription.model" required="true">
+          <item displayName="$(string.transcription_model_0)">
+            <value>
+              <string>parakeet</string>
+            </value>
+          </item>
+          <item displayName="$(string.transcription_model_1)">
+            <value>
+              <string>cohere</string>
+            </value>
+          </item>
+          <item displayName="$(string.transcription_model_2)">
+            <value>
+              <string>canary</string>
+            </value>
+          </item>
+          <item displayName="$(string.transcription_model_3)">
+            <value>
+              <string>omnilingual</string>
+            </value>
+          </item>
+          <item displayName="$(string.transcription_model_4)">
+            <value>
+              <string>whisper</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="transcription_separate_speakers" class="Both" displayName="$(string.transcription_separate_speakers)" explainText="$(string.transcription_separate_speakers_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="transcription.separate_speakers">
+      <parentCategory ref="Transcription" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="transcription_remember_voices" class="Both" displayName="$(string.transcription_remember_voices)" explainText="$(string.transcription_remember_voices_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="transcription.remember_voices">
+      <parentCategory ref="Transcription" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="transcription_verbatim" class="Both" displayName="$(string.transcription_verbatim)" explainText="$(string.transcription_verbatim_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="transcription.verbatim">
+      <parentCategory ref="Transcription" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="summary_provider" class="Both" displayName="$(string.summary_provider)" explainText="$(string.summary_provider_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.summary_provider)">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="summary_provider" valueName="summary.provider" required="true">
+          <item displayName="$(string.summary_provider_0)">
+            <value>
+              <string>local</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_provider_1)">
+            <value>
+              <string>ollama</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_provider_2)">
+            <value>
+              <string>api</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_provider_3)">
+            <value>
+              <string>chatgpt</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="summary_local_model" class="Both" displayName="$(string.summary_local_model)" explainText="$(string.summary_local_model_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.summary_local_model)">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="summary_local_model" valueName="summary.local_model" required="true">
+          <item displayName="$(string.summary_local_model_0)">
+            <value>
+              <string>qwen3.5-4b</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_local_model_1)">
+            <value>
+              <string>qwen3.5-9b</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="summary_api_provider" class="Both" displayName="$(string.summary_api_provider)" explainText="$(string.summary_api_provider_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.summary_api_provider)">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="summary_api_provider" valueName="summary.api_provider" required="true">
+          <item displayName="$(string.summary_api_provider_0)">
+            <value>
+              <string>anthropic</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_1)">
+            <value>
+              <string>openrouter</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_2)">
+            <value>
+              <string>openai</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_3)">
+            <value>
+              <string>gemini</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_4)">
+            <value>
+              <string>mistral</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_5)">
+            <value>
+              <string>groq</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_6)">
+            <value>
+              <string>deepseek</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_7)">
+            <value>
+              <string>xai</string>
+            </value>
+          </item>
+          <item displayName="$(string.summary_api_provider_8)">
+            <value>
+              <string>custom</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="summary_custom_endpoint" class="Both" displayName="$(string.summary_custom_endpoint)" explainText="$(string.summary_custom_endpoint_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.summary_custom_endpoint)">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="summary_custom_endpoint" valueName="summary.custom_endpoint" required="true" maxLength="1023" />
+      </elements>
+    </policy>
+    <policy name="summary_ollama_url" class="Both" displayName="$(string.summary_ollama_url)" explainText="$(string.summary_ollama_url_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.summary_ollama_url)">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="summary_ollama_url" valueName="summary.ollama_url" required="true" maxLength="1023" />
+      </elements>
+    </policy>
+    <policy name="summary_auto" class="Both" displayName="$(string.summary_auto)" explainText="$(string.summary_auto_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="summary.auto">
+      <parentCategory ref="Summaries" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="privacy_offline" class="Both" displayName="$(string.privacy_offline)" explainText="$(string.privacy_offline_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="privacy.offline">
+      <parentCategory ref="Privacy" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="privacy_crash_reports" class="Both" displayName="$(string.privacy_crash_reports)" explainText="$(string.privacy_crash_reports_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="privacy.crash_reports">
+      <parentCategory ref="Privacy" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="privacy_consent_reminder" class="Both" displayName="$(string.privacy_consent_reminder)" explainText="$(string.privacy_consent_reminder_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="privacy.consent_reminder">
+      <parentCategory ref="Privacy" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="privacy_consent_notice" class="Both" displayName="$(string.privacy_consent_notice)" explainText="$(string.privacy_consent_notice_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.privacy_consent_notice)">
+      <parentCategory ref="Privacy" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="privacy_consent_notice" valueName="privacy.consent_notice" required="true" maxLength="1023" />
+      </elements>
+    </policy>
+    <policy name="updates_auto" class="Both" displayName="$(string.updates_auto)" explainText="$(string.updates_auto_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="updates.auto">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="updates_beta" class="Both" displayName="$(string.updates_beta)" explainText="$(string.updates_beta_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="updates.beta">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="general_language" class="Both" displayName="$(string.general_language)" explainText="$(string.general_language_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.general_language)">
+      <parentCategory ref="General" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="general_language" valueName="general.language" required="true">
+          <item displayName="$(string.general_language_0)">
+            <value>
+              <string>auto</string>
+            </value>
+          </item>
+          <item displayName="$(string.general_language_1)">
+            <value>
+              <string>de</string>
+            </value>
+          </item>
+          <item displayName="$(string.general_language_2)">
+            <value>
+              <string>en</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="general_name" class="Both" displayName="$(string.general_name)" explainText="$(string.general_name_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.general_name)">
+      <parentCategory ref="General" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="general_name" valueName="general.name" required="true" maxLength="1023" expandable="true" />
+      </elements>
+    </policy>
+    <policy name="general_notes_folder" class="Both" displayName="$(string.general_notes_folder)" explainText="$(string.general_notes_folder_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.general_notes_folder)">
+      <parentCategory ref="General" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="general_notes_folder" valueName="general.notes_folder" required="true" maxLength="1023" expandable="true" />
+      </elements>
+    </policy>
+    <policy name="general_watch_folder" class="Both" displayName="$(string.general_watch_folder)" explainText="$(string.general_watch_folder_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.general_watch_folder)">
+      <parentCategory ref="General" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <text id="general_watch_folder" valueName="general.watch_folder" required="true" maxLength="1023" expandable="true" />
+      </elements>
+    </policy>
+    <policy name="general_autostart" class="Both" displayName="$(string.general_autostart)" explainText="$(string.general_autostart_Help)" key="SOFTWARE\Policies\Noforgetti" valueName="general.autostart">
+      <parentCategory ref="General" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

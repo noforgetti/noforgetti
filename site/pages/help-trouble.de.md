@@ -50,7 +50,7 @@ Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Window
 
 Über den Gesprächen steht „Das Sprachmodell ließ sich nicht laden“ mit dem Knopf „Erneut laden“. Aufnahmen warten, bis das Modell da ist. Ein Download macht dort weiter, wo er stehen blieb, versucht es von selbst noch einmal und prüft die Datei am Ende. Häufige Ursachen:
 
-- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. [Noforgetti im Unternehmen verteilen](/de/verteilen/) beschreibt das.
+- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
 - Der Offline-Modus ist an. Die Meldung lautet „Offline-Modus ist an: Noforgetti öffnet keine Verbindungen.“ Schalte ihn unter Einstellungen → Datenschutz aus.
 - Zu wenig freier Speicherplatz. Das Standardmodell ist etwa 670 MB groß. Unter Einstellungen → Transkription → „Speicher“ gibt „Ungenutzte löschen“ Platz frei.
 
