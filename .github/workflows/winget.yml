@@ -10,7 +10,7 @@ name: WinGet
 # files, SHA256SUMS.txt and the manifests do not match the regex below. Only stable releases arrive
 # here: a pre-release (1.1.0-beta.1) is not published as "released".
 #
-# Needs, once: the first version submitted by hand (wingetcreate new), a fork of
+# Needs, once: one release submitted by hand (wingetcreate new), a fork of
 # microsoft/winget-pkgs under the repository owner, and WINGET_TOKEN, a classic personal access
 # token with the public_repo scope.
 #
