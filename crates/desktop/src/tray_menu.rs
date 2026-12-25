@@ -139,11 +139,12 @@ fn close(window: &mut Window, cx: &mut App) {
 impl Render for TrayMenu {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (above, still) = (self.above, cx.reduce_motion());
+        let (contrast, edge, radius) = (Brand::contrast(cx), cx.theme().border, cx.theme().radius);
         h_flex()
             .size_full()
             .p(px(ROOM))
             .map(|el| if above { el.items_end() } else { el.items_start() })
-            .child(div().child(self.menu.clone()).with_animation("in", Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()), move |el, t| {
+            .child(div().child(self.menu.clone()).when(contrast, |el| el.border_1().border_color(edge).rounded(radius)).with_animation("in", Animation::new(Duration::from_millis(140)).with_easing(ease_out_quint()), move |el, t| {
                 // From the icon: a few pixels, and only where the system allows movement.
                 let way = px(if still { 0. } else { 8. * (1. - t) });
                 el.opacity(t).map(|el| if above { el.mb(-way) } else { el.mt(-way) })

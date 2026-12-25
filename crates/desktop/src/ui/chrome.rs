@@ -155,7 +155,7 @@ impl MainView {
         let red = Brand::recording(cx);
         let record = Button::new("record")
             .outline()
-            .border_color(red.opacity(0.35))
+            .border_color(if Brand::contrast(cx) { red } else { red.opacity(0.35) })
             .bg(red.opacity(0.14))
             .rounded_full()
             .size(px(34.))

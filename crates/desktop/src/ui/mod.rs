@@ -169,7 +169,7 @@ impl MainView {
         Button::new("record")
             .custom(style)
             .border_1()
-            .border_color(red.opacity(if dark { 0.30 } else { 0.35 }))
+            .border_color(red.opacity(if Brand::contrast(cx) { 1. } else if dark { 0.30 } else { 0.35 }))
             .w_full()
             .h(scaled(34.))
             .rounded_full()

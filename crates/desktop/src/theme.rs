@@ -212,11 +212,13 @@ fn brand_colors(dark: bool, t: &mut Theme) {
 fn contrast_colors(background: Hsla, text: Hsla, link: Hsla, c: &mut ThemeColor) {
     let marked = background.blend(text.opacity(0.25));
     for surface in [
-        &mut c.background, &mut c.group_box, &mut c.secondary, &mut c.list, &mut c.list_even, &mut c.list_head, &mut c.popover, &mut c.muted,
+        &mut c.background, &mut c.group_box, &mut c.secondary, &mut c.list, &mut c.list_even, &mut c.list_head, &mut c.muted,
         &mut c.sidebar, &mut c.title_bar, &mut c.title_bar_border, &mut c.primary_foreground, &mut c.button_primary_foreground, &mut c.switch_thumb,
     ] {
         *surface = background;
     }
+    // The kit draws only a hairline around its menus.
+    c.popover = background.blend(text.opacity(0.12));
     for ink in [
         &mut c.foreground, &mut c.group_box_foreground, &mut c.secondary_foreground, &mut c.popover_foreground, &mut c.muted_foreground,
         &mut c.accent_foreground, &mut c.sidebar_foreground, &mut c.sidebar_accent_foreground, &mut c.border, &mut c.input, &mut c.ring,
@@ -240,6 +242,10 @@ fn contrast_colors(background: Hsla, text: Hsla, link: Hsla, c: &mut ThemeColor)
 pub struct Brand;
 
 impl Brand {
+    /// A contrast theme is on: every edge has the colour of the text.
+    pub fn contrast(cx: &App) -> bool {
+        cx.theme().border == cx.theme().foreground
+    }
     pub fn recording(cx: &App) -> Hsla {
         if cx.theme().mode.is_dark() { hex(0xFF615A) } else { hex(0xCE0927) }
     }
