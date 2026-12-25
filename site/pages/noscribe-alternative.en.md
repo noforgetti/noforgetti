@@ -22,13 +22,13 @@ Every statement about noScribe comes from noScribe's own pages, listed under Sou
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free, open source under the GPL-3.0; donations welcome [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Nothing leaves the computer [1][4]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | Around 60 languages through Whisper, without a published list. There is a Whisper model tuned for German [1][5]. |
-| Correcting | A click on a word jumps there in the audio. A double-click opens the line, `Ctrl + Space` plays the audio while you type, and `Ctrl + Z` takes a change back. | An editor of its own that plays the audio while you correct [3][7]. |
+| Correcting | A click on a word jumps there in the audio. A double-click opens the line, `Ctrl + Space` plays the audio while you type, and `Ctrl + Z` takes a change back. A misheard name can be put right in the whole text with one click and is remembered. | An editor of its own that plays the audio while you correct [3][7]. |
 | Export | A text file in your folder, plus Word, PDF, subtitles (SRT, WebVTT) and an interview transcript for programs such as MAXQDA. | HTML (opens in Word), TXT and WebVTT, with timestamps that suit MAXQDA [3][4]. |
 
 ## Where noScribe is better
 
 - **Pauses and overlaps.** noScribe writes them into the transcript [3]. Noforgetti tells the voices apart and gives times, but marks neither pauses nor people talking at once.
-- **Linux and servers.** noScribe runs on Linux and without a window in Docker for many files at once [1][6].
+- **Linux and servers.** noScribe runs on Linux and in Docker on a server [1][6]. Noforgetti takes many files at once from the [command line](@whisper-windows) too, but only on {{os}}.
 - **Your own models.** You can plug in your own faster-whisper models [5].
 
 ## Who should pick which

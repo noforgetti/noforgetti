@@ -32,7 +32,15 @@ Gespräche in Teams, Zoom, Google Meet, Webex und anderen Apps erkennt Noforgett
 
 ## Für die Kommandozeile
 
-Zum Testen transkribiert `noforgetti.exe --transcribe <Datei>` eine Datei ohne Fenster und zeigt, wo die fertige Notiz liegt. Für die tägliche Arbeit ist das Fenster gedacht. Mit `--mcp` stellt Noforgetti deine Notizen einem KI-Assistenten auf deinem Rechner zur Verfügung. Eine Python-Schnittstelle zu den Modellen selbst bietet Noforgetti nicht. Wer die rohen Modelle in eigenen Programmen braucht, ist mit einer Bibliothek wie whisper.cpp besser bedient.
+Noforgetti transkribiert auch ohne Fenster, eine Datei, viele oder einen ganzen Ordner:
+
+```powershell
+Noforgetti.exe --transcribe interview.mp3 vorlesung.mp4 --out C:\Texte --format srt
+```
+
+`--format` ist `md` (Vorgabe), `txt`, `srt`, `vtt`, `docx` oder `pdf`. Der Name eines Modells hinter den Dateien wählt dieses Modell. Liegt ein Text schon im Ordner, wird die Datei übersprungen; eine lange Liste macht so dort weiter, wo sie aufgehört hat. Es gelten die Einstellungen aus dem Fenster, etwa Sprache und Sprecher unterscheiden.
+
+Mit `--mcp` stellt Noforgetti deine Notizen einem KI-Assistenten auf deinem Rechner zur Verfügung. Eine Python-Schnittstelle zu den Modellen selbst bietet Noforgetti nicht. Wer die rohen Modelle in eigenen Programmen braucht, ist mit einer Bibliothek wie whisper.cpp besser bedient.
 
 ## Ist das wirklich offline?
 

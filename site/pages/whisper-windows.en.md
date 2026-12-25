@@ -32,7 +32,15 @@ Calls in Teams, Zoom, Google Meet, Webex and other apps are noticed by themselve
 
 ## For the command line
 
-For testing, `noforgetti.exe --transcribe <file>` transcribes a file without a window and shows where the finished note is. Day-to-day work is meant to happen in the window. With `--mcp` Noforgetti offers your notes to an AI assistant on your computer. Noforgetti has no Python interface to the models themselves. If you need the raw models in your own programs, a library such as whisper.cpp serves you better.
+Noforgetti transcribes without a window too, one file, many, or a whole folder:
+
+```powershell
+Noforgetti.exe --transcribe interview.mp3 lecture.mp4 --out C:\Texts --format srt
+```
+
+`--format` is `md` (the default), `txt`, `srt`, `vtt`, `docx` or `pdf`. The name of a model after the files picks that model. A text that is already in the folder is skipped, so a long list can go on where it stopped. It uses the settings from the window, such as the language and telling speakers apart.
+
+With `--mcp` Noforgetti offers your notes to an AI assistant on your computer. Noforgetti has no Python interface to the models themselves. If you need the raw models in your own programs, a library such as whisper.cpp serves you better.
 
 ## Is it really offline?
 

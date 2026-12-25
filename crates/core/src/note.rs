@@ -107,7 +107,7 @@ pub fn unique(path: PathBuf) -> PathBuf {
         .unwrap_or_else(|| path.with_file_name(format!("{stem} ({}).{end}", std::process::id())))
 }
 
-pub(crate) fn new_note(m: &Meeting, lines: &[Line]) -> String {
+pub fn new_note(m: &Meeting, lines: &[Line]) -> String {
     let title = one_line(&m.title);
     let mut s = String::from("---\ntype: meeting\n");
     let _ = writeln!(s, "title: {}", yaml(&title));

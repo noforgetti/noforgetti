@@ -44,6 +44,7 @@ Command line:
 
 - `--tray` starts without opening the window. This is what the autostart entry uses.
 - Files given as arguments are handled by the running copy: licence files (`.nflicense` or `.json`) are loaded, audio and video files are transcribed.
+- `--transcribe <file or folder>... --out <folder>` transcribes without a window and ends, for scripts. [More about it](@whisper-windows).
 
 Autostart is the per-user value `Noforgetti` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, with the program's path and `--tray`. The app sets it when **Start when signing in** (`general.autostart`) is on, which it is by default, and removes it when the setting is off. You can fix the setting by rule.
 

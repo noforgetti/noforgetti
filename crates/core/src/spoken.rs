@@ -31,10 +31,15 @@ fn place(audio: &Path) -> PathBuf {
     file_for(audio, &paths::recordings_dir(), &paths::data_dir())
 }
 
+/// The turns of a transcript, to the hundredth of a second.
+pub fn turns(lines: &[Line]) -> Vec<Turn> {
+    lines.iter().map(|l| Turn { text: l.text.clone(), words: l.words.iter().map(|t| (t * 100.0).round() / 100.0).collect() }).collect()
+}
+
 /// Keeps the times of a transcript beside its audio. Without them the note only plays less exactly, so a failure is no
 /// more than a line in the log.
 pub fn keep(audio: &Path, lines: &[Line]) {
-    let turns: Vec<Turn> = lines.iter().map(|l| Turn { text: l.text.clone(), words: l.words.iter().map(|t| (t * 100.0).round() / 100.0).collect() }).collect();
+    let turns = turns(lines);
     let file = place(audio);
     let write = || -> anyhow::Result<()> {
         std::fs::create_dir_all(file.parent().unwrap_or(&file))?;

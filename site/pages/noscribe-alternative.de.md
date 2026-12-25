@@ -22,13 +22,13 @@ Jede Angabe zu noScribe stammt von den eigenen Seiten von noScribe. Sie stehen u
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Kostenlos, Open Source unter der GPL-3.0, Spenden sind möglich [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nichts verlässt den Rechner [1][4]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Rund 60 Sprachen über Whisper, ohne veröffentlichte Liste. Für Deutsch gibt es ein angepasstes Whisper-Modell [1][5]. |
-| Korrigieren | Ein Klick auf ein Wort springt im Ton dorthin. Ein Doppelklick öffnet die Zeile, mit `Strg + Leertaste` läuft der Ton beim Tippen mit, `Strg + Z` nimmt zurück. | Eigener Editor, der beim Korrigieren den Ton mitspielt [3][7]. |
+| Korrigieren | Ein Klick auf ein Wort springt im Ton dorthin. Ein Doppelklick öffnet die Zeile, mit `Strg + Leertaste` läuft der Ton beim Tippen mit, `Strg + Z` nimmt zurück. Ein falsch gehörter Name lässt sich mit einem Klick im ganzen Text ersetzen und merken. | Eigener Editor, der beim Korrigieren den Ton mitspielt [3][7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF, Untertitel (SRT, WebVTT) und ein Interview-Transkript für Programme wie MAXQDA. | HTML (öffnet in Word), TXT und WebVTT, mit Zeitstempeln, die zu MAXQDA passen [3][4]. |
 
 ## Wo noScribe besser ist
 
 - **Pausen und Überlappungen.** noScribe schreibt sie ins Transkript [3]. Noforgetti trennt die Stimmen und nennt Zeiten, markiert aber weder Pausen noch gleichzeitiges Reden.
-- **Linux und Server.** noScribe läuft unter Linux und ohne Fenster in Docker für viele Dateien auf einmal [1][6].
+- **Linux und Server.** noScribe läuft unter Linux und in Docker auf einem Server [1][6]. Noforgetti nimmt viele Dateien auf einmal auch über die [Kommandozeile](@whisper-windows), aber nur unter {{os}}.
 - **Eigene Modelle.** Du kannst eigene faster-whisper-Modelle einbinden [5].
 
 ## Wer was wählen sollte

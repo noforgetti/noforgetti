@@ -10,7 +10,8 @@ use noforgetti_core::config::Config;
 use noforgetti_core::i18n::t;
 use noforgetti_core::recorder::{self, Event, Options, Recording, Side};
 use noforgetti_core::summary::{self, Ctl, service};
-use noforgetti_core::{audio_file, detect, keep, models, note, pipeline};
+use noforgetti_core::transcribe::Line;
+use noforgetti_core::{audio_file, detect, export, keep, models, note, pipeline, spoken};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
@@ -45,10 +46,15 @@ pub fn run(args: &[String]) -> Option<i32> {
     }
     if has("--transcribe") {
         attach_console();
-        return Some(match value("--transcribe", 1) {
-            Some(file) => transcribe_file(Path::new(&file), value("--transcribe", 2)),
-            None => usage_error("Noforgetti.exe --transcribe <audio-file> [Parakeet|Cohere|Canary|Omnilingual|Whisper]"),
-        });
+        let (files, model) = files_and_model(args);
+        let format = value("--format", 1).unwrap_or("md".into()).to_ascii_lowercase();
+        if files.is_empty() || (has("--out") && value("--out", 1).is_none()) || !FORMATS.contains(&format.as_str()) {
+            return Some(usage_error(&format!(
+                "Noforgetti.exe --transcribe <file or folder>... [Parakeet|Cohere|Canary|Omnilingual|Whisper] [--out <folder> [--format {}]]",
+                FORMATS.join("|")
+            )));
+        }
+        return Some(transcribe_files(&files, model, value("--out", 1).map(PathBuf::from), &format));
     }
     if has("--retranscribe") {
         attach_console();
@@ -99,7 +105,8 @@ fn usage() -> String {
         "  Noforgetti.exe --stop-recording      Stop recording in the running Noforgetti.",
         "  Noforgetti.exe --toggle-recording    Start or stop recording in the running Noforgetti.",
         "  Noforgetti.exe --show-live           Open the Live page of the running recording.",
-        "  Noforgetti.exe --transcribe <file> [model]   Transcribe a file into a test folder and print where the note is.",
+        "  Noforgetti.exe --transcribe <file or folder>... [model] [--out <folder> [--format md|txt|srt|vtt|docx|pdf]]",
+        "                                       Transcribe files into a folder, one text each; without --out into a test folder.",
         "  Noforgetti.exe --retranscribe <note>  Make a note's transcript again from its kept audio, in place.",
         "  Noforgetti.exe --summarize <note> [provider] Summarise a note, in place.",
         "  Noforgetti.exe --selftest [seconds]  Check devices, call detection, recording and packing the audio.",
@@ -129,7 +136,18 @@ fn sandbox() -> PathBuf {
     std::env::temp_dir().join("noforgetti-selftest").join("notes")
 }
 
-fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
+/// What `--transcribe --out` can write, by file extension.
+const FORMATS: [&str; 6] = ["md", "txt", "srt", "vtt", "docx", "pdf"];
+
+/// The files after `--transcribe`, up to the next switch. A last word that is no file is the name of a model.
+fn files_and_model(args: &[String]) -> (Vec<PathBuf>, Option<String>) {
+    let mut given: Vec<PathBuf> =
+        args.iter().skip_while(|a| !a.eq_ignore_ascii_case("--transcribe")).skip(1).take_while(|a| !a.starts_with("--")).map(PathBuf::from).collect();
+    let model = (given.len() > 1).then(|| given.pop_if(|last| last.extension().is_none() && !last.exists())).flatten();
+    (given, model.map(|m| m.to_string_lossy().into_owned()))
+}
+
+fn transcribe_files(files: &[PathBuf], model: Option<String>, out: Option<PathBuf>, format: &str) -> i32 {
     let mut config = Config::load();
     noforgetti_core::http::set_offline(config.privacy.offline);
     if let Some(wanted) = model {
@@ -141,12 +159,64 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
             }
         }
     }
+    let mut written = Vec::new();
+    let mut code = 0;
+    for file in &with_folders(files) {
+        let target = out.as_ref().map(|dir| dir.join(file.file_stem().unwrap_or_default()).with_added_extension(format));
+        if let Some(target) = &target {
+            if written.contains(target) {
+                eprintln!("{}: {}", file.display(), t("another file has the same name", "eine andere Datei heißt genauso"));
+                code = 1;
+                continue;
+            }
+            written.push(target.clone());
+            // A text that is there may have been corrected by hand. It also lets a long list go on where it stopped.
+            if target.exists() {
+                eprintln!("{}: {}", target.display(), t("already there, skipped", "schon da, übersprungen"));
+                continue;
+            }
+        }
+        code = code.max(transcribe_file(file, &config, target.as_deref()));
+    }
+    code
+}
+
+/// The files, and for a folder the recordings in it: the shells of Windows leave `*.mp3` as it is.
+fn with_folders(given: &[PathBuf]) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for path in given {
+        match std::fs::read_dir(path) {
+            Ok(inside) => {
+                let mut inside: Vec<PathBuf> = inside.flatten().map(|e| e.path()).filter(|p| audio_file::is_supported(p)).collect();
+                inside.sort();
+                files.extend(inside);
+            }
+            Err(_) => files.push(path.clone()),
+        }
+    }
+    files
+}
+
+/// The transcript in the format its file extension names.
+fn in_format(note: &str, seconds: f64, lines: &[Line], extension: &str) -> anyhow::Result<Vec<u8>> {
+    let (body, heard) = (note::body(note), spoken::turns(lines));
+    Ok(match extension {
+        "txt" => export::plain_text(body).into_bytes(),
+        "srt" | "vtt" => export::subtitles(body, &[seconds], &heard, extension == "vtt")?.into_bytes(),
+        "docx" => export::docx(body)?,
+        "pdf" => export::pdf(body)?,
+        _ => note.as_bytes().to_vec(),
+    })
+}
+
+fn transcribe_file(file: &Path, config: &Config, target: Option<&Path>) -> i32 {
     let cancel = AtomicBool::new(false);
     let started = Instant::now();
-    let result = pipeline::ensure_models(&config, &cancel, &mut |percent, text| println!("{text}{}", percent.map(|p| format!(" {p} %")).unwrap_or_default()))
+    let result = pipeline::ensure_models(config, &cancel, &mut |percent, text| println!("{text}{}", percent.map(|p| format!(" {p} %")).unwrap_or_default()))
         .and_then(|()| {
             let mut last = 0;
-            pipeline::import(file, "import-cli", &config, &mut |f| {
+            // Two of these may run at the same time.
+            pipeline::import(file, &format!("import-cli-{}", std::process::id()), config, &mut |f| {
                 let percent = (f * 100.0) as u32 / 10 * 10;
                 if percent != last {
                     last = percent;
@@ -156,10 +226,25 @@ fn transcribe_file(file: &Path, model: Option<String>) -> i32 {
         })
         .and_then(|(meeting, transcript, seconds)| {
             let lines = pipeline::lines(&transcript);
-            let path = note::write(&sandbox(), &meeting, &lines)?;
-            if let Some(audio) = meeting.audio.first() {
-                noforgetti_core::spoken::keep(audio, &transcript.lines);
-            }
+            let path = match target {
+                Some(target) => {
+                    let extension = target.extension().and_then(|e| e.to_str()).unwrap_or_default();
+                    let bytes = in_format(&note::new_note(&meeting, &lines), seconds, &transcript.lines, extension)?;
+                    std::fs::create_dir_all(target.parent().unwrap_or(target))?;
+                    // Under its name only once it is whole: a file that is there counts as done.
+                    let part = target.with_added_extension("part");
+                    note::write_through(&part, &bytes)?;
+                    std::fs::rename(&part, target)?;
+                    target.to_path_buf()
+                }
+                None => {
+                    let path = note::write(&sandbox(), &meeting, &lines)?;
+                    if let Some(audio) = meeting.audio.first() {
+                        spoken::keep(audio, &transcript.lines);
+                    }
+                    path
+                }
+            };
             Ok((path, meeting.model, lines.len(), seconds))
         });
     match result {
@@ -329,4 +414,60 @@ fn selftest(seconds: u64) -> i32 {
     let _ = std::fs::write(&path, report.join("\n"));
     println!("(report written to {})", path.display());
     code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_last_word_that_is_no_file_names_the_model() {
+        let read = |line: &str| files_and_model(&line.split(' ').map(String::from).collect::<Vec<_>>());
+        let files = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+        assert_eq!(read("--transcribe a.mp3"), (files(&["a.mp3"]), None));
+        assert_eq!(read("--transcribe a.mp3 b.wav --out texts"), (files(&["a.mp3", "b.wav"]), None));
+        assert_eq!(read("--transcribe a.mp3 b.wav Cohere --out texts"), (files(&["a.mp3", "b.wav"]), Some("Cohere".into())));
+        assert_eq!(read("--transcribe --out texts"), (files(&[]), None));
+    }
+
+    #[test]
+    fn a_folder_stands_for_the_recordings_in_it() {
+        let dir = std::env::temp_dir().join(format!("nf-cli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        ["b.mp3", "a.WAV", "notes.txt"].iter().for_each(|name| std::fs::write(dir.join(name), "").unwrap());
+        let alone = PathBuf::from("alone.mp3");
+        assert_eq!(with_folders(&[dir.clone(), alone.clone()]), [dir.join("a.WAV"), dir.join("b.mp3"), alone]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_format_of_the_command_line_can_be_written() {
+        let start = time::PlainDateTime::MIN + time::Duration::days(4_000_000);
+        let meeting = note::Meeting {
+            title: "Interview".into(),
+            app: None,
+            call_start: start,
+            start,
+            end: start + time::Duration::seconds(5),
+            model: "Parakeet".into(),
+            audio: Vec::new(),
+            recovered: false,
+            pauses: Vec::new(),
+        };
+        let heard = vec![Line { text: "Hello there.".into(), start: 1.0, end: 2.0, words: vec![1.0, 1.5], speaker: "Me".into() }];
+        let transcript = noforgetti_core::transcribe::Transcript { lines: heard.clone(), ..Default::default() };
+        let text = note::new_note(&meeting, &pipeline::lines(&transcript));
+        for format in FORMATS {
+            let bytes = in_format(&text, 5.0, &heard, format).unwrap();
+            let start: &[u8] = match format {
+                "docx" => b"PK",
+                "pdf" => b"%PDF",
+                "vtt" => b"WEBVTT",
+                "srt" => b"1",
+                "md" => b"---",
+                _ => b"",
+            };
+            assert!(bytes.starts_with(start) && !bytes.is_empty(), "{format}");
+        }
+    }
 }

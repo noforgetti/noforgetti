@@ -44,6 +44,7 @@ Kommandozeile:
 
 - `--tray` startet, ohne das Fenster zu öffnen. Das nutzt der Autostart-Eintrag.
 - Dateien als Argument bearbeitet die laufende Kopie: Lizenzdateien (`.nflicense` oder `.json`) werden geladen, Audio- und Videodateien transkribiert.
+- `--transcribe <Datei oder Ordner>... --out <Ordner>` transkribiert ohne Fenster und endet dann, für Skripte. [Mehr dazu](@whisper-windows).
 
 Der Autostart ist der Wert `Noforgetti` des Benutzers unter `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, mit dem Pfad des Programms und `--tray`. Die App setzt ihn, wenn **Beim Anmelden starten** (`general.autostart`) an ist, was standardmäßig der Fall ist, und entfernt ihn, wenn die Einstellung aus ist. Du kannst die Einstellung per Regel festlegen.
 
