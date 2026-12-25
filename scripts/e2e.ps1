@@ -75,6 +75,12 @@ function Shot($app, [string]$name) {
     & (Join-Path $PSScriptRoot "window-shot.ps1") -ProcId $app.Id -Out (Join-Path $Out $name) | Out-Null
 }
 function Notes { Get-ChildItem (Join-Path $data "notes") -Recurse -Filter *.md -ErrorAction SilentlyContinue }
+function Unpacked { Get-ChildItem (Join-Path $data "recordings") -Recurse -Filter *.wav -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -notlike "import-*" } }
+# A busy computer needs minutes for what takes seconds otherwise.
+function Wait-For([scriptblock]$done) {
+    $deadline = (Get-Date).AddSeconds(300)
+    while ((Get-Date) -lt $deadline -and -not (& $done)) { Start-Sleep 3 }
+}
 
 $failed = @()
 
@@ -90,7 +96,8 @@ Send $app 'type Angebot an die Kanzlei prüfen'
 Send $app "wait 1500"
 Send $app 'find label:"Pause"'
 Send $app 'click label:"Stopp"'
-Send $app "wait 45000"
+Wait-For { (Notes) -and -not (Unpacked) }
+Start-Sleep 3
 Send $app 'find label:"Notiz öffnen"'
 Send $app "quit"
 if (-not $app.WaitForExit(120000)) { $app.Kill() }
@@ -110,7 +117,7 @@ else {
     Copy-Item $note.FullName (Join-Path $Out "note.md")
 }
 if (-not (Get-ChildItem (Join-Path $data "recordings") -Recurse -Filter *.flac -ErrorAction SilentlyContinue)) { $failed += "no packed (FLAC) audio was kept" }
-if (Get-ChildItem (Join-Path $data "recordings") -Recurse -Filter *.wav -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -notlike "import-*" } | Select-Object -First 1) { $failed += "a WAV is left next to the packed audio" }
+if (Unpacked) { $failed += "a WAV is left next to the packed audio" }
 
 # === 2. a crash: kill the app mid-call, start again, the call comes back as a note ======================
 $before = @(Notes).Count
@@ -121,8 +128,7 @@ Send $app "wait 9000"
 Start-Sleep 15
 $app.Kill(); $app.WaitForExit()
 $app = Start-App @("--tray")
-$deadline = (Get-Date).AddSeconds(120)
-while ((Get-Date) -lt $deadline -and @(Notes).Count -le $before) { Start-Sleep 3 }
+Wait-For { @(Notes).Count -gt $before }
 Send $app "quit"
 if (-not $app.WaitForExit(30000)) { $app.Kill() }
 $rescued = Notes | Where-Object { (Get-Content $_.FullName -Raw) -match "recovered: true" }
@@ -141,8 +147,7 @@ Send $app 'click label:"Stopp"'
 Start-Sleep 2
 $app.Kill(); $app.WaitForExit()
 $app = Start-App @("--tray")
-$deadline = (Get-Date).AddSeconds(120)
-while ((Get-Date) -lt $deadline -and @(Notes).Count -le $before) { Start-Sleep 3 }
+Wait-For { @(Notes).Count -gt $before }
 Send $app "quit"
 if (-not $app.WaitForExit(30000)) { $app.Kill() }
 $late = Notes | Sort-Object LastWriteTime | Select-Object -Last 1
