@@ -288,8 +288,9 @@ impl Render for LiveView {
             LiveStatus::Running if lines.is_empty() => Some(t("Waiting for speech …", "Warte auf Sprache …")),
             LiveStatus::Running => None,
         };
-        // The two columns fill the window, and stay usable in a low one.
-        let tall = px((f32::from(window.viewport_size().height) - 330.).clamp(260., 900.));
+        // The two columns fill what the head and the warnings leave of the window, and stay usable in a low one.
+        let above = 330. + 69. * (a.warnings.len() + usize::from(a.write_failed.is_some())) as f32 + if a.notice.is_some() { 41. } else { 0. };
+        let tall = px((f32::from(window.viewport_size().height) - above).clamp(260., 900.));
         let same = |i: usize| i > 0 && lines[i - 1].side == lines[i].side;
         let follows: Vec<bool> = (0..lines.len()).map(same).collect();
         let said = v_flex()

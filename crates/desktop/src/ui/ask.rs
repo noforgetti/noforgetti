@@ -116,8 +116,8 @@ impl AskView {
             s.set_value(draft, window, cx);
             s
         });
-        let subs = vec![cx.subscribe(&input, |this, input, ev: &InputEvent, cx| match ev {
-            InputEvent::PressEnter { .. } => this.submit(cx),
+        let subs = vec![cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, window, cx| match ev {
+            InputEvent::PressEnter { .. } => this.submit(window, cx),
             InputEvent::Change => {
                 let text = input.read(cx).value().to_string();
                 app::model(cx).update(cx, |m, _| m.ask.draft = text);
@@ -127,18 +127,31 @@ impl AskView {
         Self { input, _subs: subs }
     }
 
-    fn submit(&mut self, cx: &mut Context<Self>) {
+    /// The question moves from the field to the head of the answer, so the field is free for the next one.
+    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let question = self.input.read(cx).value().to_string();
+        let ready = !matches!(summary::destination(&app::model(cx).read(cx).config), Destination::NotSet);
         app::model(cx).update(cx, |m, cx| m.ask_question(question, cx));
+        if ready {
+            self.write(String::new(), window, cx);
+        }
     }
 
-    fn use_example(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let text = text.to_string();
-        self.input.update(cx, |i, cx| i.set_value(text.clone(), window, cx));
-        app::model(cx).update(cx, |m, cx| {
-            m.ask.draft = text.clone();
-            m.ask_question(text, cx);
-        });
+    /// Stops the answer and gives the question back, to change it.
+    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = match &app::model(cx).read(cx).ask.phase {
+            Phase::Asking { question, .. } => question.clone(),
+            _ => return,
+        };
+        app::model(cx).update(cx, |m, cx| m.cancel_ask(cx));
+        if self.input.read(cx).value().is_empty() {
+            self.write(asked, window, cx);
+        }
+    }
+
+    fn write(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        app::model(cx).update(cx, |m, _| m.ask.draft = text.clone());
+        self.input.update(cx, |i, cx| i.set_value(text, window, cx));
     }
 }
 
@@ -196,7 +209,7 @@ impl Render for AskView {
             .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
             .child(div().flex_1().min_w_0().child(Input::new(&self.input).field(cx).appearance(false).aria_label(t("Your question", "Deine Frage"))))
             .child(if busy {
-                Button::new("ask-cancel").ghost().rounded_full().h(crate::theme::scaled(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_ask(cx)))
+                Button::new("ask-cancel").ghost().rounded_full().h(crate::theme::scaled(36.)).px(px(14.)).label(t("Cancel", "Abbrechen")).on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)))
             } else {
                 Button::new("ask-go")
                     .primary()
@@ -205,7 +218,7 @@ impl Render for AskView {
                     .icon(Icon::new(IconName::ArrowUp).text_color(cx.theme().primary_foreground))
                     .accessibility_label(t("Ask", "Fragen"))
                     .tooltip(t("Ask", "Fragen"))
-                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
+                    .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
             });
         v_flex()
             .w_full()
@@ -248,7 +261,7 @@ impl Render for AskView {
                             .border_1()
                             .border_color(cx.theme().border)
                             .label(text)
-                            .on_click(cx.listener(move |this, _, window, cx| this.use_example(text, window, cx)))
+                            .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.ask_question(text.into(), cx)))
                     })),
                 )
             })
@@ -330,7 +343,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
                 v_flex()
                     .gap_1()
                     .child(Label::new(t("Sources", "Quellen")).text_sm().font_semibold())
-                    .children(reply.sources.iter().enumerate().filter(|(i, _)| !any || cited.contains(&(i + 1))).map(|(i, s)| source_row(i, s))),
+                    .children(reply.sources.iter().enumerate().filter(|(i, _)| !any || cited.contains(&(i + 1))).map(|(i, s)| source_row(i, s, cx))),
             );
         }
         let copy = reply.text.clone();
@@ -349,16 +362,26 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
     card
 }
 
-fn source_row(i: usize, s: &ask::Source) -> impl IntoElement {
+fn source_row(i: usize, s: &ask::Source, cx: &App) -> impl IntoElement + use<> {
     let (path, at) = (s.path.clone(), s.at.as_deref().and_then(super::note_doc::parse_clock));
-    let when = s.start.split(' ').next().unwrap_or_default().to_string();
-    let label = [Some(format!("[{}] {}", i + 1, s.title)), (!when.is_empty()).then_some(when), s.at.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let title = format!("[{}] {}", i + 1, s.title);
+    // "2026-12-25 14:00" as "Heute", and where in the conversation: "1:02".
+    let day = time::Date::parse(s.start.split(' ').next().unwrap_or_default(), time::macros::format_description!("[year]-[month]-[day]")).ok().map(super::note::day_label);
+    let when = [day, at.map(|at| noforgetti_core::i18n::clock(at as u64))].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     Button::new(("source", i))
         .ghost()
         .small()
         .w_full()
-        .accessibility_label(label.clone())
-        .child(h_flex().w_full().gap_2().items_center().child(Icon::new(IconName::FileText).small()).child(Label::new(label).truncate()))
+        .accessibility_label(format!("{title} · {when}"))
+        .child(
+            h_flex()
+                .w_full()
+                .gap_2()
+                .items_center()
+                .child(Icon::new(IconName::FileText).small())
+                .child(div().flex_1().min_w_0().child(Label::new(title).truncate()))
+                .child(muted(when, cx).flex_shrink_0()),
+        )
         .on_click(move |_, _, cx| {
             let path = path.clone();
             app::model(cx).update(cx, |m, cx| m.open_note_at(path, Route::Ask, at, cx))

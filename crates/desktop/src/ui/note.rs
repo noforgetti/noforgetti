@@ -2398,17 +2398,17 @@ pub fn show_in_folder(path: &std::path::Path, cx: &mut App) {
     }
 }
 
+/// "Heute", "Gestern" or the date.
+pub(super) fn day_label(day: time::Date) -> String {
+    match (note::local_now().date() - day).whole_days() {
+        0 => t("Today", "Heute").into(),
+        1 => t("Yesterday", "Gestern").into(),
+        _ => crate::tray::day(day, true),
+    }
+}
+
 /// "Heute, 13:50 · 24 min · Teams".
 fn meta_line(e: &Entry) -> String {
-    let today = note::local_now().date();
-    let days = (today - e.start.date()).whole_days();
-    let hm = format!("{:02}:{:02}", e.start.hour(), e.start.minute());
-    let day = match days {
-        0 => format!("{}, {hm}", t("Today", "Heute")),
-        1 => format!("{}, {hm}", t("Yesterday", "Gestern")),
-        _ => {
-            format!("{}, {hm}", crate::tray::day(e.start.date(), true))
-        }
-    };
+    let day = format!("{}, {:02}:{:02}", day_label(e.start.date()), e.start.hour(), e.start.minute());
     [Some(day), Some(duration(e.duration.as_seconds_f64())), e.app.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ")
 }

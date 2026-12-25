@@ -354,8 +354,8 @@ impl Render for Card {
         };
         let title: SharedString = a.title.clone().into();
         let reminder = app::model(cx).read(cx).config.privacy.consent_reminder;
-        let name = shorten(&a.called, 28);
-        let remember_label = if noforgetti_core::i18n::german() { format!("Bei „{name}“ nicht mehr fragen") } else { format!("Don't ask again for “{name}”") };
+        // The title stands right above: naming it again would need a second line, which the card has no room for.
+        let remember_label = t("Don't ask again for this title", "Bei diesem Titel nicht mehr fragen");
         let copied = self.copied.is_some_and(|c| c.elapsed() < Duration::from_secs(2));
         outer
             .child(
@@ -368,7 +368,7 @@ impl Render for Card {
                         .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
                         .child(Label::new(if a.receiving { clock(a.seconds()) } else { t("Starting …", "Starte …").to_string() }).text_sm().text_color(muted)),
                 )
-                .child(Label::new(title).text_base().truncate())
+                .child(Label::new(title).text_base().truncate().pb(px(4.)))
                 .when(reminder, |el| el.child(Label::new(t("Does everyone know?", "Wissen alle Bescheid?")).text_sm().text_color(muted)))
                 .child(
                     h_flex()
@@ -404,10 +404,6 @@ impl Render for Card {
             )
             .into_any_element()
     }
-}
-
-fn shorten(text: &str, max: usize) -> String {
-    if text.chars().count() <= max { text.to_string() } else { format!("{}…", text.chars().take(max).collect::<String>().trim_end()) }
 }
 
 pub struct Pill {

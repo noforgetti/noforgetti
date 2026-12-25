@@ -316,7 +316,22 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
     let Answer { text, source } = ctl.chat(config, &system, question, true)?;
     log::info!("Answered a question from {} note(s) with {source}.", hits.len());
     let sources = hits.iter().map(|h| Source { path: docs[h.doc].path.clone(), title: docs[h.doc].title.clone(), start: docs[h.doc].start.clone(), at: h.at.clone() }).collect();
-    Ok(Reply { text: text.trim().to_string(), model: source, sources })
+    Ok(Reply { text: numbers_inline(&text), model: source, sources })
+}
+
+/// Small models put the sources on a line of their own ("[1], [2]"): they belong to the end of the sentence before it.
+fn numbers_inline(text: &str) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for line in text.trim().lines() {
+        let alone = line.trim_start().starts_with('[') && line.chars().all(|c| c.is_ascii_digit() || "[], .–-".contains(c));
+        if let (true, Some(at)) = (alone, lines.iter().rposition(|l| !l.trim().is_empty())) {
+            lines.truncate(at + 1);
+            lines[at] = format!("{} {}", lines[at].trim_end(), line.trim());
+        } else {
+            lines.push(line.to_string());
+        }
+    }
+    lines.join("\n")
 }
 
 /// The line at the bottom of the Fragen page that says where a question goes.
@@ -407,6 +422,13 @@ mod tests {
         // Without a word to go by: the beginning and the end.
         let hit = &find(&docs, "What did I promise?", 1, 12)[0];
         assert!(hit.passages.len() == 12 && hit.passages[0].contains("number 0") && hit.passages[11].contains("12,000 euros"), "{:?}", hit.passages);
+    }
+
+    #[test]
+    fn sources_stand_behind_the_sentence() {
+        assert_eq!(numbers_inline("Bis **Mittwoch**.\n\n[1], [2]\n\nMehr nicht."), "Bis **Mittwoch**. [1], [2]\n\nMehr nicht.");
+        assert_eq!(numbers_inline("- Mia: Angebot [1]\n- [2] Ich: Laptops\n"), "- Mia: Angebot [1]\n- [2] Ich: Laptops");
+        assert_eq!(numbers_inline("[1]"), "[1]");
     }
 
     #[test]
