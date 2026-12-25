@@ -7,6 +7,7 @@ name = "noforgetti-license"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = false
+keep_vars = true # a deploy keeps what was entered in the Cloudflare dashboard
 routes = [{ pattern = "license.noforgetti.com", custom_domain = true }]
 
 [[kv_namespaces]]
