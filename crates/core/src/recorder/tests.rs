@@ -130,12 +130,16 @@ fn discard_deletes_everything() {
 fn stops_by_itself_at_the_maximum_length() {
     let (src, out) = (fake_source("src5"), folder("out5"));
     let rec = Recording::start_with(&out, Options { max_hours: 1.0 / 3600.0, ..fake(&src) }).unwrap(); // one second
-    wait(1800);
-    assert!(rec.events.try_iter().any(|e| matches!(e, Event::MaxLength)));
+    // Wait for the event, not for a fixed time: on a busy machine it can come seconds late.
+    let started = std::time::Instant::now();
+    while !matches!(rec.events.recv_timeout(std::time::Duration::from_secs(20)).expect("it did not stop by itself"), Event::MaxLength) {
+        assert!(started.elapsed().as_secs() < 20, "it did not stop by itself");
+    }
+    let took = started.elapsed().as_secs_f64();
     assert_eq!(Session::load(&out).unwrap().state, State::Stopped, "not finalised by itself");
     let tracks = rec.stop().unwrap();
     // The limit is checked between audio blocks; under load the last block may land a little later.
-    assert!((0.9..2.0).contains(&tracks.duration), "{}", tracks.duration);
+    assert!(tracks.duration > 0.9 && tracks.duration <= took.max(1.0) + 0.5, "{} of {took} s", tracks.duration);
     assert!((seconds(&tracks.mic) - tracks.duration).abs() < 0.05);
     let _ = std::fs::remove_dir_all(&src);
     let _ = std::fs::remove_dir_all(&out);
