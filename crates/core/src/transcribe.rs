@@ -226,9 +226,36 @@ impl Transcriber {
         let mut both: Vec<_> = out.into_iter().zip(langs).collect();
         both.sort_by(|a, b| a.0.start.total_cmp(&b.0.start));
         (out, langs) = both.into_iter().unzip();
+        self.in_context(samples, &mut out, cancel)?;
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
+    }
+
+    /// A "Ja." or a cough heard all by itself comes out in another language now and then ("Thank you." in the middle of a
+    /// German call). A few words that nobody says anywhere else in the call are heard again, together with what was said
+    /// around them, and what stands there then is taken.
+    fn in_context(&self, samples: &[f32], out: &mut Vec<Segment>, cancel: &AtomicBool) -> Result<()> {
+        let (odd, said) = odd_ones(out);
+        let at = |s: f32| ((s.max(0.0) * RATE as f32) as usize).min(samples.len());
+        for &i in &odd {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Cancelled.into());
+            }
+            let (start, end) = (out[i].start, out[i].end);
+            let from = i.checked_sub(1).map_or(0.0, |before| out[before].end).max(start - 0.6);
+            let to = out.get(i + 1).map_or(f32::MAX, |after| after.start).min(end + 0.2);
+            let first = at(start - AROUND) as f32 / RATE as f32;
+            let Some((text, _, words)) = self.decode(&samples[at(start - AROUND)..at(end + AROUND / 2.0)]) else { continue };
+            let (text, words): (Vec<&str>, Vec<f32>) = text.split_whitespace().zip(words.iter().map(|t| first + t)).filter(|(_, t)| (from..to).contains(t)).unzip();
+            let text = text.join(" ");
+            if fits_better(&text, &out[i].text, &said) {
+                (out[i].text, out[i].words) = (text, words);
+            }
+        }
+        out.retain(|line| !line.text.is_empty());
+        log::info!("{} passage(s) heard again with what was said around them", odd.len());
+        self.whole()
     }
 
     /// Fails if the model could not hear something since the last time.
@@ -550,6 +577,45 @@ const FAINT: f32 = 0.15;
 /// A passage is heard with this much of the sound before and after it, in samples.
 const LEAD_IN: usize = SECOND * 3 / 10;
 const TAIL: usize = SECOND / 5;
+
+/// Seconds of the call heard before a passage that made no sense by itself, and half of it after.
+const AROUND: f32 = 10.0;
+
+fn bare_words(text: &str) -> impl Iterator<Item = String> {
+    text.split_whitespace().map(|word| word.to_lowercase().replace(|c: char| !c.is_alphanumeric(), "")).filter(|word| !word.is_empty())
+}
+
+/// How many words of the text are `said` elsewhere in the call, and how many it has.
+fn familiar(text: &str, said: &HashSet<String>) -> (usize, usize) {
+    bare_words(text).fold((0, 0), |(known, all), word| (known + usize::from(said.contains(&word)), all + 1))
+}
+
+/// Whether `new` belongs to the call more than `old` and loses none of its familiar words. Nothing at all is better only
+/// than what the model makes of a cough: any other word may have been said, however strange it is.
+fn fits_better(new: &str, old: &str, said: &HashSet<String>) -> bool {
+    const COUGH: [&str; 16] = ["thank", "you", "yeah", "yes", "okay", "oh", "uh", "um", "mm", "hmm", "mmhmm", "uhhuh", "so", "the", "its", "whats"];
+    let ((known, all), (known_before, all_before)) = (familiar(new, said), familiar(old, said));
+    match all {
+        0 => known_before == 0 && bare_words(old).all(|word| COUGH.contains(&word.as_str())),
+        _ => known >= known_before && known * all_before > known_before * all,
+    }
+}
+
+/// The short passages of which most words are said nowhere in the longer ones, and the words of those. Figures are not
+/// among them: they say nothing about the language.
+fn odd_ones(lines: &[Segment]) -> (Vec<usize>, HashSet<String>) {
+    let long = |line: &&Segment| bare_words(&line.text).count() > ODD;
+    let said: HashSet<String> = lines.iter().filter(long).flat_map(|line| bare_words(&line.text)).filter(|word| word.contains(char::is_alphabetic)).collect();
+    // Too little was said to tell what is odd.
+    if said.len() < 50 {
+        return (Vec::new(), said);
+    }
+    let odd = (0..lines.len()).filter(|&i| lines[i].timed() && !long(&&lines[i]) && matches!(familiar(&lines[i].text, &said), (known, all) if known * 2 < all)).collect();
+    (odd, said)
+}
+
+/// The most words of a passage that may have been misheard for want of a sentence around it.
+const ODD: usize = 6;
 
 /// When something was understood, in samples: every word as long as it takes to say it, or the whole line where the model
 /// gives no times.
@@ -1336,6 +1402,19 @@ mod tests {
         around.take_in(line("Um", &[8.0]));
         around.take_in(line("Received it", &[15.0, 15.4]));
         assert_eq!(around.words.len(), 6);
+    }
+
+    #[test]
+    fn a_few_words_that_do_not_belong_to_the_call_stand_out() {
+        let line = |text: &str| Segment { text: text.into(), words: vec![0.0; text.split_whitespace().count()], ..Default::default() };
+        let mut lines: Vec<Segment> = (0..10).map(|i| line(&format!("Ja, wir haben das Angebot{i} für die Praxis{i} heute noch einmal genau{i} besprochen und{i} gerechnet{i}."))).collect();
+        lines.extend(["Thank you.", "Ja, genau1.", "Angebot2 Solen", "Yeah, it's das", "Das Angebot3 for the Praxis4 heute noch besprochen."].map(line));
+        let (odd, said) = odd_ones(&lines);
+        assert_eq!(odd, [10, 13], "an answer in the call's own words and a whole sentence stay as they are");
+        assert!(fits_better("Ja, das", "Yeah, it's das", &said) && fits_better("", "Thank you.", &said));
+        assert!(!fits_better("", "Yeah, it's das", &said) && !fits_better("Ja", "Ja, das Schnitzel", &said) && !fits_better("Merci.", "Thank you.", &said));
+        assert!(!fits_better("", "Perfekt.", &said) && !fits_better("1, 4", "Artikel eins, Absatz vier", &said));
+        assert!(odd_ones(&lines[10..]).0.is_empty(), "nothing to compare with");
     }
 
     #[test]
