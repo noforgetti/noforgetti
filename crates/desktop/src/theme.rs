@@ -1,7 +1,7 @@
 //! Noforgetti's colours on top of the kit's default themes: calm warm greys, lime as the one accent colour. In light
 //! mode lime is only a fill (as text it would be unreadable); text accents there are ink or the logo's aubergine.
 
-use gpui_kit::component::{Theme, ThemeMode};
+use gpui_kit::component::{Theme, ThemeColor, ThemeMode};
 use gpui_kit::*;
 
 fn hex(c: u32) -> Hsla {
@@ -26,9 +26,31 @@ fn text_scale() -> f32 {
     1.
 }
 
+/// The colours of a contrast theme (Windows Settings → Accessibility → Contrast themes): background, text and links.
+/// None while there is none.
+fn contrast() -> Option<(Hsla, Hsla, Hsla)> {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Graphics::Gdi::{COLOR_HOTLIGHT, COLOR_WINDOW, COLOR_WINDOWTEXT, GetSysColor};
+        use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETHIGHCONTRAST, SystemParametersInfoW};
+        let mut found = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..std::mem::zeroed() };
+        if SystemParametersInfoW(SPI_GETHIGHCONTRAST, found.cbSize, std::ptr::from_mut(&mut found).cast(), 0) == 0 || found.dwFlags & HCF_HIGHCONTRASTON == 0 {
+            return None;
+        }
+        // Windows counts blue, green, red.
+        let color = |which| hex(GetSysColor(which).swap_bytes() >> 8);
+        Some((color(COLOR_WINDOW), color(COLOR_WINDOWTEXT), color(COLOR_HOTLIGHT)))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 /// "System" follows Windows/macOS, also when it switches (the window calls this again on appearance changes).
 pub fn apply(appearance: &str, window: Option<&mut Window>, cx: &mut App) {
     let dark = match appearance {
+        // A contrast theme brings its own background, whatever is chosen here.
+        _ if let Some((background, ..)) = contrast() => background.l < 0.5,
         "Light" => false,
         "Dark" => true,
         _ => window.as_ref().map_or_else(|| cx.window_appearance(), |w| w.appearance()).is_dark(),
@@ -176,11 +198,42 @@ fn brand_colors(dark: bool, t: &mut Theme) {
         c.button_primary_active = hex(0x1F1F1C);
         c.button_primary_foreground = hex(0xFCFCF8);
     }
+    if let Some((background, text, link)) = contrast() {
+        contrast_colors(background, text, link, c);
+    }
     // "Delete": the kit's own red is too pale to read on its tint.
     c.button_danger_foreground = c.danger;
     c.button_danger = c.danger.opacity(0.1);
     c.button_danger_hover = c.danger.opacity(0.18);
     c.button_danger_active = c.danger.opacity(0.26);
+}
+
+/// Only the colours of the contrast theme: one background, one text colour, and lines around everything.
+fn contrast_colors(background: Hsla, text: Hsla, link: Hsla, c: &mut ThemeColor) {
+    let marked = background.blend(text.opacity(0.25));
+    for surface in [
+        &mut c.background, &mut c.group_box, &mut c.secondary, &mut c.list, &mut c.list_even, &mut c.list_head, &mut c.popover, &mut c.muted,
+        &mut c.sidebar, &mut c.title_bar, &mut c.title_bar_border, &mut c.primary_foreground, &mut c.button_primary_foreground, &mut c.switch_thumb,
+    ] {
+        *surface = background;
+    }
+    for ink in [
+        &mut c.foreground, &mut c.group_box_foreground, &mut c.secondary_foreground, &mut c.popover_foreground, &mut c.muted_foreground,
+        &mut c.accent_foreground, &mut c.sidebar_foreground, &mut c.sidebar_accent_foreground, &mut c.border, &mut c.input, &mut c.ring,
+        &mut c.sidebar_border, &mut c.list_active_border, &mut c.switch, &mut c.progress_bar, &mut c.slider_bar, &mut c.slider_thumb,
+        &mut c.scrollbar_thumb, &mut c.scrollbar_thumb_hover, &mut c.primary, &mut c.primary_hover, &mut c.primary_active, &mut c.button_primary,
+        &mut c.button_primary_hover, &mut c.button_primary_active,
+    ] {
+        *ink = text;
+    }
+    for hover in [
+        &mut c.secondary_hover, &mut c.secondary_active, &mut c.list_hover, &mut c.list_active, &mut c.accent, &mut c.sidebar_accent, &mut c.selection,
+    ] {
+        *hover = marked;
+    }
+    for words in [&mut c.link, &mut c.link_hover, &mut c.blue] {
+        *words = link;
+    }
 }
 
 /// Colours the kit has no token for.
