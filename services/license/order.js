@@ -335,7 +335,12 @@ export async function invoice(o, env, token) {
     tax_exempt: tax.exempt,
     tax_id_data: o.vat ? [{ type: "eu_vat", value: o.vat }] : [],
     invoice_settings: {
-      footer: [env.SELLER, tax.note, `${o.lang === "de" ? "Bedingungen" : "Terms"}: ${TERMS}`].filter(Boolean).join("\n"),
+      footer: [
+        say(o.lang)(`Thank you for using Noforgetti! Questions? Just write to ${US}.`, `Danke, dass ihr Noforgetti nutzt! Fragen? Schreibt einfach an ${US}.`),
+        env.SELLER,
+        tax.note,
+        `${o.lang === "de" ? "Bedingungen" : "Terms"}: ${TERMS}`,
+      ].filter(Boolean).join("\n"),
       custom_fields: o.reference ? [{ name: o.lang === "de" ? "Bestellnummer" : "Order number", value: o.reference }] : [],
     },
   }, step("customer"));

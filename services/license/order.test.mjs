@@ -59,7 +59,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   assert.deepEqual(calls.map((c) => c.path), ["customers", "subscriptions", "invoices/in_1/finalize"]);
   const [cus, sub] = calls.map((c) => c.body);
   assert.equal(cus["invoice_settings[custom_fields][0][value]"], "4711");
-  assert.match(cus["invoice_settings[footer]"], /^Name, Street, City\n/);
+  assert.match(cus["invoice_settings[footer]"], /^(Danke, dass ihr|Thank you for using) Noforgetti.+hello@noforgetti\.com\.\nName, Street, City\n/);
   assert.equal(sub["items[0][price]"], "p_s");
   assert.equal(sub["default_tax_rates[0]"], "txr_19");
   assert.equal(sub["metadata[people]"], "40");
