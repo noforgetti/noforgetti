@@ -46,6 +46,10 @@ jobs:
       - name: Build the app
         run: cargo build -p noforgetti --features driver
 
+      - name: Test the app
+        if: runner.os == 'macOS'
+        run: cargo test -p noforgetti
+
       - name: Install for everyone, as administrator and as SYSTEM
         if: runner.os == 'Windows'
         shell: pwsh
