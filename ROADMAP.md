@@ -6,7 +6,7 @@ Want something moved up? Suggest it or vote for it in [Ideas](https://github.com
 
 ## Now
 
-- **macOS** (14.4 or later, Apple silicon): the same app, built from the same code. It needs a signed and notarised build, which is the last open step.
+- **macOS** (14.4 or later, Apple silicon): the same app, built from the same code. In progress.
 - **A code-signing certificate for Windows**, so SmartScreen no longer warns on first start.
 
 ## Next
