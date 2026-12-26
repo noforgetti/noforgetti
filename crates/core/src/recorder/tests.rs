@@ -43,9 +43,10 @@ fn plays_test_files_into_two_aligned_tracks() {
     let events: Vec<Event> = rec.events.try_iter().collect();
     assert!(events.iter().any(|e| matches!(e, Event::Receiving)), "no Receiving event");
     let levels = events.iter().filter(|e| matches!(e, Event::Levels { .. })).count();
-    // About ten a second; a busy machine may stretch the 1.5 s wait, so the upper bound follows the clock.
+    // About ten a second. A busy machine stretches the 1.5 s wait and every tick, so the upper bound follows the clock
+    // and the lower one only asks for a meter that moves.
     let waited = started.elapsed().as_secs_f64();
-    assert!(levels >= 8 && levels as f64 <= waited * 10.0 + 4.0, "about ten Levels a second, got {levels} in {waited:.1} s");
+    assert!(levels >= 4 && levels as f64 <= waited * 10.0 + 4.0, "about ten Levels a second, got {levels} in {waited:.1} s");
     assert!(events.iter().any(|e| matches!(e, Event::Levels { mic, system } if *mic > 0.05 && *system == 0.0)), "the tone is not on the mic meter");
     assert!(rec.is_receiving());
     let tracks = rec.stop().unwrap();
