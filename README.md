@@ -54,7 +54,10 @@ The file has no paid code-signing certificate yet, so Windows SmartScreen may wa
 ## Pricing
 
 **Free for everyone**, privately and at work, in organisations of any size. Open source under the [GNU GPL 3.0](LICENSE). Nothing is ever locked.
-Noforgetti is my private side project, with no company or investors behind it. If it helps you, [chip in monthly from €3 or once, at an amount you choose](https://license.noforgetti.com/support): it pays for the server, the Windows code-signing certificate, the Apple developer account for the Mac version and the tools I build with. Companies use it for free too; those that want help by email and an invoice take a **support package from €290 a year** for the whole company. [Packages](https://noforgetti.com/business/#packages) · [Terms](SUPPORT-PACKAGE.md) · [Notices](NOTICE.md)
+
+**Support packages for companies**, from €490 a year for the whole company: help by email straight from the developer, paid by invoice. The program is free for companies too. [Packages](https://noforgetti.com/business/#packages) · [Terms](SUPPORT-PACKAGE.md)
+
+I build Noforgetti on my own, without investors. If it helps you, [chip in monthly from €3 or once, at an amount you choose](https://license.noforgetti.com/support): it pays for the server, the Windows code-signing certificate, the Apple developer account for the Mac version and the tools I build with. [Notices](NOTICE.md)
 
 ## Privacy
 

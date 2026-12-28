@@ -1,15 +1,15 @@
 # Noforgetti Support-Paket
 
-Stand 25. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
+Stand 28. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
 
 Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kostenlos, auch in Firmen jeder Größe. Nichts wird gesperrt. Ein Support-Paket ist für Firmen und Organisationen, die jemanden wollen, der antwortet, und dafür eine Rechnung brauchen. Kaufen muss es niemand.
 
 | | Klein | Mittel | Groß |
 |---|---|---|---|
-| Preis im Jahr | 290 € | 990 € | 2.900 € |
+| Preis im Jahr | 490 € | 990 € | 2.900 € |
 | gedacht für | bis 50 Personen | bis 250 Personen | mehr als 250 Personen |
 | erste Antwort in der Regel | in 3 Werktagen | in 2 Werktagen | in 2 Werktagen, vor allen anderen |
-| Anfragen im Jahr | 3 | 10 | 20 |
+| Anfragen im Jahr | 5 | 10 | 20 |
 | Videotermine zu je einer Stunde | – | 1 zur Einführung | 2 im Jahr |
 | Fragebögen von IT, Datenschutz und Einkauf | – | 1 im Jahr | 2 im Jahr |
 
@@ -85,16 +85,16 @@ Während einer Laufzeit ändern wir diese Bedingungen nicht zu deinem Nachteil. 
 
 # Noforgetti support package (English translation)
 
-As of 25 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
+As of 28 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
 
 Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone, in companies of any size too. Nothing is locked. A support package is for companies and organisations that want somebody who answers, and an invoice for it. Nobody has to buy it.
 
 | | Small | Medium | Large |
 |---|---|---|---|
-| Price a year | €290 | €990 | €2,900 |
+| Price a year | €490 | €990 | €2,900 |
 | meant for | up to 50 people | up to 250 people | more than 250 people |
 | first answer usually | within 3 working days | within 2 working days | within 2 working days, before everyone else |
-| requests a year | 3 | 10 | 20 |
+| requests a year | 5 | 10 | 20 |
 | video calls of one hour | – | 1 as an introduction | 2 a year |
 | questionnaires of IT, data protection and purchasing | – | 1 a year | 2 a year |
 

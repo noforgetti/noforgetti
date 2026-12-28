@@ -4,7 +4,7 @@ slug: betriebsrat-ki-protokoll
 title: Betriebsrat und KI-Protokolle: was vor der Einführung zu klären ist
 description: Mitbestimmung, Tabu-Zonen, Löschfristen: eine Checkliste für IT, Datenschutz und Betriebsrat, wenn Gespräche lokal transkribiert werden sollen.
 kind: solution
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Ein Werkzeug, das Gespräche aufnimmt und die Stimmen trennt, führt man in einem Betrieb mit Betriebsrat nicht einfach ein. Diese Seite ist für IT, Datenschutz, Personalabteilung und Betriebsrat. Sie sagt, wo der Betriebsrat mitbestimmt, was Noforgetti speichert und wer es sehen kann, und was in eine Betriebsvereinbarung gehört. Sie ersetzt keine Rechtsberatung.
@@ -58,7 +58,7 @@ Personal- und BEM-Gespräche gehören nach dem GDD-Muster ebenfalls zu den Tabu-
 
 ### Was kostet das für unser Unternehmen?
 
-Nichts: Noforgetti ist Open Source und kostenlos, auch in großen Unternehmen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business) ab 290 € im Jahr für die ganze Firma, zuzüglich Umsatzsteuer.
+Nichts: Noforgetti ist Open Source und kostenlos, auch in großen Unternehmen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business) ab 490 € im Jahr für die ganze Firma, zuzüglich Umsatzsteuer.
 
 ## Quellen
 

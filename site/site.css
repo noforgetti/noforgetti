@@ -422,6 +422,9 @@ img { max-width: 100%; height: auto; display: block; }
 .plan-list { margin: 22px 0 28px; padding: 0; list-style: none; color: var(--ink2); font-size: 16px; line-height: 1.45; }
 .plan:not(.biz) .plan-list { color: #D9D9D3; }
 .plan-list li { padding: 10px 0; border-top: 1px solid var(--line); }
+.plan .desc + .plan-list { margin-top: 0; }
+.plan-list.prices li { display: flex; justify-content: space-between; gap: 16px; }
+.plan-list.prices b { color: var(--ink); white-space: nowrap; }
 .plan:not(.biz) .plan-list li { border-color: #454543; }
 .pk-fine { text-align: center; }
 .plan-foot { margin-top: 16px; font-size: 14px; color: var(--mute); }

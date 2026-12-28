@@ -12,7 +12,7 @@ let answers; // how the outside world answers in this test
 
 beforeEach(() => {
   calls = [];
-  answers = { vat: { isValid: true }, total: 34510 };
+  answers = { vat: { isValid: true }, total: 58310 };
   globalThis.fetch = async (url, init = {}) => {
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
     if (url.includes("siteverify")) return json({ success: init.body.get("response") === "human" });
@@ -52,7 +52,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   const t = tokenIn(env);
   const page = await (await at(env, `/order/confirm?t=${t}`)).text();
   assert.match(page, /Muster GmbH/);
-  assert.match(page, /345,10/);
+  assert.match(page, /583,10/);
   assert.equal(calls.length, 0, "opening the link orders nothing");
 
   assert.match(await (await at(env, "/order/place", { t })).text(), /https:\/\/invoice\.stripe\.com\/i\/1/);
@@ -76,7 +76,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
 
 test("VAT follows the country of the company", async () => {
   const env = world(READY);
-  answers.total = 29000;
+  answers.total = 49000;
   await send(env, { country: "AT", vat: "atu 123.456-75" });
   await at(env, "/order/place", { t: tokenIn(env) });
   assert.equal(calls[0].body["tax_exempt"], "reverse");
@@ -122,11 +122,11 @@ test("whatever does not work automatically arrives as an email, and the order is
   for (const [name, env, setup, change = {}] of [
     ["not switched on", world()],
     ["Stripe refuses", world(READY), () => (answers.refuse = "subscriptions")],
-    ["another sum than on the page", world(READY), () => (answers.total = 29000)],
+    ["another sum than on the page", world(READY), () => (answers.total = 49000)],
     ["the VAT register is away", world(READY), () => (answers.vat = null), { country: "AT", vat: "ATU12345675" }],
   ]) {
     calls = [];
-    answers = { vat: { isValid: true }, total: 34510 };
+    answers = { vat: { isValid: true }, total: 58310 };
     if (setup) setup();
     await send(env, change);
     const html = await (await at(env, "/order/place", { t: tokenIn(env) })).text();

@@ -11,7 +11,7 @@ import { b64url, esc, page, readCapped } from "./worker.js";
 
 // `net` is what the page shows; an invoice with another sum is not sent.
 export const PACKAGES = {
-  small: { en: "Small", de: "Klein", net: 290, people: 50 },
+  small: { en: "Small", de: "Klein", net: 490, people: 50 },
   medium: { en: "Medium", de: "Mittel", net: 990, people: 250 },
   large: { en: "Large", de: "Groß", net: 2900, people: Infinity },
 };
