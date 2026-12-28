@@ -672,20 +672,34 @@ impl Render for Pill {
                     _ => (None, String::new()),
                 };
                 let _ = title;
+                let open = move |cx: &mut App| {
+                    if let Some(path) = path.clone() {
+                        app::model(cx).update(cx, |m, cx| m.open_note(path, app::Route::History, cx));
+                        crate::open_main(cx);
+                    }
+                };
+                let style = ButtonCustomVariant::new(cx).foreground(lime).hover(rgba(0xFFFFFF1F).into()).active(rgba(0xFFFFFF33).into());
                 shell
                     .id("done")
-                    .role(Role::Button)
-                    .aria_label(t("Note ready. Open", "Notiz fertig. Öffnen"))
                     .cursor_pointer()
                     .child(Icon::new(IconName::Check).small().text_color(lime))
                     .child(text(t("Note ready", "Notiz fertig").into(), white))
-                    .child(Label::new(t("Open", "Öffnen")).text_sm().font_semibold().text_color(lime).pr(px(12.)))
-                    .on_click(move |_, _, cx| {
-                        if let Some(path) = path.clone() {
-                            app::model(cx).update(cx, |m, cx| m.open_note(path, app::Route::History, cx));
-                            crate::open_main(cx);
-                        }
-                    })
+                    // A click anywhere opens the note; this is the button for the keyboard and screen readers.
+                    .child(
+                        Button::new("open")
+                            .custom(style)
+                            .compact()
+                            .rounded_full()
+                            .px_2()
+                            .h(px(PILL_BUTTON))
+                            .child(Label::new(t("Open", "Öffnen")).text_sm().font_semibold().text_color(lime))
+                            .accessibility_label(t("Note ready. Open", "Notiz fertig. Öffnen"))
+                            .on_click({
+                                let open = open.clone();
+                                move |_, _, cx| open(cx)
+                            }),
+                    )
+                    .on_click(move |_, _, cx| open(cx))
                     .into_any_element()
             }
         };

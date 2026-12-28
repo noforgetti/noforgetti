@@ -263,6 +263,7 @@ impl Server {
             if let Some(found) = self.launch(model, args, true, cancel)? {
                 return Ok(found);
             }
+            self.use_cpu_only(false); // it was not the graphics chip
         }
         bail!(t("The built-in model could not start. Details are in the log.", "Das eingebaute Modell ließ sich nicht starten. Details stehen im Protokoll."))
     }

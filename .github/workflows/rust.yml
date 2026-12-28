@@ -74,13 +74,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The Mac app promises macOS 14.6 or later; developers have the newest.
+  # Developers have the newest macOS. GitHub has none before 15 any more.
   older-macs:
     if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:

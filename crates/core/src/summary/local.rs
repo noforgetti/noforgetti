@@ -231,10 +231,22 @@ impl std::fmt::Display for TooLong {
 
 impl std::error::Error for TooLong {}
 
-/// One chat request; starts the server first if needed. A graphics driver can load the model and still fail or say
+/// One chat request; starts the server first if needed.
+pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let answer = chat_somehow(model, system, user, cancel, on_text);
+    if answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>()) && remove_if_damaged(model) {
+        bail!(t(
+            "The file of the built-in model was damaged and has been removed. Download it again on the Summary page.",
+            "Die Datei des eingebauten Modells war beschädigt und wurde entfernt. Lade es auf der Seite Zusammenfassung noch einmal herunter."
+        ));
+    }
+    answer
+}
+
+/// A graphics driver can load the model and still fail or say
 /// nothing when it should answer: then the processor does it, now and until the app ends. Not while another answer is
 /// being written, which a restart would cut off.
-pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_somehow(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = SERVER.busy();
     let mut said = false;
     let first = chat_once(model, system, user, cancel, &mut |text| {
@@ -256,6 +268,18 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
     second
+}
+
+/// A file of the right size whose content is not what was downloaded (a disk error) would fail the same way for ever.
+fn remove_if_damaged(model: &Model) -> bool {
+    let file = dir().join(model.file);
+    let damaged = file.is_file() && download::sha256(&file).is_ok_and(|hash| !hash.eq_ignore_ascii_case(model.sha256));
+    if damaged {
+        log::warn!("{} is damaged and goes", model.file);
+        stop();
+        SERVER.use_cpu_only(false); // it was not the graphics chip
+    }
+    damaged && std::fs::remove_file(file).is_ok()
 }
 
 /// The answer has no thinking part: `--reasoning off`, and the service strips a stray `<think>` block anyway.

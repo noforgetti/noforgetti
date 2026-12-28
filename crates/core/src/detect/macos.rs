@@ -77,6 +77,9 @@ impl Probe {
 
     /// Whether this app has a playback open, silent or not.
     pub fn plays(&mut self, process: &str) -> bool {
+        if let Some(apps) = made_up() {
+            return apps.iter().any(|app| app == process);
+        }
         self.users().iter().any(|u| u.client.plays && u.app == process)
     }
 

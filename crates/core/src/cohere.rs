@@ -50,7 +50,8 @@ impl Cohere {
     fn server(&self) -> Result<(String, String)> {
         SERVER.ensure_started(self.model, &self.args, &AtomicBool::new(false)).map_err(|e| {
             log::error!("speech model: {e:#}");
-            anyhow!(t("The speech model could not start. Details are in the log.", "Das Sprachmodell ließ sich nicht starten. Details stehen im Protokoll."))
+            // By these words `pipeline` looks for a damaged file.
+            anyhow!("could not load the model").context(t("The speech model could not start. Details are in the log.", "Das Sprachmodell ließ sich nicht starten. Details stehen im Protokoll."))
         })
     }
 
