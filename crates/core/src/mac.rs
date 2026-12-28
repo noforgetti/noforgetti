@@ -43,6 +43,18 @@ fn responsible(pid: i32) -> i32 {
     ask.map(|ask| unsafe { ask(pid) }).filter(|pid| *pid > 0).unwrap_or(pid)
 }
 
+/// The processes an app was started as, given one of its helpers or itself. More than one when it runs several times.
+pub fn main_processes(pid: i32) -> Vec<i32> {
+    let program = path_of(pid).and_then(|file| app_around(&file)).and_then(|app| NSBundle::bundleWithPath(&NSString::from_str(app.to_str()?))?.executablePath()).map(|p| PathBuf::from(p.to_string()));
+    let Some(program) = program else { return vec![responsible(pid)] };
+    // SAFETY: the buffer is as large as said; without one the system tells how many there are.
+    let mut all = vec![0i32; unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) }.max(0) as usize + 64];
+    let n = unsafe { libc::proc_listallpids(all.as_mut_ptr().cast(), (all.len() * size_of::<i32>()) as i32) };
+    all.truncate(n.max(0) as usize);
+    all.retain(|p| path_of(*p).is_some_and(|file| file == program));
+    all
+}
+
 /// The bundle id of the app a process belongs to. `own` is the process's own id, for one that lies in no app.
 pub fn app_of(pid: i32, own: &str) -> String {
     let around = |pid| path_of(pid).and_then(|file| app_around(&file)).and_then(|app| bundle_id(&app));

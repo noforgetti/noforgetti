@@ -124,6 +124,10 @@ pub fn default_output() -> Option<Output> {
     // SAFETY: one object and one Float64, as documented.
     let device = unsafe { read::<AudioObjectID>(SYSTEM, kAudioHardwarePropertyDefaultOutputDevice) }.filter(|d| *d != 0)?;
     let rate = unsafe { read::<f64>(device, kAudioDevicePropertyNominalSampleRate) }.unwrap_or(0.0);
+    // For a test the Mac "moves" to whatever stands in this file (development builds), and stays as it is for its user.
+    if let Some(name) = std::env::var_os("NOFORGETTI_FAKE_OUTPUT").filter(|_| cfg!(debug_assertions)).and_then(|file| std::fs::read_to_string(file).ok()) {
+        return Some(Output { name: name.trim().into(), uid: name, rate: rate as u64 });
+    }
     Some(Output { name: name_of(device)?, uid: text(device, kAudioDevicePropertyDeviceUID)?, rate: rate as u64 })
 }
 

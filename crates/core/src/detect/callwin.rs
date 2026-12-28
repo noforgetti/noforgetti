@@ -2,7 +2,7 @@
 //! interface screen readers use, so nothing is hooked, injected or listened to; only labels are asked for, never
 //! what stands in an input field. Runs on its own thread beside a recording and never holds it up.
 
-use crate::callnames::{self, Keeper, Kind, Node};
+use crate::callnames::{self, Eyes, Keeper, Kind, Node};
 use ::windows::Win32::Foundation::{HWND, LPARAM, TRUE};
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
@@ -14,14 +14,8 @@ use ::windows::Win32::UI::Accessibility::{
 use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
 use ::windows::core::BOOL;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-/// Time between two looks; longer when a look itself takes long, so reading never takes more than a tenth of a core.
-const EVERY: Duration = Duration::from_millis(500);
-/// How often the call window is searched for while there is none.
-const SEARCH: Duration = Duration::from_secs(5);
-/// How often another call is looked for while the user is muted in the one that was found.
-const SEARCH_MUTED: Duration = Duration::from_secs(30);
 /// A window with more than this is not read any further (a chat with thousands of messages).
 const MOST_ELEMENTS: usize = 4000;
 const DEEPEST: usize = 40;
@@ -33,7 +27,7 @@ pub fn watch(dir: &Path, heed_mute: bool, clock: impl Fn() -> Option<f64>) {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         match Reader::new() {
-            Ok(reader) => reader.run(Keeper::new(dir, heed_mute), &clock),
+            Ok(reader) => callnames::follow(&reader, Keeper::new(dir, heed_mute), &clock),
             Err(e) => log::warn!("the call window cannot be read: {e}"),
         }
         if com {
@@ -66,58 +60,26 @@ impl Reader {
         }
     }
 
-    fn run(&self, mut keeper: Keeper, clock: &impl Fn() -> Option<f64>) {
-        let mut call: Option<HWND> = None;
-        let mut searched: Option<Instant> = None;
-        let mut said = false;
-        let mut quiet = false;
-        while let Some(at) = clock() {
-            let began = Instant::now();
-            let mut look = call.and_then(|w| self.look(w));
-            let muted = |look: &Option<callnames::Look>| look.as_ref().is_some_and(|l| l.muted == Some(true));
-            // Teams moves a call to another window when it is popped out or shrunk to the small one. And a call in which
-            // the user is muted may be the one on hold, while they talk in another: that one counts, or their words
-            // would be left out.
-            let search = searched.is_none_or(|s| s.elapsed() >= SEARCH);
-            if search && look.is_none() || muted(&look) && !quiet || muted(&look) && searched.is_none_or(|s| s.elapsed() >= SEARCH_MUTED) {
-                searched = Some(began);
-                for window in teams_windows() {
-                    if look.is_some() && Some(window) == call {
-                        continue;
-                    }
-                    if let Some(seen) = self.look(window).filter(|l| look.is_none() || l.muted == Some(false)) {
-                        (call, look) = (Some(window), Some(seen));
-                        if !muted(&look) {
-                            break;
-                        }
-                    }
-                }
-                if look.is_none() {
-                    call = None;
-                }
-            }
-            quiet = muted(&look);
-            if let Some(l) = look.as_ref().filter(|_| !said) {
-                said = true;
-                log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
-            }
-            keeper.see(at as f32, look.as_ref());
-            std::thread::sleep(EVERY.max(began.elapsed() * 9));
-        }
-    }
-
-    fn look(&self, window: HWND) -> Option<callnames::Look> {
-        // A minimised window keeps an old picture of who speaks.
-        if unsafe { IsIconic(window) }.as_bool() {
-            return None;
-        }
-        callnames::look(&self.tree(window)?)
-    }
-
     fn tree(&self, window: HWND) -> Option<Node> {
         let root = unsafe { self.automation.ElementFromHandleBuildCache(window, &self.wanted) }.ok()?;
         let mut left = MOST_ELEMENTS;
         Some(node(&root, 0, &mut left))
+    }
+}
+
+impl Eyes for Reader {
+    type Window = HWND;
+
+    fn windows(&self) -> Vec<HWND> {
+        teams_windows()
+    }
+
+    fn look(&self, window: &HWND) -> Option<callnames::Look> {
+        // A minimised window keeps an old picture of who speaks.
+        if unsafe { IsIconic(*window) }.as_bool() {
+            return None;
+        }
+        callnames::look(&self.tree(*window)?)
     }
 }
 

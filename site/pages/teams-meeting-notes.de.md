@@ -20,7 +20,7 @@ Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt.
 - Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute.
 - Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht.
 - Die Notiz heißt wie dein Termin, wenn du deinen Kalender verbunden hast, sonst wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
-- Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Deinen Kalender liest es nur, wenn du ihn verbindest.
+- Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Auf dem Mac ist es aus, bis du es dort einschaltest. Deinen Kalender liest es nur, wenn du ihn verbindest.
 
 Sollen Teams-Gespräche nie aufgenommen werden, schalte Teams unter *Automatik → Erkannte Apps* ab.
 

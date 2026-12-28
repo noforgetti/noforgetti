@@ -18,6 +18,9 @@ pub mod title;
 
 #[cfg(windows)]
 pub mod callwin;
+#[cfg(target_os = "macos")]
+#[path = "callwin_macos.rs"]
+pub mod callwin;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

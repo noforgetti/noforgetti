@@ -264,7 +264,7 @@ impl Recording {
             return Err(e);
         }
         let running = Arc::new(Running::new());
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if read_window {
             let (dir, clock, running) = (dir.to_owned(), clock.clone(), Arc::downgrade(&running));
             let reader = move || crate::detect::callwin::watch(&dir, heed_mute, || running.upgrade().map(|_| clock.active()));
@@ -272,7 +272,7 @@ impl Recording {
                 log::warn!("the call window is not read: {e}");
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = (read_window, heed_mute);
         Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread), _running: running })
     }

@@ -94,8 +94,9 @@ fn says_call(name: &str) -> bool {
     ["peerconnection", "call in progress", "in a call", "in a meeting", "meeting in progress"].iter().any(|words| name.contains(words))
 }
 
-pub fn window_titles(_process: &str) -> Vec<String> {
-    Vec::new()
+/// Only for whoever allows the app to read windows (see `callwin`): then a call has its name here, too.
+pub fn window_titles(process: &str) -> Vec<String> {
+    super::callwin::titles(process)
 }
 
 fn microphone() -> AVAuthorizationStatus {

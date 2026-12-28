@@ -64,7 +64,7 @@ Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) un
 
 **Es geht auch ohne Headset.** Hörst du die anderen über die Lautsprecher, landen sie auch in deinem Mikrofon. Noforgetti rechnet das wieder heraus, damit nichts doppelt dasteht. Redet ihr gleichzeitig, fehlen ohne Headset trotzdem eher ein paar deiner Wörter.
 
-**Schaltest du dich unter Windows in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac, in Zoom und in anderen Apps erkennt es das nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder im System stumm, oder halte die Aufnahme an.
+**Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac erlaubst du das einmal: Schalte unter Einstellungen → Aufnahme „Namen aus Teams übernehmen“ ein, dann fragt macOS nach der Erlaubnis „Bedienungshilfen“. In Zoom und in anderen Apps erkennt Noforgetti es nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder im System stumm, oder halte die Aufnahme an.
 
 - „In Bildschirmfreigaben verbergen“ (Windows, standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
 - „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.

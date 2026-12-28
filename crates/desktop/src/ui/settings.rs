@@ -262,6 +262,22 @@ pub(super) fn middle_cut(path: &str, max: usize) -> String {
 
 // ---- Recording ----------------------------------------------------------------------------------------------------
 
+/// "Take names from Teams". On the Mac it is on only when macOS allows it, too; switching it on asks for that.
+fn names_switch(m: &Model, on: bool) -> Calm {
+    #[cfg(target_os = "macos")]
+    {
+        use noforgetti_core::detect::callwin;
+        switch(m, "recording.read_call_window", on && callwin::allowed(), |c, v| {
+            c.recording.read_call_window = v;
+            if v && !callwin::allowed() {
+                callwin::ask();
+            }
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    switch(m, "recording.read_call_window", on, |c, v| c.recording.read_call_window = v)
+}
+
 fn recording(m: &Model, cx: &App) -> Div {
     let c = &m.config.recording;
     page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, [
@@ -272,9 +288,13 @@ fn recording(m: &Model, cx: &App) -> Div {
             (!cfg!(target_os = "macos")).then(|| switch_row(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx)),
-            cfg!(windows).then(|| switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
-                Some(t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.").into()),
-                switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx)),
+            Some(switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
+                Some(if cfg!(target_os = "macos") {
+                    t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer. macOS calls the permission for it Accessibility.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner. Die Erlaubnis dafür heißt in macOS „Bedienungshilfen“.")
+                } else {
+                    t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.")
+                }.into()),
+                names_switch(m, c.read_call_window), cx)),
             Some(row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
                 super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx)),

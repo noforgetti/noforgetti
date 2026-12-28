@@ -40,7 +40,7 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 
 ### Permissions on a Mac
 
-macOS asks before Noforgetti may use the microphone and before it may record the sound other programs play. It uses both only while a recording runs or you check the sound in the settings. To notice a call it looks at which programs have a microphone open and what keeps the Mac awake; that needs no permission, and Noforgetti does not ask for access to your screen or to other apps' windows. You can take a permission back at any time in System Settings under *Privacy & Security*.
+macOS asks before Noforgetti may use the microphone and before it may record the sound other programs play. It uses both only while a recording runs or you check the sound in the settings. To notice a call it looks at which programs have a microphone open and what keeps the Mac awake; that needs no permission, and Noforgetti never asks for access to your screen. Only if you switch on *Take names from Teams* does it ask for a third permission, which macOS calls *Accessibility*. With it Noforgetti reads the Teams window during a call, and the window titles of call apps to name the note. You can take a permission back at any time in System Settings under *Privacy & Security*.
 
 ### Network connections
 
@@ -121,7 +121,7 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 
 ### Berechtigungen auf dem Mac
 
-macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programme aufnehmen darf. Beides nutzt es nur, solange eine Aufnahme läuft oder du in den Einstellungen den Ton prüfst. Um ein Gespräch zu bemerken, sieht es nach, welche Programme ein Mikrofon geöffnet haben und was den Mac wachhält. Dafür braucht es keine Berechtigung, und Zugriff auf deinen Bildschirm oder die Fenster anderer Apps verlangt Noforgetti nicht. Eine Berechtigung nimmst du jederzeit in den Systemeinstellungen unter *Datenschutz & Sicherheit* zurück.
+macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programme aufnehmen darf. Beides nutzt es nur, solange eine Aufnahme läuft oder du in den Einstellungen den Ton prüfst. Um ein Gespräch zu bemerken, sieht es nach, welche Programme ein Mikrofon geöffnet haben und was den Mac wachhält. Dafür braucht es keine Berechtigung, und Zugriff auf deinen Bildschirm verlangt Noforgetti nie. Nur wenn du *Namen aus Teams übernehmen* einschaltest, fragt es nach einer dritten Berechtigung, die in macOS *Bedienungshilfen* heißt. Damit liest es während eines Gesprächs das Teams-Fenster und die Fenstertitel der Anruf-Apps, um die Notiz zu benennen. Eine Berechtigung nimmst du jederzeit in den Systemeinstellungen unter *Datenschutz & Sicherheit* zurück.
 
 ### Netzwerkverbindungen
 

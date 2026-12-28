@@ -85,7 +85,7 @@ Everything above this line is about Windows. A Mac needs Apple silicon and macOS
 | Rules | `policy.json` in the machine folder, with the same names as below. Configuration profiles are not read |
 | Start at login | A login item of the app, listed in System Settings → General → Login Items |
 | Updates | The app replaces itself in `/Applications` if the user may write there. With `updates.auto` fixed to off, updates come from you |
-| Permissions | Microphone and system audio recording. macOS asks each user once; a management tool cannot allow the microphone for them |
+| Permissions | Microphone and system audio recording. macOS asks each user once; a management tool cannot allow the microphone for them. For names from Teams also Accessibility, which a management tool can allow |
 
 `Noforgetti.app/Contents/MacOS/noforgetti` takes the switches of the command line, `--policy` and `--uninstall` among them.
 

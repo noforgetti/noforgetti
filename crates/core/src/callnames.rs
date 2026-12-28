@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 /// One element of a window as accessibility tools see it.
 #[derive(Clone, Debug, Default)]
@@ -72,9 +73,82 @@ pub fn look(window: &Node) -> Option<Look> {
     in_call.then_some(found)
 }
 
+/// Menus, tool bars and the layer pop-ups lie on: their entries are commands.
+pub(crate) fn is_bar(node: &Node) -> bool {
+    node.kind == Kind::Bar || node.class.split_whitespace().any(|c| c == "fluent-default-layer-host")
+}
+
+/// Whether `look` learns something from this element.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn counts(node: &Node, in_bar: bool) -> bool {
+    BUTTONS.contains(&node.id.as_str()) || node.kind == Kind::MenuItem && !in_bar
+}
+
+/// The buttons to hang up and to mute; their ids are the same in every language.
+const BUTTONS: [&str; 2] = ["hangup-button", "microphone-button"];
+
+// ---- Looking all through a call --------------------------------------------------------------------------------------
+
+/// Time between two looks; longer when a look itself takes long, so reading never takes more than a tenth of a core.
+const EVERY: Duration = Duration::from_millis(500);
+/// How often the call window is searched for while there is none.
+const SEARCH: Duration = Duration::from_secs(5);
+/// How often another call is looked for while the user is muted in the one that was found.
+const SEARCH_MUTED: Duration = Duration::from_secs(30);
+
+/// What reads the windows of the system.
+pub trait Eyes {
+    type Window: Clone + PartialEq;
+    /// The windows a Teams call can be in.
+    fn windows(&self) -> Vec<Self::Window>;
+    /// `None` when the window shows no call.
+    fn look(&self, window: &Self::Window) -> Option<Look>;
+}
+
+/// Looks at the call window until `clock` returns None (the recording is over).
+pub fn follow<E: Eyes>(eyes: &E, mut keeper: Keeper, clock: &impl Fn() -> Option<f64>) {
+    let mut call: Option<E::Window> = None;
+    let mut searched: Option<Instant> = None;
+    let mut said = false;
+    let mut quiet = false;
+    while let Some(at) = clock() {
+        let began = Instant::now();
+        let mut look = call.as_ref().and_then(|w| eyes.look(w));
+        let muted = |look: &Option<Look>| look.as_ref().is_some_and(|l| l.muted == Some(true));
+        // Teams moves a call to another window when it is popped out or shrunk to the small one. And a call in which
+        // the user is muted may be the one on hold, while they talk in another: that one counts, or their words
+        // would be left out.
+        let search = searched.is_none_or(|s| s.elapsed() >= SEARCH);
+        if search && look.is_none() || muted(&look) && !quiet || muted(&look) && searched.is_none_or(|s| s.elapsed() >= SEARCH_MUTED) {
+            searched = Some(began);
+            for window in eyes.windows() {
+                if look.is_some() && call.as_ref() == Some(&window) {
+                    continue;
+                }
+                if let Some(seen) = eyes.look(&window).filter(|l| look.is_none() || l.muted == Some(false)) {
+                    (call, look) = (Some(window), Some(seen));
+                    if !muted(&look) {
+                        break;
+                    }
+                }
+            }
+            if look.is_none() {
+                call = None;
+            }
+        }
+        quiet = muted(&look);
+        if let Some(l) = look.as_ref().filter(|_| !said) {
+            said = true;
+            log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
+        }
+        keeper.see(at as f32, look.as_ref());
+        std::thread::sleep(EVERY.max(began.elapsed() * 9));
+    }
+}
+
 fn walk(node: &Node, in_bar: bool, see: &mut impl FnMut(&Node, bool)) {
     see(node, in_bar);
-    let in_bar = in_bar || node.kind == Kind::Bar || node.class.split_whitespace().any(|c| c == "fluent-default-layer-host");
+    let in_bar = in_bar || is_bar(node);
     for kid in &node.kids {
         walk(kid, in_bar, see);
     }
@@ -84,7 +158,7 @@ fn walk(node: &Node, in_bar: bool, see: &mut impl FnMut(&Node, bool)) {
 /// names are missing, nothing to read along.
 pub fn outline(node: &Node, depth: usize, out: &mut String) {
     use std::fmt::Write as _;
-    let known = ["hangup-button", "microphone-button"].contains(&node.id.as_str());
+    let known = BUTTONS.contains(&node.id.as_str());
     let name = if known { node.name.clone() } else { format!("{} characters, {} commas", node.name.chars().count(), node.name.matches(',').count()) };
     // An id may hold a person's id or address: only its letters before the first digit or sign that is not a dash.
     let id: String = node.id.chars().take_while(|c| c.is_ascii_alphabetic() || *c == '-').collect();
@@ -449,5 +523,41 @@ mod tests {
         let read = marks(dir.path());
         assert_eq!(read.iter().map(|m| (m.at, m.speaking.len(), m.others.len())).collect::<Vec<_>>(), [(1.0, 1, 1), (2.0, 0, 1), (2.5, 0, 0)]);
         assert!(marks(&dir.path().join("nothing")).is_empty());
+    }
+
+    /// Two calls at once, one of them on hold.
+    struct Desk(std::cell::Cell<u32>);
+
+    impl Eyes for Desk {
+        type Window = &'static str;
+
+        fn windows(&self) -> Vec<&'static str> {
+            vec!["chat", "on hold", "talking"]
+        }
+
+        fn look(&self, window: &&'static str) -> Option<Look> {
+            self.0.set(self.0.get() + 1);
+            let person = |name: &str| Person { name: name.into(), speaking: true, me: false };
+            match *window {
+                "on hold" => Some(Look { people: vec![person("Jonas")], muted: Some(true) }),
+                "talking" => Some(Look { people: vec![person("Mia")], muted: Some(false) }),
+                _ => None,
+            }
+        }
+    }
+
+    #[test]
+    fn the_call_the_user_talks_in_is_the_one_that_counts() {
+        let dir = std::env::temp_dir().join(format!("noforgetti-follow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (desk, at) = (Desk(0.into()), std::cell::Cell::new(0.0));
+        follow(&desk, Keeper::new(&dir, true), &|| {
+            at.set(at.get() + 1.0);
+            (at.get() < 4.0).then_some(at.get())
+        });
+        let marks = marks(&dir);
+        assert!(marks.len() == 1 && marks[0].speaking == ["Mia"] && !marks[0].muted, "{marks:?}");
+        assert_eq!(desk.0.get(), 3 + 2, "found once, then only that one is read");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -64,7 +64,7 @@ Under Settings → Recording you pick the **Microphone** (your voice) and the **
 
 **It works without a headset too.** When you hear the others over the speakers, your microphone picks them up as well. Noforgetti takes that out again, so nothing appears twice. When you talk at the same time, a few of your words are still more likely to go missing than with a headset.
 
-**When you mute yourself in Teams on Windows, Noforgetti leaves out what you say meanwhile.** On the Mac, in Zoom and in other apps it does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in the system, or pause the recording.
+**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** On the Mac you allow that once: switch on *Take names from Teams* under Settings → Recording, and macOS asks for the permission it calls Accessibility. In Zoom and in other apps Noforgetti does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in the system, or pause the recording.
 
 - **Hide in screen shares** (Windows, off by default) keeps card and small display out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.

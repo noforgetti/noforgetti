@@ -365,7 +365,7 @@ pub fn find_settings(query: &str) -> Vec<Found> {
         return Vec::new();
     }
     // The rows that a Mac does not have (`ui::settings`).
-    let elsewhere = ["Hide in screen shares", "Take names from Teams", "Speakers or headset"];
+    let elsewhere = ["Hide in screen shares", "Speakers or headset"];
     let rows = INDEX.iter().filter(|(_, en, ..)| !(cfg!(target_os = "macos") && elsewhere.contains(en))).map(|(s, en, de, kw)| (*s, t(en, de), *kw));
     let pages = Section::ALL.iter().map(|s| (Page(*s), s.title(), "")).chain([(Auto, Auto.title(), "")]);
     rows.chain(pages)

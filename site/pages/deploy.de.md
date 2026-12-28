@@ -85,7 +85,7 @@ Alles bis hierher gilt für Windows. Ein Mac braucht einen Apple-Chip und macOS 
 | Regeln | `policy.json` im Rechner-Ordner, mit denselben Namen wie unten. Konfigurationsprofile liest Noforgetti nicht |
 | Start beim Anmelden | Ein Anmeldeobjekt der App, zu sehen in den Systemeinstellungen unter Allgemein → Anmeldeobjekte |
 | Updates | Die App ersetzt sich in `/Applications` selbst, wenn der Benutzer dort schreiben darf. Ist `updates.auto` fest aus, kommen Updates von euch |
-| Berechtigungen | Mikrofon und Aufnahme des Systemtons. macOS fragt jeden Benutzer einmal, das Mikrofon kann kein Verwaltungswerkzeug für ihn erlauben |
+| Berechtigungen | Mikrofon und Aufnahme des Systemtons. macOS fragt jeden Benutzer einmal, das Mikrofon kann kein Verwaltungswerkzeug für ihn erlauben. Für Namen aus Teams dazu die Bedienungshilfen, die ein Verwaltungswerkzeug erlauben kann |
 
 `Noforgetti.app/Contents/MacOS/noforgetti` versteht die Schalter der Befehlszeile, darunter `--policy` und `--uninstall`.
 

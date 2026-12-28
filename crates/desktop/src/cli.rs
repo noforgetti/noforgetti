@@ -98,7 +98,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         print!("{}", noforgetti_core::detect::report());
         return Some(0);
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     if has("--call-window") {
         attach_console();
         print!("{}", noforgetti_core::detect::callwin::describe());
@@ -122,7 +122,7 @@ pub fn version_line() -> String {
 }
 
 /// Lines of the help that mean nothing elsewhere.
-const WINDOWS_ONLY: [&str; 5] = ["--call-window", "--install", "--policy-templates", "for everyone on this computer", "--with-models also"];
+const WINDOWS_ONLY: [&str; 4] = ["--install", "--policy-templates", "for everyone on this computer", "--with-models also"];
 
 fn usage() -> String {
     [
