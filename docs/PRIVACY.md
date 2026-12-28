@@ -17,18 +17,18 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 
 | Data | Location | Kept |
 |---|---|---|
-| Notes: title, date, times, transcript with speakers, and if present the summary, your own notes and who your calendar says was invited | Notes folder | Until you delete them (they go to the recycle bin). Noforgetti never deletes a note by itself |
+| Notes: title, date, times, transcript with speakers, and if present the summary, your own notes and who your calendar says was invited | Notes folder | Until you delete them (they go to the recycle bin, on a Mac to the Trash). Noforgetti never deletes a note by itself |
 | Recording in progress and kept audio: two tracks per call (`mic.wav`, `system.wav`, packed as FLAC after the note is written) | Data folder, `recordings\<number>\` | For the days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Forever*). *Discard* and recordings under 20 seconds are deleted at once |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\` | Deleted after transcription; the original is not touched |
 | Settings, including the titles of calls you chose to always or never record, your word list and the notes folder's path | `settings.json` | Until the data folder is deleted |
-| API keys and the private links of connected calendars, encrypted for your Windows user (DPAPI) | `secrets.json` | Until you remove the key or disconnect the calendar |
+| API keys and the private links of connected calendars, encrypted for your user account (Windows: DPAPI, Mac: a key in your login keychain) | `secrets.json` | Until you remove the key or disconnect the calendar |
 | Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | From a Teams window while a call is recorded, if *Take names from Teams* is on: the names of the people shown, who is speaking and whether you are muted | `window.jsonl` next to the recording | As long as the recording |
-| ChatGPT sign-in, only if used: tokens and account email, encrypted (DPAPI) | `chatgpt.json` | Until *Sign out* |
+| ChatGPT sign-in, only if used: tokens and account email, encrypted in the same way | `chatgpt.json` | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` | Until *Forget*; those of speakers not yet named for 90 days |
 | Your own summary templates | `templates.json` | Until you delete them |
-| Licence file (support package or supporter): licence ID, name or company, seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` if IT placed it | Until removed |
-| Rules of your organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
+| Licence file (support package or supporter): licence ID, name or company, seats, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` (Mac: `/Library/Application Support/Noforgetti/license.json`) if IT placed it | Until removed |
+| Rules of your organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json`; on a Mac `/Library/Application Support/Noforgetti/policy.json` | Set by IT |
 | Log: app, device and error messages, never transcript text, keys or tokens (a call's title can appear in a file name within an error message) | `logs\noforgetti.log` | Rotates at 5 MB, one old file kept |
 | Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
 | A crash that happened and waits for the next start; when feedback and crash reports went out (so that not too many do) | `error-report.json`, `reports-sent.txt` | Sent or dropped at the next start; the times until the data folder is deleted |
@@ -37,6 +37,10 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | Speech models and the built-in summary model, no personal data | `models\` | Until the data folder is deleted |
 
 Voiceprints are 256 numbers computed from a voice. The voice cannot be played back from them, but they identify a person, so they are biometric data under Art. 9 GDPR. They are saved only with your consent in the app and only for people you named.
+
+### Permissions on a Mac
+
+macOS asks before Noforgetti may use the microphone and before it may record the sound other programs play. It uses both only while a recording runs or you check the sound in the settings. To notice a call it looks at which programs have a microphone open and what keeps the Mac awake; that needs no permission, and Noforgetti does not ask for access to your screen or to other apps' windows. You can take a permission back at any time in System Settings under *Privacy & Security*.
 
 ### Network connections
 
@@ -50,7 +54,7 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 | Only with Ollama or your own server | The address you set (by default `http://localhost:11434`) | The text of the note |
 | Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link you pasted, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
-There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>`. On Windows Noforgetti uses the system proxy and certificate store. Three things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model and the speech model Cohere Transcribe on a random port each with a key made at each start. An Ollama or own server on another computer counts as online, and so do the models that Ollama itself runs in its cloud (their names end in “cloud”).
+There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>`. Noforgetti uses the proxy and the certificates of the system. Three things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model and the speech model Cohere Transcribe on a random port each with a key made at each start. An Ollama or own server on another computer counts as online, and so do the models that Ollama itself runs in its cloud (their names end in “cloud”).
 
 **Offline mode** (Settings, Privacy, also fixable by rule) stops all connections except to this computer. Download the models you need first, because it stops the downloads too.
 
@@ -80,7 +84,7 @@ Choose the built-in model or Ollama, or fix `summary.provider` by rule; set a re
 
 ### Deleting your data
 
-Delete a note in the window (it goes to the recycle bin with the audio Noforgetti recorded for it). To remove everything else, close Noforgetti and delete the data folder; the uninstaller offers this with `--remove-data`. Signing out of ChatGPT in the app revokes Noforgetti's access at OpenAI; deleting the folder alone does not.
+Delete a note in the window (it goes to the recycle bin with the audio Noforgetti recorded for it). To remove everything else, close Noforgetti and delete the data folder; `--uninstall --remove-data` on the command line does it with the program. Signing out of ChatGPT in the app revokes Noforgetti's access at OpenAI; deleting the folder alone does not.
 
 ## Deutsch
 
@@ -98,14 +102,14 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Laufende Aufnahme und behaltener Ton: zwei Spuren je Gespräch (`mic.wav`, `system.wav`, nach der Notiz als FLAC gepackt) | Datenordner, `recordings\<Nummer>\` | So viele Tage, wie unter *Audio behalten* steht (Standard 30; *Nie*, 7, 30, 90 Tage, *Immer*). *Verwerfen* und Aufnahmen unter 20 Sekunden werden sofort gelöscht |
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\` | Nach dem Transkribieren gelöscht; das Original bleibt unberührt |
 | Einstellungen, auch die Titel von Gesprächen, die du immer oder nie aufnehmen willst, deine Wortliste und der Pfad des Notizordners | `settings.json` | Bis der Datenordner gelöscht wird |
-| API-Schlüssel und die privaten Links verbundener Kalender, für deinen Windows-Benutzer verschlüsselt (DPAPI) | `secrets.json` | Bis du den Schlüssel entfernst oder den Kalender trennst |
+| API-Schlüssel und die privaten Links verbundener Kalender, für dein Benutzerkonto verschlüsselt (Windows: DPAPI, Mac: ein Schlüssel in deinem Anmelde-Schlüsselbund) | `secrets.json` | Bis du den Schlüssel entfernst oder den Kalender trennst |
 | Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
 | Aus einem Teams-Fenster, während ein Gespräch aufgenommen wird, wenn *Namen aus Teams übernehmen* an ist: die Namen der gezeigten Personen, wer gerade spricht und ob du stumm bist | `window.jsonl` neben der Aufnahme | So lange wie die Aufnahme |
-| ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, verschlüsselt (DPAPI) | `chatgpt.json` | Bis *Abmelden* |
+| ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, genauso verschlüsselt | `chatgpt.json` | Bis *Abmelden* |
 | Stimmprofile, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` | Bis *Vergessen*; die noch unbenannter Sprecher 90 Tage |
 | Deine eigenen Vorlagen für Zusammenfassungen | `templates.json` | Bis du sie löschst |
-| Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Plätze, Ablaufdatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json`, wenn die IT sie dort ablegt | Bis zum Entfernen |
-| Regeln deiner Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT gesetzt |
+| Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Plätze, Ablaufdatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json` (Mac: `/Library/Application Support/Noforgetti/license.json`), wenn die IT sie dort ablegt | Bis zum Entfernen |
+| Regeln deiner Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json`, auf dem Mac `/Library/Application Support/Noforgetti/policy.json` | Von der IT gesetzt |
 | Protokoll: Meldungen der App, der Geräte und Fehler, nie Transkripttext, Schlüssel oder Tokens (der Titel eines Gesprächs kann in einem Dateinamen in einer Fehlermeldung vorkommen) | `logs\noforgetti.log` | Wechselt bei 5 MB, eine alte Datei bleibt |
 | Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |
 | Ein Absturz, der auf den nächsten Start wartet; wann Feedback und Absturzberichte rausgingen (damit es nicht zu viele werden) | `error-report.json`, `reports-sent.txt` | Beim nächsten Start gesendet oder verworfen; die Zeiten, bis der Datenordner gelöscht wird |
@@ -114,6 +118,10 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Sprachmodelle und das eingebaute Zusammenfassungsmodell, keine personenbezogenen Daten | `models\` | Bis der Datenordner gelöscht wird |
 
 Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stimme lässt sich daraus nicht abspielen, aber die Zahlen identifizieren eine Person; es sind also biometrische Daten nach Art. 9 DSGVO. Sie werden nur mit deiner Einwilligung in der App und nur für Personen gespeichert, die du benannt hast.
+
+### Berechtigungen auf dem Mac
+
+macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programme aufnehmen darf. Beides nutzt es nur, solange eine Aufnahme läuft oder du in den Einstellungen den Ton prüfst. Um ein Gespräch zu bemerken, sieht es nach, welche Programme ein Mikrofon geöffnet haben und was den Mac wachhält. Dafür braucht es keine Berechtigung, und Zugriff auf deinen Bildschirm oder die Fenster anderer Apps verlangt Noforgetti nicht. Eine Berechtigung nimmst du jederzeit in den Systemeinstellungen unter *Datenschutz & Sicherheit* zurück.
 
 ### Netzwerkverbindungen
 
@@ -127,7 +135,7 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 | Nur mit Ollama oder deinem eigenen Server | Die Adresse, die du einstellst (standardmäßig `http://localhost:11434`) | Der Text der Notiz |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den du eingefügt hast, zum Beispiel `calendar.google.com` | Die Anfrage nach dem Link, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
-Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>`. Unter Windows nutzt Noforgetti den Proxy und den Zertifikatsspeicher des Systems. Drei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell und das Sprachmodell Cohere Transcribe auf je einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online, ebenso die Modelle, die Ollama selbst in seiner Cloud ausführt (ihr Name endet auf „cloud“).
+Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>`. Noforgetti nutzt den Proxy und die Zertifikate des Systems. Drei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell und das Sprachmodell Cohere Transcribe auf je einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online, ebenso die Modelle, die Ollama selbst in seiner Cloud ausführt (ihr Name endet auf „cloud“).
 
 Der **Offline-Modus** (Einstellungen, Datenschutz, auch per Regel festlegbar) stoppt alle Verbindungen außer zu diesem Rechner. Lade die Modelle, die du brauchst, vorher, denn er stoppt auch die Downloads.
 
@@ -157,4 +165,4 @@ Wähle das eingebaute Modell oder Ollama oder lege `summary.provider` per Regel 
 
 ### Daten löschen
 
-Lösche eine Notiz im Fenster (sie landet mit dem Ton, den Noforgetti dafür aufgenommen hat, im Papierkorb). Um alles andere zu entfernen, beende Noforgetti und lösche den Datenordner; die Deinstallation bietet das mit `--remove-data` an. Das Abmelden von ChatGPT in der App widerruft Noforgettis Zugriff bei OpenAI; das Löschen des Ordners allein tut das nicht.
+Lösche eine Notiz im Fenster (sie landet mit dem Ton, den Noforgetti dafür aufgenommen hat, im Papierkorb). Um alles andere zu entfernen, beende Noforgetti und lösche den Datenordner; auf der Befehlszeile erledigt `--uninstall --remove-data` das zusammen mit dem Programm. Das Abmelden von ChatGPT in der App widerruft Noforgettis Zugriff bei OpenAI; das Löschen des Ordners allein tut das nicht.

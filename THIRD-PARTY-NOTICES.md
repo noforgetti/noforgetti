@@ -44,8 +44,8 @@ the program through the `sherpa-onnx` and `sherpa-onnx-sys` crates. Its static b
 - **Eigen** (MPL-2.0), unmodified. Source: https://gitlab.com/libeigen/eigen. The MPL-2.0 text is reproduced below.
 
 **llama.cpp** (MIT, Copyright (c) 2023-2026 The ggml authors, https://github.com/ggml-org/llama.cpp). Noforgetti downloads
-the unmodified release build b13335 for Windows (Vulkan) and starts its `llama-server` on this computer, listening on 127.0.0.1
-only. The release zip carries its own licence files, which stay in the folder it is unpacked to: LLVM OpenMP `libomp`
+the unmodified release build b13335 (Windows: Vulkan, Mac: Metal) and starts its `llama-server` on this computer, listening on 127.0.0.1
+only. The archive carries its own licence files, which stay in the folder it is unpacked to: LLVM OpenMP `libomp`
 (Apache-2.0 with LLVM exception), nlohmann/json (MIT) and shaderc (Apache-2.0).
 
 **Microsoft Visual C++ Runtime** (Copyright (c) Microsoft Corporation), part of the Windows program: linked statically, and as

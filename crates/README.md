@@ -11,7 +11,7 @@ Code that only one system needs sits behind `cfg(windows)` or `cfg(target_os = "
 
 ## Build and test
 
-On Windows the build needs the Visual Studio Build Tools (C++ workload and a Windows SDK). `rustc` does not find them in a plain shell, and the shader compiler `fxc.exe` of the Windows SDK must be known to GPUI. `scripts/rust-env.ps1` does both for the current PowerShell session (it loads `vcvars64.bat`, adds `%USERPROFILE%\.cargo\bin` and sets `GPUI_FXC_PATH`). Run cargo from PowerShell: Git Bash's `link.exe` shadows MSVC's. On macOS it needs Xcode.
+On Windows the build needs the Visual Studio Build Tools (C++ workload and a Windows SDK). `rustc` does not find them in a plain shell, and the shader compiler `fxc.exe` of the Windows SDK must be known to GPUI. `scripts/rust-env.ps1` does both for the current PowerShell session (it loads `vcvars64.bat`, adds `%USERPROFILE%\.cargo\bin` and sets `GPUI_FXC_PATH`). Run cargo from PowerShell: Git Bash's `link.exe` shadows MSVC's. On a Mac Apple's command line tools are enough (`xcode-select --install`).
 
 ```powershell
 . .\scripts\rust-env.ps1                # Windows only, once per shell
@@ -25,7 +25,9 @@ End to end:
 ```powershell
 pwsh -File scripts\e2e.ps1              # Windows: a synthetic call, its note, recovery after a crash
 pwsh -File scripts\e2e-update.ps1       # Windows: install, signed update, forged update, uninstall
-scripts/e2e.sh                          # macOS: the synthetic call
+scripts/e2e.sh                          # macOS: the synthetic call, its note, recovery after a crash
+scripts/e2e-system-audio.sh <app>       # macOS: what the Mac really plays ends up in the note
+scripts/e2e-update.sh <app>             # macOS: disk image, signed update, forged update, removal
 ```
 
 The e2e scripts need no microphone and no person: two text-to-speech voices are the call (`NOFORGETTI_FAKE_AUDIO`), [GPUI Kit's driver](https://gpui-kit.com) clicks through the window, and the script checks the status line and the note. They need the Parakeet model in the normal model folder or in the one named by `-Models`.
@@ -41,6 +43,8 @@ The e2e scripts need no microphone and no person: two text-to-speech voices are 
 | `NOFORGETTI_INSTALL_DIR`, `NOFORGETTI_START_MENU_DIR`, `NOFORGETTI_TEST_REGISTRY` | A throwaway installation (debug builds) |
 | `NOFORGETTI_UPDATE_BASE`, `NOFORGETTI_UPDATE_PUBKEY_FILE` | A local update server and key (debug builds only; release builds ignore them) |
 
-## Not built yet
+| `NOFORGETTI_NO_MICROPHONE` | Leaves the microphone alone, so a test of what the computer plays records nobody in the room |
 
-- macOS: the system audio tap (macOS 14.4 or later) and the build that is signed and notarised for release. Until then the macOS build is for development.
+## On the Mac
+
+`scripts/mac-bundle.sh` puts the program into `Noforgetti.app`, `scripts/mac-package.sh` packs that into a disk image and the zip for updates. macOS ties the permissions for microphone and system audio to the bundle id and the signature: with the ad hoc signature of a plain build it forgets them every time, so sign test builds with an identity that stays (`NOFORGETTI_SIGN_IDENTITY`), and start them with `open`, or macOS asks on behalf of the terminal.

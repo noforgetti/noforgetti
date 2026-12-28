@@ -26,7 +26,7 @@ The workspace (`Cargo.toml`) has two crates.
 |---|---|
 | `config`, `policy`, `paths` | Settings as one JSON file with defaults for everything; the organisation's rules (registry, `policy.json`) laid over it and marking settings as locked; where data, models, notes and the machine folder live (each movable by an environment variable for tests). |
 | `i18n` | `t("English", "Deutsch")`, plus plural, duration, clock and size formats. |
-| `detect` | `apps` (the catalogue of 23 call apps with process names, bundle ids and browser window titles), `monitor` (told by Windows when a program opens the microphone, looks every 2 s during a call; applies start mode, remembered titles and pause), `windows` and `macos` (what each system can see: which app uses the microphone), `title` (the call's name from the window). |
+| `detect` | `apps` (the catalogue of 25 call apps with process names, bundle ids and browser window titles), `monitor` (told by Windows when a program opens the microphone, looks every 2 s during a call; applies start mode, remembered titles and pause), `windows` and `macos` (what each system can see: which app uses the microphone), `title` (the call's name from the window). |
 | `recorder` | `devices` (cpal input and output, follows device changes), `track` (one 16 kHz WAV track, padded by wall clock so both stay equally long), `session` (the `session.json` and header rewrites that make crash recovery possible), `monitor` (levels, muted microphone, silence from the call), `system_windows` / `system_macos` (what the computer plays: WASAPI loopback, Core Audio tap). |
 | `pipeline` | One queue for recorded calls and imported files, one job at a time so only one speech model is in memory. Downloads missing models first, reports every step as an event. |
 | `models`, `download`, `mend` | The speech models (Parakeet, Cohere Transcribe, Canary, Omnilingual, Whisper) and helper models (Nemotron 3 Diarization, WeSpeaker), each pinned with SHA-256 and size; Silero VAD is part of the app; resumable, verified downloads and archive unpacking that never leaves half a model; `mend` corrects 29 coarsely rounded parts of the published Parakeet file after its download. |
@@ -37,7 +37,7 @@ The workspace (`Cargo.toml`) has two crates.
 | `note`, `history`, `export` | The Markdown note: written once, then changed in place (summary, own notes, renaming, a corrected line); the history read back from the notes folder; Word, PDF, subtitles and the interview transcript. |
 | `spoken` | When each word was said, kept beside the audio: play from any word, cut a line in two, exact subtitles. |
 | `foreign`, `yogurt` | Transcripts and notes that other programs wrote, taken over without transcribing again. |
-| `llama` | llama.cpp's server for the models sherpa-onnx cannot run, on 127.0.0.1 only: one for the built-in language model, one for Cohere Transcribe. On Windows the app lays the C++ runtime it needs beside it. |
+| `llama` | llama.cpp's server for the models sherpa-onnx cannot run, on 127.0.0.1 only: one for the built-in language model, one for Cohere Transcribe. On Windows the app lays the C++ runtime it needs beside it; on a Mac a small shell watches over the server and ends it with the app. |
 | `summary` | One entry point (`chat`) for summaries, "Ask" and translation, over the built-in model (`local`), Ollama, the ChatGPT plan (`chatgpt`) or an API key (`api`); `secrets` keeps keys encrypted per user. The provider never changes by itself. |
 | `keep`, `retention` | Packing kept audio as FLAC after the note is written, and the daily clean-up by the user's *keep audio* setting. |
 | `update`, `license`, `feedback` | Finding, downloading and verifying updates; the offline check of the licence file (support package or supporter) and the one-time support hint; feedback and crash reports as one envelope to Sentry (EU) without the Sentry SDK. |
@@ -143,6 +143,8 @@ Every user-facing string is `t("English", "Deutsch")` where it is used, so a mis
 
 - The x64 build runs emulated on Windows on ARM and moves to the ARM64 build with the next update; the built-in summary model's runtime must match the real architecture, which is why `arch` asks the machine and not the build.
 - `sherpa-onnx` is pinned to an exact version: 2.0.3 does not link on Windows ARM64.
-- macOS system audio needs macOS 14.4 or later (a Core Audio process tap) and a one-time permission per signing identity.
+- macOS system audio needs macOS 14.6 or later (a Core Audio process tap) and a permission that macOS ties to the bundle id and the signature. Without it the tap delivers silence and no error. The tap covers every device and leaves out this app; it is made anew when the Mac plays on another device or in another format, and when it delivers nothing but zeros although a program plays.
+- On a Mac calls are recognised by the programs that have a microphone open; a helper counts as the app it lies in. Names of other apps' windows would need the permission for screen recording, so a call in the browser is told by what the browser keeps the Mac awake for ("WebRTC has active PeerConnections"). Browsers that never say so (Safari, Firefox) are asked about when they use microphone and playback together.
+- Teams on the Mac keeps its playback open all day, so an open playback says nothing about a call.
 - Loopback delivers nothing while the computer is silent; the recorder pads by wall clock to keep both tracks aligned.
-- Local data is not encrypted by Noforgetti except keys and tokens (DPAPI on Windows).
+- Local data is not encrypted by Noforgetti except keys and tokens (DPAPI on Windows, a key in the login keychain on a Mac).

@@ -7,11 +7,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-de.png" alt="Für Windows herunterladen" width="300"></a>
+  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-de.png" alt="Noforgetti herunterladen" width="300"></a>
 </p>
 
 <p align="center">
-  <sub>Windows 10 und 11 · x64 und ARM64 · macOS folgt · <a href="https://noforgetti.com/de/">noforgetti.com</a> · <a href="README.md">English</a></sub>
+  <sub>Windows 10 und 11 · macOS ab 14.6 mit Apple-Chip · <a href="https://noforgetti.com/de/">noforgetti.com</a> · <a href="README.md">English</a></sub>
 </p>
 
 <br>
@@ -45,11 +45,13 @@ Microsoft Teams, Zoom, Google Meet, Webex, GoTo, Jitsi, Whereby, 3CX, Phone Link
 
 ## Herunterladen
 
-1. `Noforgetti-<Version>-x64.exe` von der [aktuellen Version](https://github.com/noforgetti/noforgetti/releases/latest) laden (`arm64` für Windows on ARM).
-2. Doppelklicken und die Frage nach der Installation mit **Ja** beantworten. Adminrechte sind nicht nötig.
-3. Beim nächsten Gespräch dabei sein.
+Alle Dateien liegen auf der Seite der [aktuellen Version](https://github.com/noforgetti/noforgetti/releases/latest).
 
-Die Datei hat noch kein bezahltes Code-Signing-Zertifikat, deshalb kann Windows SmartScreen beim ersten Start warnen: **Weitere Informationen**, dann **Trotzdem ausführen**. Versionen und Updates tragen die eigene Signatur des Projekts; wie du sie prüfst, steht in der [Code-Signing-Richtlinie](CODE_SIGNING_POLICY.md).
+**Windows:** `Noforgetti-<Version>-x64.exe` laden (`arm64` für Windows on ARM), doppelklicken und die Frage nach der Installation mit **Ja** beantworten. Adminrechte brauchst du nicht.
+
+**Mac:** `Noforgetti-<Version>-mac.dmg` öffnen und Noforgetti in den Ordner „Programme“ ziehen. Beim ersten Start fragt macOS nach dem Mikrofon und nach dem Ton des Gesprächs. Beides ist nötig.
+
+Die Windows-Datei hat noch kein bezahltes Code-Signing-Zertifikat, deshalb kann SmartScreen beim ersten Start warnen: **Weitere Informationen**, dann **Trotzdem ausführen**. Versionen und Updates tragen die eigene Signatur des Projekts; wie du sie prüfst, steht in der [Code-Signing-Richtlinie](CODE_SIGNING_POLICY.md).
 
 ## Preise
 
@@ -57,7 +59,7 @@ Die Datei hat noch kein bezahltes Code-Signing-Zertifikat, deshalb kann Windows 
 
 **Support-Pakete für Firmen**, ab 490 € im Jahr für die ganze Firma: Hilfe per E-Mail direkt vom Entwickler, bezahlt auf Rechnung. Das Programm ist auch für Firmen kostenlos. [Pakete](https://noforgetti.com/de/firmen/#packages) · [Bedingungen](SUPPORT-PACKAGE.md)
 
-Ich baue Noforgetti allein und ohne Investoren. Wenn es dir hilft, [hilf mit, monatlich ab 3 € oder einmalig, den Betrag wählst du](https://license.noforgetti.com/support): Davon zahle ich den Server, das Zertifikat für Windows, das Apple-Entwicklerkonto für die Mac-Version und die Werkzeuge, mit denen ich baue. [Hinweise](NOTICE.md)
+Ich baue Noforgetti allein und ohne Investoren. Wenn es dir hilft, [hilf mit, monatlich ab 3 € oder einmalig, den Betrag wählst du](https://license.noforgetti.com/support): Davon zahle ich den Server, das Zertifikat für Windows, das Apple-Entwicklerkonto und die Werkzeuge, mit denen ich baue. [Hinweise](NOTICE.md)
 
 ## Datenschutz
 
@@ -72,7 +74,7 @@ Ton, Transkripte und Notizen bleiben auf deinem Rechner. Von selbst lädt Noforg
 
 ## Aus dem Quellcode bauen
 
-Du brauchst [Rust](https://rustup.rs) (stable) und unter Windows die Visual Studio Build Tools mit C++-Workload und Windows SDK. In PowerShell:
+Du brauchst [Rust](https://rustup.rs) (stable). Unter Windows kommen die Visual Studio Build Tools mit C++-Workload und Windows SDK dazu, auf dem Mac Apples Befehlszeilenwerkzeuge (`xcode-select --install`). Unter Windows in PowerShell:
 
 ```powershell
 . .\scripts\rust-env.ps1          # findet die MSVC-Werkzeuge und fxc.exe (GPUI_FXC_PATH) für diese Shell

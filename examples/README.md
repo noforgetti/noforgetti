@@ -30,7 +30,7 @@ German notes get `## Zusammenfassung` with *Kurzfassung*, *Entscheidungen*, *Auf
 
 1. Copy the whole `examples` folder somewhere permanent, e.g. `C:\Tools` (the scripts need `summary-common.ps1` next to them).
 2. Try it on an existing note: `pwsh -File C:\Tools\summarize-with-ollama.ps1 -Note "<path to a note>" -DryRun` shows what would be sent, without sending anything.
-3. Put the command into `settings.json` (in `%APPDATA%\Noforgetti`, while Noforgetti is closed) and start Noforgetti again. Noforgetti fills `{note}` into one argument itself, so do not add quotes around it:
+3. Put the command into `settings.json` (in `%APPDATA%\Noforgetti`, on a Mac in `~/Library/Application Support/Noforgetti`, while Noforgetti is closed) and start Noforgetti again. Noforgetti fills `{note}` into one argument itself, so do not add quotes around it:
 
    ```json
    { "general": { "after_note_command": "pwsh -NoProfile -File \"C:\\Tools\\summarize-with-ollama.ps1\" -Note {note}" } }
@@ -68,7 +68,7 @@ Englische Notizen bekommen `## Summary`. Spracherkennung macht Fehler, Sprachmod
 
 1. Kopiere den ganzen Ordner `examples` an einen festen Ort, etwa `C:\Tools` (die Skripte brauchen `summary-common.ps1` daneben).
 2. Probier es an einer vorhandenen Notiz aus: `pwsh -File C:\Tools\summarize-with-ollama.ps1 -Note "<Pfad zu einer Notiz>" -DryRun` zeigt, was gesendet würde, ohne etwas zu senden.
-3. Trag den Befehl in die `settings.json` ein (in `%APPDATA%\Noforgetti`, solange Noforgetti geschlossen ist) und starte Noforgetti neu. Noforgetti setzt `{note}` selbst in ein einzelnes Argument ein, füg also keine Anführungszeichen hinzu:
+3. Trag den Befehl in die `settings.json` ein (in `%APPDATA%\Noforgetti`, auf dem Mac in `~/Library/Application Support/Noforgetti`, solange Noforgetti geschlossen ist) und starte Noforgetti neu. Noforgetti setzt `{note}` selbst in ein einzelnes Argument ein, füg also keine Anführungszeichen hinzu:
 
    ```json
    { "general": { "after_note_command": "pwsh -NoProfile -File \"C:\\Tools\\summarize-with-ollama.ps1\" -Note {note}" } }

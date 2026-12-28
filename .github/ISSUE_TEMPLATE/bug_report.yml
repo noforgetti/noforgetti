@@ -98,8 +98,8 @@ body:
     attributes:
       label: Log excerpt
       description: |
-        *About* page, or the folder `%APPDATA%\Noforgetti\logs`. Paste the lines around the problem. The window's feedback button can attach a cleaned log by itself.
-        **Before pasting, remove personal data:** meeting titles, names, your Windows user name in paths, device names you consider private. Never paste transcript text.
+        *About* page, or the folder `%APPDATA%\Noforgetti\logs` (Mac: `~/Library/Application Support/Noforgetti/logs`). Paste the lines around the problem. The window's feedback button can attach a cleaned log by itself.
+        **Before pasting, remove personal data:** meeting titles, names, your user name in paths, device names you consider private. Never paste transcript text.
         For detection problems, the output of `Noforgetti.exe --selftest` helps too.
       render: text
     validations:

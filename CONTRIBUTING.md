@@ -11,9 +11,10 @@ Please also read the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go
 
 ## Development setup
 
-- Windows 10 or 11 (x64 or ARM64), or macOS 14.4 or later on Apple silicon (macOS support is in progress)
+- Windows 10 or 11 (x64 or ARM64), or macOS 14.6 or later on Apple silicon
 - [Rust](https://rustup.rs), stable, edition 2024
 - Windows: Visual Studio Build Tools with the C++ workload and the Windows SDK. `rustc` does not find them by itself in a plain shell and the shader compiler `fxc.exe` must be known to GPUI. `scripts\rust-env.ps1` does both for the current PowerShell session.
+- Mac: Apple's command line tools (`xcode-select --install`); Xcode itself is not needed
 - A headset or microphone and speakers, if you touch recording or detection
 
 ```powershell
@@ -27,7 +28,8 @@ cargo run -p noforgetti                 # the app (a debug build)
 Things to know:
 
 - **Run cargo from PowerShell, not Git Bash.** Git's `link.exe` shadows MSVC's and the link step fails.
-- A source build and an installed copy share the single-instance lock and the data folder (`%APPDATA%\Noforgetti`). Quit the installed Noforgetti first, or point your build elsewhere: `NOFORGETTI_DATA_DIR` moves settings, logs and recordings (and the default notes folder), `NOFORGETTI_MODELS_DIR` the speech models, `NOFORGETTI_MACHINE_DIR` the folder for `policy.json` and `license.json`.
+- A source build and an installed copy share the single-instance lock and the data folder (`%APPDATA%\Noforgetti`, on a Mac `~/Library/Application Support/Noforgetti`). Quit the installed Noforgetti first, or point your build elsewhere: `NOFORGETTI_DATA_DIR` moves settings, logs and recordings (and the default notes folder), `NOFORGETTI_MODELS_DIR` the speech models, `NOFORGETTI_MACHINE_DIR` the folder for `policy.json` and `license.json`.
+- On a Mac, `cargo run` is enough for the window. To record the sound of a call the app needs a bundle and a signature, because macOS ties the permission to both: `scripts/mac-bundle.sh` makes it, and with an identity of your own in `NOFORGETTI_SIGN_IDENTITY` macOS asks only once.
 - `crates/core` is the platform-neutral library, `crates/desktop` the GPUI app. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains both and the reasons behind the odd-looking workarounds. Read it before changing detection, recording or transcription.
 - Code that only one operating system needs goes behind `#[cfg(windows)]` or `#[cfg(target_os = "macos")]` in its own module, so the two platforms rarely touch the same lines.
 
@@ -41,7 +43,9 @@ Changes to recording, detection, transcription or the window should also be trie
 pwsh -File scripts\e2e.ps1            # Windows: a call, its note, and recovery after a crash
 pwsh -File scripts\redraw.ps1         # Windows: the window draws what a click changed
 pwsh -File scripts\e2e-update.ps1     # install, signed update, forged update, uninstall (in a temp folder)
-scripts/e2e.sh                         # macOS: the same call
+scripts/e2e.sh                         # macOS: the same call, note and recovery
+scripts/e2e-system-audio.sh <app>      # macOS: what the Mac really plays ends up in the note
+scripts/e2e-update.sh <app>            # macOS: disk image, signed update, forged update, removal
 ```
 
 The scripts need the Parakeet model (taken from the normal model folder, or `-Models <folder>`). They write to a temp folder, never to your real notes. The built app also checks itself:
@@ -49,6 +53,7 @@ The scripts need the Parakeet model (taken from the normal model folder, or `-Mo
 ```powershell
 noforgetti.exe --selftest 10           # devices, call detection, a 10 s two-track recording
 noforgetti.exe --transcribe <file>     # a file through the configured model, into a test folder
+noforgetti --audio-programs            # macOS: which programs use sound, as call detection sees them
 ```
 
 For window changes, look at the result in light and dark, in German and English, and at the smallest window (760 x 560): `scripts\window-shot.ps1 <process id> <folder>` takes a screenshot of a running window. The README pictures show invented calls; if your change alters the window, say so in the pull request and a maintainer renews them.
