@@ -215,7 +215,7 @@ impl MainView {
         let running = rec::clock_text(cx);
         if collapsed {
             bar = bar.header(v_flex().w_full().items_center().pt(px(4.)).child(logo(26.))).child(SidebarMenu::new().child(
-                SidebarMenuItem::new(t("Search settings", "Einstellungen durchsuchen"))
+                SidebarMenuItem::new(t("Search settings", "Einstellung suchen"))
                     .id("settings-search-open")
                     .icon(IconName::Search)
                     .on_click({
@@ -239,7 +239,7 @@ impl MainView {
                                 .cleanable(true)
                                 .rounded_full()
                                 .accessibility_id("settings-search")
-                                .aria_label(t("Search settings", "Einstellungen durchsuchen")),
+                                .aria_label(t("Search settings", "Einstellung suchen")),
                         ),
                     ),
             );

@@ -647,7 +647,7 @@ impl Model {
 fn access(cx: &App) -> AnyElement {
     let state = |id: &'static str, access: Access, ask: fn(&mut App), settings: fn(&mut App)| match access {
         Access::Yes => h_flex().gap_2().items_center().child(Icon::new(IconName::Check).small().text_color(Brand::accent(cx))).child(muted(t("Allowed", "Erlaubt"), cx)).into_any_element(),
-        Access::Unasked => Button::new(id).outline().label(t("Allow…", "Erlauben …")).on_click(move |_, _, cx| ask(cx)).into_any_element(),
+        Access::Unasked => Button::new(id).outline().label(t("Allow…", "Erlauben…")).on_click(move |_, _, cx| ask(cx)).into_any_element(),
         Access::No => Button::new(id).outline().label(t("Open settings", "Einstellungen öffnen")).on_click(move |_, _, cx| settings(cx)).into_any_element(),
     };
     v_flex()

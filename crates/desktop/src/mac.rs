@@ -37,7 +37,7 @@ pub fn set_menus(cx: &mut App) {
         Menu::new("Noforgetti").items([
             item("About Noforgetti", "Über Noforgetti", Box::new(About)),
             line(),
-            item("Settings…", "Einstellungen …", Box::new(OpenSettings)),
+            item("Settings…", "Einstellungen…", Box::new(OpenSettings)),
             line(),
             item("Hide Noforgetti", "Noforgetti ausblenden", Box::new(Hide)),
             item("Hide Others", "Andere ausblenden", Box::new(HideOthers)),
@@ -47,7 +47,7 @@ pub fn set_menus(cx: &mut App) {
         ]),
         Menu::new(t("File", "Ablage")).items([
             item("Start or Stop Recording", "Aufnahme starten oder beenden", Box::new(ToggleRecord)),
-            item("Transcribe a File…", "Datei transkribieren …", Box::new(TranscribeFile)),
+            item("Transcribe a File…", "Datei transkribieren…", Box::new(TranscribeFile)),
             line(),
             item("Close Window", "Fenster schließen", Box::new(CloseWindow)),
         ]),

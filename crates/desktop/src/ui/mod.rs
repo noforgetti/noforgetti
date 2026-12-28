@@ -63,7 +63,7 @@ impl MainView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = app::model(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search conversations", "Gespräche durchsuchen")));
-        let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search settings", "Einstellungen durchsuchen")));
+        let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search settings", "Einstellung suchen")));
         let focus = cx.focus_handle();
         // The history list is one Tab stop; the arrow keys move inside it.
         let list_focus = cx.focus_handle().tab_stop(true);
@@ -202,7 +202,7 @@ impl Render for MainView {
         if self.german != noforgetti_core::i18n::german() {
             self.german = !self.german;
             self.search.update(cx, |s, cx| s.set_placeholder(t("Search conversations", "Gespräche durchsuchen"), window, cx));
-            self.settings_search.update(cx, |s, cx| s.set_placeholder(t("Search settings", "Einstellungen durchsuchen"), window, cx));
+            self.settings_search.update(cx, |s, cx| s.set_placeholder(t("Search settings", "Einstellung suchen"), window, cx));
             self.ask = None;
             settings_state::init(window, cx);
         }

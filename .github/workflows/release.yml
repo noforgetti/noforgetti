@@ -4,8 +4,9 @@ name: Release
 # [workspace.package] in Cargo.toml; release.ps1 bumps it. If the tag v<version> or a release for
 # it already exists, the run ends successfully without doing anything, so ordinary pushes to main
 # are no-ops (so is a version ending in -dev). Otherwise it
-#   1. tests the core and builds the release exe for x64 and arm64 (one runner each),
-#   2. optionally Authenticode-signs both (Azure Artifact Signing or SignPath, one request for both),
+#   1. tests the core and builds the release exe for x64 and arm64 and the app for the Mac (one runner each);
+#      the Mac app is signed with the Developer ID certificate and notarized by Apple there,
+#   2. optionally Authenticode-signs both executables (Azure Artifact Signing or SignPath, one request for both),
 #   3. signs them for the in-app updater (UPDATE_SIGNING_KEY, ECDSA P-256) and writes the manifest
 #      (latest.json, or latest-beta.json for a pre-release version such as 1.1.0-beta.1) and
 #      SHA256SUMS.txt with scripts/build-release.ps1,
@@ -47,6 +48,7 @@ jobs:
       maintainer: ${{ steps.detect.outputs.maintainer }}
       authenticode: ${{ steps.signing.outputs.authenticode }}
       update_key: ${{ steps.signing.outputs.update_key }}
+      apple: ${{ steps.signing.outputs.apple }}
 
     steps:
       - name: Check out
@@ -124,6 +126,11 @@ jobs:
           TRUSTED_SIGNING_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_NOTARY_KEY_P8: ${{ secrets.MAC_NOTARY_KEY_P8 }}
+          MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          MAC_NOTARY_ISSUER_ID: ${{ secrets.MAC_NOTARY_ISSUER_ID }}
         run: |
           $updateKey = [bool]$env:UPDATE_SIGNING_KEY
           if (-not $updateKey) {
@@ -157,6 +164,17 @@ jobs:
           elseif ($method -eq 'none') {
             Write-Host '::notice title=Code signing skipped::No Authenticode signing is configured, so the executables have no Authenticode signature.'
           }
+          # An app that Apple has not seen cannot be opened with a double-click on any other Mac: only for tests.
+          $apple = Configured 'Signing for the Mac' 'MAC_CERT_P12_BASE64', 'MAC_CERT_PASSWORD', 'MAC_NOTARY_KEY_P8',
+            'MAC_NOTARY_KEY_ID', 'MAC_NOTARY_ISSUER_ID'
+          if (-not $apple) {
+            if ($env:IS_DRAFT -ne 'true') {
+              throw 'The MAC_* secrets are not set. Refusing to publish a Mac app that nobody can open. The maintainer docs explain them.'
+            }
+            Write-Host '::notice title=Mac signing skipped::No Apple certificate is configured, so the Mac app of this test build is signed ad hoc and not notarized.'
+          }
+          "apple=$($apple.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
           "authenticode=$method" >> $env:GITHUB_OUTPUT
           "update_key=$($updateKey.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
@@ -249,9 +267,73 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  mac:
+    name: Test, build and pack (Mac)
+    needs: detect
+    if: needs.detect.outputs.release == 'true'
+    runs-on: macos-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Cache cargo and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-release-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-release-${{ runner.os }}-
+
+      - name: Test the core
+        run: cargo test -p noforgetti-core --locked
+
+      # The certificate lies in a keychain of its own that goes with the runner. Only this step sees the secrets.
+      - name: Build, sign, notarize and pack
+        env:
+          APPLE: ${{ needs.detect.outputs.apple }}
+          VERSION: ${{ needs.detect.outputs.version }}
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_NOTARY_KEY_P8: ${{ secrets.MAC_NOTARY_KEY_P8 }}
+          MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          MAC_NOTARY_ISSUER_ID: ${{ secrets.MAC_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          cargo build --release -p noforgetti --locked
+          if [ "$APPLE" = true ]; then
+            keychain="$RUNNER_TEMP/signing.keychain-db"
+            password="$(openssl rand -hex 24)"
+            printf '%s' "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            printf '%s' "$MAC_NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+            security create-keychain -p "$password" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$password" "$keychain"
+            security import "$RUNNER_TEMP/certificate.p12" -P "$MAC_CERT_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+            security list-keychains -d user -s "$keychain" login.keychain-db
+            identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -n 1)"
+            [ -n "$identity" ] || { echo "The certificate is not a Developer ID Application certificate."; exit 1; }
+            export NOFORGETTI_SIGN_IDENTITY="$identity" NOFORGETTI_NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+            export NOFORGETTI_NOTARY_KEY_ID="$MAC_NOTARY_KEY_ID" NOFORGETTI_NOTARY_ISSUER="$MAC_NOTARY_ISSUER_ID"
+          fi
+          scripts/mac-bundle.sh --no-build
+          target/mac/Noforgetti.app/Contents/MacOS/noforgetti --version
+          scripts/mac-package.sh target/mac/Noforgetti.app publish "$VERSION"
+
+      - name: Keep the files
+        uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: publish/*
+          retention-days: 1
+          if-no-files-found: error
+
   publish:
     name: Sign and publish
-    needs: [detect, build]
+    needs: [detect, build, mac]
     if: needs.detect.outputs.release == 'true'
     runs-on: windows-latest
     permissions:
@@ -271,7 +353,7 @@ jobs:
       - name: Fetch the build output
         uses: actions/download-artifact@v8
         with:
-          pattern: '{exe-*,release-notes}'
+          pattern: '{exe-*,mac,release-notes}'
           path: artifacts
 
       # The names carry the version and the architecture, which is what the update manifest, the
@@ -283,7 +365,11 @@ jobs:
           foreach ($arch in 'x64', 'arm64') {
             Copy-Item "artifacts/exe-$arch/noforgetti.exe" "stage/Noforgetti-$env:VERSION-$arch.exe"
           }
-          Get-ChildItem stage | Format-Table Name, Length
+          # Signed by Apple's rules already; its zip gets our own signature below like the executables.
+          New-Item -ItemType Directory publish | Out-Null
+          Copy-Item "artifacts/mac/Noforgetti-$env:VERSION-mac.dmg" publish
+          Copy-Item "artifacts/mac/Noforgetti-$env:VERSION-mac.zip" stage
+          Get-ChildItem stage, publish | Format-Table Name, Length
 
       # Authenticode changes the files, so it must come before the hashes and the update signatures.
       - name: Authenticode-sign the executables (Azure Artifact Signing)
@@ -378,9 +464,10 @@ jobs:
               [IO.File]::WriteAllText($keyFile, $env:UPDATE_SIGNING_KEY)
               $env:NOFORGETTI_UPDATE_KEY_FILE = $keyFile
             }
-            foreach ($arch in 'x64', 'arm64') {
+            foreach ($arch in 'x64', 'arm64', 'mac') {
+              $file = if ($arch -eq 'mac') { "Noforgetti-$env:VERSION-mac.zip" } else { "Noforgetti-$env:VERSION-$arch.exe" }
               # Absolute paths: .NET file calls in the script resolve against the process folder.
-              $p = @{ SkipBuild = $true; Exe = (Join-Path $PWD "stage/Noforgetti-$env:VERSION-$arch.exe"); Arch = $arch
+              $p = @{ SkipBuild = $true; Exe = (Join-Path $PWD "stage/$file"); Arch = $arch
                       OutDir = (Join-Path $PWD 'publish'); BaseUrl = $base; NotesFile = $notes }
               if ($env:UPDATE_KEY -ne 'true') { $p.Unsigned = $true }
               ./scripts/build-release.ps1 @p
@@ -414,6 +501,7 @@ jobs:
           function Sha($file) { (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() }
           $x64 = "publish/Noforgetti-$env:VERSION-x64.exe"
           $arm64 = "publish/Noforgetti-$env:VERSION-arm64.exe"
+          $mac = "publish/Noforgetti-$env:VERSION-mac.dmg"
 
           # The changelog section goes on top; the standing download/verify text lives in its own
           # file because a PowerShell here-string cannot be indented inside this YAML block scalar.
@@ -430,17 +518,21 @@ jobs:
             Replace('{{SIZE_X64}}', (Size $x64)).
             Replace('{{SHA_X64}}', (Sha $x64)).
             Replace('{{SIZE_ARM64}}', (Size $arm64)).
-            Replace('{{SHA_ARM64}}', (Sha $arm64))
+            Replace('{{SHA_ARM64}}', (Sha $arm64)).
+            Replace('{{SIZE_MAC}}', (Size $mac)).
+            Replace('{{SHA_MAC}}', (Sha $mac))
           $notes = $changes.Trim() + "`n`n" + $template
 
           $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           Set-Content -Path $notesFile -Value $notes -Encoding utf8
 
-          # One exe per architecture, named after the version; the manifest tells installed copies
+          # One file per architecture, named after the version; the manifest tells installed copies
           # which one is theirs, the README links to the release page.
           $assets = @(
             "$x64#Noforgetti $env:VERSION for Windows (x64, most PCs)",
             "$arm64#Noforgetti $env:VERSION for Windows on ARM",
+            "$mac#Noforgetti $env:VERSION for the Mac (Apple silicon)",
+            "publish/Noforgetti-$env:VERSION-mac.zip#For the app's own updates on the Mac",
             'publish/SHA256SUMS.txt')
           # For Group Policy and Intune: unpacked into a PolicyDefinitions folder as it is.
           Compress-Archive crates/core/policies/* publish/Noforgetti-policy-templates.zip
