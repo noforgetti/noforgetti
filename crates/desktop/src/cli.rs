@@ -51,7 +51,7 @@ pub fn run(args: &[String]) -> Option<i32> {
         let format = value("--format", 1).unwrap_or("md".into()).to_ascii_lowercase();
         if files.is_empty() || (has("--out") && value("--out", 1).is_none()) || !FORMATS.contains(&format.as_str()) {
             return Some(usage_error(&format!(
-                "Noforgetti.exe --transcribe <file or folder>... [Parakeet|Cohere|Canary|Omnilingual|Whisper] [--out <folder> [--format {}]]",
+                "--transcribe <file or folder>... [Parakeet|Cohere|Canary|Omnilingual|Whisper] [--out <folder> [--format {}]]",
                 FORMATS.join("|")
             )));
         }
@@ -61,14 +61,14 @@ pub fn run(args: &[String]) -> Option<i32> {
         attach_console();
         return Some(match value("--retranscribe", 1) {
             Some(note) => retranscribe(Path::new(&note)),
-            None => usage_error("Noforgetti.exe --retranscribe <note.md>"),
+            None => usage_error("--retranscribe <note.md>"),
         });
     }
     if has("--summarize") {
         attach_console();
         return Some(match value("--summarize", 1) {
             Some(note) => summarize(Path::new(&note), value("--summarize", 2), value("--summarize", 3)),
-            None => usage_error("Noforgetti.exe --summarize <note.md> [Local [qwen3.5-4b|qwen3.5-9b]|Ollama|ChatGPT|Claude|OpenRouter|OpenAI|Gemini|Mistral|Groq|DeepSeek|xAI|Custom]"),
+            None => usage_error("--summarize <note.md> [Local [qwen3.5-4b|qwen3.5-9b]|Ollama|ChatGPT|Claude|OpenRouter|OpenAI|Gemini|Mistral|Groq|DeepSeek|xAI|Custom]"),
         });
     }
     if has("--selftest") {
@@ -90,7 +90,7 @@ pub fn run(args: &[String]) -> Option<i32> {
                 eprintln!("{e}");
                 1
             }
-            None => usage_error("Noforgetti.exe --policy-templates <folder>"),
+            None => usage_error("--policy-templates <folder>"),
         });
     }
     #[cfg(target_os = "macos")]
@@ -107,8 +107,11 @@ pub fn run(args: &[String]) -> Option<i32> {
     None
 }
 
+/// How the program is called on a command line.
+const PROGRAM: &str = if cfg!(windows) { "Noforgetti.exe" } else { "noforgetti" };
+
 fn usage_error(usage: &str) -> i32 {
-    eprintln!("Usage: {usage}");
+    eprintln!("Usage: {PROGRAM} {usage}");
     2
 }
 
@@ -117,6 +120,9 @@ pub fn version_line() -> String {
     let arch = if noforgetti_core::arch::arm64() { if noforgetti_core::arch::emulated() { "x64 on ARM64" } else { "ARM64" } } else { "x64" };
     format!("Noforgetti {} ({arch})", env!("CARGO_PKG_VERSION"))
 }
+
+/// Lines of the help that mean nothing elsewhere.
+const WINDOWS_ONLY: [&str; 5] = ["--call-window", "--install", "--policy-templates", "for everyone on this computer", "--with-models also"];
 
 fn usage() -> String {
     [
@@ -134,6 +140,8 @@ fn usage() -> String {
         "  Noforgetti.exe --summarize <note> [provider] Summarise a note, in place.",
         "  Noforgetti.exe --selftest [seconds]  Check devices, call detection, recording and packing the audio.",
         "  Noforgetti.exe --call-window       What is recognised in a running Teams call, names and texts blanked out.",
+        #[cfg(target_os = "macos")]
+        "  Noforgetti.exe --audio-programs      Programs that use sound or keep the Mac awake, as call detection sees them.",
         "  Noforgetti.exe --install [--silent] [--no-launch]       Install or update for this user.",
         "  Noforgetti.exe --install --all-users [--with-models] [--silent]",
         "                                       Install or update for everyone on this computer, as administrator or SYSTEM.",
@@ -146,6 +154,10 @@ fn usage() -> String {
         "",
         "Exit codes: 0 done, 1 failed or not running, 2 wrong use.",
     ]
+    .into_iter()
+    .filter(|line| cfg!(windows) || !WINDOWS_ONLY.iter().any(|w| line.contains(w)))
+    .map(|line| if cfg!(windows) { line.to_string() } else { line.replace("Noforgetti.exe ", "noforgetti     ").replace("in the tray", "in the menu bar") })
+    .collect::<Vec<_>>()
     .join("\n")
 }
 

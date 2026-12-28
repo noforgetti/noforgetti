@@ -888,6 +888,9 @@ pub fn run_after_note_command(command: &str, note: &Path, title: &str, day: Date
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    // Opened from the Finder, a program on the Mac does not know where Homebrew puts things.
+    #[cfg(target_os = "macos")]
+    command.env("PATH", format!("{}:/opt/homebrew/bin:/usr/local/bin", std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin:/usr/sbin:/sbin".into())));
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

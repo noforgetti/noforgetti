@@ -41,6 +41,12 @@ pub fn default_protector() -> Arc<dyn Protector> {
     return Arc::new(Unsupported);
 }
 
+/// Before the app is removed: what was saved cannot be read any more.
+pub fn forget_key() {
+    #[cfg(target_os = "macos")]
+    keychain::forget();
+}
+
 /// A saved value exists but this user cannot decrypt it (copied from another computer or user).
 #[derive(Debug)]
 pub struct Undecryptable;

@@ -45,6 +45,10 @@ fn key(make: bool) -> Result<[u8; 32]> {
     Ok(key)
 }
 
+pub fn forget() {
+    let _ = security_framework::passwords::delete_generic_password(&service(), ACCOUNT);
+}
+
 fn seal(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>> {
     let nonce = random_bytes(NONCE);
     let sealed = XChaCha20Poly1305::new(key.into()).encrypt(XNonce::from_slice(&nonce), data).map_err(|_| anyhow!("not encrypted"))?;

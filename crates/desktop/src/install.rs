@@ -1,5 +1,5 @@
 //! The program installs, updates and removes itself: for one user without admin rights (they download one exe and
-//! double-click it), or for everyone on the computer. (Windows; the Mac installs as an app bundle and has its own part.)
+//! double-click it), or for everyone on the computer. (Windows; the Mac has its own part in `install_mac.rs`.)
 //!
 //! `Noforgetti.exe --install [--silent] [--no-launch]` copies the exe to `%LOCALAPPDATA%\Programs\Noforgetti`,
 //! adds the Start menu shortcut, the entry under "Installed apps", the `.nflicense` association and, if the
@@ -18,43 +18,11 @@
 
 #[cfg(windows)]
 pub use imp::*;
-#[cfg(not(windows))]
-pub use stub::*;
-
-#[cfg(not(windows))]
-mod stub {
-    use std::path::{Path, PathBuf};
-    pub fn handle_args(_args: &[String]) -> Option<i32> {
-        None
-    }
-    pub fn offer_install(_args: &[String]) -> bool {
-        false
-    }
-    pub fn spawn_installer(_file: &Path) -> anyhow::Result<()> {
-        anyhow::bail!(noforgetti_core::i18n::t(
-            "Updates cannot be installed on this system yet. Get the new version from noforgetti.com.",
-            "Updates lassen sich auf diesem System noch nicht installieren. Lade die neue Version von noforgetti.com."
-        ))
-    }
-    pub fn staged_update() -> Option<PathBuf> {
-        None
-    }
-    pub fn clean_staged() {}
-    pub fn for_everyone() -> bool {
-        false
-    }
-    pub fn hand_over(_args: &[String]) -> bool {
-        false
-    }
-    pub fn take_over() -> bool {
-        true
-    }
-    pub fn retire_own_copy() {}
-    pub fn changed() -> super::Change {
-        super::Change::No
-    }
-    pub fn restart(_window: bool) {}
-}
+#[cfg(target_os = "macos")]
+#[path = "install_mac.rs"]
+mod imp_mac;
+#[cfg(target_os = "macos")]
+pub use imp_mac::*;
 
 /// What the IT did to the program while it runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

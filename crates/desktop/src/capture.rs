@@ -19,6 +19,6 @@ pub fn exclude(window: &gpui_kit::Window) {
     }
 }
 
-/// macOS: `NSWindow.sharingType = .none`. The Mac side adds it (it has to be tried on a real Mac).
+/// Since macOS 15 no window can keep itself out of recordings of the screen, so the settings do not offer it there.
 #[cfg(not(windows))]
 pub fn exclude(_window: &gpui_kit::Window) {}

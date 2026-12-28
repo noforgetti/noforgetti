@@ -19,7 +19,11 @@ static SERVER: Server = Server::new();
 /// A passage takes seconds on the graphics chip and about a minute on a slow processor.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
+/// Louder than this, somewhere in a passage, and there was more than a quiet room.
+const LOUD: f32 = 0.02;
+
 pub struct Cohere {
+    model: &'static str,
     args: Vec<OsString>,
     /// Tells the model how to write and in which language.
     task: String,
@@ -30,10 +34,11 @@ pub struct Cohere {
 impl Cohere {
     /// Starts the server, or joins the one that runs for the live text. `language`: `None` lets the model hear it.
     /// `verbatim` keeps every "um" and every word said twice.
-    pub fn start(models: &Path, model: &SpeechModel, language: Option<&str>, verbatim: bool) -> Result<Self> {
+    pub fn start(models: &Path, model: &'static SpeechModel, language: Option<&str>, verbatim: bool) -> Result<Self> {
         let file = |sound: bool| model.files.iter().find(|f| f.name().starts_with("mmproj") == sound).map(|f| models.join(f.path).into_os_string());
         let (Some(text), Some(sound)) = (file(false), file(true)) else { bail!("{} has no files", model.id) };
         let cohere = Self {
+            model: model.id,
             args: vec!["-m".into(), text, "--mmproj".into(), sound, "-c".into(), "4096".into()],
             task: format!("<|{}|><|{}|>", if verbatim { "verbatim" } else { "clean" }, language.unwrap_or("unklang")),
             busy: Some(SERVER.busy()),
@@ -43,15 +48,28 @@ impl Cohere {
     }
 
     fn server(&self) -> Result<(String, String)> {
-        SERVER.ensure_started("cohere", &self.args, &AtomicBool::new(false)).map_err(|e| {
+        SERVER.ensure_started(self.model, &self.args, &AtomicBool::new(false)).map_err(|e| {
             log::error!("speech model: {e:#}");
             anyhow!(t("The speech model could not start. Details are in the log.", "Das Sprachmodell ließ sich nicht starten. Details stehen im Protokoll."))
         })
     }
 
-    /// What is said in a passage of up to half a minute. It is asked twice, with a new server if that one has ended, then
-    /// once more without the graphics chip, whose driver may be at fault.
+    /// What is said in a passage of up to half a minute. Now and then the model answers a passage with nothing although
+    /// somebody speaks; shifted by a moment of silence it hears it.
     pub fn hear(&self, samples: &[f32]) -> Result<String> {
+        let text = self.listen(samples)?;
+        if !text.is_empty() || !samples.iter().any(|s| s.abs() > LOUD) {
+            return Ok(text);
+        }
+        let shifted = [&vec![0.0; RATE as usize / 2], samples].concat();
+        let text = self.listen(&shifted)?;
+        log::info!("nothing heard in {:.1} s, and {} at the second try", samples.len() as f32 / RATE as f32, if text.is_empty() { "again nothing" } else { "something" });
+        Ok(text)
+    }
+
+    /// One passage, as the model answers it. It is asked twice, with a new server if that one has ended, then
+    /// once more without the graphics chip, whose driver may be at fault.
+    fn listen(&self, samples: &[f32]) -> Result<String> {
         let sound = STANDARD.encode(wav(samples));
         let body = json!({"model": "local", "temperature": 0, "max_tokens": 512, "messages": [
             {"role": "system", "content": self.task},

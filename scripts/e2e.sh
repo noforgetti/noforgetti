@@ -17,7 +17,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # A folder of its own: an installed Noforgetti never shares its models with a test build.
 models="${1:-$HOME/Library/Caches/noforgetti-e2e/models}"
 out="${TMPDIR:-/tmp}/noforgetti-e2e"
-rm -rf "$out"; mkdir -p "$out/call"
+rm -rf "${out:?}"; mkdir -p "$out/call"
 # German texts, light theme (the labels below are the German ones); short calls count, the test calls are brief;
 # past the first start, which has its own view.
 settings='{"general":{"language":"de","appearance":"Light"},"recording":{"minimum_seconds":5},"onboarding":{"done":true}}'

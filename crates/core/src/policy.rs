@@ -84,7 +84,7 @@ fn choices(key: &str) -> Vec<&'static str> {
         "summary.api_provider" => summary::api::PROVIDERS.iter().map(|p| p.id).collect(),
         "summary.local_model" => summary::local::MODELS.iter().map(|m| m.id).collect(),
         "summary.provider" => vec!["local", "ollama", "api", "chatgpt"],
-        "transcription.model" => models::SPEECH.iter().map(|m| m.id).collect(),
+        "transcription.model" => models::offered().map(|m| m.id).collect(),
         _ => vec![],
     }
 }
@@ -360,7 +360,8 @@ mod tests {
                 lay(&tree, key, &Value::from(word.as_str())).unwrap_or_else(|e| panic!("{key} = {word}: {e}"));
             }
             if !choices(key).is_empty() {
-                assert_eq!(sorted(words), sorted(choices(key).into_iter().map(String::from).collect()), "{key}");
+                // The templates are for Windows; a Mac has one speech model more.
+                assert_eq!(sorted(words), sorted(choices(key).into_iter().filter(|w| *w != "cohere-nano").map(String::from).collect()), "{key}");
             }
         }
         for (name, adml) in &TEMPLATES[1..] {

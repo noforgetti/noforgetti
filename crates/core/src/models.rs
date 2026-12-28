@@ -137,7 +137,8 @@ impl SpeechModel {
 
     /// Whether it runs on this system.
     pub fn available(&self) -> bool {
-        self.engine != Engine::Cohere || llama::supported()
+        // The small Cohere has only been measured on the Mac so far.
+        (self.engine != Engine::Cohere || llama::supported()) && (self.id != "cohere-nano" || cfg!(target_os = "macos"))
     }
 
     pub fn installed(&self) -> bool {
@@ -281,6 +282,38 @@ pub static SPEECH: &[SpeechModel] = &[
                 url: "https://huggingface.co/ggml-org/cohere-transcribe-2.0-GGUF/resolve/b26fe47af11efd31155c56ae45299a56840fcfb8/mmproj-cohere-transcribe-2.0-Q8_0.gguf",
                 sha256: "0e454afa0be67a1bd0b9bd9ee04ddd3edaec613a0ba709d0ef9b067000b94a7a",
                 size: 2_105_130_240,
+            },
+        ],
+    },
+    SpeechModel {
+        id: "cohere-nano",
+        name: "Cohere Transcribe Nano",
+        engine: Engine::Cohere,
+        about: [
+            "The small version of Cohere Transcribe: quicker, a small download, and at home with 8 GB of memory.",
+            "Die kleine Ausgabe von Cohere Transcribe: schneller, schnell geladen und mit 8 GB Arbeitsspeicher zufrieden.",
+        ],
+        accuracy: 4,
+        speed: 5,
+        ram_gb: 8,
+        languages_mode: Languages::Either,
+        languages: &["de", "en", "fr", "es", "it", "nl", "pl", "pt", "el", "zh", "ja", "ko", "vi", "ar"],
+        licence: "Apache-2.0",
+        business_use: true,
+        credit: "Cohere Transcribe 2 Nano by Cohere Labs, converted to GGUF by ggml-org",
+        dir: "cohere-transcribe-2.0-nano",
+        files: &[
+            ModelFile {
+                path: "cohere-transcribe-2.0-nano/cohere-transcribe-2.0-nano-Q8_0.gguf",
+                url: "https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/cohere-transcribe-2.0-nano-Q8_0.gguf",
+                sha256: "f74c2d3aad7fd4d21a35d4f073c52f773174f23f08e45714310defbc5ca711b7",
+                size: 89_564_544,
+            },
+            ModelFile {
+                path: "cohere-transcribe-2.0-nano/mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf",
+                url: "https://huggingface.co/ggml-org/cohere-transcribe-2.0-nano-GGUF/resolve/b136349f147af4160b079e667e00601eda37a4a8/mmproj-cohere-transcribe-2.0-nano-Q8_0.gguf",
+                sha256: "8d63b09ac86cea21f190e35a3e7dabd0a1357499590fa9c7984c6e72c51ef90c",
+                size: 383_457_888,
             },
         ],
     },

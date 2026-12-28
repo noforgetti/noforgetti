@@ -308,12 +308,15 @@ pub fn setup(cx: &mut App) {
             model.update(cx, |m, cx| m.fake_state(&fake, cx));
         }
     }
+    // A test does not wait half a minute each time (development builds).
+    let often = cfg!(debug_assertions) && std::env::var_os("NOFORGETTI_UPDATE_OFTEN").is_some();
+    let (first, every) = if often { (1, 1) } else { (20, 30) };
     cx.spawn(async move |cx| {
         // Not at the very start: the window and the first transcription come first.
-        cx.background_executor().timer(Duration::from_secs(20)).await;
+        cx.background_executor().timer(Duration::from_secs(first)).await;
         loop {
             cx.update(|cx| model.update(cx, |m, cx| m.tick(cx)));
-            cx.background_executor().timer(Duration::from_secs(30)).await;
+            cx.background_executor().timer(Duration::from_secs(every)).await;
         }
     })
     .detach();

@@ -1049,6 +1049,11 @@ pub fn open_mic_settings(cx: &mut App) {
     cx.open_url(if cfg!(windows) { "ms-settings:privacy-microphone" } else { "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone" });
 }
 
+/// The page of macOS' settings where apps may hear what others play.
+pub fn open_system_audio_settings(cx: &mut App) {
+    cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture");
+}
+
 /// Where "Gerät wählen" goes.
 pub fn choose_device(cx: &mut App) {
     app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx));

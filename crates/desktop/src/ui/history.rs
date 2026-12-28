@@ -405,11 +405,11 @@ pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &m
     let Some(entry) = history::entry(path, &recordings) else { return };
     let with_audio = history::deletes_audio(&entry, &app::model(cx).read(cx).entries, &recordings);
     let text = if with_audio {
-        t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
+        super::in_bin("The note and its audio go to the {}. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
     } else if entry.app.is_some() {
-        t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
+        super::in_bin("The note goes to the {}. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
     } else {
-        t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
+        super::in_bin("The note goes to the {}. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
     };
     super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
         let entry = entry.clone();
@@ -418,7 +418,7 @@ pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &m
                 let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
                 m.shell.selected = None;
                 m.refresh_history(cx);
-                m.say(app::Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt"));
+                m.say(app::Tone::Success, super::in_bin("Moved to the {}", "In den Papierkorb gelegt"));
             }
             Err(e) => m.say(app::Tone::Error, format!("{e:#}")),
         });

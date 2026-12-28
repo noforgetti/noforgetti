@@ -262,7 +262,7 @@ pub fn updates_dir() -> PathBuf {
 /// Downloads the update into `dir` (normally `updates_dir()`), resuming where an earlier try stopped, and
 /// returns the file once hash and signature are proven. A file that fails is deleted and the error says so.
 pub fn download(update: &Update, dir: &Path, key_pem: &str, progress: impl FnMut(Progress), cancel: &AtomicBool) -> Result<PathBuf> {
-    let name = if cfg!(windows) { format!("Noforgetti-{}.exe", update.version) } else { format!("Noforgetti-{}", update.version) };
+    let name = format!("Noforgetti-{}.{}", update.version, if cfg!(windows) { "exe" } else { "zip" });
     let dest = dir.join(name);
     download::download(&update.url, &dest, Some(&update.sha256), None, progress, cancel)?;
     // Simplification: read whole (some 100 MB); stream the digest if memory ever matters.

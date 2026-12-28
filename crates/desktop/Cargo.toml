@@ -40,8 +40,9 @@ windows = { version = "0.62", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSControl", "NSPasteboard", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView"] }
-objc2-foundation = { version = "0.3", features = ["NSString"] }
+objc2-app-kit = { version = "0.3", features = ["NSAlert", "NSAppearance", "NSApplication", "NSRunningApplication", "NSControl", "NSPasteboard", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSError", "NSString"] }
+objc2-service-management = { version = "0.3", features = ["SMAppService"] }
 
 [features]
 # GPUI Kit's in-process driver: lets a test script click, type and take screenshots in

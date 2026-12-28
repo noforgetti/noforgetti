@@ -15,9 +15,16 @@ pub fn bundle() -> Option<PathBuf> {
     exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
 }
 
+/// Whether the app lies where programs belong: in /Applications or the user's own folder of that name.
+pub fn is_installed() -> bool {
+    let own = std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Applications"));
+    bundle().is_some_and(|app| app.starts_with("/Applications") || own.is_some_and(|own| app.starts_with(own)))
+}
+
 /// The Dock shows the app while its window is open, and with it the menu at the top of the screen. Without a window it
 /// lives in the menu bar alone.
 pub fn show_in_dock(show: bool, cx: &mut App) {
+    crate::install::WINDOW.store(show, std::sync::atomic::Ordering::Relaxed);
     cx.set_activation_policy(if show { ActivationPolicy::Regular } else { ActivationPolicy::Accessory });
 }
 

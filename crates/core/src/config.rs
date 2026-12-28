@@ -205,7 +205,8 @@ impl Default for Recording {
             hide_in_screen_share: false,
             hotkey_record: "Ctrl+Alt+R".into(),
             // An F key: Ctrl+Alt is AltGr, and AltGr with X types a letter or sign on several keyboards (Polish, Czech, Hungarian).
-            hotkey_discard: "Ctrl+Alt+F10".into(),
+            // The upper row of a Mac's keyboard dims the screen and plays music.
+            hotkey_discard: if cfg!(target_os = "macos") { "Ctrl+Alt+X" } else { "Ctrl+Alt+F10" }.into(),
             microphone: String::new(),
             playback: String::new(),
             read_call_window: true,

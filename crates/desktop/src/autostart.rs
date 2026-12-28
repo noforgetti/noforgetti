@@ -1,5 +1,4 @@
-//! "Start when signing in": the per-user Run key on Windows; the Mac uses a login item
-//! from its bundle (macOS side). Development builds never register themselves.
+//! "Start when signing in": the per-user Run key on Windows, a login item from the app bundle on the Mac. Development builds never register themselves.
 
 pub fn apply(enabled: bool) {
     if cfg!(debug_assertions) {
@@ -7,8 +6,47 @@ pub fn apply(enabled: bool) {
     }
     #[cfg(windows)]
     windows(enabled);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    mac(enabled);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = enabled;
+}
+
+/// The login item in the app bundle, which starts it with `--tray`. It is listed under System Settings → General → Login
+/// Items, where the user may switch it off; that wins.
+#[cfg(target_os = "macos")]
+fn mac(enabled: bool) {
+    // From the downloads or the disk image it would be gone tomorrow.
+    if crate::mac::is_installed() {
+        login_item(enabled);
+    }
+}
+
+/// Before the app is removed.
+#[cfg(target_os = "macos")]
+pub fn remove() {
+    if crate::mac::is_installed() {
+        login_item(false);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn login_item(enabled: bool) {
+    use objc2_service_management::{SMAppService, SMAppServiceStatus};
+    // SAFETY: plain calls; the name is that of a file in the bundle.
+    unsafe {
+        let item = SMAppService::agentServiceWithPlistName(&objc2_foundation::NSString::from_str("com.noforgetti.desktop.login.plist"));
+        let on = matches!(item.status(), SMAppServiceStatus::Enabled | SMAppServiceStatus::RequiresApproval);
+        let done = match (enabled, on) {
+            (true, false) => item.registerAndReturnError(),
+            (false, true) => item.unregisterAndReturnError(),
+            _ => return,
+        };
+        match done {
+            Ok(()) => log::info!("starting at login is {}", if enabled { "on" } else { "off" }),
+            Err(e) => log::warn!("autostart not changed: {}", e.localizedDescription()),
+        }
+    }
 }
 
 #[cfg(windows)]

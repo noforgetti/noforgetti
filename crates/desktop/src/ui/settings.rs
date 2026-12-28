@@ -264,23 +264,24 @@ pub(super) fn middle_cut(path: &str, max: usize) -> String {
 
 fn recording(m: &Model, cx: &App) -> Div {
     let c = &m.config.recording;
-    page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, vec![
-            switch_row(Lucide::Eye, t("Show the small display", "Kleine Anzeige zeigen"),
+    page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, [
+            Some(switch_row(Lucide::Eye, t("Show the small display", "Kleine Anzeige zeigen"),
                 Some(t("At the edge of the screen, with time, pause and stop.", "Am Bildschirmrand, mit Zeit, Pause und Stopp.").into()),
-                switch(m, "recording.show_pill", c.show_pill, |c, v| c.recording.show_pill = v), cx),
-            switch_row(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
+                switch(m, "recording.show_pill", c.show_pill, |c, v| c.recording.show_pill = v), cx)),
+            // A Mac no longer keeps windows out of recordings of the screen.
+            (!cfg!(target_os = "macos")).then(|| switch_row(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
-                switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx),
-            switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
+                switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx)),
+            cfg!(windows).then(|| switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
                 Some(t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.").into()),
-                switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx),
-            row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
+                switch(m, "recording.read_call_window", c.read_call_window, |c, v| c.recording.read_call_window = v), cx)),
+            Some(row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),
                 Some(super::chrome::hotkey_note(Which::Record, t("Works everywhere, even when the window is closed.", "Gilt überall, auch wenn das Fenster zu ist."), m)),
-                super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx),
-            row_i(Lucide::Keyboard, t("Discard recording", "Aufnahme verwerfen"),
+                super::chrome::hotkey_control(Which::Record, &c.hotkey_record, m, cx), cx)),
+            Some(row_i(Lucide::Keyboard, t("Discard recording", "Aufnahme verwerfen"),
                 Some(super::chrome::hotkey_note(Which::Discard, t("Asks first.", "Fragt vorher nach."), m)),
-                super::chrome::hotkey_control(Which::Discard, &c.hotkey_discard, m, cx), cx),
-        ], cx))
+                super::chrome::hotkey_control(Which::Discard, &c.hotkey_discard, m, cx), cx)),
+        ].into_iter().flatten().collect(), cx))
         .child(devices_group(m, cx))
         .child(group(Some(t("Recordings", "Aufnahmen")), false, vec![
             row_i(Lucide::HardDrive, t("Keep audio", "Audio aufbewahren"),
@@ -355,7 +356,7 @@ fn apps_group(m: &Model, cx: &App) -> Div {
     let locked = m.policy.locked("recording.disabled_apps");
     let mut rows: Vec<AnyElement> = Vec::new();
     for (key, g) in [("apps-meetings", Group::Meetings), ("apps-phone", Group::Phone)] {
-        let apps: Vec<_> = detect::APPS.iter().filter(|a| a.group == g).collect();
+        let apps: Vec<_> = detect::apps::here().filter(|a| a.group == g).collect();
         let on = apps.iter().filter(|a| a.is_on(&c.disabled_apps)).count();
         // Up to five names in full, else the first three and "and 13 more".
         let names: Vec<&str> = apps.iter().map(|a| a.short).collect();
@@ -369,6 +370,8 @@ fn apps_group(m: &Model, cx: &App) -> Div {
         if open {
             for app in apps {
                 let place = match (app.windows.is_empty(), app.browser_title.is_some()) {
+                    // The Mac says that a page is in a call, not which one it is.
+                    _ if cfg!(target_os = "macos") => (app.id == "Browser").then(|| t("Every call in the browser", "Jedes Gespräch im Browser")),
                     (true, true) => Some(t("In the browser", "Im Browser")),
                     (false, true) => Some(t("App and browser", "App und Browser")),
                     _ => None,
@@ -430,9 +433,12 @@ fn devices_group(m: &Model, cx: &App) -> Div {
     let mut rows = vec![
         row_i(Lucide::Mic, t("Microphone", "Mikrofon"), Some(t("Your voice.", "Deine Stimme.").into()),
             device("mic", Side::Mic, &c.microphone, m.policy.locked("recording.microphone"), |c, v| c.recording.microphone = v), cx),
-        row_i(Lucide::Headphones, t("Speakers or headset", "Lautsprecher oder Headset"), Some(t("This is where you hear the others.", "Hier hörst du die anderen.").into()),
-            device("playback", Side::System, &c.playback, m.policy.locked("recording.playback"), |c, v| c.recording.playback = v), cx),
     ];
+    // On the Mac everything that is played is heard, on whichever device.
+    if !cfg!(target_os = "macos") {
+        rows.push(row_i(Lucide::Headphones, t("Speakers or headset", "Lautsprecher oder Headset"), Some(t("This is where you hear the others.", "Hier hörst du die anderen.").into()),
+            device("playback", Side::System, &c.playback, m.policy.locked("recording.playback"), |c, v| c.recording.playback = v), cx));
+    }
     // Not while a real recording runs: it holds the devices.
     if !recording_now {
         let checking = m.settings.sound.is_some();

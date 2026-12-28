@@ -17,7 +17,8 @@
     signature is checked against the public key (docs/signing/noforgetti-update.pub.pem), so a wrong key
     stops the release instead of shipping an update nobody can install.
 
-    A second run for another architecture adds its entry to the manifest of the same version.
+    A second run for another architecture adds its entry to the manifest of the same version. -Arch mac takes the zip
+    that scripts/mac-package.sh made on a Mac as -Exe and gives it the same signature and its own entry.
 
 .EXAMPLE
     $env:NOFORGETTI_UPDATE_KEY_FILE = 'D:\keys\update-signing-key.pem'; .\scripts\build-release.ps1
@@ -43,7 +44,7 @@ param(
     [switch]$Unsigned,
     # Name of the build in the file names and the manifest; the default is this computer's architecture.
     # The release workflow signs the ARM64 exe on an x64 runner and so has to say it.
-    [ValidateSet('x64', 'arm64')]
+    [ValidateSet('x64', 'arm64', 'mac')]
     [string]$Arch
 )
 
@@ -58,7 +59,7 @@ $version = if ($Version) { $Version } else { [regex]::Match($cargoToml, '(?m)^ve
 if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Cargo.toml has no usable version ('$version')." }
 $beta = $version.Contains('-')
 $arch = if ($Arch) { $Arch } elseif ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
-$name = "Noforgetti-$version-$arch.exe"
+$name = if ($arch -eq 'mac') { "Noforgetti-$version-mac.zip" } else { "Noforgetti-$version-$arch.exe" }
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/noforgetti/noforgetti/releases/download/v$version" }
 Write-Host "Noforgetti $version ($arch)$(if ($beta) { ', beta channel' })"
 
@@ -132,7 +133,7 @@ if (Test-Path $manifestFile) {
         foreach ($p in $old.platforms.PSObject.Properties) { $platforms[$p.Name] = $p.Value }
     }
 }
-$platforms["win-$arch"] = [ordered]@{ url = "$($BaseUrl.TrimEnd('/'))/$name"; sha256 = $sha; signature = $signature }
+$platforms[$(if ($arch -eq 'mac') { 'mac-arm64' } else { "win-$arch" })] = [ordered]@{ url = "$($BaseUrl.TrimEnd('/'))/$name"; sha256 = $sha; signature = $signature }
 
 if ($NotesFile) {
     $notes = (Get-Content $NotesFile -Raw).Trim()

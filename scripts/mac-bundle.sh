@@ -34,7 +34,7 @@ if [ "$build" = 1 ]; then
 fi
 
 app="$out/Noforgetti.app"
-rm -rf "$app"
+rm -rf "${app:?}"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
 cp "$target/$profile/noforgetti" "$app/Contents/MacOS/noforgetti"
 cp "$parts/Info.plist" "$app/Contents/Info.plist"

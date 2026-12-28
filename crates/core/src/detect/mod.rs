@@ -32,9 +32,17 @@ pub use apps::{APPS, App, Group};
 pub use monitor::{Event, Monitor};
 pub use platform::{Probe, attention, microphone_blocked, window_titles};
 #[cfg(target_os = "macos")]
-pub use platform::{microphone_unasked, report, system_audio_allowed};
+pub use platform::{ask_for_microphone, microphone_unasked, report, system_audio_allowed};
 #[cfg(windows)]
 pub(crate) use platform::{Processes, active_sessions};
+
+/// Whether the system keeps this app from hearing the others.
+pub fn system_audio_blocked() -> bool {
+    #[cfg(target_os = "macos")]
+    return system_audio_allowed() == Some(false);
+    #[cfg(not(target_os = "macos"))]
+    false
+}
 
 /// What the system says about interrupting the user right now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -25,7 +25,7 @@ fn say_copied(cx: &mut App) {
 
 pub fn copy_markdown(markdown: &str, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(export::plain_text(markdown)));
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     if !add_html(&export::html(markdown)) {
         log::warn!("the copied text has no formatting");
     }
@@ -59,6 +59,19 @@ fn add_html(html: &str) -> bool {
         CloseClipboard();
         done
     }
+}
+
+#[cfg(target_os = "macos")]
+fn add_html(html: &str) -> bool {
+    use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML};
+    // Without the word about the letters some programs read them as Latin 1.
+    let page = format!("<html><head><meta charset=\"utf-8\"></head><body>{html}</body></html>");
+    // SAFETY: a constant of the framework.
+    let kind = unsafe { NSPasteboardTypeHTML };
+    let board = NSPasteboard::generalPasteboard();
+    // SAFETY: nobody is asked to deliver anything later.
+    unsafe { board.addTypes_owner(&objc2_foundation::NSArray::from_slice(&[kind]), None) };
+    board.setString_forType(&objc2_foundation::NSString::from_str(&page), kind)
 }
 
 /// The form Windows wants: a header that says at which byte the page and the copied part of it start and end.

@@ -48,8 +48,10 @@ pub enum Download {
 pub struct Start {
     pub download: Download,
     pub(crate) cancel: Arc<AtomicBool>,
-    /// Windows keeps the microphone from apps. Read when a step ends, not on every frame.
-    mic_blocked: bool,
+    /// The system keeps sound from the app, or wants to ask about it. Read when a step ends, not on every frame.
+    needs_access: bool,
+    /// The step about it is looking whether the user has allowed it meanwhile.
+    watching: bool,
     /// "Check sound" is listening; the two bars follow `levels` (microphone, others).
     checking: bool,
     levels: (f32, f32),
@@ -75,7 +77,8 @@ pub fn init(cx: &mut App) {
             }
         } else {
             m.start.summarise = m.offers_summary() && local::easy_to_fetch();
-            m.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
+            m.start.needs_access = needs_access();
+            m.watch_access(cx);
             if m.config.onboarding.step > 0 {
                 m.start_download(cx);
             }
@@ -101,7 +104,7 @@ impl Model {
     fn onboarding_steps(&self) -> Vec<u8> {
         (WELCOME..=DONE)
             .filter(|id| match *id {
-                ACCESS => self.start.mic_blocked,
+                ACCESS => self.start.needs_access,
                 START_MODE => !self.policy.locked("recording.start_mode"),
                 _ => true,
             })
@@ -120,7 +123,8 @@ impl Model {
             return self.connect_calendar(Some(Self::onboarding_next), cx);
         }
         self.stop_check();
-        self.start.mic_blocked = cfg!(windows) && noforgetti_core::detect::microphone_blocked();
+        // Whoever goes on without allowing it has decided: the step does not come back.
+        self.start.needs_access = current == ACCESS || needs_access();
         // The speech model that knows the user's language and fits this computer, before the first download starts.
         // Whoever has set the app to German speaks a language the default model knows.
         let speech = (current == WELCOME && self.config.general.language != "de" && !self.policy.locked("transcription.model") && self.config.transcription == Default::default())
@@ -288,7 +292,9 @@ pub(super) const SILENT: f32 = 0.0005;
 
 /// What a check that heard nothing says: the likely reason, in words one can act on.
 pub(super) fn silent_microphone() -> &'static str {
-    if cfg!(windows) && noforgetti_core::detect::microphone_blocked() {
+    if cfg!(target_os = "macos") && noforgetti_core::detect::microphone_blocked() {
+        t("macOS blocks the microphone. Allow it in System Settings under Privacy & Security → Microphone.", "macOS sperrt das Mikrofon. Erlaube es in den Systemeinstellungen unter Datenschutz & Sicherheit → Mikrofon.")
+    } else if noforgetti_core::detect::microphone_blocked() {
         t("Windows blocks the microphone. Switch it on in Windows under Settings → Privacy & security → Microphone.", "Windows sperrt das Mikrofon. Schalte es in Windows unter Einstellungen → Datenschutz und Sicherheit → Mikrofon frei.")
     } else {
         t("Nothing arrives from the microphone. Is it plugged in, switched on and the right one?", "Vom Mikrofon kommt nichts an. Ist es angeschlossen, eingeschaltet und das richtige?")
@@ -561,7 +567,122 @@ fn you(m: &Model, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+/// Windows only when it blocks the microphone for apps, the Mac until it has been asked about both.
+fn needs_access() -> bool {
+    #[cfg(target_os = "macos")]
+    return Access::microphone() != Access::Yes || Access::others() != Access::Yes;
+    #[cfg(not(target_os = "macos"))]
+    noforgetti_core::detect::microphone_blocked()
+}
+
+/// What the Mac's user has answered.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, PartialEq)]
+enum Access {
+    Yes,
+    No,
+    Unasked,
+}
+
+#[cfg(target_os = "macos")]
+impl Access {
+    /// For pictures of this step on a computer where everything is allowed: `NOFORGETTI_ACCESS=unasked` or `no`.
+    #[cfg(feature = "driver")]
+    fn pretended() -> Option<Self> {
+        match std::env::var("NOFORGETTI_ACCESS").ok()?.as_str() {
+            "no" => Some(Self::No),
+            "unasked" => Some(Self::Unasked),
+            _ => None,
+        }
+    }
+
+    #[cfg(not(feature = "driver"))]
+    fn pretended() -> Option<Self> {
+        None
+    }
+
+    fn microphone() -> Self {
+        if let Some(access) = Self::pretended() {
+            return access;
+        }
+        use noforgetti_core::detect;
+        if detect::microphone_blocked() { Self::No } else if detect::microphone_unasked() { Self::Unasked } else { Self::Yes }
+    }
+
+    fn others() -> Self {
+        if let Some(access) = Self::pretended() {
+            return access;
+        }
+        noforgetti_core::detect::system_audio_allowed().map_or(Self::Unasked, |yes| if yes { Self::Yes } else { Self::No })
+    }
+}
+
+impl Model {
+    /// While the step about the permissions is shown its rows follow what the user answers, in macOS' own windows.
+    fn watch_access(&mut self, cx: &mut Context<Self>) {
+        if !cfg!(target_os = "macos") || !self.start.needs_access || std::mem::replace(&mut self.start.watching, true) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(700)).await;
+                let go_on = this.update(cx, |m, cx| {
+                    if m.onboarding_step() == ACCESS {
+                        cx.notify();
+                    }
+                    m.start.watching = !m.config.onboarding.done;
+                    m.start.watching
+                });
+                if !go_on.unwrap_or(false) {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+}
+
+/// The two questions macOS asks, each at the click of its button, so that nobody meets them in the middle of a call.
+#[cfg(target_os = "macos")]
+fn access(cx: &App) -> AnyElement {
+    let state = |id: &'static str, access: Access, ask: fn(&mut App), settings: fn(&mut App)| match access {
+        Access::Yes => h_flex().gap_2().items_center().child(Icon::new(IconName::Check).small().text_color(Brand::accent(cx))).child(muted(t("Allowed", "Erlaubt"), cx)).into_any_element(),
+        Access::Unasked => Button::new(id).outline().label(t("Allow…", "Erlauben …")).on_click(move |_, _, cx| ask(cx)).into_any_element(),
+        Access::No => Button::new(id).outline().label(t("Open settings", "Einstellungen öffnen")).on_click(move |_, _, cx| settings(cx)).into_any_element(),
+    };
+    v_flex()
+        .w_full()
+        .max_w(px(600.))
+        .gap(px(28.))
+        .child(head(t("Two questions from macOS", "Zwei Fragen von macOS"), t(
+            "macOS asks whether Noforgetti may listen. It does so only while a recording runs.",
+            "macOS fragt, ob Noforgetti zuhören darf. Das tut es nur, solange eine Aufnahme läuft.",
+        ), cx))
+        .child(group(None, false, vec![
+            row(
+                t("Microphone", "Mikrofon"),
+                Some(t("So your own words are in the note.", "Damit deine eigenen Worte in der Notiz stehen.").into()),
+                state("allow-microphone", Access::microphone(), |_| noforgetti_core::detect::ask_for_microphone(|_| {}), crate::recording::open_mic_settings),
+                cx,
+            ),
+            row(
+                t("Sound of the call", "Ton des Gesprächs"),
+                Some(t("So the others are in it, too.", "Damit auch die anderen darin stehen.").into()),
+                state("allow-others", Access::others(), |cx| {
+                    cx.background_executor().spawn(async {
+                        if let Err(e) = recorder::ask_for_system_audio() {
+                            log::warn!("macOS could not be asked about the sound of other programs: {e:#}");
+                        }
+                    }).detach();
+                }, crate::recording::open_system_audio_settings),
+                cx,
+            ),
+        ], cx))
+        .into_any_element()
+}
+
 /// Only shown when Windows blocks the microphone for apps: where to switch it on.
+#[cfg(not(target_os = "macos"))]
 fn access(cx: &App) -> AnyElement {
     v_flex()
         .w_full()

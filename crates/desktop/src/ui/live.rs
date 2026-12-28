@@ -247,13 +247,14 @@ impl Render for LiveView {
 
         // ---- problems ----
         let mic_warn = a.warnings.iter().any(|w| matches!(w, Warning::MicSilent | Warning::MicBlocked));
-        let sys_warn = a.warnings.contains(&Warning::SystemSilent);
+        let sys_warn = a.warnings.iter().any(|w| matches!(w, Warning::SystemSilent | Warning::SystemBlocked));
         let warnings = v_flex()
             .gap_2()
             .children(a.warnings.iter().enumerate().map(|(i, w)| {
                 let id = if i == 0 { "device-a" } else { "device-b" };
                 let button = match w {
                     Warning::MicBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_mic_settings as fn(&mut App)),
+                    Warning::SystemBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_system_audio_settings as fn(&mut App)),
                     _ => (id, t("Choose device", "Gerät wählen"), rec::choose_device as fn(&mut App)),
                 };
                 notice(w.text().to_string(), Some(button), cx).into_any_element()

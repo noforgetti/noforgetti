@@ -1338,18 +1338,18 @@ impl NoteView {
         let Some(entry) = history::entry(&path, &recordings) else { return };
         let with_audio = history::deletes_audio(&entry, &app::model(cx).read(cx).entries, &recordings);
         let description = if with_audio {
-            t("The note and its audio go to the bin. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
+            super::in_bin("The note and its audio go to the {}. You can restore them from there.", "Die Notiz und ihr Audio kommen in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else if entry.app.is_some() {
-            t("The note goes to the bin. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
+            super::in_bin("The note goes to the {}. You can restore it from there.", "Die Notiz kommt in den Papierkorb. Dort kannst du sie wiederherstellen.")
         } else {
-            t("The note goes to the bin. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
+            super::in_bin("The note goes to the {}. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
         };
         let view = cx.entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (view, entry) = (view.clone(), entry.clone());
             dialog
                 .title(t("Delete this conversation?", "Dieses Gespräch löschen?"))
-                .description(description)
+                .description(description.clone())
                 .show_cancel(true)
                 .button_props(
                     DialogButtonProps::default()
@@ -1375,7 +1375,7 @@ impl NoteView {
                     m.refresh_history(cx);
                     m.back(cx);
                 });
-                toast(cx, Tone::Success, t("Moved to the bin", "In den Papierkorb gelegt").to_string());
+                toast(cx, Tone::Success, super::in_bin("Moved to the {}", "In den Papierkorb gelegt").to_string());
             }
             Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
         }
@@ -1454,7 +1454,7 @@ impl NoteView {
         if !self.binned && (new.len() - self.head.len()) * 2 < base.len() - self.head.len() {
             self.binned = true;
             match bin_copy(&self.path, &base) {
-                Ok(()) => toast(cx, Tone::Info, t("A lot was deleted. The note as it was before is in the bin.", "Hier wurde viel gelöscht. Die Notiz von vorher liegt im Papierkorb.").to_string()),
+                Ok(()) => toast(cx, Tone::Info, super::in_bin("A lot was deleted. The note as it was before is in the {}.", "Hier wurde viel gelöscht. Die Notiz von vorher liegt im Papierkorb.").to_string()),
                 Err(e) => log::warn!("the note as it was could not be put into the bin: {e:#}"),
             }
         }
@@ -1654,11 +1654,13 @@ impl NoteView {
             }
             "escape" if self.line.is_some() => self.finish_line(false, window, cx),
             // While typing, too.
-            "space" if k.modifiers.control => self.toggle_play(cx),
+            // On the Mac the space bar with Control changes the keyboard's language.
+            "space" if k.modifiers.control && !cfg!(target_os = "macos") => self.toggle_play(cx),
+            "p" if k.modifiers.platform && cfg!(target_os = "macos") => self.toggle_play(cx),
             "escape" if self.finding => self.close_find(window, cx),
             "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
             _ if self.finding && self.find_input.focus_handle(cx).is_focused(window) => {}
-            _ if self.renaming || self.line.is_some() || self.mode == Mode::Edit && !(k.modifiers.control && k.key == "e") => {}
+            _ if self.renaming || self.line.is_some() || self.mode == Mode::Edit && !((k.modifiers.control || k.modifiers.platform) && k.key == "e") => {}
             "enter" if plain && !on_control && self.current.is_some() => {
                 let i = self.current.unwrap_or_default();
                 let at = self.word().and_then(|word| note_doc::word(self.said(i), word)).map_or(0, |word| word.start);
@@ -1681,6 +1683,7 @@ impl NoteView {
             }
             "f2" => self.start_rename(window, cx),
             "delete" => self.confirm_delete(window, cx),
+            "backspace" if k.modifiers.platform => self.confirm_delete(window, cx),
             "e" if k.modifiers.control || k.modifiers.platform => {
                 let to = if self.mode == Mode::Read { Mode::Edit } else { Mode::Read };
                 self.set_mode(to, window, cx);
@@ -2303,7 +2306,7 @@ impl NoteView {
     fn line_field(&self, playable: bool, cx: &App) -> AnyElement {
         let mut keys = t("Enter saves · Shift+Enter cuts the line", "Enter speichert · Umschalt+Enter teilt die Zeile").to_string();
         if playable {
-            keys += t(" · Ctrl+Space plays", " · Strg+Leertaste spielt");
+            keys += if cfg!(target_os = "macos") { t(" · ⌘P plays", " · ⌘P spielt") } else { t(" · Ctrl+Space plays", " · Strg+Leertaste spielt") };
         }
         // Letters and line breaks stay where they were: the frame, with the field's own margins of 10 and 8, stands out
         // around the text instead of pushing it aside.

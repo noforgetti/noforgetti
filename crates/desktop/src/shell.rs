@@ -67,6 +67,9 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("f2", RenameSelected, l),
         KeyBinding::new("delete", DeleteSelected, l),
     ]);
+    // As in the Finder.
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new("cmd-backspace", DeleteSelected, l), KeyBinding::new("backspace", DeleteSelected, l)]);
     // While "Ändern" waits for a combination, every key press belongs to it, also those that are shortcuts
     // of the window (Ctrl+R) or end it (Esc).
     cx.intercept_keystrokes(|ev, _, cx| capture_key(&ev.keystroke, cx)).detach();
@@ -361,7 +364,9 @@ pub fn find_settings(query: &str) -> Vec<Found> {
     if words.is_empty() {
         return Vec::new();
     }
-    let rows = INDEX.iter().map(|(s, en, de, kw)| (*s, t(en, de), *kw));
+    // The rows that a Mac does not have (`ui::settings`).
+    let elsewhere = ["Hide in screen shares", "Take names from Teams", "Speakers or headset"];
+    let rows = INDEX.iter().filter(|(_, en, ..)| !(cfg!(target_os = "macos") && elsewhere.contains(en))).map(|(s, en, de, kw)| (*s, t(en, de), *kw));
     let pages = Section::ALL.iter().map(|s| (Page(*s), s.title(), "")).chain([(Auto, Auto.title(), "")]);
     rows.chain(pages)
         .filter(|(_, title, kw)| {

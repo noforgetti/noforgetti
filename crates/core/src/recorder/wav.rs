@@ -40,11 +40,15 @@ fn open_own(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
     #[cfg(not(windows))]
     {
         let file = options.open(path)?;
-        // Held until the file is closed. A drive that knows no locks goes without.
-        match file.try_lock() {
-            Err(std::fs::TryLockError::WouldBlock) => Err(io::Error::new(io::ErrorKind::ResourceBusy, "another program writes this recording")),
-            _ => Ok(file),
+        // Held until the file is closed. A drive that knows no locks goes without. A program that is just being started
+        // has everything of ours open for an instant: so not at the first refusal.
+        for _ in 0..10 {
+            if !matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
+                return Ok(file);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
+        Err(io::Error::new(io::ErrorKind::ResourceBusy, "another program writes this recording"))
     }
 }
 

@@ -37,6 +37,8 @@ use std::time::{Duration, Instant};
 use track::{Clock, Source, Track};
 
 pub use devices::list as list_devices;
+#[cfg(target_os = "macos")]
+pub use devices::ask_for_system_audio;
 pub use monitor::Warning;
 pub use session::{Decision, Pause, Session, State, Unfinished, find_waiting, folders, mark_done, recover, unix_now};
 pub use wav::Tail;
@@ -533,7 +535,7 @@ impl Engine {
             }
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
-                for change in self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked) {
+                for change in self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked) {
                     let _ = self.events.send(match change {
                         monitor::Change::Started(w) => Event::Warning(w),
                         monitor::Change::Ended(w) => Event::WarningEnded(w),

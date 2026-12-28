@@ -559,6 +559,24 @@ fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, Stri
     }
 }
 
+/// Listens for a moment to what the Mac plays. That is when macOS asks the user whether this app may.
+#[cfg(target_os = "macos")]
+pub fn ask_for_system_audio() -> Result<()> {
+    let tap = crate::coreaudio::Tap::open()?;
+    let host = cpal::default_host();
+    let id = cpal::DeviceId::new(cpal::HostId::CoreAudio, tap.uid.clone());
+    let device = (0..20).find_map(|_| {
+        std::thread::sleep(Duration::from_millis(50));
+        host.device_by_id(&id)
+    });
+    let device = device.ok_or_else(|| anyhow!("the tap's device is not there"))?;
+    let config: cpal::StreamConfig = device.default_input_config()?.into();
+    let stream = device.build_input_stream(config, |_: &[f32], _: &cpal::InputCallbackInfo| {}, |_| {}, None)?;
+    stream.play()?;
+    std::thread::sleep(Duration::from_secs(1));
+    Ok(())
+}
+
 /// The names of the devices to choose from in the settings.
 pub fn list(side: Side) -> Vec<String> {
     let host = cpal::default_host();

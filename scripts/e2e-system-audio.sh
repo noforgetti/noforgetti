@@ -14,7 +14,7 @@ app="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 models="${2:-$HOME/Library/Caches/noforgetti-e2e/models}"
 exe="$app/Contents/MacOS/noforgetti"
 out="${TMPDIR:-/tmp}/noforgetti-e2e-audio"
-rm -rf "$out"; mkdir -p "$out/data"
+rm -rf "${out:?}"; mkdir -p "$out/data"
 export NOFORGETTI_DATA_DIR="$out/data"
 echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual"},"onboarding":{"done":true}}' > "$out/data/settings.json"
 

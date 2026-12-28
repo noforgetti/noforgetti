@@ -425,6 +425,11 @@ pub fn badge(text: &str, cx: &App) -> impl IntoElement {
     div().px(px(7.)).py(px(1.)).rounded_full().bg(Brand::accent_soft(cx)).child(Label::new(text.to_string()).text_xs().font_medium().text_color(Brand::accent(cx)))
 }
 
+/// A sentence about the bin, which has a name of its own on an English Mac. `{}` stands for it.
+pub fn in_bin(en: &str, de: &str) -> String {
+    t(en, de).replace("{}", if cfg!(target_os = "macos") { "Trash" } else { "bin" })
+}
+
 /// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).
 #[track_caller]
 pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {

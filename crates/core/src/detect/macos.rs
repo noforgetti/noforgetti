@@ -135,6 +135,15 @@ pub fn system_audio_allowed() -> Option<bool> {
     }
 }
 
+/// Lets macOS ask the user about the microphone; `answered` is called on some thread.
+pub fn ask_for_microphone(answered: impl Fn(bool) + Send + 'static) {
+    // SAFETY: a constant of the framework; the block is kept by the system until it has been called.
+    match unsafe { AVMediaTypeAudio } {
+        Some(kind) => unsafe { AVCaptureDevice::requestAccessForMediaType_completionHandler(kind, &block2::RcBlock::new(move |yes: objc2::runtime::Bool| answered(yes.as_bool()))) },
+        None => answered(true),
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Rect {
