@@ -16,7 +16,10 @@ use noforgetti_core::i18n::{clock, t};
 use std::time::{Duration, Instant};
 
 const MARGIN: f32 = 16.0;
-const PILL_HEIGHT: f32 = 40.0;
+/// On the Mac it stands under the menu bar, where everything is smaller than in the Windows taskbar.
+const PILL_HEIGHT: f32 = if cfg!(target_os = "macos") { 32.0 } else { 40.0 };
+/// The side of a button on the pill. No target is smaller than 24 px.
+const PILL_BUTTON: f32 = if cfg!(target_os = "macos") { 24.0 } else { 28.0 };
 /// Room around the pill's shape inside its window, for the soft shadow (the window is transparent).
 const SHADOW: f32 = 10.0;
 
@@ -37,19 +40,30 @@ enum Mode {
     Starting,
     Running,
     Paused,
-    Warning,
+    /// `long`: "No sound from the others" needs more room than "Microphone muted?".
+    Warning { long: bool },
     Writing,
     Done,
 }
 
 impl Mode {
     fn width(self) -> f32 {
+        if cfg!(target_os = "macos") {
+            return match self {
+                Mode::Asking => 196.,
+                Mode::Starting | Mode::Paused => 200.,
+                Mode::Running => 270.,
+                Mode::Warning { long } => if long { 336. } else { 280. },
+                Mode::Writing => 256.,
+                Mode::Done => 190.,
+            };
+        }
         match self {
             Mode::Asking => 250.,
             Mode::Starting => 210.,
             Mode::Running => 340.,
             Mode::Paused => 280.,
-            Mode::Warning => 430.,
+            Mode::Warning { .. } => 430.,
             Mode::Writing => 290.,
             Mode::Done => 290.,
         }
@@ -100,7 +114,7 @@ fn wanted(cx: &App) -> Option<Key> {
         } else if a.paused {
             Mode::Paused
         } else if a.warning_text().is_some() || a.write_failed.is_some() {
-            Mode::Warning
+            Mode::Warning { long: a.warning_text().is_some_and(|text| text.chars().count() > 17) }
         } else {
             Mode::Running
         })),
@@ -265,7 +279,25 @@ fn flatten_frame(window: &Window) {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS gives a window with a title bar, even an invisible one, rounded corners, a fine light line and a shadow of its
+/// own: a second frame around the pill and the card. A window without all that is only what we paint.
+#[cfg(target_os = "macos")]
+fn flatten_frame(window: &Window) {
+    use objc2_app_kit::{NSView, NSWindowStyleMask};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::AppKit(h) = handle.as_raw()
+    {
+        // SAFETY: the view belongs to the window being opened, on the main thread.
+        let view: &NSView = unsafe { h.ns_view.cast().as_ref() };
+        if let Some(window) = view.window() {
+            window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
+            window.setHasShadow(false);
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn flatten_frame(_window: &Window) {}
 
 // ---- views ----------------------------------------------------------------------------------------------
@@ -438,9 +470,9 @@ fn pill_button(id: &'static str, icon: impl Into<Icon>, label: &'static str, cx:
         .icon(icon.into().small())
         .rounded_full()
         .compact()
-        // No target is smaller than 28 x 28 px.
-        .min_w(px(28.))
-        .min_h(px(28.))
+        .min_w(px(PILL_BUTTON))
+        .min_h(px(PILL_BUTTON))
+        .when(cfg!(target_os = "macos"), |b| b.w(px(PILL_BUTTON)).h(px(PILL_BUTTON)).p_0())
         .accessibility_label(label)
         .tooltip(label)
         .on_click(move |_, _, cx| on(cx))
@@ -460,13 +492,13 @@ impl Render for Pill {
         let shell = h_flex()
             .size_full()
             .items_center()
-            .gap_3()
-            .pl(px(18.))
-            .pr(px(6.))
+            .gap(px(if cfg!(target_os = "macos") { 8. } else { 12. }))
+            .pl(px(if cfg!(target_os = "macos") { 12. } else { 18. }))
+            .pr(px(if cfg!(target_os = "macos") { 4. } else { 6. }))
             .rounded_full()
             .bg(rgb(PILL_SURFACE))
             .border_1()
-            .border_color(if mode == Mode::Warning { amber.opacity(0.7) } else { rgb(PILL_BORDER).into() })
+            .border_color(if matches!(mode, Mode::Warning { .. }) { amber.opacity(0.7) } else { rgb(PILL_BORDER).into() })
             .shadow(vec![
                 // Small enough to fade out inside the window's margin (`SHADOW`): a shadow cut off at the window's edge
                 // shows as a faint rectangle around the pill.
@@ -479,7 +511,14 @@ impl Render for Pill {
             div().size(px(14.)).flex_none().rounded_full().bg(color.opacity(0.18)).flex().items_center().justify_center().child(div().size(px(8.)).rounded_full().bg(color))
         };
         let text = |s: SharedString, color: Hsla| {
-            div().flex_1().min_w_0().overflow_hidden().window_control_area(WindowControlArea::Drag).child(Label::new(s).text_sm().text_color(color).truncate())
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .window_control_area(WindowControlArea::Drag)
+                // The Mac knows no such area in a window without a title bar.
+                .when(cfg!(target_os = "macos"), |el| el.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()))
+                .child(Label::new(s).text_sm().text_color(color).truncate())
         };
         let a = call.active.as_ref();
         let secs = a.map_or(0, |a| a.seconds());
@@ -502,7 +541,7 @@ impl Render for Pill {
                 .child(text(format!("{} {}", t("Starting …", "Starte …"), title).into(), white))
                 .child(group(vec![pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
                 .into_any_element(),
-            Mode::Running | Mode::Warning => {
+            Mode::Running | Mode::Warning { .. } => {
                 let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Festplatte voll?").to_string())));
                 let label: SharedString = warn.clone().map_or(title, Into::into);
                 shell
