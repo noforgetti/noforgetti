@@ -168,7 +168,11 @@ impl MainView {
             .p_0()
             .accessibility_label(record_label.clone())
             .tooltip(record_label)
-            .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
+            .map(|b| match rec::read(cx, |c| c.active.as_ref().map(|a| a.paused)) {
+                None => b.child(div().size_2().rounded_full().bg(red)),
+                Some(true) => b.child(Icon::new(IconName::Pause).size_4().text_color(red)),
+                Some(false) => b.child(div().size(px(10.)).rounded(px(2.)).bg(red)),
+            })
             .on_click(move |_, _, cx| {
                 if running.is_some() {
                     app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
@@ -297,7 +301,8 @@ fn search_button(narrow: bool, cx: &App) -> Button {
             if narrow {
                 b.size(px(32.)).p_0().child(icon)
             } else {
-                b.w_full().h(scaled(32.)).px(px(10.)).child(h_flex().w_full().gap(px(10.)).items_center().child(icon).child(Label::new(label).text_sm().text_color(muted)))
+                // The title bar does not grow with the text.
+                b.w_full().h(px(32.)).px(px(10.)).child(h_flex().w_full().gap(px(10.)).items_center().child(icon).child(Label::new(label).text_sm().text_color(muted)))
             }
         })
 }
@@ -416,6 +421,7 @@ fn side_card(
                         .flex_1()
                         .min_w_0()
                         .cursor_pointer()
+                        .tab_index(0)
                         .role(Role::Button)
                         .aria_label(format!("{title}, {text}"))
                         .child(Label::new(title).text_sm().line_height(scaled(20.)).font_medium().truncate())
@@ -456,7 +462,7 @@ fn update_card(m: &Model, cx: &App) -> Option<AnyElement> {
             let bar = Progress::new("update-bar").value(p.percent().map_or(0., f32::from)).loading(p.total.is_none()).h_1();
             return Some(side_card("update-card", t("Loading the update", "Update wird geladen").into(), amount, Section::About, t("Cancel download", "Download abbrechen"), |m, cx| m.cancel_download(cx), bar, cx));
         }
-        State::Ready(..) if u.install_when_idle => (t("The update is ready", "Das Update ist bereit").to_string(), t("Installs after the recording", "Kommt nach der Aufnahme"), None),
+        State::Ready(..) if u.install_when_idle => (t("The update is ready", "Das Update ist bereit").to_string(), t("Installs when idle", "Kommt, sobald nichts läuft"), None),
         State::Available(found) | State::Ready(found, _) => {
             let button = Button::new("update-now").primary().small().w_full().label(t("Update", "Aktualisieren")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.update_now(cx)));
             (t("Noforgetti {} is here", "Noforgetti {} ist da").replace("{}", &found.version.to_string()), t("What's new?", "Was ist neu?"), Some(button))

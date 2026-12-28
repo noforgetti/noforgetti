@@ -54,7 +54,9 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
         let has_audio = std::fs::read_dir(&dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
         // "Never" (0) also clears audio kept under an earlier setting: who switches to never keeping audio means it.
         let expired = |s: &crate::recorder::Session| days == 0 || (days > 0 && now_unix > s.updated.saturating_add(days as u64 * 86_400));
-        if (import || finished.as_ref().is_some_and(|s| !has_audio || expired(s))) && std::fs::remove_dir_all(&dir).is_ok() {
+        // What the user typed and no note could take in is kept for good.
+        let typed = std::fs::read_to_string(dir.join("notes.txt")).is_ok_and(|t| !t.trim().is_empty());
+        if !typed && (import || finished.as_ref().is_some_and(|s| !has_audio || expired(s))) && std::fs::remove_dir_all(&dir).is_ok() {
             removed += 1;
         }
     }
@@ -138,6 +140,8 @@ mod tests {
         make("fresh", true, State::Stopped, true, now - 86_400); // kept audio inside its days
         make("old", true, State::Stopped, true, now - 31 * 86_400);
         make("empty", true, State::Stopped, false, now);
+        make("typed", true, State::Stopped, false, 1);
+        std::fs::write(root.path().join("typed/notes.txt"), "Preis nachfragen").unwrap(); // no note took it in
         std::fs::create_dir_all(root.path().join("import-7")).unwrap();
         std::fs::create_dir_all(root.path().join("redo-8")).unwrap();
         // Two days later: the scratch folders are stale by now, and "fresh" is still inside its 30 days.
@@ -148,7 +152,7 @@ mod tests {
         }
         assert_eq!(sweep(root.path(), -1, later), 0, "forever keeps what has audio");
         assert_eq!(sweep(root.path(), 0, later), 1, "switched to never: the kept audio goes, the waiting stays");
-        for kept in ["waiting", "crashed"] {
+        for kept in ["waiting", "crashed", "typed"] {
             assert!(root.path().join(kept).exists(), "{kept}");
         }
     }

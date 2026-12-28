@@ -153,7 +153,7 @@ fn main() {
             let autostart = m.read(cx).config.general.autostart;
             if autostart != autostart_was {
                 autostart_was = autostart;
-                autostart::apply(autostart);
+                autostart::changed(autostart);
             }
             #[cfg(target_os = "macos")]
             if m.read(cx).config.general.language != language_was {

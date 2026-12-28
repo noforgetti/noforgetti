@@ -208,7 +208,8 @@ fn transcribe_files(files: &[PathBuf], model: Option<String>, out: Option<PathBu
     }
     let mut written = Vec::new();
     let mut code = 0;
-    for file in &with_folders(files) {
+    let files = with_folders(files);
+    for file in &files {
         let target = out.as_ref().map(|dir| dir.join(file.file_stem().unwrap_or_default()).with_added_extension(format));
         if let Some(target) = &target {
             if written.contains(target) {
@@ -224,6 +225,10 @@ fn transcribe_files(files: &[PathBuf], model: Option<String>, out: Option<PathBu
             }
         }
         code = code.max(transcribe_file(file, &config, target.as_deref()));
+    }
+    if files.is_empty() {
+        eprintln!("{}", t("No audio or video files there.", "Dort sind keine Audio- oder Videodateien."));
+        return 1;
     }
     code
 }

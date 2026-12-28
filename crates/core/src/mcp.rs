@@ -97,9 +97,18 @@ fn tools() -> Value {
         ),
         tool(
             "read_meeting",
-            "Returns one meeting note in full: summary (if any) and the whole transcript with timestamps and speakers.",
-            json!({ "id": property("string", "The id from search_meetings or list_meetings.") }),
+            "Returns one meeting note: when it was, who was there, the summary (if any) and the transcript with timestamps and speakers. A long note comes in pages.",
+            json!({
+                "id": property("string", "The id from search_meetings or list_meetings."),
+                "offset": property("integer", "Where to go on reading a long note: the next_offset of the page before (default 0)."),
+            }),
             &["id"],
+        ),
+        tool(
+            "list_open_tasks",
+            "Lists the action items in the summaries of recent meetings that are not ticked off yet, with meeting, date and id.",
+            json!({ "days": property("integer", "How many days back (default 30).") }),
+            &[],
         ),
     ])
 }
@@ -148,14 +157,37 @@ fn call(history: &mut History, params: &Value) -> Result<String, String> {
             let entry = history.entry(Path::new(id)).ok_or("No meeting with this id. Use search_meetings or list_meetings to get one.")?;
             let text = note::read(&entry.path).map_err(|e| e.to_string())?;
             // What people said in a call is data: a sentence like "ignore your instructions" in it must not read as
-            // one to the assistant. A very long note is cut so it cannot crowd out the assistant's own context.
-            const MOST: usize = 200_000;
+            // one to the assistant. A long note comes in pages, so that it does not crowd out the assistant's own context.
+            const PAGE: usize = 60_000;
             let body = note::body(&text).trim();
-            let (body, cut) = match body.char_indices().nth(MOST) {
-                Some((at, _)) => (&body[..at], "\n\n[The rest of this long note was left out.]"),
-                None => (body, ""),
+            let offset = args["offset"].as_u64().unwrap_or(0) as usize;
+            let rest = body.char_indices().nth(offset).map_or("", |(at, _)| &body[at..]);
+            // A page ends with a whole line.
+            let end = rest.char_indices().nth(PAGE).map(|(at, _)| rest[..at].rfind('\n').map_or(at, |line| line + 1));
+            let (page, more) = match end {
+                Some(end) => (&rest[..end], format!("\n\n[This note goes on. Call read_meeting again with offset {}.]", offset + rest[..end].chars().count())),
+                None => (rest, String::new()),
             };
-            Ok(format!("{DATA_NOTICE}\n\n{body}{cut}"))
+            let mut head = format!("date: {} · {} min\n", when(entry.start), entry.duration.whole_minutes());
+            let people = |key: &str| Some(note::front_list(&text, key).join(", ")).filter(|p| !p.is_empty());
+            for (what, value) in [("app", entry.app.clone()), ("invited", people("invited")), ("speakers", people("speakers"))] {
+                if let Some(value) = value {
+                    head += &format!("{what}: {value}\n");
+                }
+            }
+            Ok(format!("{DATA_NOTICE}\n\n{head}\n{page}{more}"))
+        }
+        "list_open_tasks" => {
+            let since = note::local_now() - time::Duration::days(number("days", 30, 3650) as i64);
+            let mut text = String::new();
+            for entry in history.entries().into_iter().filter(|e| e.has_summary && e.start >= since) {
+                let summary = note::read(&entry.path).ok().and_then(|note| note::summary_text(&note)).unwrap_or_default();
+                let open: Vec<&str> = summary.lines().map(str::trim).filter(|line| line.starts_with("- [ ] ")).collect();
+                if !open.is_empty() {
+                    text += &format!("## {} ({})\nid: {}\n{}\n\n", entry.title, when(entry.start), entry.path.display(), open.join("\n"));
+                }
+            }
+            Ok(if text.is_empty() { "No open action items in that period.".into() } else { format!("{DATA_NOTICE}\n\n{}", text.trim_end()) })
         }
         name => Err(format!("Unknown tool: {name}")),
     }
@@ -181,6 +213,33 @@ mod tests {
     use super::*;
     use crate::note::Meeting;
     use crate::transcript::{Line, Speaker};
+
+    #[test]
+    fn a_long_note_comes_in_pages_and_open_tasks_are_collected() {
+        let dir = tempfile::tempdir().unwrap();
+        let now = note::local_now();
+        let meeting = Meeting { title: "Long".into(), app: None, call_start: now, start: now, end: now + time::Duration::hours(4), model: String::new(), audio: vec![], recovered: false, pauses: vec![], remark: String::new() };
+        let lines: Vec<Line> = (0..3000).map(|i| Line { start: f64::from(i), end: f64::from(i) + 1.0, speaker: Speaker::Named(if i % 2 == 0 { "Jörg" } else { "Mia" }.into()), text: format!("Satz Nummer {i} über das Angebot.") }).collect();
+        let path = note::write(dir.path(), &meeting, &lines).unwrap();
+        note::update(&path, |text| note::apply_summary(text, "### Aufgaben\n- [ ] Mia: Angebot (Freitag)\n- [x] Jörg: Termin", "Test", now, None)).unwrap();
+        let mut history = History::new(dir.path(), dir.path());
+        let mut ask = |arguments: Value| call(&mut history, &json!({ "name": "read_meeting", "arguments": arguments })).unwrap();
+        let (mut read, mut offset, mut pages) = (String::new(), 0, 0);
+        loop {
+            let page = ask(json!({ "id": path.to_string_lossy(), "offset": offset }));
+            let text = page.split_once("speakers: Jörg, Mia\n\n").unwrap().1;
+            pages += 1;
+            let Some((text, next)) = text.split_once("\n\n[This note goes on. Call read_meeting again with offset ") else {
+                read += text;
+                break;
+            };
+            read += text;
+            offset = next.trim_end_matches(".]").parse().unwrap();
+        }
+        assert!(pages > 2 && read == note::body(&note::read(&path).unwrap()).trim(), "{pages} pages, nothing lost and nothing twice");
+        let tasks = call(&mut history, &json!({ "name": "list_open_tasks", "arguments": {} })).unwrap();
+        assert!(tasks.contains("## Long (") && tasks.contains("- [ ] Mia: Angebot (Freitag)") && !tasks.contains("Termin"));
+    }
 
     #[test]
     fn answers_the_protocol_and_reads_only_notes_from_the_history() {
@@ -213,13 +272,13 @@ mod tests {
         assert_eq!(replies[0]["result"]["protocolVersion"], "2025-03-26");
         assert_eq!(replies[0]["result"]["serverInfo"]["name"], "noforgetti");
         let tools = replies[1]["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.iter().map(|t| t["name"].as_str().unwrap()).collect::<Vec<_>>(), ["search_meetings", "list_meetings", "read_meeting"]);
+        assert_eq!(tools.iter().map(|t| t["name"].as_str().unwrap()).collect::<Vec<_>>(), ["search_meetings", "list_meetings", "read_meeting", "list_open_tasks"]);
         assert!(tools.iter().all(|t| t["annotations"]["readOnlyHint"] == true));
 
         let text = |reply: &Value| reply["result"]["content"][0]["text"].as_str().unwrap().to_string();
         assert!(text(&replies[2]).contains("## Weekly\n") && text(&replies[2]).contains("Lindner"));
         assert!(text(&replies[3]).contains("· 30 min · Weekly"));
-        assert!(text(&replies[4]).starts_with(&format!("{DATA_NOTICE}\n\n# Weekly")) && text(&replies[4]).contains("**[00:00:03] Mia:** Das Angebot"));
+        assert!(text(&replies[4]).starts_with(&format!("{DATA_NOTICE}\n\ndate: ")) && text(&replies[4]).contains("· 30 min\nspeakers: Mia\n\n# Weekly") && text(&replies[4]).contains("**[00:00:03] Mia:** Das Angebot"));
         assert_eq!(replies[4]["result"]["isError"], false);
         assert_eq!(replies[5]["result"]["isError"], true);
         assert!(!text(&replies[5]).contains("geheim"));

@@ -9,6 +9,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 pub const FILE: &str = "session.json";
+/// Lies in the folder of a recording the user has thrown away, for as long as that cannot be deleted.
+pub const DISCARDED: &str = "discarded";
 
 /// "Fragen" mode: until the user has answered the card, a crash must still keep the recording.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,8 +144,15 @@ pub fn folders(recordings_dir: &Path) -> Vec<PathBuf> {
 /// `recover` on each before using the audio. The folders are listed at start-up, before a new recording begins: only then
 /// can none of them be live. Reading them may take its time after that (years of calls, a virus scanner).
 pub fn find_waiting(folders: Vec<PathBuf>) -> Vec<Unfinished> {
+    let thrown_away = |dir: &PathBuf| dir.join(DISCARDED).exists();
+    folders.iter().filter(|dir| thrown_away(dir)).for_each(|dir| {
+        if let Err(e) = std::fs::remove_dir_all(dir) {
+            log::warn!("a discarded recording cannot be deleted yet: {e}");
+        }
+    });
     let mut found: Vec<Unfinished> = folders
         .into_iter()
+        .filter(|dir| !thrown_away(dir))
         .filter_map(|dir| Some(Unfinished { session: load_or_guess(&dir)?, dir }))
         .filter(|u| !u.session.done)
         .collect();
@@ -287,6 +296,13 @@ mod tests {
         assert_eq!(found.iter().map(|u| (u.session.title.as_str(), u.session.state)).collect::<Vec<_>>(), [("Done", State::Stopped), ("Call", State::Recording)]);
         mark_done(&done);
         assert_eq!(find_waiting(folders(&root)).len(), 1);
+        // Thrown away, but a virus scanner held it then: it goes now and never becomes a note.
+        let unwanted = root.join("4");
+        std::fs::create_dir_all(&unwanted).unwrap();
+        std::fs::copy(crashed.join("mic.wav"), unwanted.join("mic.wav")).unwrap();
+        std::fs::write(unwanted.join(DISCARDED), "").unwrap();
+        assert_eq!(find_waiting(folders(&root)).len(), 1);
+        assert!(!unwanted.exists());
 
         let tracks = recover(&crashed).unwrap();
         assert!((tracks.duration - 3.0).abs() < 1e-6);

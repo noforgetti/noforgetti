@@ -9,6 +9,7 @@ use crate::app::{self, Model};
 use crate::install::Change;
 use gpui_kit::*;
 use noforgetti_core::download::Progress;
+use noforgetti_core::hardware::since_boot;
 use noforgetti_core::i18n::t;
 use noforgetti_core::update::{self, Feed, Update, Version};
 use std::path::PathBuf;
@@ -37,19 +38,24 @@ pub struct Updates {
     /// The card in the sidebar was closed; until the next start the dot at the app's name is enough.
     pub card_closed: bool,
     cancel: Arc<AtomicBool>,
-    last_check: Option<Instant>,
+    /// By `since_boot`: a computer that sleeps at night looks every day all the same.
+    last_check: Option<f64>,
     /// After a failed check (often the Wi-Fi is not up yet at sign-in): when to try again, long before the next day.
     retry_at: Option<Instant>,
-    last_cleanup: Option<Instant>,
+    last_cleanup: Option<f64>,
+    last_rules: Option<f64>,
 }
 
 impl Default for Updates {
     fn default() -> Self {
-        Self { state: State::Unchecked, install_when_idle: false, card_closed: false, cancel: Arc::default(), last_check: None, retry_at: None, last_cleanup: None }
+        Self { state: State::Unchecked, install_when_idle: false, card_closed: false, cancel: Arc::default(), last_check: None, last_rules: None, retry_at: None, last_cleanup: None }
     }
 }
 
-const DAY: Duration = Duration::from_secs(24 * 3600);
+/// In seconds.
+const DAY: f64 = 24.0 * 3600.0;
+/// Between two looks at the organisation's rules.
+const RULES: f64 = 5.0 * 60.0;
 
 impl Model {
     /// The organisation installed the app for everyone or fixes "no updates": they come from there, and this app opens no
@@ -60,7 +66,7 @@ impl Model {
 
     /// Whether a recording runs or a call is being transcribed: nothing is installed then.
     pub fn busy(&self, cx: &App) -> bool {
-        crate::recording::state(cx).read(cx).active.is_some() || self.note_work.iter().any(|(_, work)| work.strong_count() > 0) || self.jobs.iter().any(|j| !matches!(j.state, app::JobState::Failed(_)))
+        crate::recording::state(cx).read(cx).active.is_some() || self.note_work.iter().any(|(_, work)| work.strong_count() > 0) || self.jobs.iter().any(|j| !j.state.over())
     }
 
     /// "Check now": looks for a newer version in the background.
@@ -69,7 +75,7 @@ impl Model {
             return;
         }
         self.updates.state = State::Checking;
-        self.updates.last_check = Some(Instant::now());
+        self.updates.last_check = Some(since_boot());
         self.updates.retry_at = None;
         cx.notify();
         let beta = self.config.updates.beta;
@@ -240,20 +246,28 @@ impl Model {
                 }
             }
         }
-        let due = |last: Option<Instant>| last.is_none_or(|t| t.elapsed() >= DAY);
+        // What the organisation fixes from now on, or no longer.
+        if self.updates.last_rules.is_none_or(|t| since_boot() - t >= RULES) {
+            self.updates.last_rules = Some(since_boot());
+            if let Some(rules) = noforgetti_core::policy::Policy::changed() {
+                self.policy = rules;
+                self.set(cx, |_| {});
+            }
+        }
+        let due = |last: Option<f64>| last.is_none_or(|t| since_boot() - t >= DAY);
         // Nothing goes online before the first "Let's go", beside which this very switch is.
         let started = self.config.onboarding.done || self.config.onboarding.step > 0;
         if started && self.config.updates.auto && (due(self.updates.last_check) || self.updates.retry_at.is_some_and(|at| Instant::now() >= at)) {
             // Counted even when nothing is done, so a switched-off check does not fire the moment it is on.
             if self.config.privacy.offline || self.updates_managed() {
-                self.updates.last_check = Some(Instant::now());
+                self.updates.last_check = Some(since_boot());
             } else {
                 self.check_updates(cx);
             }
         }
         // Which audio is old, the notes say: not before they are read.
         if self.history_read && due(self.updates.last_cleanup) {
-            self.updates.last_cleanup = Some(Instant::now());
+            self.updates.last_cleanup = Some(since_boot());
             self.clean_up_audio(cx);
         }
     }

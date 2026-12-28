@@ -60,7 +60,7 @@ pub const PROVIDERS: [Provider; 9] = [
     p("gemini", "Google Gemini", Kind::OpenAi, "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey", "AIza…", None),
     p("mistral", "Mistral", Kind::OpenAi, "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys", "", Some("mistral-large-latest")),
     p("groq", "Groq", Kind::OpenAi, "https://api.groq.com/openai/v1", "https://console.groq.com/keys", "gsk_…", None),
-    p("deepseek", "DeepSeek", Kind::OpenAi, "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys", "sk-…", Some("deepseek-chat")),
+    p("deepseek", "DeepSeek", Kind::OpenAi, "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys", "sk-…", Some("deepseek-flash")),
     p("xai", "xAI (Grok)", Kind::OpenAi, "https://api.x.ai/v1", "https://console.x.ai", "xai-…", None),
     p("custom", "Custom", Kind::OpenAi, "", "", "", None),
 ];
@@ -283,7 +283,8 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
 }
 
 fn anthropic_chat(conn: &Conn, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<(String, String)> {
-    // No extended thinking: a summary does not need it, and the answer starts streaming at once.
+    // Whether and how long it thinks first is left to the model: the newer ones do not let it be switched off, the older ones
+    // do not know the setting. Its thoughts count towards the limit, so there is room for them.
     let body = json!({"model": conn.model, "max_tokens": 16000, "system": system, "messages": [{"role": "user", "content": user}], "stream": true});
     let response = conn.post("/messages", &body, cancel)?;
     let (mut text, mut model, mut stop, mut finished) = (String::new(), conn.model.clone(), String::new(), false);

@@ -4,10 +4,11 @@
 use gpui_kit::*;
 use noforgetti_core::config::Config;
 use noforgetti_core::history::{Entry, Hit, History};
-use noforgetti_core::pipeline::{Event, JobId, Pipeline, Source};
+use noforgetti_core::pipeline::{Event, JobId, Pipeline, Source, Stopped};
 use noforgetti_core::policy::Policy;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// What kind of in-window message it is: the kind picks the message's icon and its quiet tint.
 pub use gpui_kit::component::notification::NotificationType as Tone;
@@ -117,6 +118,7 @@ pub struct JobView {
     pub id: JobId,
     pub title: String,
     pub state: JobState,
+    pace: Pace,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -126,7 +128,74 @@ pub enum JobState {
     Transcribing(f32),
     /// Another step with its own words: "Wird zusammengefasst …", "Notizen-Ordner nicht erreichbar …".
     Status(String),
+    /// The user has stopped it, and it ends in a moment.
+    Cancelling,
+    /// A recording the user has stopped working on. It waits like one that failed.
+    Cancelled,
     Failed(String),
+}
+
+impl JobState {
+    /// Nothing happens here any more until the user decides.
+    pub fn over(&self) -> bool {
+        matches!(self, JobState::Failed(_) | JobState::Cancelled)
+    }
+}
+
+impl JobView {
+    pub fn new(id: JobId, title: String, state: JobState) -> Self {
+        Self { id, title, state, pace: Pace::default() }
+    }
+
+    /// What its line says, and how far it is.
+    pub fn progress(&self) -> (String, Option<f32>) {
+        use noforgetti_core::i18n::t;
+        match &self.state {
+            JobState::Waiting => (t("Waiting …", "Wartet …").into(), None),
+            JobState::Model(text) => (format!("{} · {text}", t("Loading the speech model", "Sprachmodell wird geladen")), None),
+            JobState::Transcribing(f) => {
+                let done = format!("{} {} %", t("Transcribing …", "Wird transkribiert …"), (f * 100.0) as u32);
+                (self.pace.left().map_or(done.clone(), |left| format!("{done} · {left}")), Some(*f))
+            }
+            JobState::Status(text) => (text.clone(), None),
+            JobState::Cancelling => (t("Cancelling …", "Wird abgebrochen …").into(), None),
+            JobState::Cancelled => (t("Cancelled. The recording is still there.", "Abgebrochen. Die Aufnahme ist noch da.").into(), None),
+            JobState::Failed(e) => (format!("{} {e}", t("Transcription failed:", "Transkription fehlgeschlagen:")), None),
+        }
+    }
+}
+
+/// How fast a job gets on: how far it was at moments of the last minutes.
+#[derive(Clone, Debug, Default)]
+struct Pace(std::collections::VecDeque<(Instant, f32)>);
+
+impl Pace {
+    /// The parts of the work do not all go equally fast, so only what is not long ago says how fast it goes now.
+    const BACK: Duration = Duration::from_secs(120);
+
+    fn note(&mut self, now: Instant, done: f32) {
+        self.0.push_back((now, done));
+        while self.0.len() > 2 && now.duration_since(self.0[1].0) > Self::BACK {
+            self.0.pop_front();
+        }
+    }
+
+    /// Minutes until it is done. `None` until that can be told.
+    fn minutes(&self) -> Option<u32> {
+        let ((then, before), (now, done)) = (self.0.front()?, self.0.back()?);
+        let took = now.duration_since(*then).as_secs_f32();
+        (took >= 15.0 && done - before > 0.005).then(|| (took * (1.0 - done) / (done - before) / 60.0).ceil() as u32)
+    }
+
+    /// "noch etwa 12 Min."
+    fn left(&self) -> Option<String> {
+        use noforgetti_core::i18n::t;
+        Some(match self.minutes()? {
+            0 | 1 => t("almost done", "gleich fertig").into(),
+            m @ 2..90 => t("about {} min left", "noch etwa {} Min.").replace("{}", &m.to_string()),
+            m => t("about {} h left", "noch etwa {} Std.").replace("{}", &((m + 30) / 60).to_string()),
+        })
+    }
 }
 
 pub struct Model {
@@ -159,6 +228,8 @@ pub struct Model {
     pub hits_for: String,
     /// Shown in the window as a short in-window message (top right, five seconds), with its kind.
     pub toast: Option<(Tone, SharedString)>,
+    /// A file this message is about: it gets a button that shows it in its folder.
+    pub toast_file: Option<std::path::PathBuf>,
     /// What the settings pages keep: running downloads, sign-in, test results (ui/settings_state.rs).
     pub settings: crate::ui::settings_state::SettingsState,
     /// The licence as the pages show it (`ui/license.rs`) and the first start's own memory (`ui/onboarding.rs`).
@@ -185,7 +256,7 @@ pub const ROWS: usize = 100;
 impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let history = Arc::new(Mutex::new(History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Asks the notes something beside the window: there can be years of them, or the folder lies on a slow network drive.
@@ -248,9 +319,11 @@ impl Model {
         // Up to twenty of these come a second, and only the whole percent is shown.
         if let Event::Progress { id, fraction } = &event {
             let percent = |f: f32| (f * 100.0) as u32;
-            if self.jobs.iter().any(|j| j.id == *id && matches!(j.state, JobState::Transcribing(f) if percent(f) == percent(*fraction))) {
+            let Some(job) = self.jobs.iter_mut().find(|j| j.id == *id) else { return };
+            if matches!(job.state, JobState::Transcribing(f) if percent(f) == percent(*fraction)) {
                 return;
             }
+            job.pace.note(Instant::now(), *fraction);
         }
         // The call's story goes on (Live page, pill, notification); after this update, so it may read the model.
         let for_call = event.clone();
@@ -259,7 +332,7 @@ impl Model {
         match event {
             Event::Queued { id, title } => {
                 if !self.jobs.iter().any(|j| j.id == id) {
-                    self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+                    self.jobs.insert(0, JobView::new(id, title, JobState::Waiting));
                 }
             }
             Event::Model { id, text, .. } => self.set_job(id, JobState::Model(text)),
@@ -277,6 +350,7 @@ impl Model {
                 self.watched_job_ended(id);
                 self.set_job(id, JobState::Failed(error))
             }
+            Event::Cancelled { id, kept } => self.job_cancelled(id, kept),
             Event::SummaryFailed { id, error } => {
                 self.jobs.retain(|j| j.id != id);
                 let title = noforgetti_core::i18n::t("The summary did not work", "Die Zusammenfassung hat nicht geklappt");
@@ -289,8 +363,19 @@ impl Model {
     }
 
     fn set_job(&mut self, id: JobId, state: JobState) {
-        if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
+        // What a job still reports after it was cancelled does not bring its line back to life.
+        if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id).filter(|j| j.state != JobState::Cancelling || state.over()) {
             j.state = state;
+        }
+    }
+
+    /// A recording keeps its line. A file or a summary is simply left alone.
+    fn job_cancelled(&mut self, id: JobId, kept: bool) {
+        self.watched_job_ended(id);
+        if kept {
+            self.set_job(id, JobState::Cancelled);
+        } else {
+            self.jobs.retain(|j| j.id != id);
         }
     }
 
@@ -304,14 +389,25 @@ impl Model {
         cx.notify();
     }
 
-    /// The X on a job line: a running job stops (its recording is kept and the line offers „Erneut versuchen“),
-    /// a failed one is „Verwerfen“: the line goes, and a recording's audio with it.
+    /// The X on a job line: the job stops. Its recording is kept, and the line offers „Erneut versuchen“.
     pub fn cancel_job(&mut self, id: JobId, cx: &mut Context<Self>) {
-        self.pipeline.cancel(id);
-        if self.jobs.iter().any(|j| j.id == id && matches!(j.state, JobState::Failed(_))) {
-            self.pipeline.discard(id);
-            self.jobs.retain(|j| j.id != id);
+        match self.pipeline.cancel(id) {
+            Stopped::Soon => self.set_job(id, JobState::Cancelling),
+            Stopped::AtOnce { kept } => {
+                self.job_cancelled(id, kept);
+                cx.defer(move |cx| crate::recording::on_job(Event::Cancelled { id, kept }, cx));
+            }
         }
+        cx.notify();
+    }
+
+    /// „Verwerfen“ on the line of a job that is over: the line goes, and a recording's audio with it.
+    pub fn discard_job(&mut self, id: JobId, cx: &mut Context<Self>) {
+        if self.pipeline.holds_recording(id) {
+            self.say(Tone::Success, crate::ui::in_bin("Moved to the {}", "In den Papierkorb gelegt"));
+        }
+        self.pipeline.discard(id);
+        self.jobs.retain(|j| j.id != id);
         cx.notify();
     }
 
@@ -319,7 +415,7 @@ impl Model {
     pub fn retry_job(&mut self, id: JobId, cx: &mut Context<Self>) {
         if let Some(new) = self.pipeline.retry(id) {
             if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
-                (j.id, j.state) = (new, JobState::Waiting);
+                *j = JobView::new(new, std::mem::take(&mut j.title), JobState::Waiting);
             }
             crate::recording::job_retried(id, new, cx);
         }
@@ -344,11 +440,15 @@ impl Model {
     }
 
     pub fn transcribe_files(&mut self, files: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
-        for file in noforgetti_core::audio_file::expand(files) {
+        let files = noforgetti_core::audio_file::expand(files);
+        if files.is_empty() {
+            self.say(Tone::Info, noforgetti_core::i18n::t("There are no audio or video files in this folder.", "In diesem Ordner sind keine Audio- oder Videodateien."));
+        }
+        for file in files {
             let id = self.pipeline.enqueue(Source::File(file.clone()));
             let title = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             // The line appears now, not when the worker gets to it.
-            self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+            self.jobs.insert(0, JobView::new(id, title, JobState::Waiting));
         }
         if !matches!(self.route, Route::History) {
             self.route = Route::History;
@@ -360,7 +460,11 @@ impl Model {
     /// on. A file counts once it has not changed for half a minute, so a sync still writing it is not read half.
     pub fn check_watched_folder(&mut self, cx: &mut Context<Self>) {
         let folder = self.config.general.watch_folder.trim().to_string();
-        if folder.is_empty() || !std::path::Path::new(&folder).is_dir() {
+        let missing = !folder.is_empty() && !std::path::Path::new(&folder).is_dir();
+        if std::mem::replace(&mut self.shell.watch_missing, missing) != missing {
+            cx.notify();
+        }
+        if folder.is_empty() || missing {
             self.watched = None;
             return;
         }
@@ -374,7 +478,7 @@ impl Model {
             let id = self.pipeline.enqueue(Source::File(file.clone()));
             self.watched_jobs.push((id, file.clone()));
             let title = file.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-            self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+            self.jobs.insert(0, JobView::new(id, title, JobState::Waiting));
             cx.notify();
         }
     }
@@ -392,7 +496,7 @@ impl Model {
     /// conversations like a new recording's, so that is where the user goes.
     pub fn transcribe_again(&mut self, note: std::path::PathBuf, title: String, people: u8, cx: &mut Context<Self>) {
         let id = self.pipeline.enqueue(Source::Redo { note, title: title.clone(), people });
-        self.jobs.insert(0, JobView { id, title, state: JobState::Waiting });
+        self.jobs.insert(0, JobView::new(id, title, JobState::Waiting));
         self.go(Route::History, cx);
         cx.notify();
     }
@@ -437,11 +541,20 @@ impl Model {
 
     /// A short message in the window (top right, a few seconds). The same text again replaces the one shown.
     pub fn say(&mut self, tone: Tone, text: impl Into<SharedString>) {
-        self.toast = Some((tone, text.into()));
+        (self.toast, self.toast_file) = (Some((tone, text.into())), None);
+    }
+
+    /// As `say`, about a file that was just written.
+    pub fn say_saved(&mut self, file: std::path::PathBuf) {
+        let name = file.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        self.say(Tone::Success, format!("{} {name}", noforgetti_core::i18n::t("Saved:", "Gespeichert:")));
+        self.toast_file = Some(file);
     }
 
     pub fn go(&mut self, route: Route, cx: &mut Context<Self>) {
         self.stop_sound_check();
+        // "Ändern" no longer waits for a shortcut on a page nobody sees.
+        self.shell.capture = None;
         self.route = route;
         cx.notify();
     }
@@ -452,6 +565,9 @@ impl Model {
             other => Box::new(other.clone()),
         };
         self.shell.last_section = Some(section);
+        if section == Section::General {
+            self.shell.autostart_off_elsewhere = crate::autostart::switched_off_elsewhere();
+        }
         self.go(Route::Settings { section, back }, cx);
     }
 

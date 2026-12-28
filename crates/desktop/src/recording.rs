@@ -64,7 +64,8 @@ impl Active {
 
     /// The short problem for the pill, if one is open.
     pub fn warning_text(&self) -> Option<&'static str> {
-        self.warnings.first().map(|w| w.short())
+        // A recording that cannot be saved is lost; everything else can wait.
+        if self.write_failed.is_some() { Some(t("Disk full?", "Festplatte voll?")) } else { self.warnings.first().map(|w| w.short()) }
     }
 }
 
@@ -98,6 +99,8 @@ pub enum LiveStatus {
     Running,
     /// The speech model is not on this computer yet.
     NoModel,
+    /// The model is there but did not start; the note is written after the call all the same.
+    Failed,
 }
 
 #[derive(Default)]
@@ -120,7 +123,8 @@ pub struct Call {
     pub after: After,
     /// Bumped with every change of `after`, so a timer that ends a state does not end a newer one.
     after_gen: u64,
-    /// Eight seconds after "Notiz fertig" the pill goes; the Live page keeps saying it.
+    /// Eight seconds after "Notiz fertig" the pill goes; the Live page keeps saying it. While the note is written the user
+    /// can hide it.
     pub pill_dismissed: bool,
     pub live: LiveText,
     /// A request for the main window to ask "Aufnahme verwerfen?" (shortcut, menu at the icon, Live page).
@@ -255,7 +259,8 @@ pub fn toggle(cx: &mut App) {
 pub fn toggle_from_window(cx: &mut App) {
     if read(cx, |c| c.active.is_some()) {
         stop(cx);
-    } else if start_by_hand(cx) {
+    } else {
+        start_by_hand(cx);
         app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
     }
 }
@@ -269,9 +274,9 @@ pub fn start(cx: &mut App) {
 
 /// A recording by hand has no call window to name it: "Gespräch 14:30" tells a day's recordings apart in the list,
 /// in Obsidian and in the file names until the user or the summary gives a better title.
-fn start_by_hand(cx: &mut App) -> bool {
+fn start_by_hand(cx: &mut App) {
     let now = note::local_now();
-    begin(cx, format!("{} {:02}:{:02}", t("Conversation", "Gespräch"), now.hour(), now.minute()), None, false, true, false)
+    begin(cx, format!("{} {:02}:{:02}", t("Conversation", "Gespräch"), now.hour(), now.minute()), None, false, true, false);
 }
 
 fn on_detect(event: detect::Event, cx: &mut App) {
@@ -283,10 +288,9 @@ fn on_detect(event: detect::Event, cx: &mut App) {
                 return;
             }
             let stand_in = title == detect::title::stand_in(app);
-            let name = if browser { format!("{} ({})", app.short, t("browser", "Browser")) } else { app.short.to_string() };
-            if begin(cx, title, Some(name), ask, false, stand_in) {
-                log::info!("recording started by the detection ({})", app.id);
-            }
+            let name = if browser && app.id != "Browser" { format!("{} ({})", app.short, t("browser", "Browser")) } else { app.short.to_string() };
+            log::info!("the detection starts a recording ({})", app.id);
+            begin(cx, title, Some(name), ask, false, stand_in);
         }
         detect::Event::TitleChanged { title } => {
             change(cx, |c| {
@@ -343,69 +347,121 @@ pub fn name_after_appointment(cx: &mut App) {
     }
 }
 
-/// Starts the recorder. `ask` is "Fragen" mode: the recording runs and the card asks Keep or Discard.
-fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_hand: bool, stand_in: bool) -> bool {
+/// Starts the recorder. `ask` is "Fragen" mode: the recording runs and the card asks Keep or Discard. The devices open beside
+/// the window: a Bluetooth headset takes seconds, and until it answers the pill and the page say "Starte …".
+fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_hand: bool, stand_in: bool) {
     let cfg = config(cx);
     let dir = new_dir();
     let mut options = Options::from_config(&cfg.recording);
     options.title = title.clone();
     options.app = app_name.clone();
     options.decision = if ask { Decision::Pending } else { Decision::Kept };
-    match Recording::start_with(&dir, options) {
-        Ok(rec) => {
-            // Presenting or a full-screen app: no card, the question goes straight into the pill.
-            let card = ask && detect::attention() != Attention::Presenting;
-            change(cx, |c| {
-                c.problem = None;
-                c.after = After::None;
-                c.after_gen += 1;
-                c.live = LiveText::default();
-                c.active = Some(Active {
-                    rec: Some(rec),
-                    dir,
-                    window: (!by_hand && !stand_in).then(|| title.clone()),
-                    called: title.clone(),
-                    title,
-                    began: unix_now() as i64,
-                    app: app_name,
-                    stand_in,
-                    named: false,
-                    by_hand,
-                    call_start: note::local_now(),
-                    asking: ask,
-                    kept: false,
-                    card,
-                    paused: false,
-                    receiving: false,
-                    levels: (0.0, 0.0),
-                    warnings: Vec::new(),
-                    write_failed: None,
-                    notice: None,
-                    shown: 0,
-                });
-                if by_hand && let Some(m) = &c.monitor {
-                    m.recording_by_hand(true);
-                }
-            });
-            pump(cx);
-            retitle(cx);
-            app::model(cx).update(cx, |m, cx| m.freshen_calendar(cx));
-            work_ahead(cx);
-            true
+    // Presenting or a full-screen app: no card, the question goes straight into the pill.
+    let card = ask && detect::attention() != Attention::Presenting;
+    change(cx, |c| {
+        c.problem = None;
+        c.after = After::None;
+        c.after_gen += 1;
+        c.live = LiveText::default();
+        c.active = Some(Active {
+            rec: None,
+            dir: dir.clone(),
+            window: (!by_hand && !stand_in).then(|| title.clone()),
+            called: title.clone(),
+            title,
+            began: unix_now() as i64,
+            app: app_name,
+            stand_in,
+            named: false,
+            by_hand,
+            call_start: note::local_now(),
+            asking: ask,
+            kept: false,
+            card,
+            paused: false,
+            receiving: false,
+            levels: (0.0, 0.0),
+            warnings: Vec::new(),
+            write_failed: None,
+            notice: None,
+            shown: 0,
+        });
+        if by_hand && let Some(m) = &c.monitor {
+            m.recording_by_hand(true);
         }
-        Err(e) => {
-            log::warn!("recording did not start: {e:#}");
-            let text = format!("{} {e}", t("The recording could not start.", "Die Aufnahme ließ sich nicht starten."));
-            change(cx, |c| {
-                c.problem = Some(text.clone());
-                if let Some(m) = &c.monitor {
-                    m.recording_by_hand(false);
-                }
-            });
-            crate::notify::system(cx, "nf:settings:recording", t("Recording failed", "Aufnahme fehlgeschlagen"), &text);
-            false
+    });
+    let opening = {
+        let dir = dir.clone();
+        cx.background_executor().spawn(async move { Recording::start_with(&dir, options) })
+    };
+    cx.spawn(async move |cx| {
+        let started = opening.await;
+        cx.update(|cx| match started {
+            Ok(rec) => take_over(cx, &dir, rec),
+            Err(e) => did_not_start(cx, &dir, &e),
+        });
+    })
+    .detach();
+}
+
+/// The devices are open: the call goes on with this recorder, and hears what the user has said to it meanwhile.
+fn take_over(cx: &mut App, dir: &std::path::Path, rec: Recording) {
+    let mut rec = Some(rec);
+    change(cx, |c| {
+        let Some(a) = c.active.as_mut().filter(|a| a.dir == dir) else { return };
+        if let Some(rec) = &rec
+            && a.kept
+        {
+            rec.set_decision(Decision::Kept);
         }
+        if let Some(rec) = &rec
+            && a.named
+        {
+            rec.set_title(&a.title);
+        }
+        a.rec = rec.take();
+    });
+    // Stopped or thrown away before it began.
+    if let Some(unwanted) = rec {
+        if let Err(e) = unwanted.discard() {
+            log::warn!("a recording that was stopped at once: {e:#}");
+        }
+        return;
     }
+    pump(cx);
+    retitle(cx);
+    app::model(cx).update(cx, |m, cx| m.freshen_calendar(cx));
+    work_ahead(cx);
+}
+
+fn did_not_start(cx: &mut App, dir: &std::path::Path, e: &anyhow::Error) {
+    log::warn!("recording did not start: {e:#}");
+    if !read(cx, |c| c.active.as_ref().is_some_and(|a| a.dir == dir)) {
+        return;
+    }
+    let text = format!("{} {e}", t("The recording could not start.", "Die Aufnahme ließ sich nicht starten."));
+    change(cx, |c| {
+        c.active = None;
+        c.problem = Some(text.clone());
+        if let Some(m) = &c.monitor {
+            m.recording_by_hand(false);
+        }
+    });
+    say(cx, app::Tone::Error, text.clone());
+    crate::notify::system(cx, "nf:settings:recording", t("Recording failed", "Aufnahme fehlgeschlagen"), &text);
+}
+
+/// A short message in the window.
+fn say(cx: &mut App, tone: app::Tone, text: String) {
+    app::model(cx).update(cx, |m, cx| {
+        m.say(tone, text);
+        cx.notify();
+    });
+}
+
+/// The user has read what went wrong; the icon goes back to normal.
+pub fn problem_read(cx: &mut App) {
+    change(cx, |c| c.problem = None);
 }
 
 fn new_dir() -> PathBuf {
@@ -448,6 +504,8 @@ enum Follow {
     MaxLength,
     WriteFailed(String),
     DeviceSwitched(String),
+    /// Nobody has spoken for a long time.
+    Still,
     /// The recorder thread is gone without being asked to stop.
     Ended,
 }
@@ -462,6 +520,7 @@ fn tick(cx: &mut App) -> bool {
             alive = false;
             return;
         };
+        // Another call is starting by now, and has a pump of its own.
         let Some(rec) = &a.rec else {
             alive = false;
             return;
@@ -479,7 +538,11 @@ fn tick(cx: &mut App) -> bool {
                 Event::Warning(w) => {
                     if !a.warnings.contains(&w) {
                         log::info!("recording problem: {w:?}");
-                    a.warnings.push(w);
+                        // Whether it goes on at all comes before which side is silent.
+                        a.warnings.insert(if w == Warning::Still { 0 } else { a.warnings.len() }, w);
+                    }
+                    if w == Warning::Still {
+                        follow.push(Follow::Still);
                     }
                 }
                 Event::WarningEnded(w) => a.warnings.retain(|x| *x != w),
@@ -508,10 +571,7 @@ fn tick(cx: &mut App) -> bool {
         match f {
             Follow::DeviceSwitched(text) => {
                 // "Aufnahme läuft auf ‚Laptop-Mikrofon‘ weiter." as a short message in the window.
-                app::model(cx).update(cx, |m, cx| {
-                    m.say(app::Tone::Info, text);
-                    cx.notify();
-                });
+                say(cx, app::Tone::Info, text);
                 // The Live page says it; the notice goes after a while so it never looks permanent.
                 cx.spawn(async move |cx| {
                     cx.background_executor().timer(Duration::from_secs(8)).await;
@@ -525,6 +585,7 @@ fn tick(cx: &mut App) -> bool {
                 })
                 .detach();
             }
+            Follow::Still => crate::notify::system(cx, "nf:live", t("Still recording", "Die Aufnahme läuft noch"), Warning::Still.text()),
             Follow::Ended => {
                 stop(cx);
                 alive = false;
@@ -543,6 +604,7 @@ fn tick(cx: &mut App) -> bool {
             Follow::WriteFailed(e) => {
                 let text = format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz."));
                 change(cx, |c| c.problem = Some(text.clone()));
+                say(cx, app::Tone::Error, text.clone());
                 crate::notify::system(cx, "nf:live", t("Recording problem", "Problem bei der Aufnahme"), &text);
             }
         }
@@ -614,6 +676,16 @@ pub fn discard_from_card(cx: &mut App, remember: bool) {
     }
 }
 
+/// "Verwerfen" on the pill. In the first minute that is the answer to the question; later there is a conversation to lose,
+/// and the window asks once more, as everywhere else.
+pub fn discard_from_pill(cx: &mut App) {
+    if read(cx, |c| c.active.as_ref().is_some_and(|a| a.seconds() < 60)) {
+        discard_from_card(cx, false);
+    } else {
+        request_discard(cx);
+    }
+}
+
 fn remember_title(cx: &mut App, title: String, always: bool) {
     app::model(cx).update(cx, |m, cx| {
         m.set(cx, |c| {
@@ -672,6 +744,11 @@ pub fn discard(cx: &mut App, said: bool) {
     } else {
         set_after(cx, After::None);
     }
+}
+
+/// "Ausblenden" on the pill while the note is written. What comes after that is shown again.
+pub fn dismiss_pill(cx: &mut App) {
+    change(cx, |c| c.pill_dismissed = true);
 }
 
 fn set_after(cx: &mut App, after: After) {
@@ -747,7 +824,7 @@ fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
         let id = m.pipeline.enqueue(Source::Call { dir, meta });
         // The line is in the history at once, before the worker starts.
         if !m.jobs.iter().any(|j| j.id == id) {
-            m.jobs.insert(0, JobView { id, title: title.clone(), state: JobState::Waiting });
+            m.jobs.insert(0, JobView::new(id, title.clone(), JobState::Waiting));
         }
         cx.notify();
         id
@@ -764,9 +841,14 @@ fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
 pub fn on_job(event: JobEvent, cx: &mut App) {
     match event {
         JobEvent::Done { id, note: path, title, seconds } => {
-            // No entry: a file the user dropped, which says nothing out loud.
             let info = state(cx).update(cx, |c, _| c.jobs.remove(&id));
-            let Some(info) = info else { return };
+            // No entry: a file. Whoever looks at the window sees it there; for several files the last one says it.
+            let Some(info) = info else {
+                if cx.active_window().is_none() && app::model(cx).read(cx).jobs.iter().all(|j| j.state.over()) {
+                    crate::notify::note_ready(cx, &path, &title, seconds);
+                }
+                return;
+            };
             app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
             if info.recovered {
                 return;
@@ -797,6 +879,9 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
         JobEvent::Failed { id, error } => {
             // The entry stays: „Erneut versuchen“ goes on with the same story (`job_retried`).
             let known = state(cx).update(cx, |c, _| c.jobs.contains_key(&id));
+            if !known && cx.active_window().is_none() {
+                crate::notify::system(cx, "nf:history", t("File not transcribed", "Datei nicht transkribiert"), &error);
+            }
             if known {
                 change(cx, |c| {
                     if matches!(&c.after, After::Writing { job, .. } if *job == id) {
@@ -810,6 +895,12 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
                     t("No note yet", "Noch keine Notiz"),
                     &format!("{error} {}", t("Your recording is still there. Open Noforgetti and press “Try again”.", "Die Aufnahme ist noch da. Öffne Noforgetti und drück „Erneut versuchen“.")),
                 );
+            }
+        }
+        // The user did that, so nobody needs to be told.
+        JobEvent::Cancelled { id, .. } => {
+            if read(cx, |c| matches!(&c.after, After::Writing { job, .. } if *job == id)) {
+                set_after(cx, After::None);
             }
         }
         JobEvent::Summarised { note, title, .. } => crate::notify::summary_ready(cx, &note, &title),
@@ -839,7 +930,7 @@ pub fn job_retried(old: JobId, new: JobId, cx: &mut App) {
 /// taken up again at the next start.)
 pub fn unfinished_work(cx: &App) -> bool {
     let m = app::model(cx).read(cx);
-    m.note_work.iter().any(|(_, work)| work.strong_count() > 0) || read(cx, |c| m.jobs.iter().any(|j| !matches!(j.state, JobState::Failed(_)) && !c.jobs.contains_key(&j.id)))
+    m.note_work.iter().any(|(_, work)| work.strong_count() > 0) || read(cx, |c| m.jobs.iter().any(|j| !j.state.over() && !c.jobs.contains_key(&j.id)))
 }
 
 /// "Beenden" in the menu at the icon: while recording or with work that would be lost, a dialog asks first.
@@ -922,7 +1013,7 @@ fn write_up(waiting: Vec<(recorder::Unfinished, recorder::Tracks)>, cx: &mut App
             let source = Source::Call { dir: u.dir.clone(), meta };
             let id = app::model(cx).update(cx, |m, cx| {
                 let id = m.pipeline.set_aside(source);
-                m.jobs.insert(0, JobView { id, title, state: JobState::Failed(error) });
+                m.jobs.insert(0, JobView::new(id, title, JobState::Failed(error)));
                 cx.notify();
                 id
             });
@@ -1026,7 +1117,7 @@ fn live_worker(dir: PathBuf, settings: noforgetti_core::config::Transcription, s
     });
     if let Err(e) = followed {
         log::warn!("live transcription unavailable: {e:#}");
-        let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::NoModel));
+        let _ = tx.send_blocking(LiveMsg::Status(LiveStatus::Failed));
     }
 }
 

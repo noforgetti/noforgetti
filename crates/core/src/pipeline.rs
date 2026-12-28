@@ -59,6 +59,8 @@ pub enum Event {
     Discarded { id: JobId },
     /// The audio is kept; `Pipeline::retry` tries again, `Pipeline::discard` lets it go.
     Failed { id: JobId, error: String },
+    /// The user stopped it. `kept`: a recording, which waits for `Pipeline::retry` or `discard` like a failed one.
+    Cancelled { id: JobId, kept: bool },
     /// The automatic summary is in the note.
     Summarised { id: JobId, note: PathBuf, title: String },
     /// The automatic summary did not work. The note is as it was.
@@ -71,10 +73,28 @@ struct Job {
     cancel: Arc<AtomicBool>,
 }
 
+/// A job that is not over yet.
+struct Listed {
+    id: JobId,
+    source: Source,
+    cancel: Arc<AtomicBool>,
+    /// The worker has taken it up; until then it can go without a trace.
+    begun: bool,
+}
+
+/// What became of a job that was cancelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stopped {
+    /// It is being worked on and ends at the next opportunity; an event says so.
+    Soon,
+    /// It was still waiting. `kept`: as in `Event::Cancelled`.
+    AtOnce { kept: bool },
+}
+
 struct Inner {
     tx: Sender<Job>,
     next: AtomicU64,
-    running: Mutex<Vec<(JobId, Arc<AtomicBool>)>>,
+    listed: Mutex<Vec<Listed>>,
     /// The notes whose summary is being written or waits its turn.
     summaries: Mutex<Vec<PathBuf>>,
     /// What failed (or was cancelled) stays here, so "Erneut versuchen" has something to run again.
@@ -89,9 +109,36 @@ impl Inner {
         }
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
-        self.running.lock().unwrap().push((id, cancel.clone()));
+        self.listed.lock().unwrap().push(Listed { id, source: source.clone(), cancel: cancel.clone(), begun: false });
         let _ = self.tx.send(Job { id, source, cancel });
         id
+    }
+
+    /// Takes a job up, unless it was cancelled while it waited: what it is about as it is now, for a note may have another
+    /// name since.
+    fn begin(&self, id: JobId) -> Option<Source> {
+        let mut listed = self.listed.lock().unwrap();
+        let job = listed.iter_mut().find(|j| j.id == id)?;
+        job.begun = true;
+        Some(job.source.clone())
+    }
+
+    /// A summary is over, or will not be written.
+    fn forget_summary(&self, note: &Path) {
+        summary::waits_no_more(note);
+        let mut summaries = self.summaries.lock().unwrap();
+        if let Some(i) = summaries.iter().position(|n| n == note) {
+            summaries.remove(i);
+        }
+    }
+
+    /// What was cancelled is only kept if it is a recording: a file is still where it was, and so is a note.
+    fn set_aside_cancelled(&self, id: JobId, source: &Source) -> bool {
+        let kept = matches!(source, Source::Call { .. });
+        if kept {
+            self.failed.lock().unwrap().insert(id, source.clone());
+        }
+        kept
     }
 }
 
@@ -103,7 +150,7 @@ impl Pipeline {
     /// `events` is called on the worker thread.
     pub fn start(config: Arc<Mutex<Config>>, events: impl Fn(Event) + Send + 'static) -> Self {
         let (tx, rx) = channel::<Job>();
-        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), running: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
+        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), listed: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
         let worker = inner.clone();
         std::thread::Builder::new().name("pipeline".into()).spawn(move || work(rx, config, events, worker)).expect("start the pipeline thread");
         Self(inner)
@@ -120,10 +167,37 @@ impl Pipeline {
 
     /// Stops a waiting or running job (the X on its line). A cancelled recording keeps its audio and its line
     /// offers „Erneut versuchen“.
-    pub fn cancel(&self, id: JobId) {
-        if let Some((_, flag)) = self.0.running.lock().unwrap().iter().find(|(j, _)| *j == id) {
-            flag.store(true, Ordering::Relaxed);
+    pub fn cancel(&self, id: JobId) -> Stopped {
+        let mut listed = self.0.listed.lock().unwrap();
+        let Some(i) = listed.iter().position(|j| j.id == id) else { return Stopped::Soon };
+        listed[i].cancel.store(true, Ordering::Relaxed);
+        if listed[i].begun {
+            return Stopped::Soon;
         }
+        let job = listed.remove(i);
+        drop(listed);
+        if let Source::Summary { note, .. } = &job.source {
+            self.0.forget_summary(note);
+        }
+        Stopped::AtOnce { kept: self.0.set_aside_cancelled(id, &job.source) }
+    }
+
+    /// The user gave a note another name, and its file with it: what still waits to work on it follows.
+    pub fn note_moved(&self, from: &Path, to: &Path) {
+        summary::moved(from, to);
+        self.0.summaries.lock().unwrap().iter_mut().filter(|n| *n == from).for_each(|n| *n = to.to_path_buf());
+        for job in self.0.listed.lock().unwrap().iter_mut().filter(|j| !j.begun) {
+            if let Source::Summary { note, .. } | Source::Redo { note, .. } = &mut job.source
+                && note == from
+            {
+                *note = to.to_path_buf();
+            }
+        }
+    }
+
+    /// Whether "Verwerfen" on this line would throw a recording away, and not only the line.
+    pub fn holds_recording(&self, id: JobId) -> bool {
+        matches!(self.0.failed.lock().unwrap().get(&id), Some(Source::Call { .. }))
     }
 
     /// „Erneut versuchen“ on a failed line: the same job again, under a new id. None when there is nothing to retry.
@@ -205,7 +279,9 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
         }
         wait
     };
-    while let Some(job) = next_job(&rx, &mut waiting, &waits, Duration::from_secs(2)) {
+    while let Some(mut job) = next_job(&rx, &mut waiting, &waits, Duration::from_secs(2)) {
+        let Some(source) = inner.begin(job.id) else { continue };
+        job.source = source;
         let title = title(&job.source);
         events(Event::Queued { id: job.id, title: title.clone() });
         // A panic in a decoder or a model must cost this job, not the queue: every later call would wait for ever.
@@ -214,18 +290,18 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             Err(anyhow::anyhow!("{} ({what})", crate::i18n::t("Something went wrong with this file. Try again, or send us feedback.", "Bei dieser Datei ist etwas schiefgegangen. Versuch es noch einmal, oder schick uns Feedback.")))
         });
         if matches!(result, Ok(Outcome::Later)) {
+            // It waits again, and can be cancelled or renamed like any other that waits.
+            if let Some(listed) = inner.listed.lock().unwrap().iter_mut().find(|j| j.id == job.id) {
+                listed.begun = false;
+            }
             waiting.push_front(job);
             continue;
         }
-        inner.running.lock().unwrap().retain(|(j, _)| *j != job.id);
+        inner.listed.lock().unwrap().retain(|j| j.id != job.id);
         let summary_job = matches!(job.source, Source::Summary { .. });
         // Done, failed or cancelled. One that the end of the app cut off is still on the list at the next start.
         if let Source::Summary { note, .. } = &job.source {
-            summary::waits_no_more(note);
-            let mut summaries = inner.summaries.lock().unwrap();
-            if let Some(i) = summaries.iter().position(|n| n == note) {
-                summaries.remove(i);
-            }
+            inner.forget_summary(note);
         }
         match result {
             Ok(Outcome::Note(done)) => {
@@ -252,6 +328,12 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             Err(e) if summary_job => {
                 log::warn!("summary job {} failed: {e:#}", job.id);
                 events(Event::SummaryFailed { id: job.id, error: plain(&e) });
+            }
+            // By the flag, too: a download that is stopped has an error of its own.
+            Err(e) if e.is::<transcribe::Cancelled>() || job.cancel.load(Ordering::Relaxed) => {
+                log::info!("job {} cancelled", job.id);
+                let kept = inner.set_aside_cancelled(job.id, &job.source);
+                events(Event::Cancelled { id: job.id, kept });
             }
             Err(e) => {
                 log::warn!("job {} failed: {e:#}", job.id);
@@ -864,9 +946,6 @@ fn file_time(path: &Path) -> PrimitiveDateTime {
 
 /// The message for the history line: the first sentence a person can act on, without the chain of causes.
 fn plain(e: &anyhow::Error) -> String {
-    if e.downcast_ref::<transcribe::Cancelled>().is_some() || e.is::<summary::Cancelled>() {
-        return crate::i18n::t("Cancelled.", "Abgebrochen.").into();
-    }
     e.to_string()
 }
 
@@ -1029,7 +1108,7 @@ mod tests {
     fn a_failed_recording_can_be_retried_or_discarded() {
         // No worker: the test plays the worker's part, so nothing depends on timing or on models.
         let (tx, rx) = channel();
-        let pipeline = Pipeline(Arc::new(Inner { tx, next: AtomicU64::new(10), running: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) }));
+        let pipeline = Pipeline(Arc::new(Inner { tx, next: AtomicU64::new(10), listed: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) }));
         let dir = tempfile::tempdir().unwrap();
         let call = dir.path().join("1");
         std::fs::create_dir_all(&call).unwrap();
@@ -1048,6 +1127,30 @@ mod tests {
         pipeline.0.failed.lock().unwrap().insert(4, job.source);
         pipeline.discard(4);
         assert!(!call.exists(), "Verwerfen deletes the audio");
+    }
+
+    #[test]
+    fn a_job_that_waits_can_be_cancelled_at_once() {
+        let (tx, rx) = channel();
+        let inner = Arc::new(Inner { tx, next: AtomicU64::new(1), listed: Mutex::new(Vec::new()), summaries: Mutex::new(Vec::new()), failed: Mutex::new(HashMap::new()) });
+        let pipeline = Pipeline(inner.clone());
+        let t = time::macros::datetime!(2026-12-19 10:00);
+        let meta = CallMeta { title: "Call".into(), app: None, call_start: t, start: t, end: t, recovered: false, pauses: Vec::new() };
+        let call = pipeline.enqueue(Source::Call { dir: "1".into(), meta });
+        let file = pipeline.enqueue(Source::File("a.wav".into()));
+        let running = pipeline.enqueue(Source::File("b.wav".into()));
+        assert!(inner.begin(running).is_some());
+        assert_eq!(pipeline.cancel(running), Stopped::Soon, "the worker says when it is over");
+        // A recording stays and can be tried again, a file is simply left alone.
+        assert_eq!((pipeline.cancel(call), pipeline.cancel(file)), (Stopped::AtOnce { kept: true }, Stopped::AtOnce { kept: false }));
+        assert!(pipeline.holds_recording(call) && !pipeline.holds_recording(file));
+        let jobs: Vec<Job> = rx.try_iter().collect();
+        assert!(inner.begin(jobs[0].id).is_none() && inner.begin(jobs[1].id).is_none(), "the worker passes them over");
+        // Renamed while it waits: the worker finds it under its new name.
+        let again = pipeline.enqueue(Source::Redo { note: "old.md".into(), title: "A".into(), people: 0 });
+        pipeline.note_moved(Path::new("old.md"), Path::new("new.md"));
+        assert!(matches!(inner.begin(again), Some(Source::Redo { note, .. }) if note == Path::new("new.md")));
+        assert!(pipeline.retry(call).is_some() && pipeline.retry(file).is_none());
     }
 
     #[test]

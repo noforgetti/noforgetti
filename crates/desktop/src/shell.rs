@@ -35,9 +35,10 @@ actions!(
     ]
 );
 
-/// Key context of the whole window, and of the history list.
+/// Key context of the whole window, of the history list, and of the search field above it.
 pub const WINDOW: &str = "Noforgetti";
 pub const LIST: &str = "HistoryList";
+pub const SEARCH: &str = "HistorySearch";
 
 /// Binds the window shortcuts. Ctrl on Windows, Cmd on the Mac. Global shortcuts (start and
 /// stop, discard) are separate (`hotkeys.rs`) and unaffected.
@@ -66,6 +67,9 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("enter", OpenSelected, l),
         KeyBinding::new("f2", RenameSelected, l),
         KeyBinding::new("delete", DeleteSelected, l),
+        KeyBinding::new("up", ListUp, Some(SEARCH)),
+        KeyBinding::new("down", ListDown, Some(SEARCH)),
+        KeyBinding::new("enter", OpenSelected, Some(SEARCH)),
     ]);
     // As in the Finder.
     #[cfg(target_os = "macos")]
@@ -100,6 +104,10 @@ pub struct Shell {
     /// A shortcut waits for its new combination (and the last refusal, to show beside the row).
     pub capture: Option<Which>,
     pub capture_error: Option<(Which, String)>,
+    /// The system's own list keeps the app from starting at login; looked up when the page opens.
+    pub autostart_off_elsewhere: bool,
+    /// The watched folder is not there right now.
+    pub watch_missing: bool,
     /// The settings could not be written, and the window has said so.
     pub save_failed: bool,
 }
@@ -126,7 +134,7 @@ pub struct SpeechDownload {
 
 impl SpeechDownload {
     pub fn title(&self) -> &'static str {
-        if self.source == Source::Summary { t("Downloading the AI", "KI wird geladen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }
+        if self.source == Source::Summary { t("Loading the AI", "KI lädt") } else { t("Loading speech model", "Sprachmodell lädt") }
     }
 
     /// The settings page that shows more about it.
@@ -161,8 +169,7 @@ impl Model {
             Some(Source::Settings) => self.cancel_speech(cx),
             Some(Source::Start) => {
                 self.start.cancel.store(true, Ordering::Relaxed);
-                let kept = noforgetti_core::models::selected(&self.config.transcription.model).name;
-                self.say(crate::app::Tone::Info, t("Download cancelled. {} stays active.", "Download abgebrochen. {} bleibt aktiv.").replace("{}", kept));
+                self.say(crate::app::Tone::Info, t("Download cancelled. The model is loaded with your next conversation.", "Download abgebrochen. Das Modell wird beim nächsten Gespräch geladen."));
             }
             Some(Source::Job(id)) => self.cancel_job(id, cx),
             Some(Source::Summary) => {
@@ -319,6 +326,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Recording), "Discard short recordings", "Kurze Aufnahmen verwerfen", "test calls testanrufe seconds sekunden"),
     (Page(Section::Transcription), "Language of your calls", "Sprache der Gespräche", "automatic automatisch meetings"),
     (Page(Section::Transcription), "Speech model", "Sprachmodell", "parakeet whisper cohere download modell laden"),
+    (Page(Section::Transcription), "Every word as spoken", "Jedes Wort wie gesprochen", "verbatim um interview wörtlich ähm füllwörter"),
     (Page(Section::Transcription), "Tell speakers apart", "Sprecher unterscheiden", "diarization"),
     (Page(Section::Transcription), "Recognise voices", "Stimmen wiedererkennen", "voiceprint stimmabdruck"),
     (Page(Section::Transcription), "Stored voices", "Gespeicherte Stimmen", "forget vergessen"),
@@ -327,6 +335,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Transcription), "Downloaded models", "Geladene Modelle", "storage delete speicher löschen"),
     (Page(Section::Summary), "Summarise every call", "Jedes Gespräch zusammenfassen", "automatic automatisch meeting"),
     (Page(Section::Summary), "Who writes the summary", "Wer zusammenfasst", "chatgpt openai claude gemini mistral ollama api key schlüssel built-in eingebaut"),
+    (Page(Section::Summary), "Default template", "Standardvorlage", "prompt"),
     (Page(Section::Summary), "Templates", "Vorlagen", "prompt standard"),
     (Page(Section::General), "Notes folder", "Notizen-Ordner", "path pfad speicherort"),
     (Page(Section::General), "Watched folder", "Beobachteter Ordner", "watch import phone handy diktiergerät recorder automatisch"),
@@ -338,6 +347,8 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::General), "Notifications", "Benachrichtigungen", "meldungen"),
     (Page(Section::Assistants), "Connect an assistant (MCP)", "Assistenten verbinden (MCP)", "ki ai claude chatgpt agent mcp"),
     (Page(Section::About), "Settings file", "Einstellungsdatei", "json"),
+    (Page(Section::Privacy), "Read your calendar", "Deinen Kalender lesen", "internet google outlook icloud"),
+    (Page(Section::Privacy), "Whole log", "Ganzes Protokoll", "connections verbindungen protokoll log"),
     (Page(Section::Privacy), "Offline mode", "Offline-Modus", "internet network netzwerk"),
     (Page(Section::Privacy), "Download speech models", "Sprachmodelle laden", "internet"),
     (Page(Section::Privacy), "Check for updates", "Nach Updates suchen", "internet"),

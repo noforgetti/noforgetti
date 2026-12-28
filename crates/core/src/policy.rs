@@ -13,34 +13,50 @@ use crate::i18n::t;
 use crate::{config::Config, detect, models, paths, summary};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Policy {
     values: BTreeMap<String, Value>,
 }
 
-static CURRENT: OnceLock<Policy> = OnceLock::new();
+/// The rules that count now.
+static CURRENT: Mutex<Option<Policy>> = Mutex::new(None);
 
 impl Policy {
-    /// Reads the rules once per run; they change by redeploying, which restarts the app anyway.
+    /// The rules as they were read last.
     pub fn load() -> Self {
-        CURRENT.get_or_init(Self::read).clone()
+        let read = || {
+            let policy = Self::with_registry(from_file().unwrap_or_else(|why| {
+                log::warn!("policy.json ignored: {why}");
+                BTreeMap::new()
+            }));
+            policy.say();
+            policy
+        };
+        CURRENT.lock().unwrap().get_or_insert_with(read).clone()
     }
 
-    fn read() -> Self {
-        let mut values = BTreeMap::new();
-        match from_file() {
-            Ok(rules) => values.extend(rules),
-            Err(why) => log::warn!("policy.json ignored: {why}"),
-        }
-        for (_, rules) in registry() {
-            values.extend(rules);
-        }
-        if !values.is_empty() {
-            log::info!("organisation rules: {}", values.keys().cloned().collect::<Vec<_>>().join(", "));
-        }
+    /// Reads them again: Group Policy and Intune change them while the app runs, and it runs for weeks. `None` when nothing
+    /// is different, or when `policy.json` cannot be read right now: a file that is being written unlocks nothing.
+    pub fn changed() -> Option<Self> {
+        let before = Self::load();
+        let now = Some(Self::with_registry(from_file().ok()?)).filter(|now| *now != before)?;
+        now.say();
+        *CURRENT.lock().unwrap() = Some(now.clone());
+        Some(now)
+    }
+
+    /// The registry wins over the file.
+    fn with_registry(mut values: BTreeMap<String, Value>) -> Self {
+        registry().into_iter().for_each(|(_, rules)| values.extend(rules));
         Self { values }
+    }
+
+    fn say(&self) {
+        if !self.values.is_empty() {
+            log::info!("organisation rules: {}", self.values.keys().cloned().collect::<Vec<_>>().join(", "));
+        }
     }
 
     pub fn from_map(values: BTreeMap<String, Value>) -> Self {

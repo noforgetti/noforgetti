@@ -186,6 +186,13 @@ pub fn wait(note: &Path, title: &str) {
     });
 }
 
+/// A note that waits for its summary has another file name now.
+pub fn moved(from: &Path, to: &Path) {
+    if waiting().iter().any(|(n, _)| n == from) {
+        change_waiting(|notes| notes.iter_mut().filter(|(n, _)| n == from).for_each(|(n, _)| *n = to.to_path_buf()));
+    }
+}
+
 /// `note` was summarised, or is not going to be.
 pub fn waits_no_more(note: &Path) {
     change_waiting(|notes| notes.retain(|(n, _)| n != note));

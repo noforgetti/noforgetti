@@ -2,19 +2,28 @@
 //! history. Once a summary knows what the call was about, a short title from it replaces them; a real name from the
 //! calendar or the app is never touched.
 
-const WORDS: [&str; 12] = [
-    "call", "anruf", "meeting", "besprechung", "online meeting", "online-meeting", "teams meeting", "teams-besprechung", "microsoft teams meeting", "besprechung in microsoft teams", "untitled", "unbenannt",
+/// Written with spaces, never with hyphens.
+const WORDS: [&str; 13] = [
+    "call", "anruf", "meeting", "besprechung", "conversation", "gespräch", "online meeting", "online gespräch", "teams meeting", "microsoft teams meeting", "besprechung in microsoft teams", "untitled", "unbenannt",
 ];
-const SUFFIXES: [&str; 9] = ["", " meeting", "-meeting", " call", "-call", " anruf", "-anruf", " besprechung", "-besprechung"];
+const SUFFIXES: [&str; 7] = ["", " meeting", " call", " anruf", " besprechung", " conversation", " gespräch"];
 
 fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// `app_names` are the names of the recognised apps (Teams, Zoom, 3CX …), so "Zoom call" counts as generic.
+/// `app_names` are the names of the recognised apps (Teams, Zoom, 3CX …), so "Zoom call" counts as generic. So does
+/// "Gespräch 14:30", as a recording by hand is called until somebody knows better.
 pub fn is_generic(title: &str, app_names: &[&str]) -> bool {
-    let t = squash(&title.to_lowercase());
-    t.is_empty() || WORDS.contains(&t.as_str()) || app_names.iter().any(|name| SUFFIXES.iter().any(|s| t == format!("{}{s}", name.to_lowercase())))
+    let plain = |text: &str| squash(&text.to_lowercase().replace('-', " "));
+    let mut t = plain(title);
+    if let Some((rest, clock)) = t.rsplit_once(' ')
+        && clock.len() == 5
+        && clock.bytes().enumerate().all(|(i, b)| if i == 2 { b == b':' } else { b.is_ascii_digit() })
+    {
+        t = rest.to_string();
+    }
+    t.is_empty() || WORDS.contains(&t.as_str()) || app_names.iter().any(|name| SUFFIXES.iter().any(|s| t == format!("{}{s}", plain(name))))
 }
 
 /// The model's answer as a title, or None when it is not one (empty, a sentence, a list).
@@ -83,8 +92,18 @@ mod tests {
         for t in ["Teams Meeting", "  zoom   call ", "3CX-Anruf", "Besprechung", "", "Untitled", "Microsoft Teams"] {
             assert!(is_generic(t, &apps), "{t:?}");
         }
-        for t in ["Budget 2027", "Zoom Roadmap", "Meeting mit Mia"] {
+        for t in ["Budget 2027", "Zoom Roadmap", "Meeting mit Mia", "Gespräch mit Mia 14:30", "Standup 09:15"] {
             assert!(!is_generic(t, &apps), "{t:?}");
+        }
+        // As the app itself names a call without a name, in both languages.
+        let apps: Vec<&str> = crate::detect::APPS.iter().flat_map(|a| [a.name, a.short]).collect();
+        for german in [false, true] {
+            let _language = crate::i18n::test_language(german);
+            for app in crate::detect::APPS {
+                let title = crate::detect::title::stand_in(app);
+                assert!(is_generic(&title, &apps), "{title:?}");
+            }
+            assert!(is_generic(&format!("{} 14:30", crate::i18n::t("Conversation", "Gespräch")), &apps));
         }
     }
 

@@ -5528,6 +5528,7 @@ dependencies = [
  "cpal",
  "global-hotkey",
  "gpui-kit",
+ "hound",
  "interprocess",
  "log",
  "noforgetti-core",

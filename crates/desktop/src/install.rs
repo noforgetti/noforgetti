@@ -221,6 +221,10 @@ mod imp {
         } else {
             message_box(&message, if ok { MB_OK | MB_ICONINFORMATION } else { MB_OK | MB_ICONWARNING });
         }
+        // Last of all: while the message stands there, this very program keeps its folder from being deleted.
+        if ok && !has("--install") {
+            remove_folder(scope);
+        }
         Some(if ok { 0 } else { 1 })
     }
 
@@ -304,6 +308,12 @@ mod imp {
         unsafe { MessageBoxW(Some(HWND::default()), &HSTRING::from(text), &HSTRING::from("Noforgetti"), style) }
     }
 
+    /// The version this user has installed, as Windows lists it.
+    fn installed_version() -> Option<Version> {
+        let keys = keys(Scope::User);
+        Version::parse(&RegKey::predef(keys.root).open_subkey(keys.uninstall).ok()?.get_value::<String, _>("DisplayVersion").ok()?)
+    }
+
     /// A downloaded exe started by a double-click offers to install itself first (once per start, only in
     /// release builds; `NOFORGETTI_OFFER_INSTALL=1` forces it for tests). True: this start is over.
     pub fn offer_install(args: &[String]) -> bool {
@@ -317,7 +327,12 @@ mod imp {
             return start(&installed_exe(Scope::Everyone), &[]).is_ok();
         }
         let update = installed_exe(Scope::User).is_file();
-        let question = if update {
+        let question = if update && installed_version().is_some_and(|v| v > Version::current()) {
+            t(
+                "This file is an older version of Noforgetti than the one on this computer.\n\nYes: install the older version (your settings and notes stay).\nNo: just try it, without installing.",
+                "Diese Datei ist eine ältere Version von Noforgetti als die auf diesem Rechner.\n\nJa: Die ältere Version installieren (Einstellungen und Notizen bleiben).\nNein: Nur ausprobieren, ohne zu installieren.",
+            )
+        } else if update {
             t(
                 "Update Noforgetti on this computer?\n\nYes: install this version (your settings and notes stay).\nNo: just try it, without installing.",
                 "Noforgetti auf diesem Rechner aktualisieren?\n\nJa: Diese Version installieren (Einstellungen und Notizen bleiben).\nNein: Nur ausprobieren, ohne zu installieren.",
@@ -331,6 +346,10 @@ mod imp {
         match message_box(question, MB_YESNOCANCEL | MB_ICONINFORMATION) {
             r if r == IDYES => {
                 match install(Scope::User, true) {
+                    // Installed, it opens by itself; put aside until a recording is over, nothing would happen to see.
+                    Ok(message) if staged_version().is_file() => {
+                        message_box(&message, MB_OK | MB_ICONINFORMATION);
+                    }
                     Ok(_) => {}
                     Err(e) => {
                         log::warn!("Installation failed: {e:#}");
@@ -432,13 +451,6 @@ mod imp {
         let _ = std::fs::remove_dir_all(paths::computer_models_dir());
         sweep(&dir);
         notify_shell();
-        // This very program lies there under its new name and cannot delete itself. Only an empty folder goes: a new
-        // version may be installed already.
-        let _ = Command::new(paths::system32("cmd.exe"))
-            .raw_arg(format!("/c ping 127.0.0.1 -n 3 >nul & del /q \"{0}\\*.old\" & rmdir \"{0}\"", dir.display()))
-            .current_dir(std::env::temp_dir()) // a folder somebody works in cannot go
-            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-            .spawn();
         log::info!("Noforgetti uninstalled for everyone.");
         Ok(t(
             "Noforgetti has been removed for everyone on this computer. Notes and settings are still there.",
@@ -554,12 +566,6 @@ mod imp {
         } else {
             noforgetti_core::update::clean_downloads(None);
         }
-        // A running exe cannot delete itself: cmd removes the folder once this process is gone.
-        let _ = Command::new(paths::system32("cmd.exe"))
-            // raw_arg: the usual argument quoting would escape the quotes and cmd would not understand them.
-            .raw_arg(format!("/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"{}\"", install_dir(scope).display()))
-            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
-            .spawn();
         log::info!("Noforgetti uninstalled.");
         let mut message = t("Noforgetti has been removed. Your notes are still where they were.", "Noforgetti wurde entfernt. Deine Notizen sind weiterhin da, wo sie waren.").to_string();
         if !revoked {
@@ -570,6 +576,22 @@ mod imp {
             ));
         }
         Ok(message)
+    }
+
+    /// A running exe cannot delete itself: cmd removes the folder a moment later, once this process is gone.
+    fn remove_folder(scope: Scope) {
+        let dir = install_dir(scope);
+        let remove = match scope {
+            Scope::User => format!("rmdir /s /q \"{}\"", dir.display()),
+            // This program lies there under its new name. Only an empty folder goes: a new version may be installed already.
+            Scope::Everyone => format!("del /q \"{0}\\*.old\" & rmdir \"{0}\"", dir.display()),
+        };
+        let _ = Command::new(paths::system32("cmd.exe"))
+            // raw_arg: the usual argument quoting would escape the quotes and cmd would not understand them.
+            .raw_arg(format!("/c ping 127.0.0.1 -n 3 >nul & {remove}"))
+            .current_dir(std::env::temp_dir()) // a folder somebody works in cannot go
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .spawn();
     }
 
     /// Hands over to a downloaded update: it installs itself (the app ends, the installer waits for it) and
@@ -607,10 +629,12 @@ mod imp {
     /// briefly lock a fresh one: retry for half a minute.
     /// The new program is written beside the old one and takes its place in one step, so that a power cut or a full
     /// disk in the middle never leaves half a program.
-    /// The one for everyone is not waited for: somebody may be in a call with it, so it is moved aside.
+    /// The one for everyone is not waited for: somebody may be in a call with it, so it is moved aside. So is the user's own
+    /// after some seconds: the app has ended by then, and what still runs is an assistant that reads notes through it
+    /// (`--mcp`) and may do so for days.
     fn copy_with_retry(from: &Path, to: &Path, scope: Scope) -> Result<()> {
-        let swap = |fresh: &Path| match std::fs::rename(fresh, to) {
-            Err(_) if scope == Scope::Everyone && to.is_file() => {
+        let swap = |fresh: &Path, waited: bool| match std::fs::rename(fresh, to) {
+            Err(_) if (scope == Scope::Everyone || waited) && to.is_file() => {
                 let old = aside(to);
                 std::fs::rename(to, &old)?;
                 std::fs::rename(fresh, to).inspect_err(|_| {
@@ -621,14 +645,12 @@ mod imp {
         };
         let fresh = to.with_extension("new");
         let (mut last, mut copied) = (None, false);
-        for _ in 0..60 {
+        for tries in 0..60 {
             let step = if copied { Ok(()) } else { std::fs::copy(from, &fresh).map(|_| ()) };
             copied = step.is_ok();
-            match step.and_then(|_| swap(&fresh)) {
+            match step.and_then(|_| swap(&fresh, tries >= 10)) {
                 Ok(_) => {
-                    if scope == Scope::Everyone {
-                        sweep(&install_dir(scope));
-                    }
+                    sweep(&install_dir(scope));
                     return Ok(());
                 }
                 Err(e) => last = Some(e),

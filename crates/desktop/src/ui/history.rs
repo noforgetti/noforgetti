@@ -63,8 +63,8 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .bg(if dark { rgb(0x2F2F2F) } else { rgb(0xFFFFFF) })
         .child(Icon::new(IconName::Search).small().text_color(cx.theme().muted_foreground))
         .child(
-            // The arrow keys and Enter reach the list from here too.
-            div().flex_1().min_w_0().key_context(crate::shell::LIST).child(
+            // The arrow keys and Enter reach the list from here too, but nothing that changes a conversation.
+            div().flex_1().min_w_0().key_context(crate::shell::SEARCH).child(
                 Input::new(search).field(cx)
                     .appearance(false)
                     .cleanable(true)
@@ -79,6 +79,10 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let place = std::cell::Cell::new(0usize);
     let list = Place { selected: selected.as_deref(), total: count, next: &place };
     let mut body = v_flex().w_full().gap(px(28.));
+    if let Some(problem) = crate::recording::read(cx, |c| c.problem.clone()) {
+        let read = Button::new("problem-read").outline().small().label(t("OK", "OK")).on_click(|_, _, cx| crate::recording::problem_read(cx));
+        body = body.child(super::widgets::notice_card(problem, read, cx));
+    }
     if hits.is_none() && let Some(next) = m.next_appointment() {
         let people = next.people.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
         body = body.child(section(
@@ -112,8 +116,13 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
                     .py(px(24.))
                     .items_center()
                     .child(muted(format!("{} „{}“", t("Nothing found for", "Nichts gefunden für"), m.hits_for), cx))
-                    .child(Button::new("clear-search").ghost().label(t("Clear search", "Suche löschen")).on_click(|_, _, cx| {
-                        app::model(cx).update(cx, |m, cx| m.search(String::new(), cx))
+                    .child(Button::new("clear-search").ghost().label(t("Clear search", "Suche löschen")).on_click({
+                        // The field as well, and the list follows it.
+                        let search = search.clone();
+                        move |_, window, cx| {
+                            search.update(cx, |field, cx| field.set_value("", window, cx));
+                            app::model(cx).update(cx, |m, cx| m.search(String::new(), cx))
+                        }
                     })),
             )
         }
@@ -210,8 +219,12 @@ fn empty(cx: &App) -> impl IntoElement {
             h_flex()
                 .pt(px(8.))
                 .gap_2()
-                .child(Button::new("empty-record").primary().label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle(cx)))
-                .child(Button::new("empty-file").outline().label(t("Transcribe file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
+                .child(if crate::recording::read(cx, |c| c.active.is_some()) {
+                    Button::new("empty-live").primary().label(t("Show the recording", "Zur Aufnahme")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx)))
+                } else {
+                    Button::new("empty-record").primary().label(t("Record now", "Jetzt aufnehmen")).on_click(|_, _, cx| crate::recording::toggle_from_window(cx))
+                })
+                .child(Button::new("empty-file").outline().label(t("Transcribe a file…", "Datei transkribieren…")).on_click(|_, _, cx| pick_files(cx))),
         )
 }
 
@@ -241,14 +254,9 @@ fn unreachable(folder: &std::path::Path, cx: &App) -> impl IntoElement {
 
 fn job_row(job: &JobView, cx: &App) -> AnyElement {
     let id = job.id;
-    let (status, fraction): (String, Option<f32>) = match &job.state {
-        JobState::Waiting => (t("Waiting …", "Wartet …").into(), None),
-        JobState::Model(text) => (format!("{} · {text}", t("Loading the speech model", "Sprachmodell wird geladen")), None),
-        JobState::Transcribing(f) => (format!("{} {} %", t("Transcribing …", "Wird transkribiert …"), (f * 100.0).round() as u32), Some(*f)),
-        JobState::Status(text) => (text.clone(), None),
-        JobState::Failed(e) => (format!("{} {e}", t("Transcription failed:", "Transkription fehlgeschlagen:")), None),
-    };
+    let (status, fraction) = job.progress();
     let failed = matches!(job.state, JobState::Failed(_));
+    let working = !job.state.over() && job.state != JobState::Waiting;
     h_flex()
         .id(("job", id))
         .w_full()
@@ -266,19 +274,25 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
                 .min_w_0()
                 .gap(px(4.))
                 .child(Label::new(job.title.clone()).text_sm().font_semibold())
-                .child(Label::new(status).text_size(scaled(13.)).text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground }))
+                .child(
+                    h_flex()
+                        .gap(px(6.))
+                        .items_center()
+                        .when(working, |el| el.child(super::widgets::busy(cx)))
+                        .child(Label::new(status).text_size(scaled(13.)).min_w_0().text_color(if failed { cx.theme().danger } else { cx.theme().muted_foreground })),
+                )
                 .when_some(fraction, |el, f| el.child(Progress::new(("job-progress", id)).value(f * 100.0).h_1())),
         )
-        .when(failed, |row| {
+        .when(job.state.over(), |row| {
             // The audio is still there: try again, or let it go.
             row.child(
                 h_flex()
                     .gap_1()
                     .child(Button::new(("job-retry", id)).small().outline().label(t("Try again", "Erneut versuchen")).on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.retry_job(id, cx))))
-                    .child(Button::new(("job-discard", id)).small().ghost().label(t("Discard", "Verwerfen")).on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.cancel_job(id, cx)))),
+                    .child(Button::new(("job-discard", id)).small().ghost().label(t("Discard", "Verwerfen")).on_click(move |_, window, cx| discard_job(id, window, cx))),
             )
         })
-        .when(!failed, |row| {
+        .when(!job.state.over() && job.state != JobState::Cancelling, |row| {
             row.child(
                 Button::new(("job-cancel", id))
                     .ghost()
@@ -289,6 +303,16 @@ fn job_row(job: &JobView, cx: &App) -> AnyElement {
             )
         })
         .into_any_element()
+}
+
+/// "Verwerfen" on a line that is over. It stands beside "Erneut versuchen", and a recording has no note yet.
+fn discard_job(id: noforgetti_core::pipeline::JobId, window: &mut Window, cx: &mut App) {
+    let discard = move |cx: &mut App| app::model(cx).update(cx, |m, cx| m.discard_job(id, cx));
+    if !app::model(cx).read(cx).pipeline.holds_recording(id) {
+        return discard(cx);
+    }
+    let text = super::in_bin("It has no note yet. The recording goes to the {}.", "Sie hat noch keine Notiz. Die Aufnahme kommt in den Papierkorb.");
+    super::settings::confirm(window, cx, t("Discard this recording?", "Diese Aufnahme verwerfen?").into(), text.into(), t("Discard", "Verwerfen"), true, move |_, cx| discard(cx));
 }
 
 /// Where the rows of the list stand: which one the keyboard is on and how many there are.
@@ -360,7 +384,7 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
                         .child(muted(meta, cx).text_size(scaled(13.)).line_height(scaled(18.)))
                         .when_some(text, |el, text| el.child(div().pt(px(2.)).text_size(scaled(13.)).line_height(scaled(20.)).line_clamp(2).text_ellipsis().child(text))),
                 )
-                .child(Label::new(when(e.start, today)).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
+                .child(Label::new(if hit.is_some() { when(e.start, today) } else { under_its_day(e.start, today) }).text_xs().text_color(cx.theme().muted_foreground).flex_none().self_start().pt(px(2.))),
         )
         .context_menu(move |menu, _, cx| row_menu(menu, &menu_path, has_summary, cx))
         .into_any_element()
@@ -394,7 +418,7 @@ fn row_menu(menu: PopupMenu, path: &std::path::Path, summary: bool, cx: &mut App
     menu.item(entry(Lucide::Pencil, t("Rename", "Umbenennen")).on_click(to(|path, _, cx| app::model(cx).update(cx, |m, cx| m.rename_note(path.to_path_buf(), cx)))))
         .item(PopupMenuItem::separator())
         .item(entry(IconName::ExternalLink, t("Open in another app", "In anderem Programm öffnen")).on_click(to(|path, _, cx| cx.open_with_system(path))))
-        .item(entry(IconName::FolderOpen, t("Show in folder", "Im Ordner zeigen")).on_click(to(|path, _, cx| super::note::show_in_folder(path, cx))))
+        .item(entry(IconName::FolderOpen, super::show_in_folder_label()).on_click(to(|path, _, cx| super::note::show_in_folder(path, cx))))
         .item(PopupMenuItem::separator())
         .item(entry_danger(Lucide::Trash, t("Delete", "Löschen")).on_click(to(confirm_delete)))
 }
@@ -411,7 +435,7 @@ pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &m
     } else {
         super::in_bin("The note goes to the {}. Your original file stays where it is.", "Die Notiz kommt in den Papierkorb. Deine ursprüngliche Datei bleibt, wo sie ist.")
     };
-    super::settings::confirm(window, cx, t("Delete this conversation?", "Dieses Gespräch löschen?").into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
+    super::settings::confirm(window, cx, super::delete_question(&entry.title).into(), text.into(), t("Delete", "Löschen"), true, move |_, cx| {
         let entry = entry.clone();
         app::model(cx).update(cx, |m, cx| match history::delete(&entry, &m.entries, &noforgetti_core::paths::recordings_dir()) {
             Ok(()) => {
@@ -425,11 +449,17 @@ pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &m
     });
 }
 
-/// "13:50" today and yesterday, the weekday this week, the date before.
+/// As `when`, in the list, where the day stands above the rows of yesterday.
+fn under_its_day(start: time::PrimitiveDateTime, today: time::Date) -> String {
+    if (today - start.date()).whole_days() == 1 { format!("{:02}:{:02}", start.hour(), start.minute()) } else { when(start, today) }
+}
+
+/// "13:50" today, "Gestern 13:50", the weekday this week, the date before.
 pub(super) fn when(start: time::PrimitiveDateTime, today: time::Date) -> String {
     let days = (today - start.date()).whole_days();
     if days <= 1 {
-        format!("{:02}:{:02}", start.hour(), start.minute())
+        let clock = format!("{:02}:{:02}", start.hour(), start.minute());
+        if days == 1 { format!("{} {clock}", t("Yesterday", "Gestern")) } else { clock }
     } else if days < 7 {
         let names_de = ["Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So."];
         let names_en = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -442,6 +472,8 @@ pub(super) fn when(start: time::PrimitiveDateTime, today: time::Date) -> String 
 
 /// The app's short sign (T, Z, 3CX) or a file symbol for a transcribed file.
 fn app_badge(app: Option<&str>, cx: &App) -> impl IntoElement {
+    // "Teams (browser)" is Teams.
+    let app = app.map(|name| name.split(" (").next().unwrap_or(name));
     let badge = app.and_then(|name| noforgetti_core::detect::APPS.iter().find(|a| a.name == name || a.short == name).map(|a| a.badge));
     div()
         .size(px(36.))

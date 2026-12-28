@@ -173,7 +173,9 @@ pub fn act(id: &str, cx: &mut App) {
         "auto-on" => pause_automatic(cx, None),
         "chat" => {
             let notice = model.read(cx).config.consent_notice();
-            cx.write_to_clipboard(ClipboardItem::new_string(notice));
+            cx.write_to_clipboard(ClipboardItem::new_string(notice.clone()));
+            // The menu is gone, and nothing else would show that it worked.
+            crate::notify::system(cx, "nf:copied", t("Notice for the chat copied", "Hinweis für den Chat kopiert"), &notice);
         }
         "settings" => {
             model.update(cx, |m, cx| m.open_settings_last(cx));
@@ -234,13 +236,15 @@ fn automatic_paused_until(c: &Config) -> Option<u64> {
 fn look_of(cx: &App) -> Look {
     let model = app::model(cx).read(cx);
     let paused_automatic = automatic_paused_until(&model.config).is_some();
-    let working = !model.jobs.is_empty();
+    let working = model.jobs.iter().any(|j| !j.state.over());
+    let failed = model.jobs.iter().any(|j| matches!(j.state, app::JobState::Failed(_)));
     rec::read(cx, |c| match &c.active {
         Some(a) if !a.warnings.is_empty() || a.write_failed.is_some() => Look::Problem,
         Some(a) if a.paused => Look::RecordingPaused,
         Some(_) => Look::Recording,
         None if c.problem.is_some() => Look::Problem,
         None if working => Look::Working,
+        None if failed => Look::Problem,
         None if paused_automatic => Look::AutomaticPaused,
         None => Look::Ready,
     })
@@ -320,7 +324,7 @@ pub fn status(cx: &App) -> String {
         (_, Some((s, false))) => format!("{} · {}", t("Recording", "Aufnahme läuft"), clock(s)),
         (_, Some((s, true))) => format!("{} · {}", t("Paused", "Pausiert"), clock(s)),
         (Look::Problem, None) => t("Please have a look", "Bitte kurz nachsehen").to_string(),
-        (Look::Working, None) => t("Writing the note …", "Notiz wird geschrieben …").to_string(),
+        (Look::Working, None) => crate::overlay::writing(crate::overlay::written(cx, None)),
         (Look::AutomaticPaused, None) => match until.filter(|u| *u != u64::MAX) {
             Some(until) => format!("{} {}", t("Auto-record paused until", "Automatik pausiert bis"), until_text(until)),
             None => t("Auto-record paused", "Automatik pausiert").to_string(),

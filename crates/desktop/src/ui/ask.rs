@@ -34,6 +34,8 @@ pub struct AskState {
     pub phase: Phase,
     /// What the box holds, so it is still there after a visit to a note.
     pub draft: String,
+    /// The one conversation the questions are about, with its title; all of them without.
+    pub about: Option<(std::path::PathBuf, String)>,
     /// Counts questions: the id of the answer's text, so a new answer is laid out fresh.
     pub serial: u64,
     /// Text for the live region ("Antwort fertig").
@@ -57,8 +59,11 @@ impl Model {
             cancel: cancel.clone(),
         };
         let config = self.config.clone();
-        let q = question.clone();
-        let rx = job::spawn(cancel, move |ctl| ask::ask(&config, &q, ctl));
+        let (q, about) = (question.clone(), self.ask.about.clone());
+        let rx = job::spawn(cancel, move |ctl| match &about {
+            Some((note, _)) => ask::ask_about(&config, note, &q, ctl),
+            None => ask::ask(&config, &q, ctl),
+        });
         let serial = self.ask.serial;
         job::pump(rx, cx, move |this: &mut Model, p, cx| {
             // A newer question replaced this one: its late reports are ignored.
@@ -95,9 +100,27 @@ impl Model {
         cx.notify();
     }
 
+    /// The answer stops, and at once: what the model still says is not listened to any more.
     pub fn cancel_ask(&mut self, cx: &mut Context<Self>) {
         if let Phase::Asking { cancel, .. } = &self.ask.phase {
             cancel.store(true, Ordering::Relaxed);
+            self.ask.serial += 1;
+            self.ask.phase = Phase::Idle;
+        }
+        cx.notify();
+    }
+
+    /// "Dieses Gespräch fragen": the page for questions, about this one only.
+    pub fn ask_about(&mut self, note: std::path::PathBuf, title: String, cx: &mut Context<Self>) {
+        self.set_ask_about(Some((note, title)), cx);
+        self.go(Route::Ask, cx);
+    }
+
+    /// An answer about something else does not stay under the new choice.
+    fn set_ask_about(&mut self, about: Option<(std::path::PathBuf, String)>, cx: &mut Context<Self>) {
+        if self.ask.about != about {
+            self.cancel_ask(cx);
+            (self.ask.about, self.ask.phase) = (about, Phase::Idle);
         }
         cx.notify();
     }
@@ -105,6 +128,8 @@ impl Model {
 
 pub struct AskView {
     input: Entity<InputState>,
+    was_open: bool,
+    hint: &'static str,
     _subs: Vec<Subscription>,
 }
 
@@ -112,7 +137,7 @@ impl AskView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let draft = app::model(cx).read(cx).ask.draft.clone();
         let input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder(t("Ask something about your conversations", "Frag etwas zu deinen Gesprächen"));
+            let mut s = InputState::new(window, cx);
             s.set_value(draft, window, cx);
             s
         });
@@ -124,7 +149,20 @@ impl AskView {
             }
             _ => {}
         })];
-        Self { input, _subs: subs }
+        Self { input, _subs: subs, was_open: false, hint: "" }
+    }
+
+    /// Who opens the page wants to type. Called while it is drawn.
+    fn take_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !std::mem::replace(&mut self.was_open, true) {
+            let input = self.input.clone();
+            window.defer(cx, move |window, cx| input.update(cx, |input, cx| input.focus(window, cx)));
+        }
+    }
+
+    /// Another page is shown.
+    pub fn left(&mut self) {
+        self.was_open = false;
     }
 
     /// The question moves from the field to the head of the answer, so the field is free for the next one.
@@ -156,8 +194,14 @@ impl AskView {
 }
 
 impl Render for AskView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.take_keyboard(window, cx);
         let model = app::model(cx);
+        let about = model.read(cx).ask.about.clone();
+        let hint = if about.is_some() { t("Ask something about this conversation", "Frag etwas zu diesem Gespräch") } else { t("Ask something about your conversations", "Frag etwas zu deinen Gesprächen") };
+        if std::mem::replace(&mut self.hint, hint) != hint {
+            self.input.update(cx, |input, cx| input.set_placeholder(hint, window, cx));
+        }
         let m = model.read(cx);
         let destination = summary::destination(&m.config);
         let busy = matches!(m.ask.phase, Phase::Asking { .. });
@@ -169,15 +213,23 @@ impl Render for AskView {
             )
             .to_string()
         } else {
-            ask::destination_line(&m.config)
+            ask::destination_line(&m.config, about.is_some())
         };
         let not_set = matches!(destination, Destination::NotSet);
 
-        let examples = [
-            t("What did Mia want by Friday?", "Was wollte Mia bis Freitag?"),
-            t("What did I promise this week?", "Was habe ich diese Woche zugesagt?"),
-            t("What was agreed about the budget?", "Was wurde zum Budget vereinbart?"),
-        ];
+        let examples = if about.is_some() {
+            [
+                t("What was decided?", "Was wurde entschieden?"),
+                t("What do I have to do?", "Was muss ich tun?"),
+                t("Which questions stayed open?", "Welche Fragen blieben offen?"),
+            ]
+        } else {
+            [
+                t("What did I promise this week?", "Was habe ich diese Woche zugesagt?"),
+                t("What was agreed yesterday?", "Was wurde gestern vereinbart?"),
+                t("Which questions are still open?", "Welche Fragen sind noch offen?"),
+            ]
+        };
         let result: AnyElement = match &m.ask.phase {
             // Nothing to ask yet: say so first; setting up a model can wait until there are calls.
             Phase::Idle if m.entries.is_empty() && m.history_read => card(cx)
@@ -248,6 +300,30 @@ impl Render for AskView {
                     .child(Label::new(t("Ask", "Fragen")).text_size(crate::theme::scaled(28.)).line_height(crate::theme::scaled(36.)).font_semibold())
                     .child(muted(t("Answers come from your notes, with their source.", "Die Antworten kommen aus deinen Notizen, mit Quelle."), cx).text_size(crate::theme::scaled(13.))),
             )
+            .when_some(about, |el, (_, title)| {
+                // Which conversation it is about, and the way back to all of them.
+                el.child(
+                    h_flex().w_full().justify_center().child(
+                        Button::new("ask-all")
+                            .outline()
+                            .small()
+                            .rounded_full()
+                            .max_w_full()
+                            .tooltip(t("Ask all conversations again", "Wieder alle Gespräche fragen"))
+                            .accessibility_label(t("Only “{}”. Ask all conversations again", "Nur „{}“. Wieder alle Gespräche fragen").replace("{}", &title))
+                            .child(
+                                h_flex()
+                                    .gap(px(6.))
+                                    .min_w_0()
+                                    .items_center()
+                                    .child(Icon::new(IconName::FileText).xsmall())
+                                    .child(Label::new(title).text_sm().truncate().min_w_0())
+                                    .child(Icon::new(IconName::Close).xsmall()),
+                            )
+                            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.set_ask_about(None, cx))),
+                    ),
+                )
+            })
             .child(field)
             .when(idle && !not_set, |el| {
                 el.child(
@@ -327,7 +403,7 @@ fn answer_card(question: &str, text: &str, reply: Option<&Reply>, status: Option
     let streaming = status.is_some();
     let mut card = card(cx).child(Label::new(question.to_string()).text_lg().font_semibold());
     if let Some(status) = status {
-        card = card.child(muted(status, cx));
+        card = card.child(h_flex().gap_2().items_center().child(super::widgets::busy(cx)).child(muted(status, cx)));
     }
     if text.is_empty() && streaming {
         card = card.child(v_flex().gap_2().children([0.95, 0.85, 0.6].map(|w| div().h(px(10.)).w(relative(w)).rounded_full().bg(cx.theme().muted))));

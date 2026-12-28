@@ -2,6 +2,7 @@
 //! plays on another device while it can still be fixed.
 
 use crate::i18n::t;
+use std::collections::VecDeque;
 
 /// A muted headset delivers (near-)digital silence; an open microphone picks up room noise, breathing or
 /// typing above -60 dBFS within a minute.
@@ -22,6 +23,8 @@ pub enum Warning {
     SystemSilent,
     /// macOS keeps the sound of other programs from this one.
     SystemBlocked,
+    /// Nobody has spoken on either side for so long that the recording may have been forgotten.
+    Still,
 }
 
 impl Warning {
@@ -48,6 +51,10 @@ impl Warning {
                 "No sound comes from the others. If they have spoken already, the call may be playing on a different device.",
                 "Von den anderen kommt kein Ton. Falls sie schon gesprochen haben, läuft das Gespräch vielleicht über ein anderes Gerät.",
             ),
+            Warning::Still => t(
+                "Nobody has spoken for ten minutes. If the conversation is over, you can stop the recording.",
+                "Seit zehn Minuten spricht niemand. Ist das Gespräch vorbei, kannst du die Aufnahme beenden.",
+            ),
         }
     }
 
@@ -57,6 +64,7 @@ impl Warning {
             Warning::MicBlocked => t("Microphone blocked", "Mikrofon gesperrt"),
             Warning::MicSilent => t("Microphone muted?", "Mikrofon stumm?"),
             Warning::SystemSilent | Warning::SystemBlocked => t("No sound from the others", "Kein Ton von den anderen"),
+            Warning::Still => t("Already over?", "Schon vorbei?"),
         }
     }
 }
@@ -120,6 +128,50 @@ impl SilenceMonitor {
     }
 }
 
+/// Notices that nobody speaks any more: a recording started by hand has no call whose end would end it.
+#[derive(Default)]
+pub struct Stillness {
+    /// The loudness of each track at every tick of the last `STILL_AFTER` seconds.
+    tracks: [VecDeque<f32>; 2],
+    looked: f64,
+    warned: bool,
+}
+
+const STILL_AFTER: f64 = 600.0;
+/// Seconds between two looks at it.
+const LOOK: f64 = 10.0;
+
+impl Stillness {
+    /// Fed once per tick with the loudness (RMS) of each track; `now` in recording seconds.
+    pub fn update(&mut self, now: f64, mic: f32, system: f32) -> Option<Change> {
+        for (track, level) in self.tracks.iter_mut().zip([mic, system]) {
+            track.push_back(level);
+        }
+        if now - self.looked < LOOK {
+            return None;
+        }
+        self.looked = now;
+        // By the clock and not by the count: a busy computer ticks less often.
+        let ticks = (self.tracks[0].len() as f64 * STILL_AFTER / now.min(STILL_AFTER + LOOK)) as usize;
+        for track in &mut self.tracks {
+            track.drain(..track.len().saturating_sub(ticks));
+        }
+        let still = now >= STILL_AFTER && self.tracks.iter().all(nobody_speaks);
+        let mut out = Vec::new();
+        flip(&mut self.warned, still, Warning::Still, &mut out);
+        out.pop()
+    }
+}
+
+/// Speech goes up and down, a room or a fan stays the same: nobody speaks where less than a fiftieth of the time is louder
+/// than a whisper and clearly above the quietest moments. (Not above the middle: that is speech where somebody talks a lot.)
+fn nobody_speaks(track: &VecDeque<f32>) -> bool {
+    let mut levels: Vec<f32> = track.iter().copied().collect();
+    levels.sort_unstable_by(f32::total_cmp);
+    let at = |share: f64| levels.get((levels.len() as f64 * share) as usize).copied().unwrap_or(0.0);
+    at(0.98) < 0.003f32.max(3.0 * at(0.1))
+}
+
 fn flip(warned: &mut bool, silent: bool, w: Warning, out: &mut Vec<Change>) {
     if silent != *warned {
         *warned = silent;
@@ -174,6 +226,30 @@ mod tests {
         let mut run = |from: u32, to: u32, system: f32, blocked: bool| -> Vec<Change> { (from..to).flat_map(|t| m.update(t.into(), 0.1, system, || false, || blocked)).collect() };
         assert_eq!(run(0, 300, 0.0, true), [Change::Started(Warning::SystemBlocked)], "and not a second time as silent");
         assert_eq!(run(300, 310, 0.1, false), [Change::Ended(Warning::SystemBlocked)]);
+    }
+
+    #[test]
+    fn a_forgotten_recording_is_noticed_and_a_quiet_listener_is_not() {
+        // Every tenth of a second: a room that hums, and in it somebody who speaks in some of the minutes.
+        let run = |s: &mut Stillness, minutes: std::ops::Range<u32>, room: f32, voice: f32, system: f32| -> Vec<(u32, Change)> {
+            (minutes.start * 600..minutes.end * 600)
+                .filter_map(|n| {
+                    let syllable = if n / 3 % 4 != 0 { voice } else { 0.0 };
+                    s.update(f64::from(n) / 10.0, room + syllable, if n / 3 % 2 == 0 { system } else { 0.0 }).map(|c| (n / 600, c))
+                })
+                .collect()
+        };
+        for room in [0.0002, 0.004, 0.02] {
+            let mut s = Stillness::default();
+            assert!(run(&mut s, 0..30, room, 0.1, 0.0).is_empty(), "I speak, room {room}");
+            assert!(run(&mut s, 30..39, room, 0.0, 0.0).is_empty(), "a break");
+            let told = run(&mut s, 39..90, room, 0.0, 0.0);
+            assert!(matches!(told[..], [(39..=41, Change::Started(Warning::Still))]), "said once: {told:?}");
+            let back = run(&mut s, 90..95, room, 0.1, 0.0);
+            assert!(matches!(back[..], [(90, Change::Ended(Warning::Still))]), "{back:?}");
+        }
+        // A talk somebody only listens to.
+        assert!(run(&mut Stillness::default(), 0..60, 0.0005, 0.0, 0.05).is_empty());
     }
 
     #[test]

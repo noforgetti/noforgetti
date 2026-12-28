@@ -6,6 +6,7 @@
 use crate::cancel::{Filter, between, find};
 use crate::transcribe::Segment;
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How long after their line mine may start and still be its echo, in seconds.
 const TOLERANCE: f32 = 2.5;
@@ -77,8 +78,9 @@ fn my_part(line: Segment, others: &[&Segment]) -> Vec<Segment> {
 /// Takes the speakers out of my microphone, minute by minute, wherever it hears the others' track. What I say
 /// in the middle of their sentence stays, also when I am quieter than they are. Where only a rest of them is left, it is
 /// silenced. With a headset nothing follows, and nothing is touched. The text check above still takes what slips through.
-/// Returns whether the speakers were heard for more than a few seconds.
-pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
+/// Returns whether the speakers were heard for more than a few seconds. Takes minutes for a call of hours: `progress` gets
+/// 0..=1, and setting `cancel` ends it where it is.
+pub fn silence_speakers(mic: &mut [f32], system: &[f32], progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> bool {
     /// The filter starts this many frames before the delay found: the loudest moment is not the first.
     const EARLY: usize = 3;
     let (mine, theirs) = (levels(mic), levels(system));
@@ -88,7 +90,12 @@ pub fn silence_speakers(mic: &mut [f32], system: &[f32]) -> bool {
     let mut last = None;
     let mut wander = 0.0;
     let mut silenced = 0;
-    for from in (0..mine.len().min(theirs.len())).step_by(PART) {
+    let frames = mine.len().min(theirs.len());
+    for from in (0..frames).step_by(PART) {
+        if cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        progress(from as f32 / frames as f32);
         let to = (from + PART).min(mine.len());
         let end = (to * FRAME).min(mic.len());
         let heard = &mut mic[from * FRAME..end];
@@ -382,7 +389,8 @@ mod tests {
         let (mine, cut_in, room) = (voice(18, 13, 17, 0.5, 11), voice(18, 6, 8, 0.09, 13), voice(18, 0, 18, 0.0006, 17));
         let clean: Vec<f32> = (0..theirs.len()).map(|i| mine[i] + cut_in[i] + room[i]).collect();
         let mut mic: Vec<f32> = (0..theirs.len()).map(|i| clean[i] + if i >= 1_280 { theirs[i - 1_280] / 3.0 } else { 0.0 }).collect();
-        assert!(silence_speakers(&mut mic, &theirs));
+        let silence = |mic: &mut [f32]| silence_speakers(mic, &theirs, &mut |_| {}, &AtomicBool::new(false));
+        assert!(silence(&mut mic));
         assert!(loudness(&mic, 1, 5) < 0.002 && loudness(&mic, 9, 11) < 0.002, "{} {}", loudness(&mic, 1, 5), loudness(&mic, 9, 11));
         assert!(mic[13 * 16_000..17 * 16_000] == clean[13 * 16_000..17 * 16_000], "my answer is untouched");
         // What is wrong with my words in between is well below them. Noise is harder than speech, which leaves gaps to learn in.
@@ -390,8 +398,21 @@ mod tests {
         assert!(loudness(&wrong, 6, 8) < 0.45 * loudness(&clean, 6, 8), "{} {}", loudness(&wrong, 6, 8), loudness(&clean, 6, 8));
         // With a headset the microphone follows nobody: not a sample changes.
         let mut headset = clean.clone();
-        assert!(!silence_speakers(&mut headset, &theirs));
+        assert!(!silence(&mut headset));
         assert!(headset == clean);
+    }
+
+    #[test]
+    fn a_long_call_says_how_far_it_is_and_can_be_stopped() {
+        let theirs = voice(200, 0, 200, 0.5, 7);
+        let mic: Vec<f32> = theirs.iter().map(|s| s / 3.0).collect();
+        let (mut seen, cancel) = (Vec::new(), AtomicBool::new(false));
+        silence_speakers(&mut mic.clone(), &theirs, &mut |p| seen.push(p), &cancel);
+        assert_eq!(seen.iter().map(|p| (p * 10.0).round() as i32).collect::<Vec<_>>(), [0, 3, 6, 9]);
+        // Stopped after the first minute: the rest was not touched.
+        let mut stopped = mic.clone();
+        silence_speakers(&mut stopped, &theirs, &mut |_| cancel.store(true, Ordering::Relaxed), &cancel);
+        assert!(stopped[61 * 16_000..] == mic[61 * 16_000..] && stopped[..60 * 16_000] != mic[..60 * 16_000]);
     }
 
     #[test]

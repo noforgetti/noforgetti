@@ -340,7 +340,7 @@ fn log_tail(lines: usize) -> String {
 static QUOTED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r#"'[^'\r\n]{1,300}'|"[^"\r\n]{1,300}"|`[^`]{1,600}(?:`|$)"#).unwrap());
 // A path: a file up to its extension (spaces allowed, as in note names), or else a folder up to the next space.
 static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"(%USERPROFILE%|~|[A-Za-z]:|\\)[\\/](?:[^\r\n'"<>|]*?\.[A-Za-z0-9]{1,6}($|[\s,;:)'"\]])|[^\s'"<>|]*)"#).unwrap()
+    regex::Regex::new(r#"(%USERPROFILE%|~|[A-Za-z]:|\\|/(?:Volumes|Users|home|private|mnt|media))[\\/](?:[^\r\n'"<>|]*?\.[A-Za-z0-9]{1,6}($|[\s,;:)'"\]])|[^\s'"<>|]*)"#).unwrap()
 });
 static EMAIL: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").unwrap());
 
@@ -419,6 +419,8 @@ mod tests {
         assert!(out.contains("C:/…/….docx, done"), "{out}");
         let out = scrub(r"open \\nas\Kunden\Gespräch mit Mia.md failed");
         assert!(!out.contains("Mia") && !out.contains("nas") && out.ends_with(".md failed"), "{out}");
+        let out = scrub("create /Volumes/Kanzlei-NAS/Meetings/2026-12-28 1400 Mia Schulz.md: No such file");
+        assert!(!out.contains("Mia") && !out.contains("Kanzlei") && out.ends_with(".md: No such file"), "{out}");
         let out = scrub("byte index 7 is not a char boundary; it is inside 'ü' (bytes 6..8) of `Herr Müller\nkündigt morgen`");
         assert!(!out.contains("Herr") && !out.contains("morgen"), "{out}");
         let stack = scrub_stack(&format!("at {home}\\dev\\crates\\core\\src\\note.rs:12"));

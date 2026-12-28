@@ -25,7 +25,9 @@ pub enum Request {
 
 impl Request {
     pub fn from_args(args: &[String]) -> Self {
-        let files: Vec<PathBuf> = args.iter().skip(1).filter(|a| !a.starts_with("--")).map(PathBuf::from).filter(|p| p.exists()).collect();
+        // As whole paths: the app that runs already works in another folder.
+        let whole = |file: &String| std::path::absolute(file).unwrap_or_else(|_| PathBuf::from(file));
+        let files: Vec<PathBuf> = args.iter().skip(1).filter(|a| !a.starts_with("--")).map(whole).filter(|p| p.exists()).collect();
         if !files.is_empty() {
             Request::Open(files)
         } else if args.iter().any(|a| a == "--tray") {

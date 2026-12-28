@@ -147,7 +147,8 @@ fn split(ics: &str) -> (Vec<(String, String)>, HashMap<String, String>, Option<S
     let (mut block, mut inside, mut id, mut alarm) = (String::new(), "", String::new(), false);
     let mut here: Vec<String> = Vec::new();
     for line in ics.lines() {
-        let upper = line.get(..14.min(line.len())).unwrap_or_default().to_ascii_uppercase();
+        // By bytes: the fourteenth may lie in the middle of the "ö" of "ATTENDEE;CN=Jörg".
+        let upper = String::from_utf8_lossy(&line.as_bytes()[..line.len().min(14)]).to_ascii_uppercase();
         if inside.is_empty() {
             if upper.starts_with("BEGIN:VEVENT") || upper.starts_with("BEGIN:VTIMEZON") {
                 inside = if upper.starts_with("BEGIN:VEVENT") { "END:VEVENT" } else { "END:VTIMEZONE" };
@@ -539,6 +540,12 @@ BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Old\r\nDTSTART:20190318T130000Z\r\nDTEND:2019
         let ics = format!("BEGIN:VCALENDAR\n{}{}{}{}END:VCALENDAR", event(2, &["paul.muster", "mia.schulz"]), event(3, &["paul.muster", "ben.vogt"]), event(4, &["Paul.Muster", "mia.schulz"]), event(5, &["-paul.muster", "ben.vogt"]));
         let all = read(ics, unix("2026-03-01 00:00"), unix("2026-04-01 00:00")).unwrap();
         assert_eq!(all.iter().map(|a| (a.people.join(","), a.online)).collect::<Vec<_>>(), [("Mia Schulz".into(), true), ("Ben Vogt".into(), true), ("Mia Schulz".into(), true)], "and what they declined does not count");
+    }
+
+    #[test]
+    fn a_short_line_may_have_an_umlaut_anywhere() {
+        let (_, series, _) = split("BEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Angebot\r\nATTENDEE;CN=Jörg:mailto:joerg@example.com\r\nEND:VEVENT\r\n");
+        assert!(series.values().any(|s| s.contains("CN=Jörg")), "{series:?}");
     }
 
     #[test]

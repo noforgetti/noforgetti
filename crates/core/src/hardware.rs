@@ -24,6 +24,23 @@ pub fn machine() -> &'static Machine {
     })
 }
 
+/// Seconds that go on while the computer sleeps. `Instant` does that on Windows; on the Mac it stands still, and a night
+/// with the lid closed would look like no time at all.
+pub fn since_boot() -> f64 {
+    #[cfg(target_os = "macos")]
+    {
+        let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // SAFETY: the structure outlives the call.
+        unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC_RAW, &mut now) };
+        now.tv_sec as f64 + now.tv_nsec as f64 / 1e9
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
+    }
+}
+
 /// How well the computer suits Noforgetti, from tiers measured on real laptops in December 2026.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
@@ -181,6 +198,27 @@ fn raw_cpu_name() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Fails on a Mac that has slept since it was started, if the clock stands still meanwhile.
+    #[test]
+    fn the_clock_goes_on_while_the_computer_sleeps() {
+        let before = since_boot();
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert!((0.05..5.0).contains(&(since_boot() - before)), "{}", since_boot() - before);
+        #[cfg(target_os = "macos")]
+        {
+            let boot = |clock| {
+                let mut size = size_of::<libc::timeval>();
+                let mut at = libc::timeval { tv_sec: 0, tv_usec: 0 };
+                // SAFETY: the structure is what this name answers with, and as large as said.
+                assert_eq!(unsafe { libc::sysctlbyname(clock, (&raw mut at).cast(), &mut size, std::ptr::null_mut(), 0) }, 0);
+                at.tv_sec as f64
+            };
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64();
+            let up = now - boot(c"kern.boottime".as_ptr());
+            assert!((since_boot() - up).abs() < 120.0, "{} and {up}", since_boot());
+        }
+    }
 
     fn m(threads: usize, ram_gb: u64) -> Machine {
         Machine { cpu: String::new(), threads, ram_gb, arm64: false }

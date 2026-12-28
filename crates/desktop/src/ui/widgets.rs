@@ -8,6 +8,7 @@ use gpui_kit::component::input::{Copy, Cut, Editor, Input, Paste, SelectAll, Tex
 use gpui_kit::component::label::Label;
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::native_menu::NativeMenu;
+use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, StyledExt as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -109,6 +110,11 @@ fn dashes(color: Rgba) -> impl IntoElement {
     h_flex().mx(px(16.)).h_px().gap(px(3.)).overflow_hidden().children((0..160).map(move |_| div().w(px(4.)).h_px().flex_none().bg(color)))
 }
 
+/// Something is being done: a small ring that turns, unless the system asks for less motion.
+pub fn busy(cx: &App) -> impl IntoElement {
+    Spinner::new().icon(IconName::LoaderCircle).with_size(scaled(14.).to_pixels(cx.theme().font_size)).color(cx.theme().muted_foreground).ease(|t| t)
+}
+
 /// A one-time note at the top of a page ("Automatik ist pausiert"): a softly tinted card with a button.
 #[track_caller]
 pub fn notice_card(text: impl Into<SharedString>, action: impl IntoElement, cx: &App) -> Div {
@@ -154,6 +160,7 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
     let line = h_flex()
         .id(SharedString::from(format!("row:{title}")))
         .w_full()
+        .flex_wrap()
         .min_h(scaled(64.))
         .gap(px(14.))
         .px(px(16.))
@@ -174,9 +181,10 @@ fn row_with(icon: Option<Icon>, title: SharedString, description: Option<SharedS
             )
         })
         .child(
+            // With large text in a narrow window the control goes under the words instead of squeezing them.
             v_flex()
                 .flex_1()
-                .min_w_0()
+                .min_w(px(180.))
                 .gap(px(2.))
                 .child(Label::new(title).text_sm().line_height(scaled(20.)).font_medium())
                 .when_some(description, |el, d| el.child(hint(d, cx))),

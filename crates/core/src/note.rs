@@ -77,13 +77,14 @@ pub fn note_path(notes_dir: &Path, call_start: PrimitiveDateTime, title: &str) -
         .join(format!("{} {:02}{:02} {}.md", date(d), call_start.hour(), call_start.minute(), safe_file_name(title, 80)))
 }
 
-/// Makes any text safe as one file or folder name: characters Windows or macOS refuse become a space,
+/// Makes any text safe as one file or folder name: characters Windows or macOS refuse become a space, and so do those that
+/// Obsidian cannot link to (`[ ] # ^`),
 /// trailing dots and spaces go (Windows drops them and the folder could not be opened), and an empty
 /// result is "Untitled". At most `max` characters.
 pub fn safe_file_name(value: &str, max: usize) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
-        let bad = c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|');
+        let bad = c.is_control() || matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '[' | ']' | '#' | '^');
         let c = if bad { ' ' } else { c };
         if !(c == ' ' && out.ends_with(' ')) {
             out.push(c);
@@ -158,7 +159,7 @@ fn speakers_yaml(lines: &[Line]) -> String {
     })
 }
 
-static SPEAKERS_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^speakers:[ \t]*\r?\n(?:[ \t]+- .*\r?\n)*").unwrap());
+static SPEAKERS_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^speakers:[ \t]*(?:\[.*\][ \t]*)?\r?\n(?:[ \t]*- .*\r?\n)*").unwrap());
 
 /// The note with an `invited:` list in its frontmatter: who the calendar had for this call. The speakers are who was
 /// heard. A list that is there stays.
@@ -460,12 +461,28 @@ pub fn update(path: &Path, change: impl FnOnce(&str) -> String) -> Result<bool> 
         }
         tried
     };
-    let written = write_through(&temp, &[bom, changed.as_bytes()].concat()).and_then(|_| replace());
+    let written = write_through(&temp, &[bom, changed.as_bytes()].concat()).and_then(|_| {
+        keep_marks(path, &temp);
+        replace()
+    });
     if written.is_err() {
         let _ = fs::remove_file(&temp);
     }
     written.with_context(|| t("The note could not be saved", "Die Notiz ließ sich nicht speichern"))?;
     Ok(true)
+}
+
+/// What the Finder keeps beside a file (tags, comments) goes along to the one that takes its place.
+pub(crate) fn keep_marks(_from: &Path, _to: &Path) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let name = |path: &Path| std::ffi::CString::new(path.as_os_str().as_bytes());
+        if let (Ok(from), Ok(to)) = (name(_from), name(_to)) {
+            // SAFETY: two paths that end with a zero, and no state to keep. A note without marks is no error.
+            unsafe { libc::copyfile(from.as_ptr(), to.as_ptr(), std::ptr::null_mut(), libc::COPYFILE_XATTR) };
+        }
+    }
 }
 
 static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\A---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\z)").unwrap());
@@ -498,13 +515,16 @@ pub fn front_value(text: &str, key: &str) -> Option<String> {
     frontmatter(text).lines().find_map(|line| line.strip_prefix(key)?.strip_prefix(':').map(|v| unquote(v.trim())))
 }
 
-/// The items of a `key:` list in the frontmatter ("  - item" lines).
+/// The items of a `key:` list in the frontmatter: "  - item" lines, also without the indent, or `[a, b]` behind the key, as
+/// other programs write it.
 pub fn front_list(text: &str, key: &str) -> Vec<String> {
     let front = frontmatter(text);
-    let mut lines = front.lines().skip_while(|l| l.trim_end() != format!("{key}:")).skip(1);
-    std::iter::from_fn(|| lines.next().and_then(|l| l.trim_start().strip_prefix("- ").filter(|_| l.starts_with([' ', '\t']))))
-        .map(|item| unquote(item.trim()))
-        .collect()
+    let mut lines = front.lines().skip_while(|l| !l.strip_prefix(key).is_some_and(|rest| rest.starts_with(':')));
+    let Some(head) = lines.next().and_then(|l| l.split_once(':')).map(|(_, rest)| rest.trim()) else { return Vec::new() };
+    if let Some(inside) = head.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return inside.split(',').map(|item| unquote(item.trim())).filter(|item| !item.is_empty()).collect();
+    }
+    std::iter::from_fn(|| lines.next().and_then(|l| l.trim_start().strip_prefix("- "))).filter(|_| head.is_empty()).map(|item| unquote(item.trim())).collect()
 }
 
 fn unquote(value: &str) -> String {
@@ -735,6 +755,53 @@ pub fn set_line_text(text: &str, clock: &str, who: &str, old: &str, new: &[(Stri
     let pieces: Vec<String> = new.iter().map(|(clock, words)| format!("**[{clock}] {who}:** {}", one_line(words))).collect();
     let put = if pieces.is_empty() { String::new() } else { pieces.join(&format!("{nl}{nl}")) + gap };
     refresh_speakers(&format!("{}{put}{}", &text[..found.start()], &text[found.end()..]))
+}
+
+/// The note with every turn on one line: whoever edits a note may write a turn in several paragraphs, and what follows the
+/// first of them belongs to the same speaker. For everything that reads a transcript line by line.
+pub fn whole_turns(text: &str) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    let mut turn: Option<usize> = None;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            lines.push(String::new());
+        } else if let Some(i) = turn.filter(|_| goes_on(line)) {
+            lines.truncate(i + 1);
+            lines[i] = format!("{} {}", lines[i].trim_end(), line.trim());
+        } else {
+            turn = line.starts_with("**").then_some(lines.len()).filter(|_| line.contains(":**"));
+            lines.push(line.to_string());
+        }
+    }
+    lines.join("\n")
+}
+
+/// Whether a line of the transcript goes on with the turn above it, and is no turn, pause, heading or info of its own.
+fn goes_on(line: &str) -> bool {
+    !["**", "_(", ">", "#", "---"].iter().any(|start| line.starts_with(start))
+}
+
+/// The transcript without the turns before (or after) turn number `nth`, the one at `clock`: the small talk before a meeting,
+/// or what the microphone still heard when it was over. Pauses and the heads of later parts stay. When the note is not the
+/// one this was asked about any more, nothing changes.
+pub fn cut_transcript(text: &str, nth: usize, clock: &str, before: bool) -> String {
+    let (mut out, mut turn, mut gone) = (String::with_capacity(text.len()), 0, false);
+    let front = frontmatter(text).len();
+    for line in body(text).split_inclusive('\n') {
+        if let Some(label) = LABEL.find(line) {
+            if turn == nth && !label.as_str().starts_with(&format!("**[{clock}]")) {
+                return text.to_string();
+            }
+            gone = if before { turn < nth } else { turn > nth };
+            turn += 1;
+        } else if !line.trim().is_empty() && !goes_on(line) {
+            gone = false;
+        }
+        if !gone {
+            out.push_str(line);
+        }
+    }
+    if turn <= nth { text.to_string() } else { refresh_speakers(&format!("{}{out}", &text[..front])) }
 }
 
 /// The word a corrected line put right: what stood there and what stands there now. `None` when more than one place changed,
@@ -1292,6 +1359,35 @@ mod tests {
         fs::write(&path, b"# M\xFCller\n").unwrap(); // Latin-1
         assert!(update(&path, |t| t.to_uppercase()).is_err());
         assert_eq!(fs::read(&path).unwrap(), b"# M\xFCller\n");
+    }
+
+    #[test]
+    fn lists_written_by_other_programs_are_read_and_replaced_whole() {
+        for list in ["speakers:\n- Mia\n- Ben\n", "speakers: [Mia, \"Ben\"]\n", "speakers:\n  - Mia\n  - Ben\n"] {
+            let note = format!("---\ntitle: A\n{list}tags: [meeting]\n---\n# A\n\n## Transcript\n\n**[00:00:01] Mia:** Hi.\n\n**[00:00:02] Ben:** Hi.\n");
+            assert_eq!(front_list(&note, "speakers"), ["Mia", "Ben"], "{list}");
+            let renamed = rename_speaker(&note, "Mia", "Lin");
+            assert!(renamed.starts_with("---\ntitle: A\nspeakers:\n  - \"Lin\"\n  - \"Ben\"\ntags: [meeting]\n---\n"), "{renamed}");
+        }
+        assert!(front_list("---\nspeakers: []\n---\n", "speakers").is_empty());
+    }
+
+    #[test]
+    fn the_small_talk_before_a_meeting_can_go() {
+        let note = "---\ntitle: \"Weekly\"\nspeakers:\n  - Mia\n  - Ben\ntags: [meeting]\n---\n\n# Weekly\n\n## Transcript\n\n**[00:00:05] Mia:** Is it raining at yours?\n\n**[00:00:09] Me:** All day.\n\n_(Recording paused 14:10–14:14)_\n\n**[00:01:00] Ben:** Let's begin.\n\n**[00:02:00] Me:** Yes.\n";
+        let cut = cut_transcript(note, 2, "00:01:00", true);
+        assert_eq!(body(&cut), "\n# Weekly\n\n## Transcript\n\n_(Recording paused 14:10–14:14)_\n\n**[00:01:00] Ben:** Let's begin.\n\n**[00:02:00] Me:** Yes.\n");
+        assert!(cut.contains("  - \"Ben\"") && !cut.contains("Mia"), "who only made small talk is no speaker any more: {cut}");
+        let end = cut_transcript(note, 1, "00:00:09", false);
+        assert!(end.contains("All day.") && end.contains("paused") && !end.contains("begin") && !end.contains("Yes."));
+        // A turn of several paragraphs goes as a whole.
+        let long = note.replace("Is it raining at yours?", "Is it raining at yours?\n\nIt is here.");
+        assert_eq!(body(&cut_transcript(&long, 2, "00:01:00", true)), body(&cut));
+        assert!(whole_turns(&long).contains("**[00:00:05] Mia:** Is it raining at yours? It is here.\n\n**[00:00:09]"), "{}", whole_turns(&long));
+        assert_eq!(whole_turns(note), note.trim_end());
+        // The note changed meanwhile: another line stands there now.
+        assert_eq!(cut_transcript(note, 1, "00:01:00", true), note);
+        assert_eq!(cut_transcript(note, 9, "00:01:00", true), note);
     }
 
     #[test]

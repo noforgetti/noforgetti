@@ -343,7 +343,7 @@ fn turns(body: &str, part_lengths: &[f64]) -> Result<Vec<(f64, String, String)>>
     static LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*\*\[(\d{1,2}):(\d{2}):(\d{2})\] (.+?):\*\*\s*(.*)$").unwrap());
     let mut turns = Vec::new();
     let (mut part, mut offset) = (None::<usize>, 0.0);
-    for raw in body.lines() {
+    for raw in crate::note::whole_turns(body).lines() {
         if raw.starts_with("> [!info]") {
             if let Some(p) = part {
                 offset += part_lengths.get(p).copied().unwrap_or(0.0);

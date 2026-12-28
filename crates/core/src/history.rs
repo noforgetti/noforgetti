@@ -145,6 +145,8 @@ impl History {
     /// `search` in the calls just read, without going through the folder again: for every key typed.
     pub fn search_in(&mut self, entries: Vec<Entry>, query: &str) -> Vec<Hit> {
         let terms = wanted(query);
+        // As the notes are compared, without upper case.
+        let folded_terms: Vec<String> = terms.iter().map(|term| term.chars().flat_map(folded).collect()).collect();
         let known: std::collections::HashSet<&PathBuf> = entries.iter().map(|e| &e.path).collect();
         self.texts.retain(|path, _| known.contains(path));
         let mut hits = Vec::new();
@@ -156,7 +158,12 @@ impl History {
             let seen = |mark: &Range<usize>| mark.start < 120;
             let shown = |term: &String| !find_all(&entry.title, term).is_empty() || find_all(&entry.excerpt, term).first().is_some_and(seen);
             if !terms.iter().all(shown) {
+                let missing: Vec<&String> = terms.iter().zip(&folded_terms).filter(|(term, _)| find_all(&entry.title, term).is_empty()).map(|(_, folded)| folded).collect();
                 let Some(text) = self.text(&entry.path) else { continue };
+                // Most notes are ruled out here, before every line of them is prepared for showing.
+                if !missing.iter().all(|term| contains(&text, term)) {
+                    continue;
+                }
                 let Some(found) = passage(&entry.title, &text, &terms) else { continue };
                 excerpt = found;
                 excerpt_marks = find_terms(&excerpt, &terms);
@@ -190,13 +197,13 @@ impl History {
         let mut scored: Vec<(usize, f64)> = Vec::new();
         if !terms.is_empty() {
             let n = entries.len() as f64;
-            let idf: Vec<f64> = terms.iter().map(|term| (1.0 + n / (1.0 + lower.iter().filter(|t| t.contains(term.as_str())).count() as f64)).ln()).collect();
+            let idf: Vec<f64> = terms.iter().map(|term| (1.0 + n / (1.0 + lower.iter().filter(|t| occurrences(t, term) > 0).count() as f64)).ln()).collect();
             for (i, entry) in entries.iter().enumerate() {
                 let title = entry.title.to_lowercase();
                 let score: f64 = terms
                     .iter()
                     .zip(&idf)
-                    .map(|(term, idf)| idf * ((1.0 + lower[i].matches(term.as_str()).count() as f64).ln() + if title.contains(term.as_str()) { 2.0 } else { 0.0 }))
+                    .map(|(term, idf)| idf * ((1.0 + occurrences(&lower[i], term) as f64).ln() + if occurrences(&title, term) > 0 { 2.0 } else { 0.0 }))
                     .sum();
                 if score > 0.0 {
                     scored.push((i, score));
@@ -418,7 +425,7 @@ fn shorten(s: String, max: usize) -> String {
 
 /// What was said, speaker by speaker ("Mia: text" per line), for copying the transcript.
 pub fn transcript_text(text: &str) -> String {
-    SPEAKER_LINE.captures_iter(text).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
+    SPEAKER_LINE.captures_iter(&note::whole_turns(text)).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
 }
 
 /// The words of a search; what stands in quotation marks is one.
@@ -441,6 +448,17 @@ fn find_terms(haystack: &str, terms: &[String]) -> Vec<Range<usize>> {
 fn folded(c: char) -> impl Iterator<Item = char> {
     let (first, second) = if matches!(c, 'ß' | 'ẞ') { (Some('s'), Some('s')) } else { (None, None) };
     first.into_iter().chain(second).chain(c.to_lowercase().filter(move |_| first.is_none()))
+}
+
+/// Whether `needle`, which is `folded` already, occurs in `haystack`. Without building anything: a search goes through all
+/// notes at every key.
+fn contains(haystack: &str, needle: &str) -> bool {
+    let Some(first) = needle.chars().next() else { return true };
+    let begins = |c: char| if first.is_ascii() && c.is_ascii() { c.to_ascii_lowercase() == first } else { folded(c).next() == Some(first) };
+    haystack.char_indices().filter(|(_, c)| begins(*c)).any(|(at, _)| {
+        let mut here = haystack[at..].chars().flat_map(folded);
+        needle.chars().all(|n| here.next() == Some(n))
+    })
 }
 
 /// Where `needle` occurs in `haystack`, ignoring case, as byte ranges of `haystack` (for marking hits).
@@ -478,7 +496,9 @@ fn in_every_note(line: &str) -> bool {
 fn passage(title: &str, text: &str, terms: &[String]) -> Option<String> {
     let mut missing: Vec<&String> = terms.iter().filter(|term| find_all(title, term).is_empty()).collect();
     let mut best: Option<(usize, String)> = None;
-    for line in note::body(text).lines().filter(|l| !in_every_note(l)).map(plain) {
+    let people = [note::front_list(text, "invited"), note::front_list(text, "speakers")].concat();
+    let people = (!people.is_empty()).then(|| format!("{}: {}", t("People", "Beteiligte"), people.join(", ")));
+    for line in people.into_iter().chain(note::body(text).lines().filter(|l| !in_every_note(l)).map(plain)) {
         let here = terms.iter().filter(|term| !find_all(&line, term).is_empty()).count();
         if here > 0 {
             missing.retain(|term| find_all(&line, term).is_empty());
@@ -568,12 +588,26 @@ fn terms(question: &str) -> Vec<String> {
         "yesterday", "tomorrow", "all", "any", "should", "must", "can", "could", "would", "please", "there",
     ];
     let mut terms: Vec<String> = Vec::new();
-    for word in WORD.find_iter(question).map(|m| m.as_str().to_lowercase()) {
-        if word.chars().count() >= 3 && !STOP.contains(&word.as_str()) && !terms.contains(&word) {
+    for (written, word) in WORD.find_iter(question).map(|m| (m.as_str(), m.as_str().to_lowercase())) {
+        if (word.chars().count() >= 3 || is_abbreviation(written)) && !STOP.contains(&word.as_str()) && !terms.contains(&word) {
             terms.push(word);
         }
     }
     terms
+}
+
+/// "KI", "HR", "Q4": two letters that mean something, unlike "da" and "so".
+pub(crate) fn is_abbreviation(word: &str) -> bool {
+    word.chars().count() == 2 && word.chars().all(|c| c.is_uppercase() || c.is_ascii_digit())
+}
+
+/// How often `term` occurs in `text`, both in lower case. Two letters only as a word of their own: "ki" is in "Kiel", too.
+pub(crate) fn occurrences(text: &str, term: &str) -> usize {
+    if term.chars().count() > 2 {
+        return text.matches(term).count();
+    }
+    let edge = |c: Option<char>| !c.is_some_and(char::is_alphanumeric);
+    text.match_indices(term).filter(|(at, _)| edge(text[..*at].chars().next_back()) && edge(text[at + term.len()..].chars().next())).count()
 }
 
 /// Transcript lines with a term, each with the line before it, in the order they were said.
@@ -588,7 +622,7 @@ fn passages(text: &str, terms: &[String], max: usize) -> Vec<String> {
             break;
         }
         let lower = line.to_lowercase();
-        if terms.iter().any(|t| lower.contains(t.as_str())) {
+        if terms.iter().any(|t| occurrences(&lower, t) > 0) {
             picked.extend(i.saturating_sub(1)..=i);
         }
     }

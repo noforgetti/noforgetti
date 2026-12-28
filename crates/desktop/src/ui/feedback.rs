@@ -55,7 +55,7 @@ pub fn show(window: &mut Window, cx: &mut App) {
         cx.observe(&text, |_, _, cx| cx.notify()).detach();
         FeedbackForm { choice: Choice::Problem, text, with_log: false, sending: false, error: None }
     });
-    window.open_dialog(cx, move |dialog, _, _| dialog.title(t("Send feedback", "Feedback senden")).width(px(520.)).child(form.clone()));
+    window.open_dialog(cx, move |dialog, _, _| dialog.title(t("Send feedback", "Feedback senden")).overlay_closable(false).width(px(520.)).child(form.clone()));
 }
 
 fn placeholder(choice: Choice) -> &'static str {

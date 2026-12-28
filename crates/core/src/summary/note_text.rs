@@ -7,8 +7,9 @@
 use crate::i18n;
 use crate::i18n::t;
 use anyhow::{Result, bail};
+use regex::Regex;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 
 /// Held for every read-change-write of a note outside the editor, so two never overlap.
 pub static NOTE_LOCK: Mutex<()> = Mutex::new(());
@@ -234,6 +235,8 @@ fn without_empty_sections(summary: &str) -> String {
     kept.join("\n")
 }
 
+static TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)</?(?:img|iframe|script|style|link|object|embed|video|audio|svg|a)\b[^>]*>").unwrap());
+
 /// What a summary needs before it goes into a note. The sections of the user's `own` template stay as the model filled
 /// them: "Signed? No." is an answer there.
 pub fn clean(summary: &str, own: bool) -> String {
@@ -241,7 +244,11 @@ pub fn clean(summary: &str, own: bool) -> String {
     let fixed: Vec<String> = bare(summary)
         .split('\n')
         .map(|line| {
-            let line = line.trim_end_matches('\r');
+            // No pictures from the web and no HTML: a note app loads what they point to when the note is opened, and what a
+            // caller dictates must not make it do that.
+            let line = line.trim_end_matches('\r').replace("![", "[");
+            let line = TAG.replace_all(&line, "");
+            let line = line.as_ref();
             // A level-1/2 heading from the model would end the section early, so re-summarising could no longer find it.
             if let Some(rest) = line.strip_prefix("## ").or_else(|| line.strip_prefix("# ")) {
                 return format!("### {rest}");
@@ -354,7 +361,10 @@ pub fn write_note(path: &Path, text: &str, bom: bool) -> Result<()> {
     temp.push(".summary.tmp");
     let temp = std::path::PathBuf::from(temp);
     let bytes = [if bom { &[0xEF, 0xBB, 0xBF][..] } else { &[][..] }, text.as_bytes()].concat();
-    let result = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, path));
+    let result = std::fs::write(&temp, bytes).and_then(|()| {
+        crate::note::keep_marks(path, &temp);
+        std::fs::rename(&temp, path)
+    });
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
@@ -370,6 +380,12 @@ mod tests {
 
     fn squash(s: &str) -> String {
         s.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    #[test]
+    fn nothing_in_a_summary_is_loaded_from_the_web() {
+        let summary = clean("### Kurzfassung\n![x](https://example.com/?q=secret) Mia <img src=\"https://example.com\"> sagt a < b.", false);
+        assert_eq!(summary, "### Kurzfassung\n[x](https://example.com/?q=secret) Mia  sagt a < b.");
     }
 
     #[test]

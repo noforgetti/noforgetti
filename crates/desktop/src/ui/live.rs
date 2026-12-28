@@ -4,7 +4,7 @@
 
 use super::widgets::Field as _;
 use super::widgets::muted;
-use crate::app::{self, JobState, Route};
+use crate::app::{self, Route};
 use crate::recording::{self as rec, After, Call, LiveStatus};
 use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -36,13 +36,25 @@ pub struct LiveView {
 const WAVE_BARS: usize = 120;
 const WAVE_STEP: std::time::Duration = std::time::Duration::from_millis(90);
 
+fn title_hint() -> &'static str {
+    t("Title of the conversation", "Titel des Gesprächs")
+}
+
+fn notes_hint() -> &'static str {
+    t("One point per line", "Ein Punkt pro Zeile")
+}
+
 impl LiveView {
+    /// The fields keep the hints they were made with.
+    pub fn language_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.title.update(cx, |s, cx| s.set_placeholder(title_hint(), window, cx));
+        self.notes.update(cx, |s, cx| s.set_placeholder(notes_hint(), window, cx));
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let call = rec::state(cx);
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder(t("Title of the conversation", "Titel des Gesprächs")));
-        let notes = cx.new(|cx| {
-            TextareaState::new(window, cx).rows(14).placeholder(t("One point per line", "Ein Punkt pro Zeile"))
-        });
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder(title_hint()));
+        let notes = cx.new(|cx| TextareaState::new(window, cx).rows(14).placeholder(notes_hint()));
         let _subs = vec![
             cx.observe(&call, |_, _, cx| cx.notify()),
             // The title is taken while typing: the call may end before the user leaves the field.
@@ -251,10 +263,11 @@ impl Render for LiveView {
         let warnings = v_flex()
             .gap_2()
             .children(a.warnings.iter().enumerate().map(|(i, w)| {
-                let id = if i == 0 { "device-a" } else { "device-b" };
+                let id = ["warning-a", "warning-b", "warning-c"][i.min(2)];
                 let button = match w {
                     Warning::MicBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_mic_settings as fn(&mut App)),
                     Warning::SystemBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_system_audio_settings as fn(&mut App)),
+                    Warning::Still => (id, t("Stop recording", "Aufnahme beenden"), rec::stop as fn(&mut App)),
                     _ => (id, t("Choose device", "Gerät wählen"), rec::choose_device as fn(&mut App)),
                 };
                 notice(w.text().to_string(), Some(button), cx).into_any_element()
@@ -286,6 +299,7 @@ impl Render for LiveView {
                 "The preview needs the speech model, which is not on this computer yet. The note is written after the call.",
                 "Die Vorschau braucht das Sprachmodell, das noch nicht auf diesem Rechner ist. Die Notiz entsteht nach dem Gespräch.",
             )),
+            LiveStatus::Failed => Some(t("The preview could not start. The note is written after the call.", "Die Vorschau ließ sich nicht starten. Die Notiz entsteht nach dem Gespräch.")),
             LiveStatus::Running if lines.is_empty() => Some(t("Waiting for speech …", "Warte auf Sprache …")),
             LiveStatus::Running => None,
         };
@@ -360,15 +374,14 @@ impl LiveView {
         };
         match &call.after {
             After::Writing { job, .. } => {
-                let percent = m.jobs.iter().find(|j| j.id == *job).and_then(|j| match j.state {
-                    JobState::Transcribing(f) => Some((f * 100.0) as u32),
-                    _ => None,
-                });
+                let (status, done) = m.jobs.iter().find(|j| j.id == *job).map(|j| j.progress()).unwrap_or_default();
                 card(
                     v_flex()
                         .gap_3()
-                        .child(Label::new(format!("{}{}", t("Recorded. Writing the note …", "Aufgenommen. Die Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %")))).text_lg().font_semibold())
-                        .child(Progress::new("live-progress").value(percent.unwrap_or(0) as f32))
+                        .child(Label::new(t("Recorded. Writing the note …", "Aufgenommen. Die Notiz wird geschrieben …")).text_lg().font_semibold())
+                        .child(Progress::new("live-progress").value(done.unwrap_or(0.) * 100.).loading(done.is_none()))
+                        // What it waits for, too: the model, or a folder that cannot be reached.
+                        .when(!status.is_empty(), |el| el.child(muted(status, cx)))
                         .child(h_flex().child(Button::new("to-history").outline().label(t("To conversations", "Zu den Gesprächen")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.go(Route::History, cx)))))
                         .into_any_element(),
                 )
@@ -398,7 +411,7 @@ impl LiveView {
                 v_flex()
                     .gap_3()
                     .child(Label::new(t("Too short for a note", "Zu kurz für eine Notiz")).text_lg().font_semibold())
-                    .child(muted(t("The recording lasted only a few seconds, so nothing was kept.", "Die Aufnahme dauerte nur ein paar Sekunden, deshalb wurde nichts gespeichert."), cx))
+                    .child(muted(t("The recording was shorter than your minimum, so nothing was kept.", "Die Aufnahme war kürzer als deine Mindestdauer, deshalb wurde nichts gespeichert."), cx))
                     .child(h_flex().child(Button::new("live-again").primary().label(t("Record again", "Noch einmal aufnehmen")).on_click(|_, _, cx| rec::toggle(cx))))
                     .into_any_element(),
             )

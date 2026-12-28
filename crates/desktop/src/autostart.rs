@@ -12,6 +12,46 @@ pub fn apply(enabled: bool) {
     let _ = enabled;
 }
 
+/// Whether the user has switched it off in the system's own list (Task Manager, Login Items). That wins, and the setting here
+/// would say "on" all the same.
+pub fn switched_off_elsewhere() -> bool {
+    #[cfg(windows)]
+    {
+        let key = if crate::install::for_everyone() { winreg::enums::HKEY_LOCAL_MACHINE } else { winreg::enums::HKEY_CURRENT_USER };
+        let state = winreg::RegKey::predef(key).open_subkey(APPROVED).and_then(|k| k.get_raw_value("Noforgetti"));
+        // 2 is on, 3 is off; without a value nobody has touched it.
+        state.is_ok_and(|v| v.bytes.first().is_some_and(|b| b & 1 == 1))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_service_management::{SMAppService, SMAppServiceStatus};
+        // SAFETY: plain calls; the name is that of a file in the bundle.
+        crate::mac::is_installed()
+            && unsafe { SMAppService::agentServiceWithPlistName(&objc2_foundation::NSString::from_str("com.noforgetti.desktop.login.plist")).status() } == SMAppServiceStatus::RequiresApproval
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    false
+}
+
+#[cfg(windows)]
+const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+/// Switched on here by hand: that counts more than what was once chosen in the Task Manager.
+#[cfg(windows)]
+fn forget_task_manager() {
+    let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey_with_flags(APPROVED, winreg::enums::KEY_SET_VALUE);
+    let _ = key.and_then(|k| k.delete_value("Noforgetti"));
+}
+
+/// The setting was changed by the user.
+pub fn changed(enabled: bool) {
+    #[cfg(windows)]
+    if enabled && !cfg!(debug_assertions) {
+        forget_task_manager();
+    }
+    apply(enabled);
+}
+
 /// The login item in the app bundle, which starts it with `--tray`. It is listed under System Settings → General → Login
 /// Items, where the user may switch it off; that wins.
 #[cfg(target_os = "macos")]

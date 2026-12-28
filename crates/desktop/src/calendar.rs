@@ -13,13 +13,15 @@ use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, Styl
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::calendar::{self, Appointment};
+use noforgetti_core::hardware::since_boot;
 use noforgetti_core::i18n::{german, t};
 use noforgetti_core::note;
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const DAY: i64 = 86_400;
-const EVERY: Duration = Duration::from_secs(15 * 60);
+/// Seconds between two looks into the calendars.
+const EVERY: f64 = 15.0 * 60.0;
 
 #[derive(Default)]
 pub struct State {
@@ -28,7 +30,7 @@ pub struct State {
     appointments: Vec<Appointment>,
     /// What each link gave last, and why its latest reading failed.
     read: HashMap<String, (Vec<Appointment>, Option<String>)>,
-    read_at: Option<Instant>,
+    read_at: Option<f64>,
     reading: bool,
     /// A new link is being tried: its "Connect" waits.
     pub connecting: bool,
@@ -48,7 +50,7 @@ pub fn setup(cx: &mut App) {
             cx.background_executor().timer(Duration::from_secs(60)).await;
             cx.update(|cx| {
                 app::model(cx).update(cx, |m, cx| {
-                    if m.calendar.read_at.is_none_or(|at| at.elapsed() > EVERY) {
+                    if m.calendar.read_at.is_none_or(|at| since_boot() - at > EVERY) {
                         m.read_calendar(cx);
                     }
                     let next = m.next_appointment().map(|a| (a.start, a.title.clone()));
@@ -94,7 +96,7 @@ impl Model {
         settings_state::run_job(cx, move |_: &dyn Fn(())| read_links(&links), |m, ev, cx| {
             let settings_state::Ev::Done(read) = ev else { return };
             m.calendar.reading = false;
-            m.calendar.read_at = Some(Instant::now());
+            m.calendar.read_at = Some(since_boot());
             m.take_appointments(read, cx);
         });
     }
@@ -120,7 +122,7 @@ impl Model {
 
     /// A call begins: a moved or new appointment should count, so a list older than two minutes is read again.
     pub fn freshen_calendar(&mut self, cx: &mut Context<Self>) {
-        if self.calendar.read_at.is_none_or(|at| at.elapsed() > Duration::from_secs(120)) {
+        if self.calendar.read_at.is_none_or(|at| since_boot() - at > 120.0) {
             self.read_calendar(cx);
         }
     }

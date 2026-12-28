@@ -5,9 +5,9 @@
 //! is filled with silence by the clock instead of making its track shorter than the other.
 
 use super::RATE;
+use crate::hardware::since_boot;
 use super::wav::WavWriter;
 use std::sync::Mutex;
-use std::time::Instant;
 
 /// How far the file may lag behind the clock before silence is added for a quiet source. On a busy computer sound
 /// arrives up to a second late, all at once (`devices::BUFFER_SECONDS`), and padding too eagerly would push it later
@@ -27,7 +27,8 @@ pub struct Clock {
 }
 
 enum Time {
-    Real(Mutex<Instant>),
+    /// `since_boot` when the recording began.
+    Real(Mutex<f64>),
     /// The tests turn this one by hand.
     #[cfg_attr(not(test), allow(dead_code))]
     Manual(Mutex<f64>),
@@ -50,13 +51,13 @@ const ASLEEP: f64 = 30.0;
 
 impl Clock {
     pub fn real() -> Self {
-        Self { time: Time::Real(Mutex::new(Instant::now())), state: Mutex::default() }
+        Self { time: Time::Real(Mutex::new(since_boot())), state: Mutex::default() }
     }
 
     /// Starts counting from now: opening the devices can take a second, which is not part of the call.
     pub fn restart(&self) {
         if let Time::Real(start) = &self.time {
-            *start.lock().unwrap() = Instant::now();
+            *start.lock().unwrap() = since_boot();
         }
     }
 
@@ -74,7 +75,7 @@ impl Clock {
 
     fn now(&self) -> f64 {
         match &self.time {
-            Time::Real(start) => start.lock().unwrap().elapsed().as_secs_f64(),
+            Time::Real(start) => since_boot() - *start.lock().unwrap(),
             Time::Manual(t) => *t.lock().unwrap(),
         }
     }

@@ -51,7 +51,8 @@ const fn phone(id: &'static str, name: &'static str, short: &'static str, badge:
 
 /// In the order of the settings page: meeting apps, then business phone systems, then messengers.
 pub static APPS: &[App] = &[
-    meeting("Teams", "Microsoft Teams", "Teams", "T", &["ms-teams", "Teams", "Teams1"], &["com.microsoft.teams2", "com.microsoft.teams"], Some("Microsoft Teams")),
+    // Teams on a virtual desktop leaves sound and picture to a helper on the computer one sits at (the last three).
+    meeting("Teams", "Microsoft Teams", "Teams", "T", &["ms-teams", "Teams", "Teams1", "MsTeamsVdi", "HdxTeams", "HdxRtcEngine"], &["com.microsoft.teams2", "com.microsoft.teams"], Some("Microsoft Teams")),
     meeting("GoogleMeet", "Google Meet", "Google Meet", "M", &[], &[], Some(r"^Meet\s*[-–—]|Google Meet")),
     meeting("Zoom", "Zoom", "Zoom", "Z", &["Zoom"], &["us.zoom"], Some(r"\bZoom\b")),
     meeting("Webex", "Webex", "Webex", "W", &["CiscoCollabHost", "webexmta", "atmgr"], &["Cisco-Systems.Spark", "com.cisco.webex", "com.cisco.webexmeetingsapp", "com.webex.meetingmanager"], Some(r"\bWebex\b")),
@@ -59,6 +60,7 @@ pub static APPS: &[App] = &[
     meeting("Jitsi", "Jitsi Meet", "Jitsi", "JM", &[], &[], Some(r"\bJitsi Meet\b")),
     // Only as the name at the end: "whereby" is also an English word.
     meeting("Whereby", "Whereby", "Whereby", "WB", &[], &[], Some(r"(^|\|\s*)Whereby$")),
+    meeting("SkypeBusiness", "Skype for Business", "Skype for Business", "SB", &["lync"], &["com.microsoft.SkypeForBusiness"], None),
     // On the Mac nobody can see which page it is, only that a page is in a call.
     meeting("Browser", "Google Meet, Jitsi, Whereby …", "Browser", "B", &[], &[], None),
     phone("FaceTime", "FaceTime", "FaceTime", "FT", &[], &["com.apple.FaceTime", "com.apple.avconferenced"], None),
@@ -165,6 +167,7 @@ mod tests {
         for (process, id) in [
             ("ms-teams", Some("Teams")),
             ("Teams", Some("Teams")),
+            ("MsTeamsVdi", Some("Teams")),
             ("zoom", Some("Zoom")),
             ("CiscoCollabHost", Some("Webex")),
             ("atmgr", Some("Webex")),
@@ -241,7 +244,7 @@ mod tests {
         assert_eq!(ids.len(), APPS.len());
         assert_eq!(badges.len(), APPS.len());
         assert!(APPS.iter().all(|a| !a.windows.is_empty() || !a.macos.is_empty() || a.browser_title.is_some() || a.id == "Browser"));
-        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 8);
+        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 9);
         let here: Vec<_> = here().map(|a| a.id).collect();
         assert_eq!(here.contains(&"FaceTime"), !cfg!(windows));
         assert_eq!(here.contains(&"PhoneLink"), cfg!(windows));

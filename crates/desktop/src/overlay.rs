@@ -9,10 +9,12 @@ use crate::recording::{self as rec, After, Call};
 use crate::theme::Brand;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::label::Label;
+use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::i18n::{clock, t};
+use noforgetti_core::pipeline::JobId;
 use std::time::{Duration, Instant};
 
 const MARGIN: f32 = 16.0;
@@ -36,38 +38,73 @@ const CARD_WIDTH: f32 = 350.0; // 330 plus room for the shadow
 /// The pill's states; each has its own width, so the window is opened again when one changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
-    Asking,
+    /// `hours`, here and below: the time needs room for them.
+    Asking { hours: bool },
     Starting,
     Running,
-    Paused,
-    /// `long`: "No sound from the others" needs more room than "Microphone muted?".
-    Warning { long: bool },
-    Writing,
+    Paused { hours: bool },
+    /// With what is wrong, in a few words.
+    Warning { text: &'static str, hours: bool },
+    /// `percent`: how far the note is stands beside it.
+    Writing { percent: bool },
     Done,
 }
 
 impl Mode {
-    fn width(self) -> f32 {
-        if cfg!(target_os = "macos") {
-            return match self {
-                Mode::Asking => 196.,
-                Mode::Starting | Mode::Paused => 200.,
-                Mode::Running => 270.,
-                Mode::Warning { long } => if long { 336. } else { 280. },
-                Mode::Writing => 256.,
-                Mode::Done => 190.,
-            };
-        }
+    /// As wide as what stands there, and no wider. Only a call's title may be longer than its place.
+    fn width(self, cx: &App) -> f32 {
+        let (plain, bold) = (|text: &str| text_width(text, FontWeight::NORMAL, cx), |text: &str| text_width(text, FontWeight::SEMIBOLD, cx));
+        let buttons = |n: f32| n * PILL_BUTTON + (n - 1.) * BETWEEN_BUTTONS;
+        // The dot or the icon, the texts, the buttons and the gaps between them; one more on each side for the edge and one
+        // so that rounding never cuts the last letter.
+        let holding = |texts: &[f32], buttons: f32| PILL_LEFT + PILL_ICON + texts.iter().map(|text| PILL_GAP + text).sum::<f32>() + PILL_GAP + buttons + PILL_RIGHT + 3.;
+        let widest = |hours: bool| if hours { "00:00:00" } else { "00:00" };
         match self {
-            Mode::Asking => 250.,
-            Mode::Starting => 210.,
-            Mode::Running => 340.,
-            Mode::Paused => 280.,
-            Mode::Warning { .. } => 430.,
-            Mode::Writing => 290.,
-            Mode::Done => 290.,
+            Mode::Asking { hours } => holding(&[bold(widest(hours)), plain(keep_question())], buttons(2.)),
+            Mode::Starting => if cfg!(target_os = "macos") { 200. } else { 210. },
+            Mode::Running => if cfg!(target_os = "macos") { 270. } else { 340. },
+            Mode::Paused { hours } => holding(&[plain(&paused(widest(hours)))], buttons(2.)),
+            Mode::Warning { text, hours } => holding(&[bold(widest(hours)), plain(text)], buttons(3.)),
+            Mode::Writing { percent } => holding(&[plain(&writing(percent.then_some(100)))], buttons(1.)),
+            Mode::Done => holding(&[plain(t("Note ready", "Notiz fertig"))], bold(t("Open", "Öffnen")) + 16.),
         }
     }
+}
+
+/// The room before, between and after what stands on the pill.
+const PILL_LEFT: f32 = if cfg!(target_os = "macos") { 12.0 } else { 18.0 };
+const PILL_GAP: f32 = if cfg!(target_os = "macos") { 8.0 } else { 12.0 };
+const PILL_RIGHT: f32 = if cfg!(target_os = "macos") { 4.0 } else { 6.0 };
+const BETWEEN_BUTTONS: f32 = 2.0;
+/// The side of the dot and of an icon.
+const PILL_ICON: f32 = 14.0;
+
+/// How wide a small text is at the ordinary text size.
+fn text_width(text: &str, weight: FontWeight, cx: &App) -> f32 {
+    let mut font = font(cx.theme().font_family.clone());
+    font.weight = weight;
+    let run = TextRun { len: text.len(), font, color: black(), background_color: None, underline: None, strikethrough: None };
+    WindowTextSystem::new(cx.text_system().clone()).layout_line(text.to_string(), px(14.), &[run], None).width.into()
+}
+
+fn keep_question() -> &'static str {
+    t("Keep?", "Behalten?")
+}
+
+fn paused(time: &str) -> String {
+    format!("{} {time}", t("Paused", "Pausiert"))
+}
+
+pub fn writing(percent: Option<u32>) -> String {
+    format!("{}{}", t("Writing the note …", "Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %")))
+}
+
+/// How far this job is, or the one that is being worked on, in percent.
+pub fn written(cx: &App, job: Option<JobId>) -> Option<u32> {
+    app::model(cx).read(cx).jobs.iter().filter(|j| job.is_none_or(|job| j.id == job)).find_map(|j| match j.state {
+        app::JobState::Transcribing(f) => Some((f * 100.0) as u32),
+        _ => None,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +128,8 @@ struct Anchor {
 #[derive(Default)]
 struct Overlays {
     open: Option<(AnyWindowHandle, Key)>,
+    /// How the open one treats screen shares.
+    hidden: bool,
     /// A window is being opened; changes in the meantime are looked at when it is there.
     opening: bool,
     dirty: bool,
@@ -107,19 +146,19 @@ fn wanted(cx: &App) -> Option<Key> {
     let (pill, reminder) = (cfg.recording.show_pill, cfg.privacy.consent_reminder);
     rec::read(cx, |c| match (&c.active, &c.after) {
         (Some(a), _) if a.asking && a.card => Some(Key::Card { discarded: false, reminder, remember_box: !a.stand_in }),
-        (Some(a), _) if a.asking => Some(Key::Pill(Mode::Asking)),
+        (Some(a), _) if a.asking => Some(Key::Pill(Mode::Asking { hours: a.seconds() >= 3600 })),
         (Some(_), _) if !pill => None,
         (Some(a), _) => Some(Key::Pill(if !a.receiving {
             Mode::Starting
         } else if a.paused {
-            Mode::Paused
-        } else if a.warning_text().is_some() || a.write_failed.is_some() {
-            Mode::Warning { long: a.warning_text().is_some_and(|text| text.chars().count() > 17) }
+            Mode::Paused { hours: a.seconds() >= 3600 }
+        } else if let Some(text) = a.warning_text() {
+            Mode::Warning { text, hours: a.seconds() >= 3600 }
         } else {
             Mode::Running
         })),
         (None, After::Discarded) => Some(Key::Card { discarded: true, reminder: false, remember_box: false }),
-        (None, After::Writing { .. }) if pill => Some(Key::Pill(Mode::Writing)),
+        (None, After::Writing { job, .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Writing { percent: written(cx, Some(*job)).is_some() })),
         (None, After::Done { .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Done)),
         _ => None,
     })
@@ -135,7 +174,8 @@ pub fn sync(cx: &mut App) {
         return;
     }
     let want = wanted(cx);
-    if cx.global::<Overlays>().open.map(|(_, k)| k) == want {
+    let hide = app::model(cx).read(cx).config.recording.hide_in_screen_share;
+    if cx.global::<Overlays>().open.map(|(_, k)| k) == want && (want.is_none() || cx.global::<Overlays>().hidden == hide) {
         return;
     }
     close(cx);
@@ -165,7 +205,7 @@ fn close(cx: &mut App) {
 fn size_of(key: Key, cx: &App) -> Size<Pixels> {
     // The text inside grows with the text size of the system, so the window grows by as much.
     let s = match key {
-        Key::Pill(mode) => size(px(mode.width() + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
+        Key::Pill(mode) => size(px(mode.width(cx) + 2. * SHADOW), px(PILL_HEIGHT + 2. * SHADOW)),
         Key::Card { discarded: true, .. } => size(px(CARD_WIDTH), px(96.)),
         Key::Card { reminder, remember_box, .. } => size(px(CARD_WIDTH), px(174. + if reminder { 28. } else { 0. } + if remember_box { 37. } else { 0. })),
     };
@@ -173,14 +213,18 @@ fn size_of(key: Key, cx: &App) -> Size<Pixels> {
     s.map(|side| side * scale)
 }
 
+/// The screen a window for `key` opens on.
+fn screen_for(key: Key, anchor: Option<Anchor>, cx: &App) -> Option<std::rc::Rc<dyn PlatformDisplay>> {
+    let kept = anchor.filter(|_| matches!(key, Key::Pill(_))).and_then(|a| a.screen);
+    cx.displays().into_iter().find(|d| Some(d.id()) == kept).or_else(|| cx.primary_display())
+}
+
 fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Point<Pixels> {
     // For a test of the way back (development builds): "1700,-20".
     if let Some((x, y)) = std::env::var("NOFORGETTI_PILL_AT").ok().filter(|_| cfg!(debug_assertions) && matches!(key, Key::Pill(_))).and_then(|at| at.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))) {
         return point(px(x), px(y));
     }
-    let kept = anchor.filter(|_| matches!(key, Key::Pill(_))).and_then(|a| a.screen);
-    let screen = cx.displays().into_iter().find(|d| Some(d.id()) == kept).or_else(|| cx.primary_display());
-    let Some(area) = screen.map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
+    let Some(area) = screen_for(key, anchor, cx).map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
     // Windows: bottom right above the taskbar. The Mac puts its card at the top right under the menu bar.
     let at_top = cfg!(target_os = "macos");
     let a = match key {
@@ -269,6 +313,9 @@ fn open(key: Key, cx: &mut App) {
     crate::theme::apply(&appearance, None, cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::new(origin, s))),
+        // Windows goes by the scale of this screen, which may be another one than the main screen's. The Mac would count
+        // from the corner of it, and needs no telling.
+        display_id: if cfg!(windows) { screen_for(key, cx.global::<Overlays>().anchor, cx).map(|d| d.id()) } else { None },
         titlebar: None,
         focus: false,
         kind: WindowKind::PopUp,
@@ -278,6 +325,7 @@ fn open(key: Key, cx: &mut App) {
         ..Default::default()
     };
     cx.global_mut::<Overlays>().opening = true;
+    cx.global_mut::<Overlays>().hidden = hide;
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(match key {
             Key::Card { .. } => noforgetti_core::i18n::t("Noforgetti card", "Noforgetti Karte"),
@@ -479,7 +527,7 @@ impl Render for Card {
                         .items_center()
                         .gap_2()
                         .child(crate::ui::logo(18.))
-                        .child(Label::new(detected_line(call)).text_sm().font_semibold().flex_1())
+                        .child(Label::new(detected_line(call)).text_sm().font_semibold().flex_1().min_w_0().truncate())
                         .child(div().size_2().rounded_full().bg(Brand::recording(cx)))
                         .child(Label::new(if a.receiving { clock(a.seconds()) } else { t("Starting …", "Starte …").to_string() }).text_sm().text_color(muted)),
                 )
@@ -531,7 +579,12 @@ impl Pill {
         let call = rec::state(cx);
         cx.observe(&call, |_, _, cx| cx.notify()).detach();
         let model = app::model(cx);
-        cx.observe(&model, |_, _, cx| cx.notify()).detach();
+        cx.observe(&model, |_, _, cx| {
+            cx.notify();
+            // The first percent needs more room.
+            cx.defer(sync);
+        })
+        .detach();
         // The clock moves once a second even when nothing else changes. In between: whether it was dropped where nobody
         // can take hold of it any more, or its screen went away.
         let _tick = cx.spawn_in(window, async move |this, cx| {
@@ -589,9 +642,9 @@ impl Render for Pill {
             })
             .size_full()
             .items_center()
-            .gap(px(if cfg!(target_os = "macos") { 8. } else { 12. }))
-            .pl(px(if cfg!(target_os = "macos") { 12. } else { 18. }))
-            .pr(px(if cfg!(target_os = "macos") { 4. } else { 6. }))
+            .gap(px(PILL_GAP))
+            .pl(px(PILL_LEFT))
+            .pr(px(PILL_RIGHT))
             .rounded_full()
             .bg(rgb(PILL_SURFACE))
             .border_1()
@@ -609,20 +662,21 @@ impl Render for Pill {
         };
         let text = |s: SharedString, color: Hsla| div().flex_1().min_w_0().overflow_hidden().child(Label::new(s).text_sm().text_color(color).truncate());
         let a = call.active.as_ref();
+        let job = if let After::Writing { job, .. } = &call.after { Some(*job) } else { None };
         let secs = a.map_or(0, |a| a.seconds());
         let title: SharedString = a.map(|a| a.title.clone()).unwrap_or_default().into();
         let time = |s: u64| Label::new(clock(s)).text_sm().font_semibold().text_color(white).flex_none();
 
         // It covers the area that moves the window, or a click would never reach the buttons.
-        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(2.)).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).children(buttons);
+        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(BETWEEN_BUTTONS)).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).children(buttons);
         let body = match mode {
-            Mode::Asking => shell
+            Mode::Asking { .. } => shell
                 .child(dot(red))
                 .child(time(secs))
-                .child(text(t("Keep?", "Behalten?").into(), white))
+                .child(text(keep_question().into(), white))
                 .child(group(vec![
                     pill_button("keep", IconName::Check, t("Keep", "Behalten"), cx, |cx| rec::keep(cx, false)).into_any_element(),
-                    pill_button("discard", IconName::Close, t("Discard", "Verwerfen"), cx, |cx| rec::discard_from_card(cx, false)).into_any_element(),
+                    pill_button("discard", gpui_kit::assets::IconName::Trash, t("Discard", "Verwerfen"), cx, rec::discard_from_pill).into_any_element(),
                 ]))
                 .into_any_element(),
             Mode::Starting => shell
@@ -631,8 +685,8 @@ impl Render for Pill {
                 .child(group(vec![pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element()]))
                 .into_any_element(),
             Mode::Running | Mode::Warning { .. } => {
-                let warn = a.and_then(|a| a.warning_text().map(|s| s.to_string()).or_else(|| a.write_failed.as_ref().map(|_| t("Disk full?", "Festplatte voll?").to_string())));
-                let label: SharedString = warn.clone().map_or(title, Into::into);
+                let warn = if let Mode::Warning { text, .. } = mode { Some(text) } else { None };
+                let label: SharedString = warn.map_or(title, Into::into);
                 shell
                     .child(dot(if warn.is_some() { amber } else { red }))
                     .child(time(secs))
@@ -648,24 +702,21 @@ impl Render for Pill {
                     ]))
                     .into_any_element()
             }
-            Mode::Paused => shell
+            Mode::Paused { .. } => shell
                 .child(dot(amber))
-                .child(text(format!("{} {}", t("Paused", "Pausiert"), clock(secs)).into(), white))
+                .child(text(paused(&clock(secs)).into(), white))
                 .child(group(vec![
                     pill_button("resume", crate::filled("play"), t("Resume", "Weiter"), cx, rec::pause_or_resume).into_any_element(),
                     pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
                 ]))
                 .into_any_element(),
-            Mode::Writing => {
-                let percent = app::model(cx).read(cx).jobs.iter().find_map(|j| match j.state {
-                    app::JobState::Transcribing(f) => Some((f * 100.0) as u32),
-                    _ => None,
-                });
-                shell
-                    .child(Icon::new(IconName::LoaderCircle).small().text_color(white))
-                    .child(text(format!("{}{}", t("Writing the note …", "Notiz wird geschrieben …"), percent.map_or(String::new(), |p| format!(" {p} %"))).into(), white))
-                    .into_any_element()
-            }
+            Mode::Writing { percent } => shell
+                // It turns as long as something is being done, also while the percentage stays the same for a while.
+                .child(Spinner::new().icon(IconName::LoaderCircle).with_size(px(PILL_ICON)).color(white).ease(|t| t))
+                .child(text(writing(job.and_then(|job| written(cx, Some(job))).filter(|_| percent)).into(), white))
+                // A long call takes its time, and nobody needs to look at this meanwhile. "Note ready" comes all the same.
+                .child(group(vec![pill_button("hide", IconName::Minus, t("Hide", "Ausblenden"), cx, rec::dismiss_pill).into_any_element()]))
+                .into_any_element(),
             Mode::Done => {
                 let (path, title) = match &call.after {
                     After::Done { note, title, .. } => (Some(note.clone()), title.clone()),

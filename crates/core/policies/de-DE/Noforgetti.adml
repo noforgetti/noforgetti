@@ -22,7 +22,7 @@ Registry-Wert: recording.start_mode</string>
       <string id="recording_start_mode_1">Jedes Gespräch ohne Frage aufnehmen</string>
       <string id="recording_start_mode_2">Nur wenn der Benutzer sie startet</string>
       <string id="recording_disabled_apps">Apps, deren Gespräche nicht erkannt werden</string>
-      <string id="recording_disabled_apps_Help">Eine App pro Zeile. Mögliche Namen: Teams, GoogleMeet, Zoom, Webex, GoTo, Jitsi, Whereby, 3CX, PhoneLink, WhatsApp, Slack, RingCentral, Dialpad, Aircall, Swyx, Cloudya, Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
+      <string id="recording_disabled_apps_Help">Eine App pro Zeile. Mögliche Namen: Teams, GoogleMeet, Zoom, Webex, GoTo, SkypeBusiness, Jitsi, Whereby, 3CX, PhoneLink, WhatsApp, Slack, RingCentral, Dialpad, Aircall, Swyx, Cloudya, Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
 
 Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst.
 

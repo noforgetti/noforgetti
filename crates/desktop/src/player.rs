@@ -237,6 +237,21 @@ impl Mixer {
     }
 }
 
+/// The parts of a call as one WAV file, both sides together, as they are played.
+pub fn save(parts: &[Part], mine: &[(f64, f64)], out: &Path) -> Result<()> {
+    let mut mixer = Mixer::open(parts)?;
+    mixer.hear(mine);
+    let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+    let mut wav = hound::WavWriter::create(out, spec).with_context(|| format!("create {}", out.display()))?;
+    for from in (0..mixer.total).step_by(BLOCK as usize) {
+        mixer.fill(from);
+        for s in &mixer.block {
+            wav.write_sample((s * i16::MAX as f32) as i16)?;
+        }
+    }
+    Ok(wav.finalize()?)
+}
+
 /// How much sound is made at once: 20 ms.
 const PIECE: usize = RATE as usize / 50;
 /// How far a piece may lie beside its place: a period of the deepest voice.
@@ -420,6 +435,29 @@ fn play_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_sides_of_a_call_are_saved_as_one_file() {
+        let dir = std::env::temp_dir().join(format!("nf-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        // One side in the first second, the other in the second; the second part goes on after it.
+        for (name, level) in [("mic.wav", [8000i16, 0]), ("system.wav", [0, 4000]), ("later.wav", [2000, 2000])] {
+            let mut wav = hound::WavWriter::create(dir.join(name), spec).unwrap();
+            level.iter().flat_map(|l| std::iter::repeat_n(*l, RATE as usize)).for_each(|s| wav.write_sample(s).unwrap());
+            wav.finalize().unwrap();
+        }
+        let part = |names: &[&str]| Part { files: names.iter().map(|n| dir.join(n)).collect() };
+        let out = dir.join("call.wav");
+        save(&[part(&["mic.wav", "system.wav"]), part(&["later.wav"])], &[(0.0, 1.0)], &out).unwrap();
+        let heard: Vec<i16> = hound::WavReader::open(&out).unwrap().samples::<i16>().map(Result::unwrap).collect();
+        assert_eq!(heard.len(), 4 * RATE as usize);
+        for (second, level) in [(0, 8000), (1, 4000), (2, 2000), (3, 2000)] {
+            let middle = i32::from(heard[second * RATE as usize + RATE as usize / 2]);
+            assert!((middle - level).abs() < 5, "second {second}: {middle}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_voice_keeps_its_pitch_at_any_speed() {

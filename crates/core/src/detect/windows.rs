@@ -9,7 +9,7 @@
 //!   They catch apps whose session the engine does not show as active, e.g. some Store apps.
 
 use super::{Attention, apps};
-use ::windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, TRUE};
+use ::windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, TRUE};
 use ::windows::Win32::Media::Audio::{
     AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
 };
@@ -17,7 +17,9 @@ use ::windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
 use ::windows::Win32::System::Registry::{HKEY, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME, RegNotifyChangeKeyValue};
-use ::windows::Win32::System::Threading::{CreateEventW, INFINITE, RegisterWaitForSingleObject, UnregisterWaitEx, WT_EXECUTEDEFAULT};
+use ::windows::Win32::System::Threading::{
+    CreateEventW, GetProcessTimes, INFINITE, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, RegisterWaitForSingleObject, UnregisterWaitEx, WT_EXECUTEDEFAULT,
+};
 use ::windows::Win32::UI::Shell::{
     QUNS_APP, QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_QUIET_TIME, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
 };
@@ -84,7 +86,7 @@ impl Probe {
         // Teams and Zoom open the microphone in a helper program: the call app above it counts.
         let mut users: Vec<String> = pids.into_iter().filter_map(|pid| running.call_app(pid).or_else(|| running.name(pid)).map(str::to_owned)).collect();
         let names: Vec<&str> = running.0.iter().map(|p| p.name.as_str()).collect();
-        for user in consent_users(&desktop, &packages, &names) {
+        for user in consent_users(&desktop, &packages, &names, |name| running.since(name)) {
             if !users.iter().any(|u| u.eq_ignore_ascii_case(&user)) {
                 users.push(user);
             }
@@ -260,32 +262,43 @@ impl Drop for MarkerWatch {
     }
 }
 
+/// A privacy marker that says "in use now".
+#[derive(Debug)]
+struct Marker {
+    whose: String,
+    /// Since when, as Windows counts time.
+    since: u64,
+}
+
 /// The privacy markers that say "in use now": exe keys under `NonPackaged` ("C:#Program Files#Zoom#bin#Zoom.exe")
 /// and package family names of Store apps ("MSTeams_8wekyb3d8bbwe").
-fn consent_in_use() -> (Vec<String>, Vec<String>) {
+fn consent_in_use() -> (Vec<Marker>, Vec<Marker>) {
     let (mut desktop, mut packages) = (Vec::new(), Vec::new());
     let Ok(root) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(CONSENT) else { return (desktop, packages) };
-    let in_use = |key: &RegKey| {
+    let in_use = |key: &RegKey, whose: &str| {
         // Stop 0 with a start time: in use now. No values at all: never used.
-        key.get_value::<u64, _>("LastUsedTimeStop").is_ok_and(|stop| stop == 0) && key.get_value::<u64, _>("LastUsedTimeStart").is_ok_and(|start| start > 0)
+        let since = key.get_value::<u64, _>("LastUsedTimeStart").ok().filter(|&start| start > 0)?;
+        key.get_value::<u64, _>("LastUsedTimeStop").is_ok_and(|stop| stop == 0).then(|| Marker { whose: whose.to_string(), since })
     };
     for name in root.enum_keys().flatten() {
         let Ok(key) = root.open_subkey(&name) else { continue };
         if name.eq_ignore_ascii_case("NonPackaged") {
-            desktop.extend(key.enum_keys().flatten().filter(|exe| key.open_subkey(exe).is_ok_and(|k| in_use(&k))));
-        } else if in_use(&key) {
-            packages.push(name);
+            desktop.extend(key.enum_keys().flatten().filter_map(|exe| in_use(&key.open_subkey(&exe).ok()?, &exe)));
+        } else {
+            packages.extend(in_use(&key, &name));
         }
     }
     (desktop, packages)
 }
 
-/// Programs the markers name, each trusted only while it runs: an app that crashes with the microphone open
-/// leaves "in use" behind. A Store app's package does not say which program it is; the running process does.
-fn consent_users(desktop: &[String], packages: &[String], running: &[&str]) -> Vec<String> {
-    let runs = |name: &str| running.iter().find(|r| r.eq_ignore_ascii_case(name)).map(|r| r.to_string());
-    let desktop = desktop.iter().filter_map(|key| runs(exe_name(key)));
-    let packages = packages.iter().filter_map(|family| apps::for_package(family)).filter_map(|app| app.windows.iter().find_map(|p| runs(p)));
+/// Programs the markers name, each trusted only while it runs, and only when it ran already as the marker was written: an
+/// app that crashes with the microphone open leaves "in use" behind, and so does a computer that loses its power in a call.
+/// Started again, the app would look like a call that never ends. `started` says since when a program runs. A Store
+/// app's package does not say which program it is; the running process does.
+fn consent_users(desktop: &[Marker], packages: &[Marker], running: &[&str], started: impl Fn(&str) -> Option<u64>) -> Vec<String> {
+    let runs = |name: &str, since: u64| running.iter().find(|r| r.eq_ignore_ascii_case(name)).filter(|r| started(r).is_none_or(|at| at <= since)).map(|r| r.to_string());
+    let desktop = desktop.iter().filter_map(|m| runs(exe_name(&m.whose), m.since));
+    let packages = packages.iter().filter_map(|m| Some((apps::for_package(&m.whose)?, m.since))).filter_map(|(app, since)| app.windows.iter().find_map(|p| runs(p, since)));
     desktop.chain(packages).collect()
 }
 
@@ -318,6 +331,11 @@ impl Processes {
         self.0.iter().find(|p| p.pid == pid).map(|p| p.name.as_str())
     }
 
+    /// Since when a program with this name runs (the first of them), as Windows counts time. None: Windows does not say.
+    fn since(&self, name: &str) -> Option<u64> {
+        self.0.iter().filter(|p| p.name.eq_ignore_ascii_case(name)).filter_map(|p| started(p.pid)).min()
+    }
+
     /// The call app or browser a process belongs to: itself, or one that started it. Teams runs a call's sound in
     /// "ms-teams_modulehost", Zoom in "aomhost64", WebView apps in "msedgewebview2".
     pub fn call_app(&self, pid: u32) -> Option<&str> {
@@ -348,6 +366,20 @@ fn processes() -> Vec<Process> {
         let _ = CloseHandle(snapshot);
     }
     out
+}
+
+/// When a process was started.
+fn started(pid: u32) -> Option<u64> {
+    let mut times = [FILETIME::default(); 4];
+    let [created, ended, kernel, user] = &mut times;
+    // SAFETY: the handle is closed again, and the four times live as long as the call.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let read = GetProcessTimes(process, created, ended, kernel, user);
+        let _ = CloseHandle(process);
+        read.ok()?;
+    }
+    Some((created.dwHighDateTime as u64) << 32 | created.dwLowDateTime as u64)
 }
 
 /// The captions of the visible top-level windows of every process with this name, front to back.
@@ -397,10 +429,6 @@ pub fn attention() -> Attention {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn strings(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| s.to_string()).collect()
-    }
 
     #[test]
     fn markers_name_programs_by_exe_name_not_by_path() {
@@ -464,18 +492,32 @@ mod tests {
         assert!(first && on && told(&rx), "the first change, and the next one");
     }
 
+    fn markers(whose: &[&str]) -> Vec<Marker> {
+        whose.iter().map(|w| Marker { whose: w.to_string(), since: 100 }).collect()
+    }
+
+    #[test]
+    fn a_program_that_runs_says_since_when() {
+        let now = Processes::now();
+        let me = now.name(std::process::id()).unwrap().to_string();
+        assert!(now.since(&me).is_some_and(|at| at > 0));
+        assert_eq!(now.since("no such program"), None);
+    }
+
     #[test]
     fn a_marker_counts_only_while_its_program_runs() {
-        let desktop = strings(&[r"C:#Program Files#Zoom#bin#Zoom.exe", r"C:#Program Files#Google#Chrome#Application#chrome.exe"]);
-        assert_eq!(consent_users(&desktop, &[], &["zoom", "explorer"]), vec!["zoom"]);
-        assert!(consent_users(&desktop, &[], &["explorer"]).is_empty(), "Zoom crashed with the microphone open");
+        let desktop = markers(&[r"C:#Program Files#Zoom#bin#Zoom.exe", r"C:#Program Files#Google#Chrome#Application#chrome.exe"]);
+        assert_eq!(consent_users(&desktop, &[], &["zoom", "explorer"], |_| Some(50)), vec!["zoom"]);
+        assert_eq!(consent_users(&desktop, &[], &["zoom", "explorer"], |_| None), vec!["zoom"], "Windows does not say since when it runs");
+        assert!(consent_users(&desktop, &[], &["explorer"], |_| Some(50)).is_empty(), "Zoom crashed with the microphone open");
+        assert!(consent_users(&desktop, &[], &["zoom", "explorer"], |_| Some(150)).is_empty(), "and was started again");
     }
 
     #[test]
     fn a_store_marker_is_named_by_the_running_program() {
-        let packages = strings(&["MSTeams_8wekyb3d8bbwe", "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe", "3CXDMCC.3CX_bhm4yemhnd70e"]);
-        assert_eq!(consent_users(&[], &packages, &["ms-teams", "SoundRecorder", "explorer"]), vec!["ms-teams"]);
-        assert_eq!(consent_users(&[], &packages, &["3CXSoftphone"]), vec!["3CXSoftphone"]);
+        let packages = markers(&["MSTeams_8wekyb3d8bbwe", "Microsoft.WindowsSoundRecorder_8wekyb3d8bbwe", "3CXDMCC.3CX_bhm4yemhnd70e"]);
+        assert_eq!(consent_users(&[], &packages, &["ms-teams", "SoundRecorder", "explorer"], |_| Some(50)), vec!["ms-teams"]);
+        assert_eq!(consent_users(&[], &packages, &["3CXSoftphone"], |_| Some(50)), vec!["3CXSoftphone"]);
     }
 
     /// Prints what Windows reports right now. Run with

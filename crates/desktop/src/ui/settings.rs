@@ -495,6 +495,8 @@ fn general(m: &Model, cx: &App) -> Div {
                 let locked = m.policy.locked("general.watch_folder");
                 let detail = if watched.is_empty() {
                     t("New audio files put there are transcribed by themselves, for example recordings a phone syncs.", "Neue Audiodateien darin werden von selbst transkribiert, etwa Aufnahmen, die ein Handy dorthin synchronisiert.").to_string()
+                } else if m.shell.watch_missing {
+                    format!("{} · {}", middle_cut(&watched, 52), t("cannot be reached right now", "gerade nicht erreichbar"))
                 } else {
                     middle_cut(&watched, 52)
                 };
@@ -525,7 +527,11 @@ fn general(m: &Model, cx: &App) -> Div {
         ], cx))
         .child(group(Some(t("Start and notices", "Start und Hinweise")), false, vec![
             switch_row(Lucide::Power, t("Start at login", "Beim Anmelden starten"),
-                Some(t("Noforgetti is then ready for your calls.", "Noforgetti ist dann gleich bereit für deine Gespräche.").into()),
+                Some(match (c.autostart && m.shell.autostart_off_elsewhere, cfg!(target_os = "macos")) {
+                    (false, _) => t("Noforgetti is then ready for your calls.", "Noforgetti ist dann gleich bereit für deine Gespräche."),
+                    (true, true) => t("Switched off in the System Settings, under Login Items. You can allow it again there.", "In den Systemeinstellungen unter „Anmeldeobjekte“ ausgeschaltet. Dort kannst du es wieder erlauben."),
+                    (true, false) => t("Switched off in the Task Manager. Switch it off and on again here, and it starts again.", "Im Task-Manager ausgeschaltet. Schalte es hier aus und wieder ein, dann startet es wieder mit."),
+                }.into()),
                 switch(m, "general.autostart", c.autostart, |c, v| c.general.autostart = v), cx),
             switch_row(Lucide::Bell, t("Notifications", "Benachrichtigungen"),
                 Some(t("Only when there is something you can do: note ready, problem, update.", "Nur, wenn du etwas tun kannst: fertige Notiz, Problem, Update.").into()),

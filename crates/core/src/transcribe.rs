@@ -158,6 +158,10 @@ impl Transcriber {
     /// skipped something inside a passage, or the detector missed somebody beside a humming engine, it listens once more;
     /// `closely`: wherever somebody may have spoken, for people far from the microphone and quiet ones beside loud ones.
     fn run(&self, samples: &[f32], closely: bool, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(Vec<Segment>, Vec<String>)> {
+        /// The share of the progress for hearing everything once, and up to where parts of it are listened to again. The
+        /// rest is for what is heard with the words around it.
+        const ONCE: f32 = 0.9;
+        const AGAIN: f32 = 0.97;
         let vad = self.new_vad(SPEECH)?;
         let faint = closely.then(|| self.new_vad(FAINT)).transpose()?;
         let clear = self.new_vad(if closely { FAINT } else { SPEECH })?;
@@ -187,7 +191,7 @@ impl Transcriber {
             collect(&clear, true);
             self.whole()?;
             if i % 32 == 0 {
-                progress((i * WINDOW) as f32 / samples.len() as f32);
+                progress(ONCE * (i * WINDOW) as f32 / samples.len() as f32);
             }
         }
         vad.flush();
@@ -204,10 +208,12 @@ impl Transcriber {
         }
         // Mostly it is noise after all: what is not understood here is no speech that went missing.
         let (sure, unheard) = (out.len(), self.unheard.get());
-        for (start, end) in between(&joined(maybe), &heard(&out), samples.len()) {
+        let again = between(&joined(maybe), &heard(&out), samples.len());
+        for (i, &(start, end)) in again.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Cancelled.into());
             }
+            progress(ONCE + (AGAIN - ONCE) * i as f32 / again.len() as f32);
             let (mut more, mut in_language) = (Vec::new(), Vec::new());
             self.passage(samples, 0, (start, start, end, end), &mut more, &mut in_language);
             for (line, lang) in more.into_iter().zip(in_language) {
@@ -226,7 +232,7 @@ impl Transcriber {
         let mut both: Vec<_> = out.into_iter().zip(langs).collect();
         both.sort_by(|a, b| a.0.start.total_cmp(&b.0.start));
         (out, langs) = both.into_iter().unzip();
-        self.in_context(samples, &mut out, cancel)?;
+        self.in_context(samples, &mut out, &mut |p| progress(AGAIN + (1.0 - AGAIN) * p), cancel)?;
         progress(1.0);
         log::info!("transcribed {:.0} s with {}: {} passage(s)", samples.len() as f32 / RATE as f32, self.model.id, out.len());
         Ok((out, langs))
@@ -235,13 +241,14 @@ impl Transcriber {
     /// A "Ja." or a cough heard all by itself comes out in another language now and then ("Thank you." in the middle of a
     /// German call). A few words that nobody says anywhere else in the call are heard again, together with what was said
     /// around them, and what stands there then is taken.
-    fn in_context(&self, samples: &[f32], out: &mut Vec<Segment>, cancel: &AtomicBool) -> Result<()> {
+    fn in_context(&self, samples: &[f32], out: &mut Vec<Segment>, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<()> {
         let (odd, said) = odd_ones(out);
         let at = |s: f32| ((s.max(0.0) * RATE as f32) as usize).min(samples.len());
-        for &i in &odd {
+        for (n, &i) in odd.iter().enumerate() {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Cancelled.into());
             }
+            progress(n as f32 / odd.len() as f32);
             let (start, end) = (out[i].start, out[i].end);
             let from = i.checked_sub(1).map_or(0.0, |before| out[before].end).max(start - 0.6);
             let to = out.get(i + 1).map_or(f32::MAX, |after| after.start).min(end + 0.2);
@@ -725,17 +732,21 @@ pub fn loudness(samples: &[f32]) -> impl Iterator<Item = f32> + '_ {
 /// silence. Such a track is made louder as a whole, so loud and quiet voices keep their distance. Any other one, and one
 /// with nothing in it, stays as it is, sample for sample. Returns whether it was raised.
 pub fn raise(samples: &mut [f32]) -> bool {
+    let Some(gain) = missing_loudness(samples) else { return false };
+    log::info!("a very quiet track is made {gain:.0} times louder");
+    samples.iter_mut().for_each(|s| *s = (*s * gain).clamp(-1.0, 1.0));
+    true
+}
+
+/// How many times louder `raise` makes a track; `None` for one that stays as it is.
+fn missing_loudness(samples: &[f32]) -> Option<f32> {
     const NOTHING: f32 = 0.0003; // -70 dB
     const QUIET: f32 = 0.018; // -35 dB; ordinary recordings reach -25 to -8 dB
     const RAISED: f32 = 0.1; // -20 dB, with room for the peaks
     // Pure zeros are a computer that played nothing. They say nothing about how loud people are.
     let mut heard: Vec<f32> = loudness(samples).filter(|l| *l > 0.00001).collect();
     heard.sort_unstable_by(f32::total_cmp);
-    let Some(&loud) = heard.get(heard.len() * 99 / 100).filter(|l| (NOTHING..QUIET).contains(*l)) else { return false };
-    let gain = RAISED / loud;
-    log::info!("a very quiet track is made {gain:.0} times louder");
-    samples.iter_mut().for_each(|s| *s = (*s * gain).clamp(-1.0, 1.0));
-    true
+    heard.get(heard.len() * 99 / 100).filter(|l| (NOTHING..QUIET).contains(*l)).map(|loud| RAISED / loud)
 }
 
 /// Whisper writes these for silence or noise; they are never speech.
@@ -931,7 +942,13 @@ pub fn transcribe_call(
     };
     // Louder first: speakers turned up over a quiet call are heard in the microphone all the same.
     let mut system = played()?;
-    let speakers_heard = echo::silence_speakers(&mut mic, &system);
+    // The first tenth of the progress, where there are two tracks to compare.
+    let echo = if mic.is_empty() || system.is_empty() { 0.0 } else { 0.1 };
+    let speakers_heard = echo::silence_speakers(&mut mic, &system, &mut |p| progress(echo * p), cancel);
+    if cancel.load(Ordering::Relaxed) {
+        return Err(Cancelled.into());
+    }
+    let mut progress = |p: f32| progress(echo + (1.0 - echo) * p);
 
     // Progress follows the audio length; telling speakers apart gets the last fifth, and more where it means hearing
     // lines again.
@@ -957,11 +974,13 @@ pub fn transcribe_call(
     if table {
         raise(&mut mic);
     }
-    let (mut me, mut langs) = transcriber.run(&mic, table, &mut |p| progress(system_share + p * mic_share), cancel)?;
+    // A quiet one is heard twice (below), and the progress knows that beforehand.
+    let once = if !table && missing_loudness(&mic).is_some() { 0.5 } else { 1.0 };
+    let (mut me, mut langs) = transcriber.run(&mic, table, &mut |p| progress(system_share + p * once * mic_share), cancel)?;
     // Beside a call, a quiet microphone is a user far from it, who talks when the others do not, or one who only listens
     // while somebody talks in the room, and that is nobody's business.
     if !table && raise(&mut mic) {
-        let (louder, languages) = transcriber.run(&mic, false, &mut |_| progress(mic_share + system_share), cancel)?;
+        let (louder, languages) = transcriber.run(&mic, false, &mut |p| progress(system_share + (once + p * (1.0 - once)) * mic_share), cancel)?;
         if in_turns(&louder, &others) {
             (me, langs) = (louder, languages);
         }

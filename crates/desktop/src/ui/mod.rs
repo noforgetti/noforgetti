@@ -82,6 +82,8 @@ impl MainView {
         cx.defer_in(window, |_, window, cx| ask_what_waits(window, cx));
         let _subs = vec![
             first_row,
+            // What had the keyboard is gone with its page: the window takes it, or no shortcut would work until a click.
+            cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)),
             cx.observe(&model, |_, _, cx| cx.notify()),
             cx.observe(&call, |_, _, cx| cx.notify()),
             // The shortcut, the menu at the icon and the Live page ask in this window; it takes the focus.
@@ -137,7 +139,13 @@ impl MainView {
             cx.observe_in(&model, window, |this, model, window, cx| {
                 if let Some((tone, text)) = model.update(cx, |m, _| m.toast.take()) {
                     this.toast_said = text.to_string();
-                    let note = toast(tone, text, cx);
+                    let file = model.update(cx, |m, _| m.toast_file.take());
+                    let note = toast(tone, text, cx).when_some(file, |note, file| {
+                        note.action(move |_, _, _| {
+                            let file = file.clone();
+                            Button::new("toast-file").small().outline().label(show_in_folder_label()).on_click(move |_, _, cx| note::show_in_folder(&file, cx))
+                        })
+                    });
                     window.push_notification(note, cx);
                 }
             }),
@@ -203,10 +211,21 @@ impl Render for MainView {
             self.german = !self.german;
             self.search.update(cx, |s, cx| s.set_placeholder(t("Search conversations", "Gespräche durchsuchen"), window, cx));
             self.settings_search.update(cx, |s, cx| s.set_placeholder(t("Search settings", "Einstellung suchen"), window, cx));
+            if let Some(note) = &self.note {
+                note.update(cx, |note, cx| note.language_changed(window, cx));
+            }
+            self.live.update(cx, |live, cx| live.language_changed(window, cx));
             self.ask = None;
             settings_state::init(window, cx);
         }
         let route = model.read(cx).route.clone();
+        // Nobody could stop what plays on a page that is not shown.
+        if let Some(note) = self.note.as_ref().filter(|_| !matches!(route, Route::Note { .. })) {
+            note.update(cx, |note, cx| note.stop_playing(cx));
+        }
+        if let Some(ask) = self.ask.as_ref().filter(|_| route != Route::Ask) {
+            ask.update(cx, |ask, _| ask.left());
+        }
         let own_scroll = matches!(route, Route::Note { .. });
         let mut note_title = None;
         let content = match &route {
@@ -305,8 +324,12 @@ impl Render for MainView {
             // Files dropped anywhere on the window are transcribed (audio, video, or a folder with them).
             .drag_over::<ExternalPaths>(|style, _, _, cx| style.bg(cx.theme().muted))
             .on_drop(|paths: &ExternalPaths, _, cx| {
-                let files = paths.paths().to_vec();
-                app::model(cx).update(cx, |m, cx| m.transcribe_files(files, cx));
+                let is_license = |p: &std::path::PathBuf| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("nflicense"));
+                let (licences, files): (Vec<_>, Vec<_>) = paths.paths().iter().cloned().partition(is_license);
+                licences.first().inspect(|file| load_license(file, cx));
+                if !files.is_empty() {
+                    app::model(cx).update(cx, |m, cx| m.transcribe_files(files, cx));
+                }
             });
         self.with_actions(root, cx)
             .child(title_bar)
@@ -363,6 +386,8 @@ fn toast(tone: app::Tone, text: SharedString, cx: &App) -> Notification {
     Notification::new()
         .message(text.clone())
         .with_type(tone)
+        // What went wrong stays until it has been read.
+        .autohide(!matches!(tone, app::Tone::Error | app::Tone::Warning))
         .id1::<Toast>(text)
         .bg(theme.popover.blend(color.opacity(0.09)))
         .border_color(theme.popover.blend(color.opacity(0.32)))
@@ -428,6 +453,16 @@ pub fn badge(text: &str, cx: &App) -> impl IntoElement {
 /// A sentence about the bin, which has a name of its own on an English Mac. `{}` stands for it.
 pub fn in_bin(en: &str, de: &str) -> String {
     t(en, de).replace("{}", if cfg!(target_os = "macos") { "Trash" } else { "bin" })
+}
+
+/// "Im Ordner zeigen"; the Mac's folders are the Finder's.
+pub fn show_in_folder_label() -> &'static str {
+    if cfg!(target_os = "macos") { t("Show in Finder", "Im Finder zeigen") } else { t("Show in folder", "Im Ordner zeigen") }
+}
+
+/// Names the conversation: from the list it is the one the keyboard is on, which need not be the one meant.
+pub fn delete_question(title: &str) -> String {
+    t("Delete “{}”?", "„{}“ löschen?").replace("{}", title)
 }
 
 /// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).

@@ -19,7 +19,7 @@ use gpui_kit::component::dialog::DialogButtonProps;
 use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
-use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
@@ -117,6 +117,8 @@ pub struct NoteView {
     title_input: Entity<InputState>,
     renaming: bool,
     player: Option<Player>,
+    /// A call is being recorded.
+    recording: bool,
     /// Seconds of audio in each part.
     lengths: Vec<f64>,
     /// How fast it plays, in percent; stays for the next note.
@@ -160,12 +162,21 @@ pub struct NoteView {
     _subs: Vec<Subscription>,
 }
 
+fn find_hint() -> &'static str {
+    t("Search the transcript", "Transkript durchsuchen")
+}
+
 impl NoteView {
+    /// The search field keeps the hint it was made with.
+    pub fn language_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.find_input.update(cx, |s, cx| s.set_placeholder(find_hint(), window, cx));
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let editor = cx.new(|cx| EditorState::new(window, cx).language("markdown"));
         let title_input = cx.new(|cx| InputState::new(window, cx));
         let slider = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(1.0));
-        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search the transcript", "Transkript durchsuchen")));
+        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(find_hint()));
         let line_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 40).submit_on_enter(true));
         let subs = vec![
             cx.subscribe_in(&line_input, window, |this, _, ev: &InputEvent, window, cx| match ev {
@@ -199,6 +210,13 @@ impl NoteView {
                     this.dragging = false;
                     this.seek(v.end() as f64, cx);
                 }
+            }),
+            cx.observe(&crate::recording::state(cx), |this, call, cx| {
+                let recording = call.read(cx).active.is_some();
+                if recording && !std::mem::replace(&mut this.recording, recording) {
+                    this.stop_playing(cx);
+                }
+                this.recording = recording;
             }),
             // Typed less than a moment ago, and the window closes or the app quits: saved now, or it is gone.
             cx.on_release(|this, cx| {
@@ -236,6 +254,7 @@ impl NoteView {
             title_input,
             renaming: false,
             player: None,
+            recording: false,
             lengths: Vec::new(),
             speed: 100,
             heard: Vec::new(),
@@ -448,6 +467,7 @@ impl NoteView {
     // ---- Playing -----------------------------------------------------------------------------------------------
 
     fn play_from(&mut self, secs: f64, cx: &mut Context<Self>) {
+        self.without_broken_player();
         let Audio::Ready(parts) = &self.audio else { return };
         self.place = None;
         match &self.player {
@@ -456,13 +476,21 @@ impl NoteView {
                 p.set_playing(true);
             }
             None => {
-                let parts = parts.iter().map(|p| player::Part { files: p.files.clone() }).collect();
-                self.player = Some(Player::start(parts, note_doc::mine(&self.doc.items), secs, self.speed, true));
+                debug_assert!(!parts.is_empty());
+                self.player = Some(Player::start(self.parts(), note_doc::mine(&self.doc.items), secs, self.speed, true));
             }
         }
         self.follow(secs);
         self.start_ticking(cx);
         cx.notify();
+    }
+
+    /// The files of the recording, part by part; none when there is no sound.
+    fn parts(&self) -> Vec<player::Part> {
+        match &self.audio {
+            Audio::Ready(parts) => parts.iter().map(|p| player::Part { files: p.files.clone() }).collect(),
+            _ => Vec::new(),
+        }
     }
 
     /// Makes the line said at `secs` the current one.
@@ -511,6 +539,14 @@ impl NoteView {
         cx.notify();
     }
 
+    /// The page is left, or a recording begins: what plays would go on unseen, or into it.
+    pub fn stop_playing(&mut self, cx: &mut Context<Self>) {
+        if let Some(p) = self.player.as_ref().filter(|p| p.playing()) {
+            p.set_playing(false);
+            cx.notify();
+        }
+    }
+
     fn set_speed(&mut self, percent: u32, cx: &mut Context<Self>) {
         self.speed = percent;
         if let Some(p) = &self.player {
@@ -519,7 +555,16 @@ impl NoteView {
         cx.notify();
     }
 
+    /// A player that failed (the headset is gone) does not start again; the next one may find another device.
+    fn without_broken_player(&mut self) {
+        if let Some(p) = self.player.as_ref().filter(|p| p.error().is_some()) {
+            self.place = Some(p.position());
+            self.player = None;
+        }
+    }
+
     fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        self.without_broken_player();
         match &self.player {
             Some(p) if p.playing() => p.set_playing(false),
             Some(p) => p.set_playing(true),
@@ -726,8 +771,9 @@ impl NoteView {
         match note::rename(&self.path, &new) {
             Ok(path) => {
                 let _ = VoiceLibrary::update(|lib| lib.move_note(&self.path, &path));
-                self.path = path.clone();
+                let before = std::mem::replace(&mut self.path, path.clone());
                 app::model(cx).update(cx, |m, cx| {
+                    m.pipeline.note_moved(&before, &path);
                     m.refresh_history(cx);
                     if let Route::Note { back, .. } = &m.route {
                         m.route = Route::Note { path, back: back.clone() };
@@ -1040,6 +1086,17 @@ impl NoteView {
     }
 
     /// Takes the last correction back, unless the note changed since.
+    /// "Alles davor entfernen" at line `i`: the small talk before a meeting, or what was still heard after it.
+    fn cut(&mut self, i: usize, before: bool, cx: &mut Context<Self>) {
+        let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return };
+        let (nth, clock) = (self.doc.items[..i].iter().filter(|item| matches!(item, Item::Turn(_))).count(), turn.stamp.clone());
+        if self.change(|text| note::cut_transcript(text, nth, &clock, before), cx) {
+            let undo = if cfg!(target_os = "macos") { "⌘Z" } else { t("Ctrl+Z", "Strg+Z") };
+            toast(cx, Tone::Success, t("Removed. {} brings it back.", "Entfernt. Mit {} kommt es zurück.").replace("{}", undo));
+        }
+        self.reload_keeping_place(cx);
+    }
+
     fn undo(&mut self, cx: &mut Context<Self>) {
         let Some((before, after)) = self.undo.pop() else { return };
         if note::update(&self.path.clone(), |text| if text == after { before.clone() } else { text.to_string() }).is_ok_and(|changed| changed) {
@@ -1188,9 +1245,12 @@ impl NoteView {
     }
 
     fn cancel_summary(&mut self, cx: &mut Context<Self>) {
-        if let SummaryJob::Running { cancel, .. } = &self.summary {
+        if let SummaryJob::Running { cancel, status, .. } = &mut self.summary {
             cancel.store(true, Ordering::Relaxed);
+            // A model on this computer finishes the piece it is reading first.
+            *status = t("Cancelling …", "Wird abgebrochen …").into();
         }
+        self.refresh_row(|r| matches!(r, Row::Summary));
         cx.notify();
     }
 
@@ -1255,11 +1315,20 @@ impl NoteView {
         let dir = self.path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let rx = cx.prompt_for_new_path(&dir, Some(&suggested));
         let (lengths, heard) = (self.lengths.clone(), self.heard.clone());
+        let (parts, mine) = (self.parts(), note_doc::mine(&self.doc.items));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(target))) = rx.await else { return };
             let (tx, done) = async_channel::bounded(1);
+            // Hours of sound take a while, and the message at the end comes from nowhere without this one.
+            if kind == ExportKind::Audio {
+                let _ = this.update(cx, |_, cx| toast(cx, Tone::Info, t("Saving the recording …", "Die Aufnahme wird gespeichert …").to_string()));
+            }
             // A PDF of a long call takes a moment: off the UI thread.
             std::thread::spawn(move || {
+                if kind == ExportKind::Audio {
+                    let _ = tx.send_blocking(player::save(&parts, &mine, &target).map(|_| target));
+                    return;
+                }
                 let body = note::body(&text);
                 let result = match kind {
                     ExportKind::Word => export::docx(body),
@@ -1267,6 +1336,7 @@ impl NoteView {
                     ExportKind::Pdf => export::pdf(body),
                     ExportKind::Srt => export::subtitles(body, &lengths, &heard, false).map(String::into_bytes),
                     ExportKind::Vtt => export::subtitles(body, &lengths, &heard, true).map(String::into_bytes),
+                    ExportKind::Audio => unreachable!("saved above"),
                 }
                 .and_then(|bytes| std::fs::write(&target, bytes).map_err(Into::into).map(|_| target));
                 let _ = tx.send_blocking(result);
@@ -1274,9 +1344,11 @@ impl NoteView {
             let Ok(result) = done.recv().await else { return };
             let _ = this.update(cx, |this, cx| match result {
                 Ok(target) => {
-                    let name = target.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     this.say(&t("Saved", "Gespeichert"));
-                    toast(cx, Tone::Success, format!("{} {name}", t("Saved:", "Gespeichert:")));
+                    app::model(cx).update(cx, |m, cx| {
+                        m.say_saved(target);
+                        cx.notify();
+                    });
                 }
                 Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
             });
@@ -1315,8 +1387,8 @@ impl NoteView {
                 )
                 .title(t("Transcribe this conversation again?", "Dieses Gespräch neu transkribieren?"))
                 .description(t(
-                    "Noforgetti writes the transcript again from the recording. Title, summary, your notes and the speakers' names stay. What you corrected in the transcript yourself is replaced.",
-                    "Noforgetti schreibt das Transkript aus der Aufnahme neu. Titel, Zusammenfassung, deine Notizen und die Namen der Sprecher bleiben. Was du im Transkript selbst verbessert hast, wird ersetzt.",
+                    "Noforgetti writes the transcript again from the recording. Title, summary, your notes and the speakers' names stay. What you corrected in the transcript yourself is replaced, and lines you removed come back.",
+                    "Noforgetti schreibt das Transkript aus der Aufnahme neu. Titel, Zusammenfassung, deine Notizen und die Namen der Sprecher bleiben. Was du im Transkript selbst verbessert hast, wird ersetzt, und entfernte Zeilen kommen zurück.",
                 ))
                 .show_cancel(true)
                 .button_props(
@@ -1348,7 +1420,7 @@ impl NoteView {
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (view, entry) = (view.clone(), entry.clone());
             dialog
-                .title(t("Delete this conversation?", "Dieses Gespräch löschen?"))
+                .title(super::delete_question(&entry.title))
                 .description(description.clone())
                 .show_cancel(true)
                 .button_props(
@@ -1529,13 +1601,15 @@ fn bin_copy(path: &std::path::Path, text: &str) -> anyhow::Result<()> {
     })
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum ExportKind {
     Word,
     Interview,
     Pdf,
     Srt,
     Vtt,
+    /// What was recorded, both sides in one file.
+    Audio,
 }
 
 impl ExportKind {
@@ -1545,6 +1619,7 @@ impl ExportKind {
             ExportKind::Pdf => "pdf",
             ExportKind::Srt => "srt",
             ExportKind::Vtt => "vtt",
+            ExportKind::Audio => "wav",
         }
     }
 }
@@ -1794,7 +1869,7 @@ impl NoteView {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(Button::new("show-folder").primary().label(t("Show in folder", "Im Ordner zeigen")).on_click({
+                    .child(Button::new("show-folder").primary().label(super::show_in_folder_label()).on_click({
                         let path = path.clone();
                         move |_, _, cx| show_in_folder(&path, cx)
                     }))
@@ -1838,10 +1913,12 @@ impl NoteView {
                     )
                 })
                 .into_any_element()
+        } else if !self.doc.has_transcript {
+            muted(t("Nothing was said in this conversation.", "In diesem Gespräch wurde nichts gesagt."), cx).into_any_element()
         } else {
             Button::new("summarise")
                 .primary()
-                .when(self.coming, |b| b.disabled(true).label(t("Being summarised …", "Wird zusammengefasst …")))
+                .when(self.coming, |b| b.disabled(true).loading(true).label(t("Being summarised …", "Wird zusammengefasst …")))
                 .when(!self.coming, |b| b.label(t("Summarise", "Zusammenfassen")))
                 .on_click(cx.listener(|this, _, _, cx| this.summarise(None, false, cx)))
                 .into_any_element()
@@ -1856,7 +1933,8 @@ impl NoteView {
                     .icon(Lucide::Languages)
                     .accessibility_label(t("Translate: choose a language", "Übersetzen: Sprache wählen"))
                     .tooltip(t("Translate", "Übersetzen"))
-                    .dropdown_menu(move |mut menu, _, _| {
+                    .dropdown_menu(move |menu, _, _| {
+                        let mut menu = menu.scrollable(true);
                         for (code, _, native) in translate::LANGUAGES {
                             let view = view.clone();
                             menu = menu.item(PopupMenuItem::new(native).on_click(move |_, _, cx| view.update(cx, |this, cx| this.translate(code, native, cx))));
@@ -1866,19 +1944,23 @@ impl NoteView {
             })
             .child({
                 let view = view.clone();
+                let sound = matches!(self.audio, Audio::Ready(_));
                 Button::new("export")
                     .ghost()
                     .icon(Lucide::Download)
                     .accessibility_label(t("Export", "Exportieren"))
                     .tooltip(t("Export", "Exportieren"))
                     .dropdown_menu(move |menu, _, _| {
-                        let entries = [
+                        let mut entries = vec![
                             (ExportKind::Word, Lucide::FileText, t("Word document (.docx)", "Word-Dokument (.docx)")),
                             (ExportKind::Pdf, Lucide::FileText, t("PDF document (.pdf)", "PDF-Dokument (.pdf)")),
                             (ExportKind::Interview, Lucide::Quote, t("Interview transcript, for MAXQDA and others (.docx)", "Interview-Transkript, etwa für MAXQDA (.docx)")),
                             (ExportKind::Srt, Lucide::Captions, t("Subtitles (.srt)", "Untertitel (.srt)")),
                             (ExportKind::Vtt, Lucide::Captions, t("Subtitles (.vtt)", "Untertitel (.vtt)")),
                         ];
+                        if sound {
+                            entries.push((ExportKind::Audio, Lucide::AudioLines, t("Recording (.wav)", "Aufnahme (.wav)")));
+                        }
                         entries.into_iter().fold(menu, |menu, (kind, icon, label)| {
                             let view = view.clone();
                             menu.item(entry(icon, label).on_click(move |_, _, cx| view.update(cx, |this, cx| this.export(kind, cx))))
@@ -1897,10 +1979,15 @@ impl NoteView {
                     .accessibility_label(t("More", "Mehr"))
                     .tooltip(t("More", "Mehr"))
                     .dropdown_menu(move |menu, _, _| {
-                        let (v1, v2, v3, v4, v5, p1, p2) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), path.clone(), path.clone());
+                        let (v1, v2, v3, v4, v5, v6) = (view.clone(), view.clone(), view.clone(), view.clone(), view.clone(), view.clone());
+                        let (p1, p2, p3) = (path.clone(), path.clone(), path.clone());
                         let menu = if transcript {
                             menu.item(entry(IconName::Copy, t("Copy transcript", "Transkript kopieren")).on_click(move |_, _, cx| v5.update(cx, |this, cx| this.copy_transcript(cx))))
                                 .item(entry(IconName::Search, t("Search the transcript", "Transkript durchsuchen")).on_click(move |_, window, cx| v4.update(cx, |this, cx| this.open_find(window, cx))))
+                                .item(entry(Lucide::MessageCircleQuestionMark, t("Ask about this conversation", "Dieses Gespräch fragen")).on_click(move |_, _, cx| {
+                                    let (path, title) = (p3.clone(), v6.read(cx).title.clone());
+                                    app::model(cx).update(cx, |m, cx| m.ask_about(path, title, cx))
+                                }))
                                 .item(PopupMenuItem::separator())
                         } else {
                             menu
@@ -1912,7 +1999,7 @@ impl NoteView {
                             menu
                         };
                         menu.item(entry(IconName::ExternalLink, t("Open in another app", "In anderem Programm öffnen")).on_click(move |_, _, cx| cx.open_with_system(&p1)))
-                            .item(entry(IconName::FolderOpen, t("Show in folder", "Im Ordner zeigen")).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
+                            .item(entry(IconName::FolderOpen, super::show_in_folder_label()).on_click(move |_, _, cx| show_in_folder(&p2, cx)))
                             .item(PopupMenuItem::separator())
                             .item(entry_danger(Lucide::Trash, t("Delete", "Löschen")).on_click(move |_, window, cx| v2.update(cx, |this, cx| this.confirm_delete(window, cx))))
                     })
@@ -2126,11 +2213,13 @@ impl NoteView {
                             .child(Label::new(t("Translation", "Übersetzung")).font_semibold())
                             .child(Button::new("cancel-translation").small().ghost().label(t("Cancel", "Abbrechen")).on_click(cx.listener(move |this, _, _, cx| {
                                 cancel.store(true, Ordering::Relaxed);
+                                // What still comes belongs to no running translation and is left aside.
+                                this.translation = Translation::None;
+                                this.rebuild();
                                 cx.notify();
-                                let _ = this;
                             }))),
                     )
-                    .child(muted(status.clone(), cx))
+                    .child(h_flex().gap_2().items_center().child(super::widgets::busy(cx)).child(muted(status.clone(), cx)))
                     .child(placeholder_lines(cx))
             }
             Translation::Done { language, text } => {
@@ -2164,7 +2253,9 @@ impl NoteView {
         }
     }
 
-    fn shares(&self, cx: &App) -> Div {
+    fn shares(&self, cx: &mut Context<Self>) -> Div {
+        // A colour of its own for each of them; a large round would fill lines with "0 %".
+        let named = if self.doc.shares.len() > 6 { 5 } else { self.doc.shares.len() };
         v_flex()
             .gap_2()
             .py_2()
@@ -2173,14 +2264,25 @@ impl NoteView {
                     div().h_full().w(relative(*share)).bg(Brand::voice(i, cx))
                 })),
             )
-            .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().enumerate().map(|(i, (who, share))| {
+            .child(h_flex().gap_4().flex_wrap().children(self.doc.shares.iter().take(named).enumerate().map(|(i, (who, share))| {
+                let (view, name) = (cx.entity(), who.clone());
                 h_flex()
                     .id(("share", i))
                     .gap_1p5()
                     .items_center()
                     .child(div().size(px(8.)).rounded_full().bg(Brand::voice(i, cx)))
                     .child(muted(format!("{who} {} %", (share * 100.0).round() as u32), cx))
+                    // Whoever wants to give a voice its name looks here first.
+                    .cursor_pointer()
+                    .role(Role::Button)
+                    .aria_label(t("Rename {}", "{} umbenennen").replace("{}", who))
+                    .tooltip(|window, cx| Tooltip::new(t("Rename", "Umbenennen")).build(window, cx))
+                    .on_click(move |_, window, cx| view.update(cx, |this, cx| this.name_dialog(name.clone(), None, window, cx)))
             })))
+            .when(self.doc.shares.len() > named, |el| {
+                let rest: f32 = self.doc.shares[named..].iter().map(|(_, share)| share).sum();
+                el.child(muted(t("{n} others {p} %", "{n} weitere {p} %").replace("{n}", &(self.doc.shares.len() - named).to_string()).replace("{p}", &((rest * 100.0).round() as u32).to_string()), cx))
+            })
     }
 
     /// One line of the transcript.
@@ -2233,7 +2335,7 @@ impl NoteView {
                                 .accessibility_label(t("Change speaker {} at {}", "Sprecher {} um {} ändern").replacen("{}", &turn.who, 1).replacen("{}", &turn.clock, 1))
                                 .dropdown_menu(move |menu, _, _| {
                                     let (v, w) = (view.clone(), who.clone());
-                                    let mut menu = menu.item(
+                                    let mut menu = menu.scrollable(true).item(
                                         PopupMenuItem::new(t("Rename everywhere…", "Überall umbenennen…")).on_click(move |_, window, cx| v.update(cx, |this, cx| this.name_dialog(w.clone(), None, window, cx))),
                                     );
                                     menu = menu.separator().label(t("Only this line:", "Nur diese Zeile:"));
@@ -2259,6 +2361,21 @@ impl NoteView {
                                 .on_click(cx.listener(move |this, _, window, cx| this.edit_line(i, usize::MAX, window, cx))),
                         ),
                     )
+                    .context_menu({
+                        let (view, text) = (cx.entity(), turn.text.clone());
+                        // Nothing to take away before the first line or after the last.
+                        let more = |range: &[Item]| range.iter().any(|item| matches!(item, Item::Turn(_)));
+                        let (before, after) = (more(&self.doc.items[..i]), more(&self.doc.items[i + 1..]));
+                        move |menu, _, _| {
+                            let (v1, v2, v3, v4, text) = (view.clone(), view.clone(), view.clone(), view.clone(), text.clone());
+                            menu.when(playable, |menu| menu.item(entry(IconName::Play, t("Play from here", "Ab hier abspielen")).on_click(move |_, _, cx| v1.update(cx, |this, cx| this.play_from(secs, cx)))))
+                                .item(entry(Lucide::Pencil, t("Correct this line", "Zeile korrigieren")).on_click(move |_, window, cx| v2.update(cx, |this, cx| this.edit_line(i, usize::MAX, window, cx))))
+                                .item(entry(IconName::Copy, t("Copy this line", "Zeile kopieren")).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone()))))
+                                .when(before || after, |menu| menu.item(PopupMenuItem::separator()))
+                                .when(before, |menu| menu.item(entry(Lucide::ArrowUpToLine, t("Remove everything before", "Alles davor entfernen")).on_click(move |_, _, cx| v3.update(cx, |this, cx| this.cut(i, true, cx)))))
+                                .when(after, |menu| menu.item(entry(Lucide::ArrowDownToLine, t("Remove everything after", "Alles danach entfernen")).on_click(move |_, _, cx| v4.update(cx, |this, cx| this.cut(i, false, cx)))))
+                        }
+                    })
                     .into_any_element()
             }
         }
@@ -2339,6 +2456,7 @@ impl NoteView {
                 let pos = self.now().unwrap_or(0.0);
                 let len = if len > 0.0 { len } else { self.lengths.iter().sum() };
                 let error = self.player.as_ref().and_then(|p| p.error());
+                let opening = error.is_none() && self.player.as_ref().is_some_and(|p| p.playing() && p.length() == 0.0);
                 let content = v_flex()
                     .gap_1()
                     .child(
@@ -2348,6 +2466,8 @@ impl NoteView {
                             .child(
                                 Button::new("play")
                                     .ghost()
+                                    // A packed or foreign file is unpacked first, which takes seconds for a long call.
+                                    .loading(opening)
                                     .icon(crate::filled(if playing { "pause" } else { "play" }))
                                     .accessibility_label(if playing { t("Pause", "Pause") } else { t("Play", "Abspielen") })
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_play(cx))),

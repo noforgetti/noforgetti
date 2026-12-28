@@ -405,7 +405,7 @@ fn test_group(m: &Model, cx: &App) -> Div {
             Test::Running => t("Testing …", "Wird geprüft …"),
             _ => t("Sends no transcript.", "Sendet kein Transkript."),
         }.into()),
-        Button::new("test-connection").label(t("Test", "Testen")).small().outline().disabled(matches!(m.settings.test, Test::Running))
+        Button::new("test-connection").label(t("Test", "Testen")).small().outline().loading(matches!(m.settings.test, Test::Running)).disabled(matches!(m.settings.test, Test::Running))
             .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.test_summary(cx))), cx)];
     match &m.settings.test {
         Test::Done(None) => rows.push(wide_row(Label::new(t("Works. Summaries are ready to go.", "Funktioniert. Zusammenfassungen sind startklar.")).text_sm().text_color(cx.theme().success))),
@@ -492,6 +492,8 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
         let id_for_save = id.clone();
         dialog
             .title(title.clone())
+            // What was typed is not lost by a click beside it.
+            .overlay_closable(false)
             .w(px(448.))
             .child(
                 v_flex().gap_3()

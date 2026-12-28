@@ -338,6 +338,9 @@ impl Recording {
     pub fn discard(mut self) -> Result<()> {
         let _ = self.ctl.send(Cmd::Discard);
         let _ = self.join();
+        // First of all: should a virus scanner hold one of the files, the next start deletes the folder instead of making a
+        // note of it.
+        let _ = std::fs::write(self.dir.join(session::DISCARDED), "");
         std::fs::remove_dir_all(&self.dir).with_context(|| format!("delete {}", self.dir.display()))
     }
 
@@ -385,6 +388,7 @@ struct Engine {
     devices: Option<devices::Devices>,
     fake: Option<Fake>,
     monitor: monitor::SilenceMonitor,
+    stillness: monitor::Stillness,
     session: Session,
     max_seconds: f64,
     /// When writing failed last.
@@ -447,6 +451,7 @@ impl Engine {
             devices,
             fake,
             monitor: Default::default(),
+            stillness: Default::default(),
             session,
             max_seconds: o.max_hours.clamp(0.0, 24.0) as f64 * 3600.0,
             write_failed: None,
@@ -535,7 +540,8 @@ impl Engine {
             }
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
-                for change in self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked) {
+                let silent = self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked);
+                for change in silent.into_iter().chain(self.stillness.update(active, mic.rms, system.rms)) {
                     let _ = self.events.send(match change {
                         monitor::Change::Started(w) => Event::Warning(w),
                         monitor::Change::Ended(w) => Event::WarningEnded(w),

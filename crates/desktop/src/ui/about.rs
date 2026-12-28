@@ -210,7 +210,7 @@ fn status(m: &Model, cx: &App) -> Parts {
     // Long ones (an error with its reason) go on in a second line instead of under the button.
     let line = |text: String| h_flex().child(Label::new(text).text_sm().flex_1().min_w_0());
     let check = |id: &'static str, label: &str, disabled: bool| {
-        Button::new(id).label(label.to_string()).small().outline().disabled(disabled).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.check_updates(cx))).into_any_element()
+        Button::new(id).label(label.to_string()).small().outline().loading(disabled).disabled(disabled).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.check_updates(cx))).into_any_element()
     };
     let muted_line = |text: String| h_flex().child(muted(text, cx).flex_1().min_w_0());
 
@@ -264,7 +264,7 @@ fn status(m: &Model, cx: &App) -> Parts {
         }
         State::Ready(found, _) => {
             let text = if u.install_when_idle {
-                format!("{} {}", t("Update {v} is ready.", "Update {v} ist bereit.").replace("{v}", &found.version.to_string()), t("It will be installed after the recording.", "Es wird nach der Aufnahme installiert."))
+                format!("{} {}", t("Update {v} is ready.", "Update {v} ist bereit.").replace("{v}", &found.version.to_string()), t("It will be installed as soon as nothing else is running.", "Es wird installiert, sobald nichts mehr läuft."))
             } else {
                 t("Update {v} is ready.", "Update {v} ist bereit.").replace("{v}", &found.version.to_string())
             };

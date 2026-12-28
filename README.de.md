@@ -42,13 +42,13 @@
 
 ## Funktioniert mit
 
-Microsoft Teams, Zoom, Google Meet, Webex, GoTo, Jitsi, Whereby, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram und Discord. Die großen auch im Browser.
+Microsoft Teams, Zoom, Google Meet, Webex, GoTo, Skype for Business, Jitsi, Whereby, 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram und Discord. Die großen auch im Browser. Auf dem Mac: Teams, Zoom, Webex, FaceTime, Slack, WhatsApp und weitere, dazu Gespräche in jedem Browser.
 
 **Und alles andere mit einem Klick:** Starte eine Aufnahme von Hand, über das Symbol neben der Uhr oder mit einem Tastenkürzel.
 
 ## Herunterladen
 
-Alle Dateien liegen auf der Seite der [aktuellen Version](https://github.com/noforgetti/noforgetti/releases/latest).
+Version 1.0 kommt bald. Dann liegen alle Dateien auf der Seite der [aktuellen Version](https://github.com/noforgetti/noforgetti/releases/latest).
 
 **Windows:** `Noforgetti-<Version>-x64.exe` laden (`arm64` für Windows on ARM), doppelklicken und die Frage nach der Installation mit **Ja** beantworten. Adminrechte brauchst du nicht.
 
