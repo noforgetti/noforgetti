@@ -110,6 +110,10 @@ fn this_computer(cx: &App) -> Div {
         ),
     };
     let summary = match pc.local_summary() {
+        LocalSummary::Large if cfg!(target_os = "macos") => t(
+            "Both models fit, the careful Qwen 3.5 9B too. An hour of call takes a few minutes.",
+            "Beide Modelle passen, auch das sorgfältige Qwen 3.5 9B. Eine Stunde Gespräch dauert wenige Minuten.",
+        ),
         LocalSummary::Large => t(
             "Both models fit, the careful Qwen 3.5 9B too. An hour of call takes one to two minutes with a graphics chip, clearly longer without.",
             "Beide Modelle passen, auch das sorgfältige Qwen 3.5 9B. Eine Stunde Gespräch dauert mit Grafikchip ein bis zwei Minuten, ohne deutlich länger.",

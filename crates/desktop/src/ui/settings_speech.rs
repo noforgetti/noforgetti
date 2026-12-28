@@ -164,7 +164,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                             .when(is_active && pending.is_some(), |el| el.child(super::badge(t("Active until the download has finished", "Aktiv, bis der Download fertig ist"), cx))),
                     )
                     .child(super::widgets::hint(model.about().to_string(), cx))
-                    .child(h_flex().pt_1().gap_x_4().gap_y_1().flex_wrap().child(rating(t("Accuracy", "Genauigkeit"), model.accuracy, cx)).child(rating(t("Speed", "Tempo"), model.speed, cx))),
+                    .child(h_flex().pt_1().gap_x_4().gap_y_1().flex_wrap().child(rating(t("Accuracy", "Genauigkeit"), model.accuracy, cx)).child(rating(t("Speed", "Tempo"), model.tempo(), cx))),
             );
         // Under the radio, outside it: its buttons must not also choose the model.
         let state: AnyElement = if let Some(job) = loading {

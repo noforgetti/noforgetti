@@ -55,6 +55,8 @@ pub struct Start {
     /// "Check sound" is listening; the two bars follow `levels` (microphone, others).
     checking: bool,
     levels: (f32, f32),
+    /// How much "Let's go" downloads.
+    to_load: u64,
     /// "Zusammenfassung zu jedem Gespräch" on the last step: on where the built-in model fits and may simply be fetched.
     summarise: bool,
 }
@@ -77,6 +79,7 @@ pub fn init(cx: &mut App) {
             }
         } else {
             m.start.summarise = m.offers_summary() && local::easy_to_fetch();
+            m.start.to_load = m.first_download();
             m.start.needs_access = needs_access();
             m.watch_access(cx);
             if m.config.onboarding.step > 0 {
@@ -111,6 +114,19 @@ impl Model {
             .collect()
     }
 
+    /// The speech model for this user and computer, as long as nobody has chosen one.
+    fn speech_to_choose(&self) -> Option<(&'static models::SpeechModel, String)> {
+        // On Windows whoever has set the app to German speaks a language the default model knows.
+        let settled = cfg!(windows) && self.config.general.language == "de";
+        (!settled && !self.policy.locked("transcription.model") && self.config.transcription == Default::default()).then(models::recommended_here)
+    }
+
+    /// What "Let's go" downloads, in bytes.
+    fn first_download(&self) -> u64 {
+        let model = self.speech_to_choose().map_or_else(|| models::selected(&self.config.transcription.model), |(model, _)| model);
+        if self.config.privacy.offline { 0 } else { models::missing(model, self.config.transcription.separate_speakers).iter().map(|f| f.size).sum() }
+    }
+
     fn onboarding_step(&self) -> u8 {
         let saved = self.config.onboarding.step;
         self.onboarding_steps().into_iter().find(|s| *s > saved).unwrap_or(DONE)
@@ -126,9 +142,7 @@ impl Model {
         // Whoever goes on without allowing it has decided: the step does not come back.
         self.start.needs_access = current == ACCESS || needs_access();
         // The speech model that knows the user's language and fits this computer, before the first download starts.
-        // Whoever has set the app to German speaks a language the default model knows.
-        let speech = (current == WELCOME && self.config.general.language != "de" && !self.policy.locked("transcription.model") && self.config.transcription == Default::default())
-            .then(models::recommended_here);
+        let speech = (current == WELCOME).then(|| self.speech_to_choose()).flatten();
         let summaries = current == DONE && self.start.summarise && self.offers_summary();
         self.set(cx, |c| {
             c.onboarding.step = current;
@@ -435,7 +449,11 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
                         .child(Icon::new(Lucide::Lock).size(px(13.)).text_color(cx.theme().muted_foreground))
                         .child(muted(t("Everything stays on your computer.", "Alles bleibt auf deinem Rechner."), cx)),
                 )
-                .when(step != WELCOME, |el| el.child(download_line(m, cx))),
+                .when(step != WELCOME, |el| el.child(download_line(m, cx)))
+                // Before the click that starts it: on a slow or a costly connection one wants to know.
+                .when(step == WELCOME && m.start.to_load > 0, |el| {
+                    el.child(muted(t("Then downloads the speech model once, {}.", "Lädt danach einmal das Sprachmodell, {}.").replace("{}", &i18n::size(m.start.to_load)), cx))
+                }),
         )
 }
 
