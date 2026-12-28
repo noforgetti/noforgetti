@@ -25,6 +25,13 @@ pub struct Probe {
     apps: HashMap<i32, String>,
 }
 
+/// For tests of what follows a call (development builds): the app named in this file is on the microphone, none if it is
+/// empty, and what really goes on on this Mac does not count.
+fn made_up() -> Option<Vec<String>> {
+    let file = std::env::var_os("NOFORGETTI_FAKE_CALL").filter(|_| cfg!(debug_assertions))?;
+    Some(std::fs::read_to_string(file).unwrap_or_default().split_whitespace().map(String::from).collect())
+}
+
 /// One program that uses sound, as the catalogue knows it.
 struct User {
     app: String,
@@ -59,6 +66,9 @@ impl Probe {
 
     /// The apps that have a microphone open.
     pub fn mic_users(&mut self) -> Vec<String> {
+        if let Some(app) = made_up() {
+            return app;
+        }
         let mut users: Vec<String> = self.users().into_iter().filter(|u| u.client.records).map(|u| u.app).collect();
         users.sort();
         users.dedup();
