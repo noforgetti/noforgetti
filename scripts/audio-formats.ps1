@@ -9,12 +9,17 @@ Remove-Item $Out -Recurse -Force -ErrorAction SilentlyContinue
 $broken = Join-Path $Out "broken"; $edge = Join-Path $Out "edge"
 New-Item -ItemType Directory $Out, $broken, $edge | Out-Null
 
-# The spoken sample, from the Windows voice; any voice will do.
-Add-Type -AssemblyName System.Speech
-$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$voice.SetOutputToWaveFile((Join-Path $Out "speech.src"))
-$voice.Speak("Guten Tag, hier spricht die Kanzlei Müller. Wir besprechen heute das Angebot über neunundfünfzig Euro und den Termin am Dienstag.")
-$voice.Dispose()
+# The spoken sample, from the voice of the system; any voice will do.
+$text = "Guten Tag, hier spricht die Kanzlei Müller. Wir besprechen heute das Angebot über neunundfünfzig Euro und den Termin am Dienstag."
+if ($IsMacOS) {
+  & say -o (Join-Path $Out "speech.src") --file-format=WAVE --data-format=LEI16@22050 $text
+} else {
+  Add-Type -AssemblyName System.Speech
+  $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+  $voice.SetOutputToWaveFile((Join-Path $Out "speech.src"))
+  $voice.Speak($text)
+  $voice.Dispose()
+}
 $src = Join-Path $Out "speech.src"
 function ff { & ffmpeg -v error -y @args; if ($LASTEXITCODE) { throw "ffmpeg $args" } }
 
@@ -25,14 +30,19 @@ $formats = @{
   "webm" = "-c:a libopus"; "wma" = "-c:a wmav2"; "aiff" = ""; "3gp" = "-c:a aac"; "mka" = "-c:a libopus"
   "wav" = "-c:a pcm_s24le -ar 48000 -ac 2"
 }
-foreach ($ext in $formats.Keys) { ff -i $src @($formats[$ext] -split " " | Where-Object { $_ }) (Join-Path $Out "speech.$ext") }
-ff -i $src -ar 8000 "-c:a" libopencore_amrnb (Join-Path $Out "speech.amr")
+$encoders = (& ffmpeg -v error -encoders) -join "`n"
+if ($encoders -notmatch 'libvorbis') { $formats['ogg'] = '-c:a vorbis -strict experimental -ac 2' }
+# Windows' own formats are read by Windows.
+$windowsOnly = if ($IsMacOS) { 'wma', 'wmv', 'avi' } else { @() }
+foreach ($ext in $formats.Keys | Where-Object { $_ -notin $windowsOnly }) { ff -i $src @($formats[$ext] -split " " | Where-Object { $_ }) (Join-Path $Out "speech.$ext") }
+if ($encoders -match "libopencore_amrnb") { ff -i $src -ar 8000 "-c:a" libopencore_amrnb (Join-Path $Out "speech.amr") } else { "This ffmpeg writes no AMR: left out." }
 ff -i $src "-c:a" alac (Join-Path $Out "speech-alac.m4a")
 ff -i $src "-c:a" pcm_u8 -ar 11025 (Join-Path $Out "speech-8bit.wav")
 ff -i $src "-c:a" pcm_f32le -ar 96000 (Join-Path $Out "speech-float96k.wav")
 $seconds = (& ffprobe -v error -show_entries format=duration -of csv=p=0 (Join-Path $Out "speech.flac")).Trim()
 foreach ($video in @("mp4|-c:v libx264 -c:a aac", "mov|-c:v libx264 -c:a aac", "mkv|-c:v libx264 -c:a libopus", "avi|-c:v mpeg4 -c:a libmp3lame", "wmv|-c:v wmv2 -c:a wmav2")) {
   $ext, $codecs = $video -split "\|"
+  if ($ext -in $windowsOnly) { continue }
   ff -f lavfi -i "color=c=black:s=320x240:d=$seconds" -i $src -shortest @($codecs -split " ") (Join-Path $Out "speech-video.$ext")
 }
 Set-Content (Join-Path $Out "seconds.txt") $seconds

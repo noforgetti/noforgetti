@@ -358,6 +358,10 @@ fn open(path: &Path) -> Result<Box<dyn Source>> {
     if let Ok(source) = media_foundation::open(path) {
         return Ok(Box::new(source));
     }
+    #[cfg(target_os = "macos")]
+    if let Ok(source) = audio_toolbox::open(path) {
+        return Ok(Box::new(source));
+    }
     Err(symphonia_error)
 }
 
@@ -486,6 +490,111 @@ impl Source for Amr {
 
     fn duration(&self) -> Option<f64> {
         self.0.as_ref().map(|s| s.len() as f64 / 8_000.0)
+    }
+}
+
+/// macOS' own decoders, for what symphonia cannot read: sound with more than two channels from a camera or a film, AC-3.
+#[cfg(target_os = "macos")]
+mod audio_toolbox {
+    use super::Source;
+    use anyhow::{Result, ensure};
+    use objc2_foundation::{NSString, NSURL};
+    use std::ffi::c_void;
+    use std::path::Path;
+
+    /// `AudioStreamBasicDescription`.
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct Format {
+        rate: f64,
+        id: u32,
+        flags: u32,
+        bytes_per_packet: u32,
+        frames_per_packet: u32,
+        bytes_per_frame: u32,
+        channels: u32,
+        bits: u32,
+        reserved: u32,
+    }
+
+    /// `AudioBufferList` with one buffer.
+    #[repr(C)]
+    struct Buffers {
+        count: u32,
+        first: Buffer,
+    }
+
+    #[repr(C)]
+    struct Buffer {
+        channels: u32,
+        bytes: u32,
+        data: *mut c_void,
+    }
+
+    const fn code(name: &[u8; 4]) -> u32 {
+        u32::from_be_bytes(*name)
+    }
+
+    #[link(name = "AudioToolbox", kind = "framework")]
+    unsafe extern "C" {
+        fn ExtAudioFileOpenURL(url: *const c_void, file: *mut *mut c_void) -> i32;
+        fn ExtAudioFileGetProperty(file: *mut c_void, property: u32, size: *mut u32, value: *mut c_void) -> i32;
+        fn ExtAudioFileSetProperty(file: *mut c_void, property: u32, size: u32, value: *const c_void) -> i32;
+        fn ExtAudioFileRead(file: *mut c_void, frames: *mut u32, buffers: *mut Buffers) -> i32;
+        fn ExtAudioFileDispose(file: *mut c_void) -> i32;
+    }
+
+    pub struct Reader {
+        file: *mut c_void,
+        format: Format,
+        frames: i64,
+    }
+
+    pub fn open(path: &Path) -> Result<Reader> {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+        // SAFETY: an NSURL is a CFURL to the system; every buffer is as large as the size given with it.
+        unsafe {
+            let mut file = std::ptr::null_mut();
+            ensure!(ExtAudioFileOpenURL((&raw const *url).cast(), &mut file) == 0 && !file.is_null(), "macOS does not read it either");
+            let mut reader = Reader { file, format: Format::default(), frames: 0 }; // closes it from here on
+            let mut size = size_of::<Format>() as u32;
+            ensure!(ExtAudioFileGetProperty(file, code(b"ffmt"), &mut size, (&raw mut reader.format).cast()) == 0, "no format");
+            let mut size = size_of::<i64>() as u32;
+            let _ = ExtAudioFileGetProperty(file, code(b"#frm"), &mut size, (&raw mut reader.frames).cast());
+            let (rate, channels) = (reader.format.rate, reader.format.channels);
+            ensure!(rate > 0.0 && (1..=32).contains(&channels), "no sound");
+            // Plain numbers from -1 to 1, channel after channel.
+            const FLOAT_PACKED: u32 = 1 | 8;
+            reader.format = Format { rate, id: code(b"lpcm"), flags: FLOAT_PACKED, bytes_per_packet: 4 * channels, frames_per_packet: 1, bytes_per_frame: 4 * channels, channels, bits: 32, reserved: 0 };
+            ensure!(ExtAudioFileSetProperty(file, code(b"cfmt"), size_of::<Format>() as u32, (&raw const reader.format).cast()) == 0, "no decoder");
+            Ok(reader)
+        }
+    }
+
+    impl Source for Reader {
+        fn next(&mut self, samples: &mut Vec<f32>) -> Result<Option<(u32, usize)>> {
+            const FRAMES: u32 = 8192;
+            let channels = self.format.channels;
+            samples.clear();
+            samples.resize((FRAMES * channels) as usize, 0.0);
+            let mut frames = FRAMES;
+            let mut buffers = Buffers { count: 1, first: Buffer { channels, bytes: FRAMES * channels * 4, data: samples.as_mut_ptr().cast() } };
+            // SAFETY: the buffer is as large as it says, and lives as long as the call.
+            ensure!(unsafe { ExtAudioFileRead(self.file, &mut frames, &mut buffers) } == 0, "damaged");
+            samples.truncate((frames * channels) as usize);
+            Ok((frames > 0).then_some((self.format.rate as u32, channels as usize)))
+        }
+
+        fn duration(&self) -> Option<f64> {
+            (self.frames > 0).then(|| self.frames as f64 / self.format.rate)
+        }
+    }
+
+    impl Drop for Reader {
+        fn drop(&mut self) {
+            // SAFETY: opened once, closed once.
+            unsafe { ExtAudioFileDispose(self.file) };
+        }
     }
 }
 

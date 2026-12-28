@@ -94,10 +94,10 @@ pub fn clients() -> Vec<Client> {
         .collect()
 }
 
-/// This program as an object of Core Audio. `None` until it has used sound for the first time.
-fn ourselves() -> Option<AudioObjectID> {
+/// A program as an object of Core Audio. `None` until it has used sound for the first time.
+fn program(pid: i32) -> Option<AudioObjectID> {
     let at = address(kAudioHardwarePropertyTranslatePIDToProcessObject, kAudioObjectPropertyScopeGlobal);
-    let (pid, mut object, mut size) = (std::process::id() as i32, 0 as AudioObjectID, size_of::<AudioObjectID>() as u32);
+    let (mut object, mut size) = (0 as AudioObjectID, size_of::<AudioObjectID>() as u32);
     // SAFETY: the qualifier is a pid_t, the answer one object.
     let status = unsafe {
         AudioObjectGetPropertyData(SYSTEM, NonNull::from(&at), size_of::<i32>() as u32, (&raw const pid).cast::<c_void>(), NonNull::from(&mut size), NonNull::from(&mut object).cast())
@@ -141,6 +141,13 @@ pub struct Tap {
     pub uid: String,
 }
 
+/// Long tests on a computer somebody uses hear nothing but the program that plays for them: its process number is in
+/// `NOFORGETTI_HEAR_ONLY` (development builds).
+fn only_from() -> Option<AudioObjectID> {
+    let pid = std::env::var("NOFORGETTI_HEAR_ONLY").ok().filter(|_| cfg!(debug_assertions))?;
+    pid.parse().ok().and_then(program)
+}
+
 fn status(status: i32, what: &str) -> Result<()> {
     if status != 0 {
         bail!("{what}: {status}");
@@ -157,14 +164,17 @@ impl Tap {
     pub fn open() -> Result<Self> {
         static NUMBER: AtomicU32 = AtomicU32::new(0);
         // An object that is not one makes the whole call fail, so nothing is left out rather than a zero.
-        let us = ourselves();
+        let us = program(std::process::id() as i32);
         if us.is_none() {
             log::warn!("what this app plays is not left out of the recording");
         }
         let left_out: Vec<Retained<NSNumber>> = us.map(NSNumber::new_u32).into_iter().collect();
         // SAFETY: plain setters on an object made here.
         let what = unsafe {
-            let what = CATapDescription::initMonoGlobalTapButExcludeProcesses(CATapDescription::alloc(), &NSArray::from_retained_slice(&left_out));
+            let what = match only_from() {
+                Some(one) => CATapDescription::initMonoMixdownOfProcesses(CATapDescription::alloc(), &NSArray::from_retained_slice(&[NSNumber::new_u32(one)])),
+                None => CATapDescription::initMonoGlobalTapButExcludeProcesses(CATapDescription::alloc(), &NSArray::from_retained_slice(&left_out)),
+            };
             what.setName(&NSString::from_str(TAP_NAME));
             what.setPrivate(true);
             // The user goes on hearing the call.

@@ -83,7 +83,8 @@ fn every_format_converts_to_the_full_length_with_sound() {
     let Some(dir) = fixtures("") else { return };
     let seconds: f64 = std::fs::read_to_string(dir.join("seconds.txt")).unwrap().trim().parse().unwrap();
     let files: Vec<_> = files(&dir).into_iter().filter(|f| f.extension().is_none_or(|e| e != "txt")).collect();
-    assert!(files.len() >= 20, "only {} fixtures", files.len());
+    assert!(files.len() >= if cfg!(windows) { 20 } else { 17 }, // without Windows' own formats
+        "only {} fixtures", files.len());
     let failures: Vec<String> = files.iter().filter_map(|f| check(f, seconds, true)).collect();
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
