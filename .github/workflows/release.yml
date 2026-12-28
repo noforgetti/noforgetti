@@ -242,6 +242,9 @@ jobs:
       - name: Test the core
         run: cargo test -p noforgetti-core --locked
 
+      - name: Test the app
+        run: cargo test -p noforgetti --locked
+
       - name: Build the app
         run: cargo build --release -p noforgetti --locked
 

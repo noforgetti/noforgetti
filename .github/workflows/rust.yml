@@ -49,7 +49,6 @@ jobs:
         run: cargo build -p noforgetti --features driver
 
       - name: Test the app
-        if: runner.os == 'macOS'
         run: cargo test -p noforgetti
 
       # Not on ARM64: that runner shows the first-start screen of Windows on top of every window.
