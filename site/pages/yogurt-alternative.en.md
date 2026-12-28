@@ -4,7 +4,7 @@ slug: yogurt-alternative
 title: Noforgetti or Yogurt? Two free apps compared
 description: Both are free, open source and transcribe on your computer. Where Yogurt is better, where Noforgetti is, every statement with its source.
 kind: solution
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 Yogurt and Noforgetti are both free and open source, transcribe on your computer and send no bot into the call. Both run on Windows and Mac. Yogurt also runs on Linux, has an iPhone beta and can take dictation. Noforgetti tells the other voices apart in every calling app, records phone calls by itself too, and saves every note as a plain file in your folder.
@@ -17,7 +17,7 @@ Every statement about Yogurt comes from its own pages and its public source code
 |---|---|---|
 | Price and licence | Free, open source (GPL 3.0), no account. Organisations can buy a voluntary package with invoice and support. | Free, open source (MIT), no account [1][2]. |
 | Who said what | Tells the voices on the other side apart by their sound, in every app and on the phone: "Participant 1", "Participant 2". You click the number and type the name. How well it works depends on the sound. In a meeting around one table it tells the voices at the microphone apart. | Takes names from Zoom, Teams and Meet when the app shows who is speaking. Otherwise everyone else is "Them". In a meeting around one table it tells the voices at the microphone apart [3][4]. |
-| Noticing calls | In 23 apps, from Teams and Zoom to 3CX, Phone Link, WhatsApp and Signal. Records from the first second and asks whether to keep the recording; without asking if you like. | Offers to record when a call starts: in Zoom, Teams and Meet according to the maker, and in its source code also in Webex, Slack, Discord and WhatsApp [2][3][14]. Recording starts after your click. Anything else, such as phone software, you record by hand. |
+| Noticing calls | In 24 apps, from Teams and Zoom to 3CX, Phone Link, WhatsApp and Signal. Records from the first second and asks whether to keep the recording; without asking if you like. | Offers to record when a call starts: in Zoom, Teams and Meet according to the maker, and in its source code also in Webex, Slack, Discord and WhatsApp [2][3][14]. Recording starts after your click. Anything else, such as phone software, you record by hand. |
 | Where notes are kept | Every note is a text file (Markdown) in your folder. Word, PDF and subtitles too. | In a library in the app's data folder. If you like, it writes a Markdown copy of every call to a folder [2][5]. |
 | Size | One program of about 68 MB. The speech model adds 0.7 GB. The model for summaries (3 or 5.7 GB, depending on memory) is selected during setup if your computer can run it, and you can untick it. | A 434 MB installer [6], plus about 5 to 12 GB of models during setup, by the maker's own figure [7]. |
 | Languages | The default model recognises 25 European languages by itself, Whisper knows 99. The interface is in English and German. | 99 languages. English is the default; for others you pick "Auto" or the language [2][3]. The interface is in 32 languages [2]. |

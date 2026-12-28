@@ -98,4 +98,4 @@ Nein. Diese Seite beschreibt die Rechtslage allgemein und was Noforgetti tut. F�
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Der Satz für die Einwilligung liegt schon beim ersten Gespräch bereit.
+{{get}} Der Satz für die Einwilligung liegt schon beim ersten Gespräch bereit.

@@ -11,9 +11,9 @@ Noforgetti transcribes Zoom on your own computer ({{os}}) in two ways. During a 
 
 ## Writing Zoom meetings live
 
-Noforgetti asks the system every 2 seconds whether Zoom is using a microphone. If so, it starts recording about 4 seconds into the call and usually stops a few seconds after you leave, at the latest after about a minute. This works for the Zoom desktop app and for Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc; a browser only starts a recording while one of its windows looks like a Zoom call.
+Noforgetti asks the system every 2 seconds whether Zoom is using a microphone. If so, it starts recording about 4 seconds into the call and usually stops a few seconds after you leave, at the latest after about a minute. This works for the Zoom desktop app and for Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc; on Windows a browser only starts a recording while one of its windows looks like a Zoom call. On a Mac, any call in a browser counts.
 
-The note is named after the Zoom window's title, or after the appointment if you connected your calendar. If neither gives anything usable, it is called *Zoom meeting*, and an optional summary later suggests a title from what was said. In the default mode **Ask first**, recording starts at once, before anyone has answered (so the part up to the yes is recorded without consent, even if you discard it; choose **Only by hand** if that is not acceptable), and a small card asks whether to keep it. **Discard** deletes everything recorded so far.
+With your calendar connected the note is named after the appointment, otherwise *Zoom meeting*, and an optional summary later suggests a title from what was said. In the default mode **Ask first**, recording starts at once, before anyone has answered (so the part up to the yes is recorded without consent, even if you discard it; choose **Only by hand** if that is not acceptable), and a small card asks whether to keep it. **Discard** deletes everything recorded so far.
 
 Your microphone is its own track, so your lines always carry your name (or *Me* if you entered none). The other side becomes *Participant 1*, *Participant 2* and so on; a single voice is called *Participants*. Click a name in the note to type who it is.
 
@@ -23,8 +23,8 @@ Any Zoom recording that is a file on your computer can be transcribed afterwards
 
 | What you have | What to drop |
 |---|---|
-| A local Zoom recording | The MP4 video or the `audio_only.m4a` file next to it. The M4A holds only the sound and is smaller. Drop only one of the two, or you get two notes of the same call. |
-| Separate audio files per participant (an option in Zoom's recording settings) | The folder with those files. Noforgetti takes the files that sit directly in it, without subfolders. Each file becomes its own note, titled with the file name, which starts with the person's name. Noforgetti does not merge them into one conversation. |
+| A local Zoom recording | The MP4 video or the M4A file next to it, whose name starts with `audio`. The M4A holds only the sound and is smaller. Drop only one of the two, or you get two notes of the same call. |
+| Separate audio files per participant (an option in Zoom's recording settings) | The `Audio Record` subfolder inside the recording folder. Noforgetti takes the files that sit directly in it. Each file becomes its own note, titled with the file name, which contains the person's name. Noforgetti does not merge them into one conversation. |
 | A recording in Zoom's cloud | Download it first, then drop the file. |
 
 A recording is one mixed track, so every voice gets a number, yours included. As a guide, an hour of audio takes about twelve minutes on a current laptop with the default model, and the app tells you so itself while it works. Details on formats and limits: [Transcribe audio files offline](/transcribe-audio-files/).
@@ -75,4 +75,4 @@ Nothing, for everyone, at work and in large organisations too; Noforgetti is ope
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). Your next Zoom call is then written down by itself.
+{{get}} Your next Zoom call is then written down by itself.

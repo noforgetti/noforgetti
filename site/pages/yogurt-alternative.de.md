@@ -4,7 +4,7 @@ slug: yogurt-alternative
 title: Noforgetti oder Yogurt? Zwei kostenlose Programme im Vergleich
 description: Beide sind kostenlos, Open Source und transkribieren auf deinem Rechner. Wo Yogurt besser ist, wo Noforgetti, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-22
+updated: 2026-12-28
 ---
 
 Yogurt und Noforgetti sind beide kostenlos und Open Source, transkribieren auf deinem Rechner und schicken keinen Bot ins Gespräch. Beide laufen unter Windows und auf dem Mac. Yogurt gibt es auch für Linux, fürs iPhone als Beta, und es kann diktieren. Noforgetti trennt die Stimmen der anderen in jeder Anruf-App, nimmt auch Telefongespräche von selbst auf und legt jede Notiz als normale Datei in deinen Ordner.
@@ -17,7 +17,7 @@ Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Qu
 |---|---|---|
 | Preis und Lizenz | Kostenlos, Open Source (GPL 3.0), kein Konto. Für Organisationen gibt es ein freiwilliges Paket mit Rechnung und Support. | Kostenlos, Open Source (MIT), kein Konto [1][2]. |
 | Wer hat was gesagt | Trennt die Stimmen der Gegenseite an ihrem Klang, in jeder App und am Telefon: „Teilnehmer 1“, „Teilnehmer 2“. Du klickst auf die Nummer und trägst den Namen ein. Wie gut die Trennung klappt, hängt vom Ton ab. Bei einem Treffen im Raum trennt es die Stimmen am Mikrofon. | Übernimmt Namen aus Zoom, Teams und Meet, wenn die App anzeigt, wer spricht. Sonst stehen alle anderen zusammen unter „Them“. Bei einem Treffen im Raum trennt es die Stimmen am Mikrofon [3][4]. |
-| Gespräche erkennen | In 23 Programmen, von Teams und Zoom bis 3CX, Phone Link, WhatsApp und Signal. Nimmt ab der ersten Sekunde auf und fragt, ob die Aufnahme bleiben soll; auf Wunsch ohne Frage. | Bietet an aufzunehmen, wenn ein Gespräch beginnt: laut Hersteller bei Zoom, Teams und Meet, im Quellcode auch bei Webex, Slack, Discord und WhatsApp [2][3][14]. Die Aufnahme beginnt nach deinem Klick. Alles andere, etwa Telefonprogramme, nimmst du von Hand auf. |
+| Gespräche erkennen | In 24 Programmen, von Teams und Zoom bis 3CX, Phone Link, WhatsApp und Signal. Nimmt ab der ersten Sekunde auf und fragt, ob die Aufnahme bleiben soll; auf Wunsch ohne Frage. | Bietet an aufzunehmen, wenn ein Gespräch beginnt: laut Hersteller bei Zoom, Teams und Meet, im Quellcode auch bei Webex, Slack, Discord und WhatsApp [2][3][14]. Die Aufnahme beginnt nach deinem Klick. Alles andere, etwa Telefonprogramme, nimmst du von Hand auf. |
 | Wo die Notizen liegen | Jede Notiz ist eine Textdatei (Markdown) in deinem Ordner. Dazu Word, PDF und Untertitel. | In einer Bibliothek im Datenordner des Programms. Auf Wunsch legt es zu jedem Gespräch eine Markdown-Kopie in einen Ordner [2][5]. |
 | Größe | Ein Programm von rund 68 MB. Das Sprachmodell kommt mit 0,7 GB dazu. Das Modell für Kurzfassungen (je nach Arbeitsspeicher 3 oder 5,7 GB) ist beim Einrichten ausgewählt, wenn dein Rechner dafür reicht, und lässt sich abwählen. | Installationsprogramm 434 MB [6], dazu beim Einrichten laut Hersteller etwa 5 bis 12 GB Modelle [7]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, Whisper kennt 99. Die Oberfläche gibt es auf Deutsch und Englisch. | 99 Sprachen. Voreingestellt ist Englisch, für andere wählst du „Auto“ oder die Sprache [2][3]. Die Oberfläche gibt es in 32 Sprachen [2]. |

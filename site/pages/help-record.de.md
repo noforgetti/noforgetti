@@ -5,7 +5,7 @@ title: Gespräche aufnehmen mit Noforgetti
 description: Was die Karte tut, wenn ein Gespräch beginnt, die drei Modi, die kleine Anzeige, Aufnehmen von Hand, erkannte Apps, Geräte und was gespeichert bleibt.
 kind: help
 order: 2
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter „Automatik“ in der Seitenleiste → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
@@ -37,9 +37,11 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 ## Die kleine Anzeige
 
-Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht „Notiz wird geschrieben …“, dann „Notiz fertig · Öffnen“.
+Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht dort, dass die Notiz geschrieben wird und wie weit sie ist, dann „Notiz fertig · Öffnen“. Solange geschrieben wird, blendest du die Anzeige mit dem Minus aus; die Notiz entsteht trotzdem. Wie lange es noch dauert, steht auf der Seite „Gespräche“.
 
-„Verwerfen“ steht bewusst nicht auf der kleinen Anzeige, damit es niemand versehentlich trifft. Du findest es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Kleine Anzeige zeigen“ unter Einstellungen → Aufnahme schaltest du sie ab.
+Hast du eine Aufnahme vergessen, merkt Noforgetti das: Spricht zehn Minuten lang niemand, fragt die kleine Anzeige nach. Beendet wird die Aufnahme nie von selbst, nur weil es still ist.
+
+„Verwerfen“ steht nur auf der kleinen Anzeige, solange sie „Behalten?“ fragt. Danach findest du es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Kleine Anzeige zeigen“ unter Einstellungen → Aufnahme schaltest du sie ab.
 
 ## Von Hand aufnehmen
 
@@ -51,12 +53,14 @@ So nimmst du auch ein Treffen im Raum auf: Leg den Rechner auf den Tisch und kli
 
 Die Erkennung schaut, wer das Mikrofon nutzt, nicht auf Fenster. Unter Automatik → Erkannte Apps schaltest du jede App einzeln ein oder aus.
 
-- Videokonferenzen: Teams, Zoom, Google Meet, Webex, GoTo.
+- Videokonferenzen: Teams, Zoom, Google Meet, Webex, GoTo, Skype for Business, auf dem Mac auch FaceTime. Teams auch dann, wenn es über Citrix oder einen Windows-Cloud-PC läuft.
 - Telefonie und Chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
 
-Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet, Jitsi und Whereby gehen nur im Browser, GoTo nur als App.
+Im Browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi, Arc) zählt ein Gespräch nur, solange ein Fenstertitel ein Gespräch von Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX oder WhatsApp zeigt. Diktieren im Browser startet nichts. Google Meet, Jitsi und Whereby gehen nur im Browser, GoTo nur als App.
 
-Hast du deinen Kalender verbunden, heißt das Gespräch wie dein Termin. Sonst liest Noforgetti den Titel aus dem Fenster. Nennt kein Fenster das Gespräch, heißt es zum Beispiel „Teams-Gespräch“ oder „3CX-Anruf“. Eine Zusammenfassung kann diesen Platzhalter später ersetzen.
+Das gilt unter Windows. Auf dem Mac sieht Noforgetti nicht, welche Seite offen ist: Dort zählt jedes Gespräch in einem Browser, auch in Safari und auch bei einem Dienst, der nicht auf der Liste steht. Willst du das nicht, schalte unter Automatik → Erkannte Apps den Eintrag „Google Meet, Jitsi, Whereby …“ aus.
+
+Hast du deinen Kalender verbunden, heißt das Gespräch wie dein Termin. Sonst liest Noforgetti bei Teams, Webex und Google Meet den Titel aus dem Fenster, auf dem Mac nur mit der Erlaubnis „Bedienungshilfen“. Nennt kein Fenster das Gespräch, heißt es zum Beispiel „Teams-Gespräch“ oder „3CX-Anruf“. Eine Zusammenfassung kann diesen Platzhalter später ersetzen.
 
 ## Geräte, Audio und kurze Aufnahmen
 

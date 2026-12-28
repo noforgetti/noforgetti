@@ -5,10 +5,10 @@ title: Getting started with Noforgetti
 description: Download, the first start in five steps, the permissions for the microphone, the icon next to the clock and all keyboard shortcuts.
 kind: help
 order: 1
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
-Noforgetti runs on {{os}}. Download it from noforgetti.com and open the file you get. On the Mac, drag Noforgetti from the window that opens into the Applications folder and start it there; opened from anywhere else, it offers to move itself. It runs per user and needs no administrator rights, no service and no driver. As long as the program is not code-signed, Windows SmartScreen may warn about an unknown publisher on the first start. **More info**, then **Run anyway** starts it.
+Noforgetti runs on {{os}}. {{getStart}} On the Mac, drag Noforgetti from the window that opens into the Applications folder and start it there; opened from anywhere else, it offers to move itself. It runs per user and needs no administrator rights, no service and no driver. As long as the program is not code-signed, Windows SmartScreen may warn about an unknown publisher on the first start. **More info**, then **Run anyway** starts it.
 
 ## Where the icon is
 
@@ -18,9 +18,9 @@ A left click on the icon brings the window forward. A right click opens the menu
 
 ![The menu at the icon when nothing is running](/images/app/tray-menu-en.png)
 
-*The menu at the icon with "Start recording", "Open Noforgetti", "Pause auto-record" and "Quit".*
+*The menu at the icon with "Start recording", "Open Noforgetti", "Pause auto-record" and "Quit Noforgetti".*
 
-Closing the window does not quit Noforgetti. The first time you close it, a notification says that it keeps running. To quit it, use **Quit** in the menu at the icon.
+Closing the window does not quit Noforgetti. The first time you close it, a notification says that it keeps running. To quit it, use **Quit Noforgetti** in the menu at the icon.
 
 ## The first start, step by step
 

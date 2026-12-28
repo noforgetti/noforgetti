@@ -11,15 +11,15 @@ Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rech
 
 ## Noforgetti und Granola im Vergleich
 
-Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Quellen“ mit dem Datum, an dem wir sie gelesen haben (2026-12-18). Tarife und Preise ändern sich, schau deshalb vor einer Entscheidung auf die Seite von Granola. Granola nennt seine Preise mit Dollarzeichen und ohne Währungskürzel.
+Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Quellen“ mit dem Datum, an dem wir sie gelesen haben (2026-12-28). Tarife und Preise ändern sich, schau deshalb vor einer Entscheidung auf die Seite von Granola. Granola nennt seine Preise mit Dollarzeichen und ohne Währungskürzel.
 
 | | Noforgetti | Granola |
 |---|---|---|
 | Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. Zusammenfassungen schreibt ein Modell auf deinem Rechner, außer du wählst ChatGPT oder einen API-Schlüssel. | Der Ton geht von deinem Mikrofon und dem Systemton in Echtzeit an einen Transkriptionsanbieter [6]. Granola nennt Deepgram und Assembly als Beispiele für solche Anbieter, und OpenAI als Beispiel für KI-Anbieter für Zusammenfassungen [3]. Unter macOS und Windows speichert es den Ton nicht [3][6]. Die Notizen liegen in einer AWS-Cloud in den USA, eine Region in der EU oder in Großbritannien gibt es nicht [3][4]. |
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Granola nutzt den Ton deines Rechners [2][6]. |
 | Konto | Keins. | Granola läuft mit einem Google- oder Microsoft-Konto, bei Enterprise auch mit SSO [8]. |
-| Meeting-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Nach eigener Angabe läuft es mit jeder Meeting-App. Apps für macOS 14.2 oder neuer, Windows 10 oder neuer, iOS, Android und Apple Watch [1][8]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und behält 30 Tage Meeting-Verlauf. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
+| Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Nach eigener Angabe läuft es mit jeder Meeting-App. Apps für macOS 14.2 oder neuer, Windows 10 oder neuer, iOS, Android und Apple Watch [1][8]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und zeigt den Verlauf der letzten 30 Tage. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bei Basic und Business darf Granola anonymisierte Daten nutzen, um seine Dienste zu verbessern, es sei denn, du schaltest das in den Einstellungen ab. Bei Enterprise ist es von Anfang an aus. KI-Anbieter von Dritten dürfen nicht mit deinen Daten trainieren [1][5]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 31 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
@@ -38,7 +38,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 
 Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton nicht an einen Transkriptionsanbieter gehen soll. Es passt auch, wenn du kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](/de/firmen/).
 
-Nimm Granola, wenn du eine App fürs Handy brauchst, Notizen, die ihr im Team teilt, einen Kalender, der deine Notizen startet, oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
+Nimm Granola, wenn du eine App fürs Handy brauchst, Notizen, die ihr im Team teilt, einen Kalender, der dich an Gespräche erinnert, sodass ein Klick die Mitschrift startet, oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 
 Du kannst auch beides nutzen: Noforgetti für die Gespräche, die auf deinem Rechner bleiben müssen, Granola für den Rest.
 
@@ -52,15 +52,15 @@ Die Notizen von Noforgetti sind einfache Textdateien in einem Ordner auf deinem 
 
 ## Quellen
 
-Alle Seiten am 2026-12-18 geöffnet und gelesen.
+Alle Seiten am 2026-12-28 geöffnet und gelesen.
 
-1. Granola, Pricing. <https://www.granola.ai/pricing>. Geprüft am 2026-12-18.
-2. Granola, Startseite. <https://www.granola.ai/>. Geprüft am 2026-12-18.
-3. Granola, Security, privacy, and how it all works. <https://www.granola.ai/security>. Geprüft am 2026-12-18.
-4. Granola-Hilfe, Security, privacy and data FAQs. <https://docs.granola.ai/help-center/consent-security-privacy/security-privacy-data-faqs>. Geprüft am 2026-12-18.
-5. Granola-Hilfe, Model training. <https://docs.granola.ai/help-center/consent-security-privacy/model-training>. Geprüft am 2026-12-18.
-6. Granola-Hilfe, How transcription works. <https://docs.granola.ai/help-center/taking-notes/transcription.md>. Geprüft am 2026-12-18.
-7. Granola-Hilfe, Multi-language support. <https://docs.granola.ai/help-center/customising-granola/multi-language>. Geprüft am 2026-12-18.
-8. Granola-Hilfe, Setting up Granola for the first time. <https://docs.granola.ai/help-center/getting-started/setting-up-granola-for-the-first-time.md>. Geprüft am 2026-12-18.
-9. Granola-Hilfe, Exporting notes. <https://docs.granola.ai/help-center/sharing/exporting-notes.md>. Geprüft am 2026-12-18.
-10. Granola-Hilfe, Dokumentationsverzeichnis (Seitentitel zu Teilen und Anbindungen). <https://docs.granola.ai/llms.txt>. Geprüft am 2026-12-18.
+1. Granola, Pricing. <https://www.granola.ai/pricing>. Geprüft am 2026-12-28.
+2. Granola, Startseite. <https://www.granola.ai/>. Geprüft am 2026-12-28.
+3. Granola, Security, privacy, and how it all works. <https://www.granola.ai/security>. Geprüft am 2026-12-28.
+4. Granola-Hilfe, Security, privacy and data FAQs. <https://docs.granola.ai/help-center/consent-security-privacy/security-privacy-data-faqs>. Geprüft am 2026-12-28.
+5. Granola-Hilfe, Model training. <https://docs.granola.ai/help-center/consent-security-privacy/model-training>. Geprüft am 2026-12-28.
+6. Granola-Hilfe, How transcription works. <https://docs.granola.ai/help-center/taking-notes/transcription.md>. Geprüft am 2026-12-28.
+7. Granola-Hilfe, Multi-language support. <https://docs.granola.ai/help-center/customising-granola/multi-language>. Geprüft am 2026-12-28.
+8. Granola-Hilfe, Setting up Granola for the first time. <https://docs.granola.ai/help-center/getting-started/setting-up-granola-for-the-first-time.md>. Geprüft am 2026-12-28.
+9. Granola-Hilfe, Exporting notes. <https://docs.granola.ai/help-center/sharing/exporting-notes.md>. Geprüft am 2026-12-28.
+10. Granola-Hilfe, Dokumentationsverzeichnis (Seitentitel zu Teilen und Anbindungen). <https://docs.granola.ai/llms.txt>. Geprüft am 2026-12-28.

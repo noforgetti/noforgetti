@@ -110,4 +110,4 @@ In der [Datenschutz-Dokumentation](https://github.com/noforgetti/noforgetti/blob
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Für die Einführung im Unternehmen fang mit den [Datenschutz-Unterlagen](/de/datenschutz-unterlagen/) an.
+{{get}} Für die Einführung im Unternehmen fang mit den [Datenschutz-Unterlagen](/de/datenschutz-unterlagen/) an.

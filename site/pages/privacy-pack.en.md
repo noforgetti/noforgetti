@@ -4,7 +4,7 @@ slug: privacy-pack
 title: For data protection officers and works councils
 description: System description, technical and organisational measures, record of processing, DPIA check, participant notices and a works agreement annex.
 kind: privacy
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes notes as plain text files. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 0.9 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
@@ -13,7 +13,7 @@ Noforgetti runs on {{os}}. It records calls on the user's computer, turns them i
 
 ### What Noforgetti does
 
-Noforgetti sits in the notification area and notices when a call app uses the microphone. It knows 23 apps: Teams, Zoom, Google Meet, Webex, GoTo, Jitsi and Whereby, phone systems and messengers such as 3CX, Phone Link, WhatsApp or Slack, and Teams, Google Meet, Zoom, Webex, 3CX and WhatsApp in a browser. Each app can be switched off on its own. To name the note, Noforgetti reads the window title of the meeting app or of the browser tab. From the Teams window it also reads, during a recording, who is there, who is speaking and whether the user is muted; this can be switched off. It reads a calendar only if the user enters its private link. It reads no chats and nothing else.
+Noforgetti sits in the notification area on Windows and in the menu bar on a Mac, and notices when a call app uses the microphone. On Windows it knows 24 apps: Teams, Zoom, Google Meet, Webex, GoTo, Skype for Business, Jitsi and Whereby, phone systems and messengers such as 3CX, Phone Link, WhatsApp or Slack, and Teams, Google Meet, Zoom, Webex, 3CX and WhatsApp in a browser. On a Mac it knows the apps that exist there, plus FaceTime and any call in a browser, because Noforgetti cannot see there which page is open. Each app can be switched off on its own. To name the note, Noforgetti reads the window title of the meeting app or of the browser tab. From the Teams window it also reads, during a recording, who is there, who is speaking and whether the user is muted; this can be switched off. It reads a calendar only if the user enters its private link. It reads no chats and nothing else.
 
 It records two separate tracks: the user's own microphone ("Me") and the sound the computer plays ("Participants"). After the call a speech model on the computer turns both tracks into text and tells the voices on the participants track apart (Participant 1, Participant 2 and so on). The result is a text file in a notes folder the user chooses. A summary can be added on request. It is written on the computer or by a provider the user picks and uses with their own account.
 
@@ -39,14 +39,15 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Word-list tokens during transcription, only with a word list | `%TEMP%\noforgetti-hotwords-*.txt` | Deleted right after use |
 | Notes with title, date, times, transcript with speakers and timestamps, and if present the summary, the user's own notes and who the calendar says was invited | Notes folder | Noforgetti never deletes notes by itself. If a user deletes a note, it goes to the recycle bin with the audio Noforgetti recorded. You set the retention period |
 | Settings, including the titles of remembered calls ("always" and "never record"), the word list and the notes folder's path | `settings.json` in the data folder | Until the data folder is deleted |
-| API keys and the private links of connected calendars, encrypted with DPAPI for the Windows user | `secrets.json` in the data folder | Until the user removes the key or disconnects the calendar |
+| API keys and the private links of connected calendars, encrypted for the user: on Windows with DPAPI, on a Mac with a key in the login keychain | `secrets.json` in the data folder | Until the user removes the key or disconnects the calendar |
 | From the Teams window, only with *Take names from Teams* (on by default): the names of the people shown, who is speaking, whether the user is muted | `window.jsonl` next to the recording | As long as the audio |
-| ChatGPT sign-in, only if someone uses it: tokens and account email, encrypted with DPAPI | `chatgpt.json` in the data folder | Until *Sign out* |
+| ChatGPT sign-in, only if someone uses it: tokens and account email, encrypted in the same way | `chatgpt.json` in the data folder | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default) | `voices.json` in the data folder | Until *Forget*. Voiceprints of speakers not yet named: 90 days |
 | The user's own summary templates | `templates.json` in the data folder | Until the user deletes them |
 | Licence file (support package or supporter): licence ID, name or company, number of people, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` | Until removed |
 | Rules of the organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
 | Log: app, device and error messages, no transcript text, keys or tokens. A call's title can appear in file names within error messages | `logs\noforgetti.log` | At 5 MB the file becomes `noforgetti.old.log`, and one older file is kept |
+| Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
 | Crash note after a crash, cleaned | `error-report.json` in the data folder | Removed at the next start, after it was sent (only if the user allowed crash reports) or dropped |
 | Speech models and the built-in AI model, no personal data | `models\` in the data folder | Until the data folder is deleted |
 
@@ -88,7 +89,7 @@ These paths lie outside Noforgetti and belong in your own rules:
 - Noforgetti installs an update only if its signature matches the public key built into the app. Otherwise it discards the download. An update waits until a recording is done. The automatic update check can be switched off.
 - The licence file is signed with ECDSA (P-256) as well and checked on the computer. No feature is locked without a licence.
 - Feedback goes out only on a click. Crash reports go out only if the user switched them on, which is off by default. Before sending, Noforgetti removes the user folder, user and computer name, email addresses, everything in quotes and the file names in paths. A report carries a fixed local address instead of the sender's, and Sentry's project is set not to store IP addresses. There are no usage statistics.
-- On Windows, Noforgetti encrypts API keys and the ChatGPT sign-in tokens with DPAPI for the signed-in Windows user. A copied data folder or backup does not reveal them, and they never appear in the log.
+- Noforgetti encrypts API keys and the ChatGPT sign-in tokens for the signed-in user, on Windows with DPAPI, on a Mac with a key in the login keychain. A copied data folder or backup does not reveal them, and they never appear in the log.
 - Audio is kept for a limited time and then deleted: by default 30 days after the note is written. With *Never* it is deleted as soon as the note is written. You can set the number of days by rule. Recordings under 20 seconds are deleted without a note (a setting too), and a recording stops by itself after six hours.
 - In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small display shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause auto-record*. Recurring meetings can be set to "never record", and single apps switched off entirely.
 - The consent notice for the chat is one click away, on the card and in the menu at the icon under *Copy the notice for the chat*. If you like, the card also shows "Does everyone know?" when recording starts (off by default; policy `privacy.consent_reminder` = `1` switches it on for everyone). You can reword the notice under *Privacy*.
@@ -100,7 +101,7 @@ These paths lie outside Noforgetti and belong in your own rules:
 
 ### What Noforgetti leaves to your organisation
 
-Rules fix settings, not what happens to the files. Notes and kept audio are ordinary files that Noforgetti does not encrypt itself. Whoever can read the user's profile, a backup or a synced folder can read them. Rules are read at the start of Noforgetti and apply from the next start. All of this belongs in your organisational rules.
+Rules fix settings, not what happens to the files. Notes and kept audio are ordinary files that Noforgetti does not encrypt itself. Whoever can read the user's profile, a backup or a synced folder can read them. Noforgetti reads rules at start and then every five minutes. All of this belongs in your organisational rules.
 
 ### Recommendations for your organisation
 
@@ -122,7 +123,7 @@ A suggestion for the entry under Art. 30 GDPR. Fill in what is in square bracket
 | Name | Call notes with Noforgetti |
 | Controller | [Company, address, contact of the data protection officer] |
 | Purpose | Recording and transcribing phone calls and video meetings on the computer of a user who takes part in the conversation, to keep track of content, agreements and tasks. No assessment of performance or behaviour |
-| Legal basis | For the recording, the consent of the other participants (Art. 6 (1) (a) GDPR), which also meets the requirement of § 201 StGB in Germany. For further processing of the notes [Art. 6 (1) (b) or (f) GDPR, for employees possibly together with a works agreement under Art. 88 GDPR]. Following the CJEU ruling C-34/21, § 26 (1) BDSG is no longer applicable |
+| Legal basis | For the recording, the consent of the other participants (Art. 6 (1) (a) GDPR), which also meets the requirement of § 201 StGB in Germany. For further processing of the notes [Art. 6 (1) (b) or (f) GDPR, for employees possibly together with a works agreement under Art. 88 GDPR]. Whether § 26 (1) sentence 1 BDSG can still be applied after the CJEU ruling C-34/21 is disputed |
 | Data subjects | Employees who use Noforgetti; employees and external participants in recorded conversations, such as customers, suppliers and partners |
 | Categories of data | Audio recording (temporary); transcript with speaker labels and timestamps; call title, date, time, duration; names users give to speakers or the Teams window shows; people invited according to a connected calendar; summary and the user's own notes; logs, in which a call's title can appear in file names. Conversations may incidentally contain special categories of data under Art. 9 GDPR. Only with *Recognise voices*: voiceprints, which are biometric data under Art. 9 GDPR |
 | Recipients | Internally the user and anyone they pass notes to. The vendor of Noforgetti receives no call data. Only if allowed: the chosen summary provider as processor [name] |

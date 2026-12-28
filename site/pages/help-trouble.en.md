@@ -5,7 +5,7 @@ title: When something is stuck
 description: Symptoms with causes and fixes: no recording, no sound, a failed model download or summary, the log, feedback, crash recovery, uninstalling.
 kind: help
 order: 6
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Find your symptom, try the fixes in the order given. If none helps, the log and the feedback form at the end get the problem to the people who can fix it.
@@ -16,11 +16,11 @@ Find your symptom, try the fixes in the order given. If none helps, the log and 
 
 Go through these points in order.
 
-1. The mode. Under Settings → Recording, "Only by hand" starts nothing by itself.
+1. The mode. Under Auto-record → When a call starts, "Only by hand" starts nothing by itself.
 2. Auto-record is paused. If the icon shows a pause sign and the menu says "Auto-record paused until tomorrow", choose "Switch auto-record back on".
 3. The app. Under Detected apps, the app may be switched off, or it is not on the list. The [recording page](/help/recording/) has the list. For an app that is not on it, use **Record**.
 4. Remembered as "never record". Under Auto-record → Remembered conversations, **Forget** removes the entry.
-5. A browser call. A browser counts only while a window title shows a meeting of a listed app.
+5. A browser call. On Windows, a browser counts only while a window title shows a call of a listed app.
 6. A second call. While one recording runs, a second call starts nothing. A call you stopped by hand is not started again until it ends.
 7. The length. Recordings under 20 seconds are discarded by default.
 

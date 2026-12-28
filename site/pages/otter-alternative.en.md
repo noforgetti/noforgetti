@@ -11,7 +11,7 @@ Noforgetti records your calls, transcribes them on your own computer and writes 
 
 ## Noforgetti vs Otter
 
-Every statement about Otter comes from Otter's own pages, listed under Sources with the date we read them (2026-12-18). Plans and prices change, so check Otter's site before you decide. Prices are Otter's list prices in US dollars.
+Every statement about Otter comes from Otter's own pages, listed under Sources with the date we read them (2026-12-28). Plans and prices change, so check Otter's site before you decide. Prices are Otter's list prices in US dollars.
 
 | | Noforgetti | Otter |
 |---|---|---|
@@ -26,15 +26,15 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 
 ## Where Otter is better
 
-- **Apps on more devices.** Otter has apps for Mac, iOS and Android and a Chrome extension [3][4][5][8]. Noforgetti runs on {{os}} and cannot record from a phone.
+- **Apps on more devices.** Otter has apps for Windows, Mac, iOS and Android and a Chrome extension [3][4][5][8]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **A bot that joins for you.** Otter can join Zoom, Teams and Meet meetings from your calendar by itself [3]. Noforgetti joins nothing. It notices a call when the call app starts using your microphone.
-- **Sharing and workspaces.** Otter's plans have workspaces with up to 5, 25 or unlimited members and several meetings recorded at the same time [2]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
+- **Sharing and workspaces.** Otter's plans have workspaces with up to 5, 25 or unlimited members, and paid plans record up to three calls at once [2]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Otter lists connections to tools such as Slack, Salesforce, HubSpot, Notion, Zapier and Google Drive [8]. Noforgetti has no ready-made connections to these tools.
 - **Certifications.** Otter states that it holds SOC 2 Type II certification, complies with GDPR and CCPA, and offers SSO and HIPAA support on Enterprise [5].
 
 ## Who should pick which
 
-Pick Noforgetti if you take calls with clients, customers or patients and the audio should stay on your computer. It also fits if you want no bot in the call and no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
+Pick Noforgetti if you take calls with clients, customers or patients and the audio should stay on your computer. It also fits if you want no bot in the call and no account, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
 
 Pick Otter if you need an app for the phone, a bot that joins scheduled meetings, shared workspaces for a team, or connections to your CRM and chat tools.
 
@@ -50,13 +50,13 @@ Noforgetti's notes are plain text files in a folder on your computer. You can op
 
 ## Sources
 
-All pages opened and read on 2026-12-18.
+All pages opened and read on 2026-12-28.
 
-1. Otter, Privacy Policy, effective June 16, 2026. <https://otter.ai/privacy-policy>. Checked 2026-12-18.
-2. Otter, Pricing. <https://otter.ai/pricing>. Checked 2026-12-18.
-3. Otter, home page. <https://otter.ai/>. Checked 2026-12-18.
-4. Otter, Desktop app (integrations). <https://otter.ai/integrations/desktop>. Checked 2026-12-18.
-5. Otter blog, Bot-Free AI Notetakers Compared and Shadow AI Risks to Know. <https://otter.ai/blog/bot-free-ai-notetakers>. Checked 2026-12-18.
-6. Otter, Terms of Service, effective September 19, 2025, section 3.1. <https://otter.ai/terms-of-service>. Checked 2026-12-18.
-7. Otter blog, Otter.ai announces its biggest multilingual leap yet, November 10, 2026. <https://otter.ai/blog/otter-ai-announces-its-biggest-multilingual-leap-yet-27-new-languages-and-multilingual-capabilities>. Checked 2026-12-18.
-8. Otter, Integrations. <https://otter.ai/integrations>. Checked 2026-12-18.
+1. Otter, Privacy Policy, effective June 16, 2026. <https://otter.ai/privacy-policy>. Checked 2026-12-28.
+2. Otter, Pricing. <https://otter.ai/pricing>. Checked 2026-12-28.
+3. Otter, home page. <https://otter.ai/>. Checked 2026-12-28.
+4. Otter, Desktop app (integrations). <https://otter.ai/integrations/desktop>. Checked 2026-12-28.
+5. Otter blog, Bot-Free AI Notetakers Compared and Shadow AI Risks to Know. <https://otter.ai/blog/bot-free-ai-notetakers>. Checked 2026-12-28.
+6. Otter, Terms of Service, effective September 19, 2025, section 3.1. <https://otter.ai/terms-of-service>. Checked 2026-12-28.
+7. Otter blog, Otter.ai announces its biggest multilingual leap yet, November 10, 2026. <https://otter.ai/blog/otter-ai-announces-its-biggest-multilingual-leap-yet-27-new-languages-and-multilingual-capabilities>. Checked 2026-12-28.
+8. Otter, Integrations. <https://otter.ai/integrations>. Checked 2026-12-28.

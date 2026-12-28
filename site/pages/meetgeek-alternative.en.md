@@ -11,7 +11,7 @@ Noforgetti records your calls, transcribes them on your own computer and writes 
 
 ## Noforgetti vs MeetGeek
 
-Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sources with the date we read them (2026-12-19). Plans and prices change, so check MeetGeek's site before you decide. Prices are list prices in US dollars per person and month.
+Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sources with the date we read them (2026-12-28). Plans and prices change, so check MeetGeek's site before you decide. Prices are list prices in US dollars per person and month.
 
 | | Noforgetti | MeetGeek |
 |---|---|---|
@@ -22,7 +22,7 @@ Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sou
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic free with 3 hours a month. Pro $9.99 billed annually, $15.99 monthly; Business $17 or $27; Enterprise on request [7]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | MeetGeek says it does not use customer content to train AI models unless you opt in in writing, and forbids its AI providers to do so [8]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages with automatic detection [7], German included [6]. |
-| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Captions, transcripts and video to download, formats not named; integrations with Google Drive, Notion, HubSpot, Salesforce and many more [1][9]. |
+| Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | From Pro: transcripts as Google Docs, Word or Excel, and audio, video and captions to download [7]; integrations with Google Drive, Notion, HubSpot, Salesforce and many more [1][9]. |
 
 ## Where MeetGeek is better
 
@@ -34,24 +34,24 @@ Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sou
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer and if you want no bot and no account. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick MeetGeek if a bot should record your meetings without you and notes should be shared in a team and pushed into your CRM.
 
 ## Switching from MeetGeek
 
-Download transcripts and recordings from MeetGeek [9]. Drop the recordings into the Noforgetti window and each becomes a note, see [Transcribe audio files](@transcribe-audio-files). According to MeetGeek, the free plan keeps audio and transcripts only for a limited time [7]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+Download transcripts and recordings from MeetGeek, which needs the Pro plan or higher [7]. Drop the recordings into the Noforgetti window and each becomes a note, see [Transcribe audio files](@transcribe-audio-files). According to MeetGeek, the free plan keeps audio and transcripts only for a limited time [7]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 
-All pages opened and read on 2026-12-19.
+All pages opened and read on 2026-12-28.
 
-1. MeetGeek, Home. <https://meetgeek.ai/>. Checked 2026-12-19.
-2. MeetGeek, Privacy Policy. <https://meetgeek.ai/privacy-policy>. Checked 2026-12-19.
-3. MeetGeek, Security. <https://meetgeek.ai/security>. Checked 2026-12-19.
-4. MeetGeek Help, Desktop app quickstart guide. <https://support.meetgeek.ai/en/articles/13745672-meetgeek-desktop-app-quickstart-guide>. Checked 2026-12-19.
-5. MeetGeek, Desktop app. <https://meetgeek.ai/desktop-app>. Checked 2026-12-19.
-6. MeetGeek Help, Frequently asked questions. <https://support.meetgeek.ai/en/articles/6021876-frequently-asked-questions-faq>. Checked 2026-12-19.
-7. MeetGeek, Pricing. <https://meetgeek.ai/pricing>. Checked 2026-12-19.
-8. MeetGeek, Terms of Service. <https://meetgeek.ai/terms-of-service>. Checked 2026-12-19.
-9. MeetGeek Help, Discover post-meeting features. <https://support.meetgeek.ai/en/articles/8021140-discover-post-meeting-features>. Checked 2026-12-19.
+1. MeetGeek, Home. <https://meetgeek.ai/>. Checked 2026-12-28.
+2. MeetGeek, Privacy Policy. <https://meetgeek.ai/privacy-policy>. Checked 2026-12-28.
+3. MeetGeek, Security. <https://meetgeek.ai/security>. Checked 2026-12-28.
+4. MeetGeek Help, Desktop app quickstart guide. <https://support.meetgeek.ai/en/articles/13745672-meetgeek-desktop-app-quickstart-guide>. Checked 2026-12-28.
+5. MeetGeek, Desktop app. <https://meetgeek.ai/desktop-app>. Checked 2026-12-28.
+6. MeetGeek Help, Frequently asked questions. <https://support.meetgeek.ai/en/articles/6021876-frequently-asked-questions-faq>. Checked 2026-12-28.
+7. MeetGeek, Pricing. <https://meetgeek.ai/pricing>. Checked 2026-12-28.
+8. MeetGeek, Terms of Service. <https://meetgeek.ai/terms-of-service>. Checked 2026-12-28.
+9. MeetGeek Help, Discover post-meeting features. <https://support.meetgeek.ai/en/articles/8021140-discover-post-meeting-features>. Checked 2026-12-28.

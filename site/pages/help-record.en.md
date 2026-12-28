@@ -5,7 +5,7 @@ title: Recording calls with Noforgetti
 description: What the card does when a call starts, the three modes, the small display, recording by hand, detected apps, devices and what is kept.
 kind: help
 order: 2
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Auto-record → When a call starts decides what happens next.
@@ -14,7 +14,7 @@ Noforgetti starts a recording when an app from its list uses your microphone for
 
 A call counts once an app has held the microphone for a few seconds, so a short voice message starts nothing. It ends when the microphone has been free for about twelve seconds.
 
-In the default mode **Ask first**, the recording runs from the first second. A small card appears at the bottom right above the taskbar, on the Mac at the top right under the menu bar, and does not take the focus from your call. It reads "Meeting detected · Teams" with a red dot and the running time, then the title and two buttons.
+In the default mode **Ask first**, the recording runs from the first second. A small card appears at the bottom right above the taskbar, on the Mac at the top right under the menu bar, and does not take the focus from your call. It reads "Call detected · Teams" with a red dot and the running time, then the title and two buttons.
 
 ![The card when a call is detected](/images/app/card-en.png)
 
@@ -37,9 +37,11 @@ Your IT can fix the mode. **Pause auto-record** in the menu at the icon offers "
 
 ## The small display
 
-The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says "Writing the note …", then "Note ready · Open".
+The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says that the note is being written and how far it is, then "Note ready · Open". While it writes, the minus hides the display; the note is made all the same. The Conversations page shows how long it will still take.
 
-"Discard" is not on the small display, so nobody hits it by accident. It is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
+If you forgot a recording, Noforgetti notices: when nobody has spoken for ten minutes, the small display asks. It never stops a recording by itself just because it is quiet.
+
+"Discard" is on the small display only while it asks "Keep?". After that it is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
 
 ## Recording by hand
 
@@ -51,12 +53,14 @@ This also records a meeting in one room: put the computer on the table and click
 
 Detection looks at who uses the microphone, not at windows. Under Auto-record → Detected apps you switch each app on or off.
 
-- Meeting apps: Teams, Zoom, Google Meet, Webex, GoTo.
+- Meeting apps: Teams, Zoom, Google Meet, Webex, GoTo, Skype for Business, on the Mac FaceTime too. Teams also counts when it runs through Citrix or a Windows cloud PC.
 - Phone and chat: 3CX, Phone Link, WhatsApp, Slack, RingCentral, Dialpad, Aircall, SwyxIt!, NFON Cloudya, Cisco Jabber, Zoiper, MicroSIP, Linphone, Signal, Telegram, Discord.
 
-In a browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi), a call counts only while a window title shows a meeting of Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX or WhatsApp. Dictation in a browser starts nothing. Google Meet, Jitsi and Whereby work in the browser only, GoTo as an app only.
+In a browser (Edge, Chrome, Firefox, Brave, Opera, Vivaldi, Arc), a call counts only while a window title shows a meeting of Teams, Google Meet, Zoom, Webex, Jitsi, Whereby, 3CX or WhatsApp. Dictation in a browser starts nothing. Google Meet, Jitsi and Whereby work in the browser only, GoTo as an app only.
 
-If you connected your calendar, the conversation is called like your appointment. Otherwise the title comes from the window. If none names the call, it gets a stand-in such as "Teams meeting" or "3CX call", which a summary can later replace.
+This is how it works on Windows. On a Mac, Noforgetti cannot see which page is open: any call in a browser counts there, in Safari too, and also with a service that is not on the list. If you don't want that, switch off "Google Meet, Jitsi, Whereby …" under Auto-record → Detected apps.
+
+If you connected your calendar, the conversation is called like your appointment. Otherwise, for Teams, Webex and Google Meet the title comes from the window; on a Mac only with the Accessibility permission. If no window names the call, it gets a stand-in such as "Teams meeting" or "3CX call", which a summary can later replace.
 
 ## Devices, audio and short recordings
 

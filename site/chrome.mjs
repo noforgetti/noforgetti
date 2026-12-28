@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SITE, REPO, MAC_DOWNLOAD, APP_VERSION, T, esc, only, expand } from "./site.mjs";
+import { SITE, REPO, MAC_DOWNLOAD, RELEASED, APP_VERSION, T, esc, only, expand } from "./site.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SHEETS = readFileSync(join(here, "index.html"), "utf8").match(/<template id="sheets">([\s\S]*?)<\/template>/)[1];
@@ -13,7 +13,7 @@ export const LOGO = `<svg viewBox="0 0 512 512" aria-hidden="true"><path d="M256
 // On the dark header: the app icon's colours (lime square, aubergine bars), as in the taskbar.
 export const LOGO_LIME = `<svg viewBox="0 0 512 512" aria-hidden="true"><rect x="8" y="8" width="496" height="496" rx="118" fill="#D7F477"/><rect x="149" y="194" width="38" height="124" rx="19" fill="#362344"/><rect x="207" y="148" width="38" height="216" rx="19" fill="#362344"/><rect x="267" y="118" width="38" height="276" rx="19" fill="#362344"/><rect x="325" y="194" width="38" height="124" rx="19" fill="#362344"/></svg>`;
 // One colour, bars cut out, so the large footer mark works on light and dark pages.
-const LOGO_MONO = `<svg viewBox="0 0 512 512" aria-hidden="true"><mask id="fm-bars"><rect width="512" height="512" fill="#fff"/><g fill="#000"><rect x="149" y="194" width="38" height="124" rx="19"/><rect x="207" y="148" width="38" height="216" rx="19"/><rect x="267" y="118" width="38" height="276" rx="19"/><rect x="325" y="194" width="38" height="124" rx="19"/></g></mask><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="currentColor" mask="url(#fm-bars)"/></svg>`;
+const logoMono = (id) => `<svg viewBox="0 0 512 512" aria-hidden="true"><mask id="${id}"><rect width="512" height="512" fill="#fff"/><g fill="#000"><rect x="149" y="194" width="38" height="124" rx="19"/><rect x="207" y="148" width="38" height="216" rx="19"/><rect x="267" y="118" width="38" height="276" rx="19"/><rect x="325" y="194" width="38" height="124" rx="19"/></g></mask><path d="M256 16C440 16 496 72 496 256C496 440 440 496 256 496C72 496 16 440 16 256C16 72 72 16 256 16Z" fill="currentColor" mask="url(#${id})"/></svg>`;
 
 const home = (lang) => (lang === "de" ? "/de/" : "/");
 
@@ -85,9 +85,9 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     const theme = (v, en, de) => `<button type="button" aria-pressed="false" data-theme-set="${v}" aria-label="${T(lang, en, de)}" title="${T(lang, en, de)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg></button>`;
     return `<footer id="foot"><div class="wrap">
   <div class="foot">
-    <div><a class="brand" href="${home(lang)}">${LOGO_MONO}noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
+    <div><a class="brand" href="${home(lang)}">${logoMono("fm-bars")}noforgetti</a><div>${T(lang, "Free for everyone.<br>Open source under the GPL 3.0.", "Kostenlos für alle.<br>Open Source unter der GPL 3.0.")}</div></div>
     ${col(T(lang, "Solutions", "Lösungen"), [
-      [at("solutions", lang), T(lang, "All solutions", "Alle Lösungen")], [at("teams-meeting-notes", lang), T(lang, "Teams meeting notes", "Teams-Meetings")],
+      [at("solutions", lang), T(lang, "All solutions", "Alle Lösungen")], [at("teams-meeting-notes", lang), T(lang, "Teams meeting notes", "Teams-Gespräche")],
       [at("google-meet-transcription", lang), T(lang, "Google Meet", "Google Meet")], [at("transcribe-interviews", lang), T(lang, "Interviews", "Interviews")],
       [at("transcribe-audio-files", lang), T(lang, "Audio files", "Audiodateien")], [at("gdpr-transcription", lang), T(lang, "GDPR", "DSGVO")]])}
     ${col(T(lang, "Professions", "Berufe"), [
@@ -111,7 +111,7 @@ ${schema ? `<script type="application/ld+json">\n${JSON.stringify(schema, null, 
     <span class="theme js-only" role="group" aria-label="${T(lang, "Appearance", "Darstellung")}">${theme("light", "Light", "Hell")}${theme("dark", "Dark", "Dunkel")}${theme("system", "Like the system", "Wie das System")}</span>
   </div>
   <p class="disclaimer">${T(lang, "Noforgetti is independent and not affiliated with Microsoft, Zoom, Google, Cisco or the other providers named. The names are trademarks of their owners.", "Noforgetti ist unabhängig und nicht mit Microsoft, Zoom, Google, Cisco oder den anderen genannten Anbietern verbunden. Die Namen sind Marken ihrer Inhaber.")}</p>
-  <div class="foot-mark" aria-hidden="true">${LOGO_MONO}<span>noforgetti</span></div></div></footer>`;
+  <div class="foot-mark" aria-hidden="true">${logoMono("fm-bars-2")}<span>noforgetti</span></div></div></footer>`;
   }
 
   // The imprint and privacy sheets are on every page (opened by their address, :target), so nobody leaves the page.
@@ -135,20 +135,23 @@ const APPLE_LOGO = `<svg class="os" aria-hidden="true" viewBox="0 0 256 256" fil
 
 // <div class="cta" data-dl></div> becomes the download buttons: Windows and Mac side by side, "Other versions" to
 // their right; site.js puts the visitor's own system first. Each button carries its full label and a short one for
-// phones. While there is no Mac download the button says "soon" and opens a mail to us, so people can ask to be told.
+// phones. What cannot be downloaded yet says "soon" and opens a mail to us, so people can ask to be told.
 function downloads(html, lang) {
   const file = (arch) => `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-${arch}.exe`;
   const dmg = `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-mac.dmg`;
   const label = (full, short) => `<span class="l-full">${full}</span><span class="l-short">${short}</span>`;
-  const win = `<a class="btn" data-os="win" href="${file("x64")}" data-arm="${file("arm64")}">${WIN_LOGO}${label(T(lang, "Download for Windows", "Für Windows laden"), "Windows")}</a>`;
-  const mac = MAC_DOWNLOAD
+  const soon = (os, name, cls, logo, subject) => `<a class="btn${cls}" data-os="${os}" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(subject)}">${logo}${label(T(lang, `For ${name}: soon`, `Für ${name}: bald`), T(lang, `${name}: soon`, `${name}: bald`))}</a>`;
+  const win = RELEASED
+    ? `<a class="btn" data-os="win" href="${file("x64")}" data-arm="${file("arm64")}">${WIN_LOGO}${label(T(lang, "Download for Windows", "Für Windows laden"), "Windows")}</a>`
+    : soon("win", "Windows", "", WIN_LOGO, T(lang, "Noforgetti for Windows: tell me when it is ready", "Noforgetti für Windows: Bescheid sagen, wenn es so weit ist"));
+  const mac = RELEASED && MAC_DOWNLOAD
     ? `<a class="btn ghost" data-os="mac" href="${dmg}">${APPLE_LOGO}${label(T(lang, "Download for Mac", "Für Mac laden"), "Mac")}</a>`
-    : `<a class="btn ghost" data-os="mac" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(T(lang, "Noforgetti for Mac: tell me when it is ready", "Noforgetti für Mac: Bescheid sagen, wenn es so weit ist"))}">${APPLE_LOGO}${label(T(lang, "For Mac: soon", "Für Mac: bald"), T(lang, "Mac: soon", "Mac: bald"))}</a>`;
+    : soon("mac", "Mac", " ghost", APPLE_LOGO, T(lang, "Noforgetti for Mac: tell me when it is ready", "Noforgetti für Mac: Bescheid sagen, wenn es so weit ist"));
   const macItem = MAC_DOWNLOAD
     ? `<a href="${dmg}">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Apple silicon, M1 or newer", "Apple-Chip, M1 oder neuer")}</small></span></a>`
     : `<span class="off">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Coming soon", "Kommt bald")}</small></span></span>`;
-  const other = `<span class="dl-other"><button type="button" class="dl-other-btn" aria-haspopup="true" aria-label="${T(lang, "Other versions", "Andere Versionen")}"><span>${T(lang, "Other versions", "Andere Versionen")}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` +
-    `<span class="dl-pop" role="menu">` +
+  const other = !RELEASED ? "" : `<span class="dl-other"><button type="button" class="dl-other-btn" aria-label="${T(lang, "Other versions", "Andere Versionen")}"><span>${T(lang, "Other versions", "Andere Versionen")}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` +
+    `<span class="dl-pop">` +
     `<a href="${file("x64")}">${WIN_LOGO}<span><b>Windows</b><small>${T(lang, "x64, for most computers", "x64, für die meisten Rechner")}</small></span></a>` +
     `<a href="${file("arm64")}">${WIN_LOGO}<span><b>Windows ARM64</b><small>${T(lang, "Snapdragon and other ARM computers", "Snapdragon und andere ARM-Rechner")}</small></span></a>` +
     macItem +
@@ -186,7 +189,7 @@ ${langHint(lang, alternates)}
 </body>
 </html>
 `;
-    return downloads(expand(html, lang), lang);
+    return downloads(expand(html, lang).replaceAll('href="https://license.noforgetti.com/support"', `href="https://license.noforgetti.com/support?lang=${lang}"`), lang);
   }
 
   return { page, head, header, footer, sheets, langHint, at };

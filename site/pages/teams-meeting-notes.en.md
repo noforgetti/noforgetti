@@ -18,7 +18,7 @@ Teams' built-in transcription depends on your organisation's licences and polici
 Every 2 seconds Noforgetti asks the system whether Teams is using a microphone right now. The new Teams app is recognised by its package name. Noforgetti does not look at Teams' windows for this, so a Teams update does not break detection.
 
 - Recording starts about 4 seconds into the call and usually stops a few seconds after you leave, at the latest after about a minute.
-- Teams in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc works too. Because browsers also use the microphone for dictation, a browser only starts a recording while one of its windows looks like a Teams call.
+- Teams in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc works too. Because browsers also use the microphone for dictation, on Windows a browser only starts a recording while one of its windows looks like a Teams call. On a Mac, any call in a browser counts.
 - The note is named after your appointment if you connected your calendar, otherwise after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
 - Noforgetti reads no chats. From the Teams window it reads who is there, who is speaking and whether you are muted; you can switch that off under *Recording → Take names from Teams*. On a Mac it is off until you switch it on there. It reads your calendar only if you connect it.
 
@@ -40,7 +40,7 @@ If you switch on summaries (*Settings → Summary*), the note gets a short summa
 
 ## Already have a Teams recording?
 
-Teams saves meeting recordings as MP4 files in OneDrive or SharePoint. Download the file and drag it onto the Noforgetti window. It becomes a note like a call, with the voices numbered. More in [Transcribe audio files offline](/transcribe-audio-files/).
+Teams saves meeting recordings as MP4 files in OneDrive or SharePoint. If you are allowed to download it (by default only organisers and co-organisers), drag the file onto the Noforgetti window. It becomes a note like a call, with the voices numbered. More in [Transcribe audio files offline](/transcribe-audio-files/).
 
 ## Tell the others
 
@@ -73,7 +73,7 @@ No. Noforgetti uses none of Teams' recording, transcription or AI features. It r
 
 ### Does it work with a personal Teams account?
 
-Yes. Teams itself records with a personal account only if you have a Microsoft 365 subscription, and the recording [expires after 30 days](https://support.microsoft.com/en-us/teams/free/meetings/manage-meeting-and-call-recordings-in-microsoft-teams-free). Noforgetti needs no subscription, and your note stays until you delete it.
+Yes. Teams itself records with a personal account only if you have a Microsoft 365 subscription, and the recording [expires after 30 days](https://support.microsoft.com/en-us/teams/personal/meetings-calls/manage-meeting-and-call-recordings-in-microsoft-teams-personal). Noforgetti needs no subscription, and your note stays until you delete it.
 
 ### Does the organiser have to allow it?
 
@@ -93,4 +93,4 @@ No. The recording and the transcript stay on your computer. Only a summary with 
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). Then join your next Teams meeting.
+{{get}} Then join your next Teams meeting.

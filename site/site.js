@@ -1,7 +1,7 @@
 // Noforgetti website: everything here is an addition. The pages read fine without it (all text is in the
 // HTML); the script handles light/dark, the download buttons, the list of more apps, the phone menu, the
 // help search and the imprint/privacy sheets.
-// URL switches for screenshots: ?static=1 (every animation in its end state), ?os=mac|win.
+// URL switches for screenshots: ?static=1 (every animation in its end state), ?os=mac|win|phone.
 (() => {
   const qs = new URLSearchParams(location.search);
   const root = document.documentElement;
@@ -45,18 +45,28 @@
     hint.querySelector("button").addEventListener("click", () => { hint.hidden = true; store("lang-hint", "closed"); });
   }
 
-  // ---- download buttons: the visitor's system first. Phones get the same buttons: one tap downloads. ----
+  // ---- download buttons: the visitor's system first. An installer is no use on a phone, so there the main button
+  // sends the address to the computer. ----
   const ua = navigator.userAgent;
+  const phone = qs.get("os") === "phone" || /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const os = qs.get("os") || (/Macintosh|Mac OS/.test(ua) && !/iPhone|iPad/.test(ua) ? "mac" : "win");
   $$("[data-dl]").forEach((box) => {
     const win = box.querySelector('[data-os="win"]'), mac = box.querySelector('[data-os="mac"]');
+    const mail = (b) => b.hasAttribute("data-u"); // nothing to download yet: the button writes to us
     navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
-      if (os === "win" && h.architecture === "arm") win.href = win.dataset.arm;
+      if (os === "win" && !mail(win) && h.architecture === "arm") win.href = win.dataset.arm;
     }).catch(() => {});
-    if (os === "mac") {
+    if (phone && !mail(win)) {
+      const url = `${location.origin}${de ? "/de/" : "/"}`;
+      const send = Object.assign(document.createElement("a"), { className: "btn", textContent: L("Send it to my computer", "An meinen Rechner schicken"),
+        href: `mailto:?subject=Noforgetti&body=${encodeURIComponent(url)}` });
+      send.addEventListener("click", (e) => { if (navigator.share) { e.preventDefault(); navigator.share({ title: "Noforgetti", url }).catch(() => {}); } });
+      win.replaceWith(send);
+      mac.remove();
+    } else if (os === "mac") {
       box.prepend(mac);
-      // Without a Mac build the Mac button is a mail to us, not a download: it stays the quiet one.
-      if (!mac.hasAttribute("data-u")) { mac.classList.remove("ghost"); win.classList.add("ghost"); }
+      // A mail to us is not a download: the button that downloads stays the strong one.
+      if (!mail(mac) || mail(win)) { mac.classList.remove("ghost"); win.classList.add("ghost"); }
     }
   });
   // No lookup of the newest release here: asking api.github.com when the page loads would send every

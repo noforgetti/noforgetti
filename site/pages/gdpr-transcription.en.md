@@ -110,4 +110,4 @@ In the [privacy documentation](https://github.com/noforgetti/noforgetti/blob/mai
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). For a roll-out in a company, start with the [privacy pack](/privacy-pack/).
+{{get}} For a roll-out in a company, start with the [privacy pack](/privacy-pack/).

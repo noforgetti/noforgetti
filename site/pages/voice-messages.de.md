@@ -89,4 +89,4 @@ Nein, eine App fürs Handy gibt es nicht. Noforgetti läuft unter {{os}}.
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Mehr zu Formaten, Dauer und Grenzen: [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
+{{get}} Mehr zu Formaten, Dauer und Grenzen: [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).

@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -18,11 +18,11 @@ Conversations is the start page. At the top right is the button **Transcribe a f
 
 *Conversations, by day.*
 
-The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to the bin. A right-click offers the same as a menu and also copies the summary without opening the conversation. A call that is still being processed sits at the top under "Being processed". The row shows "Transcribing … 40 %" with a bar, or "Downloading the speech model". If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". You open the notes folder from the **Noforgetti** menu at the foot of the sidebar.
+The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to the bin. A right-click offers the same as a menu and also copies the summary without opening the conversation. A call that is still being processed sits at the top under "Being processed". The row shows how far it is and about how long it will still take, or "Downloading the speech model". **Cancel** stops it; the recording stays until you discard it. If it fails, the row says why and offers **Try again**. A call that was rescued after a crash carries the mark "Recovered". You open the notes folder from the **Noforgetti** menu at the foot of the sidebar.
 
 ## Search
 
-Type in the search field, or press `Ctrl + F`. Noforgetti searches titles, summaries and the whole transcript. The head of the list says, for example, "3 results for “budget”", and the hits are marked.
+Type in the search field, or press `Ctrl + F`. Noforgetti searches titles, summaries, the whole transcript and the names of the people in it. The head of the list says, for example, "3 results for “budget”", and the hits are marked.
 
 ## The note
 
@@ -58,13 +58,13 @@ If two people came out as one, choose **Transcribe again** and say how many peop
 
 ## Correcting the transcript
 
-Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` (on the Mac `⌘ P`) starts and stops the audio while you type. A line you empty disappears. `Ctrl + Z` takes the last correction back.
+Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` (on the Mac `⌘ P`) starts and stops the audio while you type. A line you empty disappears. If something could be heard before or after the actual call, a right-click on a line removes everything before or after it. `Ctrl + Z` takes the last correction back.
 
 If you corrected a name or a term that is wrong in more places of the note, Noforgetti asks whether to put it right everywhere. One click, and it also goes into the word list (Settings → Transcription), so it is spelled right in the next calls.
 
 ## Editing, translating and exporting
 
-**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF, subtitles (.srt, .vtt) or an interview transcript (.docx): one paragraph per turn, the name first and the time last, the way programs such as MAXQDA read it.
+**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF, subtitles (.srt, .vtt) or an interview transcript (.docx): one paragraph per turn, the name first and the time last, the way programs such as MAXQDA read it. You also save the kept recording there as a sound file (.wav).
 
 ## Your notes folder and the text file
 

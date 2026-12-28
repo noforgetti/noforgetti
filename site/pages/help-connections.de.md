@@ -5,7 +5,7 @@ title: Was ins Internet geht
 description: Jede Netzwerkverbindung von Noforgetti mit Adresse, Zeitpunkt, Inhalt und Abschaltmöglichkeit. Audio verlässt den Rechner nie.
 kind: help
 order: 7
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Audio, Transkripte und Notizen bleiben auf deinem Rechner. Die einzige Ausnahme ist der Text einer Notiz, der an den Anbieter für Zusammenfassungen geht, wenn du selbst einen Online-Anbieter wählst. Diese Seite nennt jede Verbindung, die Noforgetti öffnet. Andere gibt es nicht, auch keine Telemetrie und keine Analyse, und niemand zählt deine Nutzer. Dieselbe Liste in Kurzform steht unter Einstellungen → Datenschutz → „Was ins Internet geht“.
@@ -24,14 +24,14 @@ Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede V
 | `github.com` und seine Download-Server | Mit der ersten Transkription für das Modell, das Sprecher unterscheidet, und für das Programm, das das eingebaute Zusammenfassungsmodell und Cohere Transcribe ausführt | Die Download-Anfrage | Offline-Modus, oder den Modell-Ordner kopieren |
 | `github.com`, mit Beta-Versionen auch `api.github.com` | Einmal täglich und bei „Jetzt prüfen“ unter Einstellungen → Info | Nur die Anfrage | „Nach Updates suchen“ unter Einstellungen → Datenschutz, oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit Lizenz, von 45 Tagen vor ihrem Ablaufdatum bis 60 Tage danach: einige Minuten nach dem Start, dann täglich. Die Anfrage lautet `GET /license/latest?id=<Lizenznummer>` | Die Lizenznummer | Offline-Modus |
-| `o4512560368779264.ingest.de.sentry.io` (Sentry, EU) | Wenn du bei einem Problem oder Lob auf „Senden“ klickst. Ein Absturzbericht geht beim nächsten Start, und nur, wenn „Absturzberichte senden“ an ist | Deine Nachricht, Version, System, Architektur, Sprachmodell und App-Sprache. Auf Wunsch die letzten 300 Zeilen des Protokolls, bereinigt. Beim Absturzbericht: der bereinigte Fehlertext samt Stelle im Programm, dieselben Angaben und die bereinigten Protokollzeilen | Absturzberichte sind standardmäßig aus. Der Offline-Modus stoppt beides |
+| `o4512560368779264.ingest.de.sentry.io` (Sentry, EU) | Wenn du im Feedback auf „Senden“ klickst. Ein Absturzbericht geht beim nächsten Start, und nur, wenn „Absturzberichte senden“ an ist | Deine Nachricht, Version, System, Architektur, Sprachmodell und App-Sprache. Auf Wunsch die letzten 300 Zeilen des Protokolls, bereinigt. Beim Absturzbericht: der bereinigte Fehlertext samt Stelle im Programm, dieselben Angaben und die bereinigten Protokollzeilen | Absturzberichte sind standardmäßig aus. Der Offline-Modus stoppt beides |
 | `auth.openai.com`, `api.openai.com` | Nur, wenn du „Dein ChatGPT-Abo“ gewählt hast: Anmelden, Modellliste laden, Zusammenfassen, Fragen, Übersetzen, Abmelden | Der Text der Notiz, siehe unten | Unter Einstellungen → Zusammenfassung einen anderen Weg wählen, oder Offline-Modus |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur, wenn du „API-Schlüssel“ und diesen Anbieter gewählt hast | Der Text der Notiz und dein Schlüssel | Genauso |
 | Die Adresse, die du für einen eigenen Server einträgst | Nur, wenn du „API-Schlüssel“ mit einem eigenen Server gewählt hast | Der Text der Notiz | Genauso |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434` | Nur mit Ollama | Der Text der Notiz | Genauso |
 | Der Server in deinem Kalender-Link, zum Beispiel `calendar.google.com` | Nur, wenn du einen Kalender verbunden hast: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Abruf des Links, sonst nichts | „Trennen“ unter Einstellungen → Allgemein, oder Offline-Modus |
 
-Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript und deiner Wortliste. Bei „Fragen“ gehen nur Auszüge der Notizen, die zu deiner Frage passen. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
+Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript und deiner Wortliste. Bei „Fragen“ gehen nur Auszüge der Notizen, die zu deiner Frage passen. Fragst du ein einzelnes Gespräch, geht dessen Text ganz mit, soweit er passt. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
 
 Ein Ollama oder eigener Server auf einem anderen Rechner zählt als online. Einer auf diesem Rechner nicht.
 
@@ -55,4 +55,4 @@ Die Kaufseite, das Kundenportal, die Seite eines Anbieters für API-Schlüssel, 
 
 ## Selbst prüfen
 
-Der Quellcode ist öffentlich, die Adressen oben lassen sich darin finden. Eine Firewall oder ein Proxy-Protokoll zeigt dieselbe Liste. Von sich aus macht Noforgetti nur die Verbindungen der Tabelle. Welche davon vorkommen, hängt davon ab, was du eingerichtet hast.
+Der Quellcode ist öffentlich, die Adressen oben lassen sich darin finden. Jede Verbindung steht mit Zeit, Server, Pfad und Ergebnis in `logs\connections.log` im Datenordner, und Einstellungen → Datenschutz zeigt die letzten acht. Eine Firewall oder ein Proxy-Protokoll zeigt dieselbe Liste. Von sich aus macht Noforgetti nur die Verbindungen der Tabelle. Welche davon vorkommen, hängt davon ab, was du eingerichtet hast.

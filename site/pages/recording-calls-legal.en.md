@@ -98,4 +98,4 @@ No. This page describes the legal situation in general and what Noforgetti does.
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). The consent sentence is ready on the first call.
+{{get}} The consent sentence is ready on the first call.

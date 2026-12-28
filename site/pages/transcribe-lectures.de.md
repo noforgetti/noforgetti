@@ -4,7 +4,7 @@ slug: vorlesung-mitschreiben
 title: Vorlesung aufnehmen und mitschreiben lassen, lokal und kostenlos
 description: Online-Vorlesungen und Seminare auf dem eigenen Laptop mitschreiben lassen, mit Zusammenfassung und Suche vor der Prüfung. Kostenlos für Studierende.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
 Für Studierende ist Noforgetti kostenlos. Es schreibt Online-Vorlesungen in Zoom, Teams, Webex oder im Browser auf deinem Laptop mit, macht daraus eine Notiz mit Zeitstempeln und auf Wunsch eine Zusammenfassung. Vor der Prüfung fragst du deine Notizen, etwa „Was hat sie zur Klausur gesagt?“, und bekommst die Antwort mit Quelle. Alles bleibt auf deinem Laptop.
@@ -16,8 +16,8 @@ Eine Vorlesung ist in der Regel nicht öffentlich. Wer sie ohne Erlaubnis aufnim
 ## Online-Vorlesung mitschreiben
 
 1. Installiere Noforgetti. Beim ersten Start lädt es einmal das Sprachmodell (etwa 670 MB).
-2. Tritt der Vorlesung bei. In Zoom, Teams und Webex erkennt Noforgetti das von selbst und fragt mit einer kleinen Karte, ob es mitschreiben soll. Im Browser, etwa bei BigBlueButton, startest du mit `Strg + Alt + R`.
-3. Schalte dein Mikrofon stumm, wenn du nur zuhörst. Noforgetti nimmt dann vor allem den Ton der Vorlesung auf.
+2. Tritt der Vorlesung bei. In Zoom, Teams und Webex erkennt Noforgetti das von selbst. Im Standardmodus läuft die Aufnahme sofort, und eine kleine Karte fragt, ob du sie behalten willst. Solange du noch keine Erlaubnis hast, stell auf **Nur von Hand**. Im Browser, etwa bei BigBlueButton, startest du mit `Strg + Alt + R`.
+3. Hörst du nur zu, schalte das Mikrofon am Headset oder im System stumm. Eine Stummschaltung in Zoom oder Webex merkt Noforgetti nicht.
 4. Nach dem Ende liegt die Notiz in den Gesprächen. **Zusammenfassen** schreibt darüber das Wichtigste.
 
 ## Im Hörsaal

@@ -5,7 +5,7 @@ title: Wenn etwas klemmt
 description: Probleme mit Ursache und Lösung: keine Aufnahme, kein Ton, Modell-Download oder Zusammenfassung fehlgeschlagen, Protokoll, Feedback, Absturz.
 kind: help
 order: 6
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Such dir dein Problem heraus und probiere die Lösungen in der angegebenen Reihenfolge. Hilft nichts davon, bringen dich Protokoll und Feedback-Formular am Ende zu den Leuten, die es beheben können.
@@ -16,11 +16,11 @@ Such dir dein Problem heraus und probiere die Lösungen in der angegebenen Reihe
 
 Geh diese Punkte der Reihe nach durch.
 
-1. Der Modus. Unter Einstellungen → Aufnahme startet „Nur von Hand“ nichts von selbst.
+1. Der Modus. Unter Automatik → „Wenn ein Gespräch beginnt“ startet „Nur von Hand“ nichts von selbst.
 2. Automatik pausiert. Zeigt das Symbol ein Pause-Zeichen und steht im Menü „Automatik pausiert bis morgen“, wähle „Automatik wieder einschalten“.
 3. Die App. Unter „Erkannte Apps“ kann die App ausgeschaltet sein, oder sie steht nicht auf der Liste. Die Liste steht auf der Seite [Aufnehmen](/de/hilfe/aufnehmen/). Für eine App, die nicht darauf steht, nimmst du mit „Aufnehmen“ von Hand auf.
 4. Als „nie aufnehmen“ gemerkt. Unter Automatik → „Gemerkte Gespräche“ entfernt „Vergessen“ den Eintrag.
-5. Ein Gespräch im Browser. Es zählt nur, solange ein Fenstertitel ein Gespräch einer gelisteten App zeigt.
+5. Ein Gespräch im Browser. Unter Windows zählt es nur, solange ein Fenstertitel ein Gespräch einer gelisteten App zeigt.
 6. Ein zweites Gespräch. Läuft schon eine Aufnahme, startet ein zweites Gespräch nichts. Ein Gespräch, das du von Hand gestoppt hast, startet erst wieder, wenn es geendet hat.
 7. Die Länge. Aufnahmen unter 20 Sekunden werden standardmäßig verworfen.
 

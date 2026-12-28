@@ -11,17 +11,17 @@ Noforgetti records your calls, transcribes them on your own computer and writes 
 
 ## Noforgetti vs Notion
 
-Every statement about Notion comes from Notion's own pages, listed under Sources with the date we read them (2026-12-19). Plans and prices change, so check Notion's site before you decide. Prices are list prices in euros per person and month.
+Every statement about Notion comes from Notion's own pages, listed under Sources with the date we read them (2026-12-28). Plans and prices change, so check Notion's site before you decide. Prices are list prices in euros per person and month.
 
 | | Noforgetti | Notion |
 |---|---|---|
 | Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | The audio goes straight to sub-processors for transcription; Notion names OpenAI, Anthropic, Baseten, X.AI and AssemblyAI [4]. Notes live in Notion, in the United States by default; another location is available on Enterprise [3]. |
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. The desktop app records the microphone and the computer sound, the browser only the microphone [2]. |
-| Account | None. | Required, a Notion workspace on the Business or Enterprise plan [2]. |
+| Account | None. | Required, a Notion workspace on the Business or Enterprise plan; on phones, some subscriptions with Notion AI also work [6]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Desktop app for Mac and Windows, browser, iOS and Android. Any call whose sound plays on the computer; at most 10 hours a day. It does not work offline [2][6]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Business €19.50 per person and month, Enterprise on request [1][2]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Business €23.50 per person and month, or €19.50 billed annually; Enterprise on request [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Notion, neither Notion nor its AI providers use customer data to train models by default [5][7]. |
-| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | The help center lists languages, German included [2]. |
+| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | According to the help center, speaker labels work in 23 languages, German included [6]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Notes and transcripts are Notion pages; pages export as PDF, HTML, Markdown and CSV [2][8]. |
 
 ## Where Notion is better
@@ -33,7 +33,7 @@ Every statement about Notion comes from Notion's own pages, listed under Sources
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer and if you want no bot and no account. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Notion Notetaker if your team works in Notion anyway, has the Business plan and wants to share notes there.
 
@@ -43,13 +43,13 @@ Export your meeting pages from Notion as Markdown [8] and put them into your Nof
 
 ## Sources
 
-All pages opened and read on 2026-12-19.
+All pages opened and read on 2026-12-28.
 
-1. Notion, Pricing. <https://www.notion.com/pricing>. Checked 2026-12-19.
-2. Notion Help, AI meeting notes. <https://www.notion.com/help/ai-meeting-notes>. Checked 2026-12-19.
-3. Notion Help, Data residency. <https://www.notion.com/help/data-residency>. Checked 2026-12-19.
-4. Notion Help, Notion Notetaker security and privacy. <https://www.notion.com/help/notion-notetaker-security-and-privacy>. Checked 2026-12-19.
-5. Notion Help, Notion AI security practices. <https://www.notion.com/help/notion-ai-security-practices>. Checked 2026-12-19.
-6. Notion Help, How to use Notion Notetaker. <https://www.notion.com/help/how-to-use-notion-notetaker>. Checked 2026-12-19.
-7. Notion, Security. <https://www.notion.com/security>. Checked 2026-12-19.
-8. Notion Help, Export your content. <https://www.notion.com/help/export-your-content>. Checked 2026-12-19.
+1. Notion, Pricing. <https://www.notion.com/pricing>. Checked 2026-12-28.
+2. Notion Help, AI meeting notes. <https://www.notion.com/help/ai-meeting-notes>. Checked 2026-12-28.
+3. Notion Help, Data residency. <https://www.notion.com/help/data-residency>. Checked 2026-12-28.
+4. Notion Help, Notion Notetaker security and privacy. <https://www.notion.com/help/notion-notetaker-security-and-privacy>. Checked 2026-12-28.
+5. Notion Help, Notion AI security practices. <https://www.notion.com/help/notion-ai-security-practices>. Checked 2026-12-28.
+6. Notion Help, How to use Notion Notetaker. <https://www.notion.com/help/how-to-use-notion-notetaker>. Checked 2026-12-28.
+7. Notion, Security. <https://www.notion.com/security>. Checked 2026-12-28.
+8. Notion Help, Export your content. <https://www.notion.com/help/export-your-content>. Checked 2026-12-28.

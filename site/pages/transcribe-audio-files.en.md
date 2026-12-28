@@ -91,4 +91,4 @@ Then their consent matters. Only transcribe recordings of people who agreed to b
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). Then drop your first file onto the window.
+{{get}} Then drop your first file onto the window.

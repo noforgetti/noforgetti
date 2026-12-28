@@ -4,23 +4,23 @@ slug: webex-transcription
 title: Transcribe Webex meetings, also as a participant
 description: Take notes in Webex meetings on your own computer, without the host or admin switching on AI. No bot, no upload, free for you.
 kind: solution
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
-In Webex, a participant does not decide whether notes are taken. Cisco's AI Assistant has to be switched on by the admin first, and in a meeting the summary and transcript are started by the host and co-hosts only, by default [2][3]. Noforgetti takes notes in Webex meetings on your own computer ({{os}}), no matter who runs the meeting. No bot joins, the audio stays on your computer, and it is free and open source.
+In Webex, a participant does not decide whether notes are taken. The admin can switch Cisco's AI Assistant off, and in a meeting the summary and transcript are started by the host and co-hosts only, by default [2][3]. Noforgetti takes notes in Webex meetings on your own computer ({{os}}), no matter who runs the meeting. No bot joins, the audio stays on your computer, and it is free and open source.
 
-## Why you often get no transcript in Webex
+## Why you don't always get a transcript in Webex
 
 | What Webex sets | What it means for you |
 |---|---|
-| The AI Assistant must be switched on in Control Hub [2]. | If IT has it off, there is no summary, whoever asks. |
+| IT can switch the AI Assistant off in Control Hub [2]. | If IT has it off, there is no summary, whoever asks. |
 | In a meeting the summary is off by default; at first only host and co-hosts may start and stop it [3]. | As a participant you can only ask for it. |
-| Summary and transcript go to the host's account [3]. | In other people's meetings you get them only if the host shares them. |
-| Webex lists German among the spoken languages for transcripts and summaries [1]; an admin help page still says in one place that summaries are English only [2]. | Whether a meeting in another language gets a summary in that language depends on the setup. |
+| Summary and transcript go to the host's account [3]. | In other people's meetings you get them only if the host shares them or the meeting belongs to a space you are in. |
+| Webex lists German among the spoken languages for transcripts and summaries [1]; an admin help page still says in one place that summaries are English only [2]. | Whether your German meeting gets a German summary depends on the setup. |
 
 ## Taking notes in Webex with Noforgetti
 
-Noforgetti notices when the Webex app or Webex in a browser uses your microphone and starts recording. In a browser a call counts only while a window title shows it. Your side and the other side land on two separate tracks: your words are *Me*, the others *Participant 1*, *Participant 2* and so on. Click a name in the note and enter who it is.
+Noforgetti notices when the Webex app or Webex in a browser uses your microphone and starts recording. In a browser, a call counts on Windows only while a window title shows it, on a Mac always. Your side and the other side land on two separate tracks: your words are *Me*, the others *Participant 1*, *Participant 2* and so on. Click a name in the note and enter who it is.
 
 In the default **Ask first** mode, recording starts at once and a small card asks whether to keep it. **Discard** deletes everything recorded so far. If nothing may be recorded before a yes, choose **Only by hand**. When you hang up, the note with the full transcript is ready, with a summary, decisions and tasks if you like. The summary is written by the built-in model on your computer, or by ChatGPT or a provider of your choice if you set that up.
 

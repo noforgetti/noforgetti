@@ -44,6 +44,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          # .well-known/security.txt would be left out otherwise.
+          include-hidden-files: true
 
   deploy:
     needs: build

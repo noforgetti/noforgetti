@@ -5,7 +5,7 @@ title: Summary and questions in Noforgetti
 description: Who writes the summary, what leaves your computer for each choice, templates, automatic summaries, the AI marking, Ask and translation.
 kind: help
 order: 4
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Transcription always runs on your computer. A summary, a translation and an answer in **Ask** are different: they need a language model, and you choose where it runs. Without a choice, Noforgetti writes no summary and sends nothing anywhere.
@@ -50,7 +50,11 @@ The summary sits at the top of the note, above the transcript. It is marked as A
 
 *An answer card with the sources below it, and the line saying where the question goes.*
 
-Noforgetti finds the matching notes on your computer by keywords. Only excerpts of those notes go to the model you chose. The answer lists its sources as lines with the note and the time. A click opens the note at that spot, and "‹ Ask" brings you back. Under every answer it says "AI answer. Please check it against the notes."
+Noforgetti finds the matching notes on your computer by keywords. Only excerpts of those notes go to the model you chose. The answer lists its sources as lines with the note and the time. A click opens the note at that spot, and "‹ Ask" brings you back.
+
+If you care about one conversation only, open its note and choose **More** → **Ask about this conversation**. The model then reads its whole text, for very long calls the parts that fit.
+
+Under every answer it says "AI answer. Please check it against the notes."
 
 At the bottom, one line tells where the question goes: "Answers on this computer. Nothing goes online." or the note that excerpts go to OpenAI. Without a model, Ask offers **Set up**.
 

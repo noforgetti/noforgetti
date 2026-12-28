@@ -59,7 +59,7 @@ Parakeet, the default model, covers 25 European languages and detects the langua
 
 Omnilingual writes in lower case without punctuation. Whisper is slow and can invent text on a poor recording.
 
-## Privacy
+## Data protection
 
 The voice message stays on your computer. Speech recognition runs there, and nothing about the message is sent to Noforgetti or anyone else. Only if you summarise the note with ChatGPT or an API-key provider does the text go to that provider; the built-in model and Ollama work on the computer.
 
@@ -89,4 +89,4 @@ No, there is no phone app. Noforgetti runs on {{os}}.
 
 ## Download
 
-Get Noforgetti from the [latest release](https://github.com/noforgetti/noforgetti/releases/latest) and follow the [help](/help/). More about formats, speed and limits: [Transcribe audio files offline](/transcribe-audio-files/).
+{{get}} More about formats, speed and limits: [Transcribe audio files offline](/transcribe-audio-files/).

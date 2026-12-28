@@ -11,22 +11,22 @@ Noforgetti records your calls, transcribes them on your own computer and writes 
 
 ## Noforgetti vs Read AI
 
-Every statement about Read AI comes from Read AI's own pages, listed under Sources with the date we read them (2026-12-19). Plans and prices change, so check Read AI's site before you decide. Prices are list prices in US dollars per person and month.
+Every statement about Read AI comes from Read AI's own pages, listed under Sources with the date we read them. Plans and prices change, so check Read AI's site before you decide. Prices are list prices in US dollars per person and month.
 
 | | Noforgetti | Read AI |
 |---|---|---|
 | Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | In the United States by default; EU and Canada hosting only on Enterprise+ [1][4]. Read AI keeps audio and video for at most two years, on paid accounts until you stop paying or ask for deletion [2]. |
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | The Read Assistant joins Zoom, Teams and Meet as a participant, after the host approves [3][6]. The desktop app for Windows 10 and 11 and macOS 14 records audio only, without a bot [5]. |
-| Account | None. | Required, through Google, Microsoft or a username and password, plus calendar access [3]. |
+| Account | None. | Required, through Google, Microsoft or a username and password. Read AI also asks for calendar access [3]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Teams and Google Meet; other apps through the desktop app or an upload [6]. Apps for Windows, macOS, iOS and Android, web and a Chrome extension [1]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 5 transcripts a month and at most one hour per meeting. Pro $19.75, or $15 billed annually; Enterprise $29.75 or $22.50; Enterprise+ $39.75 or $29.75 [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 5 transcripts a month and at most one hour per meeting. Pro $19.75, or $15 billed annually; Enterprise $29.75 or $22.50; Enterprise+ $39.75 or $29.75, from 5 licences [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | The privacy policy lists training its own models as a use, "consistent with your account settings" [2]. On its privacy page Read AI says training is opt-in and off by default [3]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 35 languages according to the help center, German included [7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Recap and transcript as TXT, recording as MP4 on Enterprise and Enterprise+ [8]. |
 
 ## Where Read AI is better
 
-- **Meeting analytics.** Read AI shows a live dashboard with sentiment and engagement and gives coaching [1]. Noforgetti does not rate people, on purpose.
+- **Meeting analytics.** Read AI shows a live dashboard with sentiment and engagement and gives coaching [1]. Noforgetti has no such analytics.
 - **Search beyond meetings.** Ask Read searches meetings, email and messages [1]. Noforgetti searches your notes.
 - **Integrations.** Slack, Salesforce, HubSpot, Jira, Notion, an API and MCP [1]. Noforgetti has no ready-made integrations.
 - **Admin.** Workspaces with rules, SAML and SCIM and custom retention [1]. Noforgetti has no central admin.
@@ -34,7 +34,7 @@ Every statement about Read AI comes from Read AI's own pages, listed under Sourc
 
 ## Who should pick which
 
-Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
+Pick Noforgetti if your calls with customers, clients or patients should stay on your computer and if you want no bot and no account. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
 Pick Read AI if you want meeting and engagement metrics, if your search should cover email and chat too, or if admins should set rules for a whole team.
 

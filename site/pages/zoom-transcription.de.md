@@ -11,9 +11,9 @@ Noforgetti transkribiert Zoom auf deinem eigenen Rechner ({{os}}), und zwar auf 
 
 ## Zoom-Meetings live mitschreiben
 
-Alle 2 Sekunden fragt Noforgetti das System, ob Zoom gerade ein Mikrofon nutzt. Ist das so, beginnt die Aufnahme etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute. Das klappt mit der Zoom-App und mit Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Ein Browser startet eine Aufnahme nur, wenn eines seiner Fenster nach einem Zoom-Gespräch aussieht.
+Alle 2 Sekunden fragt Noforgetti das System, ob Zoom gerade ein Mikrofon nutzt. Ist das so, beginnt die Aufnahme etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute. Das klappt mit der Zoom-App und mit Zoom in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Unter Windows startet ein Browser eine Aufnahme nur, wenn eines seiner Fenster nach einem Zoom-Gespräch aussieht. Auf dem Mac zählt jedes Gespräch in einem Browser.
 
-Die Notiz heißt wie das Zoom-Fenster, mit verbundenem Kalender wie der Termin. Gibt beides nichts her, heißt sie *Zoom-Gespräch*, und eine Zusammenfassung schlägt später einen Titel aus dem Gesagten vor. Im Standardmodus **Erst fragen** läuft die Aufnahme sofort mit, noch bevor jemand geantwortet hat (der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt), und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde.
+Mit verbundenem Kalender heißt die Notiz wie der Termin, sonst *Zoom-Gespräch*, und eine Zusammenfassung schlägt später einen Titel aus dem Gesagten vor. Im Standardmodus **Erst fragen** läuft die Aufnahme sofort mit, noch bevor jemand geantwortet hat (der Teil bis zum Ja ist dann ohne Einwilligung aufgenommen, auch wenn du ihn verwirfst; wähl **Nur von Hand**, wenn das nicht in Frage kommt), und eine kleine Karte fragt, ob du sie behalten willst. **Verwerfen** löscht alles, was bis dahin aufgenommen wurde.
 
 Dein Mikrofon ist eine eigene Spur, deine Beiträge stehen deshalb immer unter deinem Namen (oder *Ich*, wenn du keinen eingetragen hast). Die Gegenseite wird zu *Teilnehmer 1*, *Teilnehmer 2* und so weiter, eine einzelne Stimme heißt *Teilnehmer*. Ein Klick auf einen Namen in der Notiz, und du trägst ein, wer das ist.
 
@@ -23,8 +23,8 @@ Jede Zoom-Aufnahme, die als Datei auf deinem Rechner liegt, kannst du nachträgl
 
 | Was du hast | Was du ablegst |
 |---|---|
-| Eine lokale Zoom-Aufnahme | Das MP4-Video oder die Datei `audio_only.m4a` daneben. Die M4A enthält nur den Ton und ist kleiner. Leg nur eine der beiden Dateien ab, sonst entstehen zwei Notizen vom selben Gespräch. |
-| Eine Audiodatei pro Teilnehmer (eine Option in den Aufnahme-Einstellungen von Zoom) | Den Ordner mit diesen Dateien. Noforgetti nimmt die Dateien, die direkt darin liegen, Unterordner nicht. Jede Datei wird zu einer eigenen Notiz mit dem Dateinamen als Titel, und der beginnt mit dem Namen der Person. Zu einem Gespräch zusammengeführt werden die Dateien nicht. |
+| Eine lokale Zoom-Aufnahme | Das MP4-Video oder die M4A-Datei daneben, deren Name mit `audio` beginnt. Die M4A enthält nur den Ton und ist kleiner. Leg nur eine der beiden Dateien ab, sonst entstehen zwei Notizen vom selben Gespräch. |
+| Eine Audiodatei pro Teilnehmer (eine Option in den Aufnahme-Einstellungen von Zoom) | Den Unterordner `Audio Record` im Aufnahmeordner. Noforgetti nimmt die Dateien, die direkt darin liegen. Jede Datei wird zu einer eigenen Notiz mit dem Dateinamen als Titel, und der enthält den Namen der Person. Zu einem Gespräch zusammengeführt werden die Dateien nicht. |
 | Eine Aufnahme in der Zoom-Cloud | Erst herunterladen, dann die Datei ablegen. |
 
 Eine Aufnahme ist eine gemischte Spur. Jede Stimme bekommt deshalb eine Nummer, deine auch. Als Richtwert dauert eine Stunde Audio mit dem Standardmodell auf einem aktuellen Laptop etwa zwölf Minuten, die App sagt es dir auch selbst, während sie arbeitet. Formate und Grenzen im Detail: [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
@@ -75,4 +75,4 @@ Nichts, für alle, auch im Job und in großen Organisationen; Noforgetti ist Ope
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Dein nächstes Zoom-Gespräch schreibt Noforgetti dann von selbst mit.
+{{get}} Dein nächstes Zoom-Gespräch schreibt Noforgetti dann von selbst mit.

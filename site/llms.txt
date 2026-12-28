@@ -20,5 +20,5 @@ Key facts:
 - [Solutions by profession and task](https://noforgetti.com/solutions/)
 - [Teams meeting notes](https://noforgetti.com/teams-meeting-notes/), [Zoom transcription](https://noforgetti.com/zoom-transcription/), [audio files](https://noforgetti.com/transcribe-audio-files/), [voice messages](https://noforgetti.com/transcribe-voice-messages/)
 - [GDPR and meeting transcription](https://noforgetti.com/gdpr-meeting-transcription/), [Is recording calls legal?](https://noforgetti.com/recording-calls-legal/)
-- [Releases](https://github.com/noforgetti/noforgetti/releases/latest): download
+{{releasesLine}}
 - [Source code](https://github.com/noforgetti/noforgetti)

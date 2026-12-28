@@ -7,22 +7,22 @@ kind: solution
 updated: 2026-12-28
 ---
 
-Google Meet can transcribe by itself, but only with an eligible Workspace edition, and not everyone may start it [1]. If you are a guest in someone else's meeting, or your account lacks the feature, taking notes is up to you. Noforgetti records the call on your own computer ({{os}}), transcribes it there and writes a note. No bot joins, nothing is uploaded, and you need neither a Google plan nor a Noforgetti account.
+Google Meet can transcribe by itself, but only with an eligible Workspace edition, and not everyone may start it [1]. If your account lacks the feature, taking notes is up to you, often also as a guest in someone else's call. Noforgetti records the call on your own computer ({{os}}), transcribes it there and writes a note. No bot joins, nothing is uploaded, and you need neither a Google plan nor a Noforgetti account.
 
 ## What Google offers itself
 
 - **Transcripts:** come with certain Workspace editions; in the comparison of Business editions, for example Business Standard and Business Plus, not Business Starter [1][4]. People who join a meeting with transcription on see a notice [1].
-- **"Take notes for me" with Gemini:** needs an eligible Workspace edition or Google AI plan for the organiser. The notes land as a Google Doc in their Drive [2]. While it runs, everyone sees an indicator at the top right [2].
-- **Prices:** Business Starter €6.80, Business Standard €13.60, Business Plus €21.10 per person and month excluding tax [3].
+- **"Take notes for me" with Gemini:** needs an eligible Workspace edition or Google AI plan for the organiser. The notes land as a Google Doc in their Drive [2]. While it runs, everyone sees an indicator at the top right [2]. With an eligible plan, Gemini can also take notes of calls outside Meet, through Chrome [2].
+- **Prices:** Business Starter €6.80, Business Standard €13.60, Business Plus €21.10 per person and month excluding tax, with a one-year commitment [3].
 
-If you have the feature and you are the organiser, that is the easiest route: the others see the notice and the note lands in Drive. Noforgetti helps in the other cases: as a guest, with a personal Google account, or when the transcript must not leave your computer.
+If you have the feature and you are the organiser, that is the easiest route: the others see the notice and the note lands in Drive. Noforgetti helps in the other cases: as a guest, with a personal Google account without a Google AI plan, or when the transcript must not leave your computer.
 
 ## How to take notes in a Meet call with Noforgetti
 
 1. Install Noforgetti. On first start it downloads the speech model once (about 670 MB).
 2. Open the meeting in your browser: Edge, Chrome, Firefox, Brave, Opera or Vivaldi.
 3. Tell the others that you are taking notes, and wait for a yes. Noforgetti gives you a sentence for the chat.
-4. Noforgetti notices the call from the window title and asks with a small card whether to keep the recording. Keep the Meet tab in front in its window. If you switch tabs a lot, start recording by hand with `Ctrl + Alt + R`.
+4. Noforgetti notices the call and asks with a small card whether to keep the recording. On Windows it recognises Meet by the window title: keep the Meet tab in front in its window. If you switch tabs a lot, start recording by hand with `Ctrl + Alt + R`.
 5. After you hang up the note is in Conversations: the transcript with timestamps, your voice as "Me", the others as Participant 1, 2 and so on, with a summary if you like.
 
 Noforgetti records sound only, no video and no shared slides.

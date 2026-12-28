@@ -4,10 +4,10 @@ slug: notetaker-ohne-bot
 title: KI-Notetaker ohne Bot: was es gibt und wohin dein Ton geht
 description: Bot, Browser-Erweiterung oder App am Rechner: Wie KI-Notetaker ohne Bot arbeiten, wohin der Ton geht und was du den anderen sagen musst. Mit Vergleichen.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
-Viele mögen den fremden Gast nicht, der als „Notetaker“ ins Gespräch kommt. Deshalb gibt es immer mehr Werkzeuge, die ohne Bot mitschreiben: Sie nehmen den Ton direkt auf deinem Rechner auf. Was danach mit dem Ton passiert, unterscheidet sich aber stark. Diese Seite erklärt die drei Arten, wie Notetaker arbeiten, und vergleicht die bekannten Werkzeuge. Jede Angabe zu einem anderen Anbieter steht mit Quelle auf der jeweiligen Vergleichsseite.
+Manche möchten keinen zusätzlichen Teilnehmer im Gespräch, der als „Notetaker“ mitschreibt. Deshalb gibt es immer mehr Werkzeuge, die ohne Bot mitschreiben: Sie nehmen den Ton direkt auf deinem Rechner auf. Was danach mit dem Ton passiert, unterscheidet sich aber stark. Diese Seite erklärt die drei Arten, wie Notetaker arbeiten, und vergleicht die bekannten Werkzeuge. Jede Angabe zu einem anderen Anbieter steht mit Quelle auf der jeweiligen Vergleichsseite.
 
 ## Drei Arten, ein Gespräch mitzuschreiben
 
@@ -28,7 +28,7 @@ Stand 2026-12-19, nach den Seiten der Anbieter. Die Quellen stehen auf den Vergl
 | Noforgetti | Ja, immer | Auf deinem Rechner | Nein | Ja, x64 und ARM64 |
 | [Granola](@granola-alternative) | Ja, immer | Cloud | Ja | Ja |
 | [Jamie](@jamie-alternative) | Ja, immer | Cloud in Europa | Ja | Ja |
-| [Tactiq](@tactiq-alternative) | Ja, immer | Untertitel der Plattform, Transkripte in der Cloud in den USA | Ja | Ja |
+| [Tactiq](@tactiq-alternative) | Ja, immer | Untertitel der Plattform oder Ton des Rechners (Desktop-App), Cloud in den USA | Ja | Ja |
 | [Bluedot](@bluedot-alternative) | Ja, immer | Cloud, standardmäßig Frankfurt | Ja | Ja |
 | [Fireflies](@fireflies-alternative) | Desktop-App und Chrome-Erweiterung | Cloud in den USA | Ja | Ja |
 | [tl;dv](@tldv-alternative) | Desktop-App, nur Ton | Cloud, überwiegend EWR | Ja | Ja |
@@ -43,7 +43,7 @@ Stand 2026-12-19, nach den Seiten der Anbieter. Die Quellen stehen auf den Vergl
 | [MacWhisper](@macwhisper-windows) | Ja | Auf dem Mac | Nein | Nein |
 | Meetily | Ja, immer | Auf deinem Rechner [1] | Nicht genannt | Ja, x64 [1] |
 | Yogurt | Ja, immer | Auf deinem Rechner [2] | Nein [2] | Ja, x64 [2] |
-| anarlog | Ja, immer | Auf dem Mac lokal; unter Windows über einen eigenen Server oder einen Anbieter [3] | Nicht genannt | Beta, x64 [3] |
+| anarlog | Ja, immer | Auf dem Mac lokal; unter Windows laut Doku über einen eigenen Server oder einen Anbieter, laut README auch mit eingebautem Whisper [3] | Nein, für die lokale Nutzung [3] | Beta, x64 [3] |
 | Talat | Ja, immer | Auf deinem Rechner [4] | Nein [4] | Ja, Windows 10 und 11 [4] |
 | Quill | Ja, immer | Auf deinem Rechner [5] | Anmeldung beim ersten Start [5] | Ja, x64 und ARM64 [5] |
 | OpenWhispr | Ja, immer | Auf deinem Rechner oder in der Cloud, nach Wahl [6] | Nein, für die lokale Nutzung [6] | Ja, x64 [6] |
@@ -52,7 +52,7 @@ Die lokalen Werkzeuge vergleicht ausführlicher die Seite [Lokale KI-Notetaker u
 
 Quellen für die Werkzeuge ohne eigene Vergleichsseite, alle am 2026-12-19 gelesen:
 
-1. Meetily, Website und README auf GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meeting-minutes>.
+1. Meetily, Website und README auf GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meetily>.
 2. Yogurt, Website und README auf GitHub. <https://yogurt.so>, <https://github.com/FrigadeHQ/yogurt>.
 3. anarlog, Download und Dokumentation. <https://anarlog.so/download>, <https://docs.anarlog.so/desktop-installation>.
 4. Talat, Startseite, Download und FAQ. <https://talat.app>, <https://talat.app/download>, <https://talat.app/faq>.
@@ -65,7 +65,7 @@ Ein Bot nimmt auch dann auf, wenn dein Rechner aus ist oder du gar nicht teilnim
 
 ## Wann Noforgetti passt
 
-Wenn deine Gespräche vertraulich sind, mit Kunden, Mandanten oder Patienten, und der Ton deinen Rechner nicht verlassen soll. Wenn du kein Konto willst und deine Notizen als einfache Dateien behalten möchtest. Und wenn du unter Windows arbeitest: Dort laufen viele Notetaker nur als Beta oder gar nicht lokal. Noforgetti ist kostenlos und Open Source, auch im Job und in großen Organisationen.
+Wenn deine Gespräche vertraulich sind, mit Kunden, Mandanten oder Patienten, und der Ton deinen Rechner nicht verlassen soll. Wenn du kein Konto willst und deine Notizen als einfache Dateien behalten möchtest. Und wenn du unter Windows arbeitest: Dort laufen manche Notetaker nur als Beta oder nur in der Cloud. Noforgetti ist kostenlos und Open Source, auch im Job und in großen Organisationen.
 
 ## Häufige Fragen
 

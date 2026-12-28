@@ -5,10 +5,10 @@ title: Erste Schritte mit Noforgetti
 description: Herunterladen, der erste Start in fünf Schritten, die Freigaben für das Mikrofon, das Symbol neben der Uhr und alle Tastenkürzel.
 kind: help
 order: 1
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
-Noforgetti läuft unter {{os}}. Lade es von noforgetti.com herunter und öffne die Datei. Auf dem Mac ziehst du Noforgetti aus dem Fenster, das aufgeht, in den Ordner „Programme“ und startest es dort. Von einem anderen Ort geöffnet, bietet es an, selbst umzuziehen. Es läuft pro Benutzer und braucht keine Administratorrechte, keinen Dienst und keinen Treiber. Solange das Programm nicht signiert ist, warnt Windows SmartScreen beim ersten Start vielleicht vor einem unbekannten Herausgeber. „Weitere Informationen“ und dann „Trotzdem ausführen“ startet es.
+Noforgetti läuft unter {{os}}. {{getStart}} Auf dem Mac ziehst du Noforgetti aus dem Fenster, das aufgeht, in den Ordner „Programme“ und startest es dort. Von einem anderen Ort geöffnet, bietet es an, selbst umzuziehen. Es läuft pro Benutzer und braucht keine Administratorrechte, keinen Dienst und keinen Treiber. Solange das Programm nicht signiert ist, warnt Windows SmartScreen beim ersten Start vielleicht vor einem unbekannten Herausgeber. „Weitere Informationen“ und dann „Trotzdem ausführen“ startet es.
 
 ## Wo das Symbol sitzt
 
@@ -18,9 +18,9 @@ Ein Linksklick auf das Symbol holt das Fenster nach vorn. Ein Rechtsklick öffne
 
 ![Das Menü am Symbol, wenn nichts läuft](/images/app/tray-menu.png)
 
-*Das Menü am Symbol mit „Aufnahme starten“, „Noforgetti öffnen“, „Automatik pausieren“ und „Beenden“.*
+*Das Menü am Symbol mit „Aufnahme starten“, „Noforgetti öffnen“, „Automatik pausieren“ und „Noforgetti beenden“.*
 
-Wenn du das Fenster schließt, läuft Noforgetti weiter. Beim ersten Mal sagt dir das eine Meldung. Beenden geht über „Beenden“ im Menü am Symbol.
+Wenn du das Fenster schließt, läuft Noforgetti weiter. Beim ersten Mal sagt dir das eine Meldung. Beenden geht über „Noforgetti beenden“ im Menü am Symbol.
 
 ## Der erste Start, Schritt für Schritt
 

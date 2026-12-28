@@ -18,7 +18,7 @@ Die eingebaute Transkription von Teams hängt an den Lizenzen und Richtlinien de
 Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt. Das neue Teams erkennt es am Paketnamen. Auf die Fenster von Teams schaut es dafür nicht, ein Teams-Update macht die Erkennung also nicht kaputt.
 
 - Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute.
-- Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht.
+- Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser unter Windows nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht. Auf dem Mac zählt jedes Gespräch in einem Browser.
 - Die Notiz heißt wie dein Termin, wenn du deinen Kalender verbunden hast, sonst wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
 - Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Auf dem Mac ist es aus, bis du es dort einschaltest. Deinen Kalender liest es nur, wenn du ihn verbindest.
 
@@ -40,7 +40,7 @@ Schaltest du Zusammenfassungen ein (*Einstellungen → Zusammenfassung*), bekomm
 
 ## Teams-Besprechung nachträglich transkribieren
 
-Teams speichert Besprechungsaufzeichnungen als MP4 in OneDrive oder SharePoint. Lad die Datei herunter und zieh sie ins Noforgetti-Fenster. Sie wird zu einer Notiz wie ein Gespräch, die Stimmen sind durchnummeriert. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
+Teams speichert Besprechungsaufzeichnungen als MP4 in OneDrive oder SharePoint. Wenn du sie herunterladen darfst (standardmäßig nur Organisator und Mitorganisatoren), zieh die Datei ins Noforgetti-Fenster. Sie wird zu einer Notiz wie ein Gespräch, die Stimmen sind durchnummeriert. Mehr dazu unter [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
 
 ## Sag den anderen Bescheid
 
@@ -73,7 +73,7 @@ Nein. Noforgetti nutzt keine Aufzeichnungs-, Transkriptions- oder KI-Funktion vo
 
 ### Geht das auch mit einem privaten Teams-Konto?
 
-Ja. Teams selbst nimmt mit einem privaten Konto nur auf, wenn du ein Microsoft-365-Abo hast, und die Aufzeichnung läuft [nach 30 Tagen ab](https://support.microsoft.com/en-us/teams/free/meetings/manage-meeting-and-call-recordings-in-microsoft-teams-free). Noforgetti braucht kein Abo, und deine Notiz bleibt, bis du sie löschst.
+Ja. Teams selbst nimmt mit einem privaten Konto nur auf, wenn du ein Microsoft-365-Abo hast, und die Aufzeichnung läuft [nach 30 Tagen ab](https://support.microsoft.com/de-de/teams/personal/meetings-calls/manage-meeting-and-call-recordings-in-microsoft-teams-personal). Noforgetti braucht kein Abo, und deine Notiz bleibt, bis du sie löschst.
 
 ### Muss das jemand in Teams erlauben?
 
@@ -93,4 +93,4 @@ Nein. Aufnahme und Transkript bleiben auf deinem Rechner. Nur eine Zusammenfassu
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Dann tritt deiner nächsten Teams-Besprechung bei.
+{{get}} Dann tritt deiner nächsten Teams-Besprechung bei.

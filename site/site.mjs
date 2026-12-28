@@ -11,8 +11,11 @@ export const MAC_DOWNLOAD = false;
 // The version in Cargo.toml: the release files are named Noforgetti-<version>-<arch>.exe. The site is built on
 // every push to main and so is a release, so the two never point past each other.
 export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8").match(/\[workspace\.package\][^[]*?\nversion = "([^"]+)"/)[1];
+// The version stays at "-dev" until the first release: there is nothing to download yet, and every button and sentence
+// about the download says so. The release sets the version, and with it they all change by themselves.
+export const RELEASED = !APP_VERSION.includes("-");
 // Content date shown on every page and in its structured data. Bump when the texts change.
-export const UPDATED = "2026-12-25";
+export const UPDATED = "2026-12-28";
 
 export const T = (lang, en, de) => (lang === "de" ? de : en);
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -23,7 +26,7 @@ export const stripTags = (s) => unesc(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g
 // The first four are named on the page; the count of the rest ("17 more") is computed from this list.
 export const CALL_APPS = {
   featured: ["Teams", "Zoom", "Google Meet", "Webex"],
-  meetings: ["Teams", "Google Meet", "Zoom", "Webex", "GoTo", "Jitsi Meet", "Whereby"],
+  meetings: ["Teams", "Google Meet", "Zoom", "Webex", "GoTo", "Skype for Business", "Jitsi Meet", "Whereby"],
   phone: ["3CX", ["Phone Link", "Smartphone-Link"], "WhatsApp", "Slack", "RingCentral", "Dialpad", "Aircall", "SwyxIt!", "NFON Cloudya", "Cisco Jabber", "Zoiper", "MicroSIP", "Linphone"],
   messengers: ["Signal", "Telegram", "Discord"],
   browser: ["Teams", "Google Meet", "Zoom", "Webex", "3CX", "WhatsApp"], // those with a browser_title in apps.rs
@@ -61,6 +64,15 @@ const TOKENS = {
   appsrow: (l, n) => appsPopover(l, n, T(l, `${MORE_COUNT} more apps`, `${MORE_COUNT} weiteren Apps`)),
   os: (l) => (MAC_READY ? T(l, "Windows and Mac", "Windows und Mac") : "Windows"),
   sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.6 or later", "Windows 10 und 11 · macOS 14.6 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),
+  news: (l) => (RELEASED ? T(l, "Version 1.0 for Windows and Mac", "Version 1.0 für Windows und Mac") : T(l, "Soon: version 1.0 for Windows and Mac", "Bald: Version 1.0 für Windows und Mac")),
+  // Where to get it, for the help and the last section of the task pages.
+  getStart: (l) => (RELEASED ? T(l, "Download it from noforgetti.com and open the file you get.", "Lade es von noforgetti.com herunter und öffne die Datei.")
+    : T(l, "Version 1.0 is coming soon. You will then download it from noforgetti.com and open the file you get.", "Version 1.0 kommt bald. Dann lädst du sie von noforgetti.com herunter und öffnest die Datei.")),
+  get: (l) => (RELEASED ? T(l, `Get Noforgetti from the [latest release](${REPO}/releases/latest) and follow the [help](/help/).`, `Lade Noforgetti aus der [neuesten Version](${REPO}/releases/latest) herunter und folge der [Hilfe](/de/hilfe/).`)
+    : T(l, "Version 1.0 is coming soon. Once it is out, download it here and follow the [help](/help/).", "Version 1.0 kommt bald. Sobald sie da ist, lädst du sie hier herunter und folgst der [Hilfe](/de/hilfe/).")),
+  releases: (l) => (RELEASED ? T(l, `Every version is on [GitHub releases](${REPO}/releases/latest).`, `Jede Version liegt bei den [GitHub-Releases](${REPO}/releases/latest).`)
+    : T(l, "From version 1.0 on, every version is on GitHub Releases.", "Ab Version 1.0 liegt jede Version bei den GitHub-Releases.")),
+  releasesLine: () => (RELEASED ? `- [Releases](${REPO}/releases/latest): download` : "- Download: version 1.0 is coming soon"),
   osApp: () => (MAC_READY ? "Windows, macOS" : "Windows"),
   osLd: () => (MAC_READY ? "Windows 10, Windows 11, macOS 14.6" : "Windows 10, Windows 11"),
 };

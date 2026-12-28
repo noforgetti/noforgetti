@@ -4,7 +4,7 @@ slug: offline-transcription-windows
 title: Offline transcription software for Windows
 description: Transcribe calls and audio files offline on Windows: no cloud, no account, one switch blocks every connection. Free for you.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
 Noforgetti turns speech into text on your Windows computer without the internet. That goes for calls in Teams, Zoom, Google Meet and other apps as much as for audio and video files. After the one-time download of the speech model, recognition runs entirely on your computer, and Offline mode makes sure Noforgetti opens no connection at all. You need no account. It is free for you.
@@ -26,7 +26,7 @@ Every connection Noforgetti can open at all is listed with its purpose and switc
 
 - **Transcription:** runs on the processor; no graphics card needed. As a rule of thumb an hour of audio takes about twelve minutes on a current laptop with Parakeet.
 - **Summaries on the computer:** 8 GB of RAM for the smaller model, 16 GB for the larger one.
-- **Windows:** {{os}}.
+- **Windows:** Windows 10 and 11.
 
 ## Where a cloud service is better
 

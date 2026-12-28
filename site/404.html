@@ -44,10 +44,10 @@
   <a href="https://noforgetti.com/#privacy" data-de="Datenschutz" data-de-href="https://noforgetti.com/de/#privacy">Privacy</a>
 </footer>
 <script>
-  // The language picked on the main page wins (same origin, same key), then the browser's.
+  // A German address is a German page; then the language picked on the main page (same origin, same key) and the browser's.
   let lang = "";
   try { lang = localStorage.getItem("lang") || ""; } catch {}
-  if ((lang || navigator.language || "").toLowerCase().startsWith("de")) {
+  if (location.pathname.startsWith("/de/") || (lang || navigator.language || "").toLowerCase().startsWith("de")) {
     document.documentElement.lang = "de";
     document.title = "Noforgetti: Seite nicht gefunden";
     document.querySelectorAll("[data-de]").forEach((el) => { el.textContent = el.dataset.de; if (el.dataset.deHref) el.href = el.dataset.deHref; });

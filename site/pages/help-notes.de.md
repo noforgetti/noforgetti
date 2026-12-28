@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -18,11 +18,11 @@ Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ l
 
 *Die Gespräche, nach Tagen geordnet.*
 
-Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Rechtsklick bietet das alles auch als Menü an und kopiert die Zusammenfassung, ohne dass du das Gespräch öffnest. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt „Wird transkribiert … 40 %“ mit Balken, oder „Sprachmodell wird geladen“. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
+Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um, Entf legt sie in den Papierkorb. Ein Rechtsklick bietet das alles auch als Menü an und kopiert die Zusammenfassung, ohne dass du das Gespräch öffnest. Ein Gespräch, das noch verarbeitet wird, steht oben unter „Wird verarbeitet“. Die Zeile zeigt, wie weit es ist und wie lange es etwa noch dauert, oder „Sprachmodell wird geladen“. „Abbrechen“ hält an; die Aufnahme bleibt, bis du sie verwirfst. Schlägt es fehl, nennt die Zeile den Grund und bietet „Erneut versuchen“ an. Eine Aufnahme, die nach einem Absturz gerettet wurde, trägt die Marke „Wiederhergestellt“. Den Notizen-Ordner öffnest du über das Menü „Noforgetti“ unten in der Seitenleiste.
 
 ## Suche
 
-Tipp ins Suchfeld oder drück `Strg + F`. Noforgetti durchsucht Titel, Zusammenfassungen und das ganze Transkript. Über der Liste steht zum Beispiel „3 Treffer für ‚Budget‘“, die Treffer sind markiert.
+Tipp ins Suchfeld oder drück `Strg + F`. Noforgetti durchsucht Titel, Zusammenfassungen, das ganze Transkript und die Namen der Beteiligten. Über der Liste steht zum Beispiel „3 Treffer für ‚Budget‘“, die Treffer sind markiert.
 
 ## Die Notiz
 
@@ -58,13 +58,13 @@ Gelten zwei Personen als eine, wähle „Neu transkribieren“ und gib an, wie v
 
 ## Das Transkript korrigieren
 
-Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` (auf dem Mac `⌘ P`) läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. `Strg + Z` nimmt die letzte Korrektur zurück.
+Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` (auf dem Mac `⌘ P`) läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. War vor oder nach dem eigentlichen Gespräch noch etwas zu hören, entfernt ein Rechtsklick auf eine Zeile alles davor oder danach. `Strg + Z` nimmt die letzte Korrektur zurück.
 
 Hast du einen Namen oder Fachbegriff berichtigt, der in der Notiz noch öfter falsch steht, fragt Noforgetti, ob er überall eingesetzt werden soll. Ein Klick, und er kommt auch in die Wortliste (Einstellungen → Transkription), damit er in den nächsten Gesprächen gleich stimmt.
 
 ## Bearbeiten, übersetzen und exportieren
 
-„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF, Untertitel (.srt, .vtt) oder ein Interview-Transkript (.docx): ein Absatz je Beitrag, vorn der Name, hinten die Zeit, so wie es Auswertungsprogramme wie MAXQDA einlesen.
+„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF, Untertitel (.srt, .vtt) oder ein Interview-Transkript (.docx): ein Absatz je Beitrag, vorn der Name, hinten die Zeit, so wie es Auswertungsprogramme wie MAXQDA einlesen. Auch die aufbewahrte Aufnahme speicherst du dort als Tondatei (.wav).
 
 ## Dein Notizen-Ordner und die Textdatei
 

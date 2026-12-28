@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import MarkdownIt from "./vendor/markdown-it.mjs";
-import { SITE, REPO, MAC_READY, UPDATED, T, esc, stripTags, expand, readSource, localize, dateLong } from "./site.mjs";
+import { SITE, REPO, RELEASED, UPDATED, T, esc, stripTags, expand, readSource, localize, dateLong } from "./site.mjs";
 import { makeChrome } from "./chrome.mjs";
 import { PROFESSIONS } from "./professions.mjs";
 
@@ -64,8 +64,9 @@ function frontmatter(text, file) {
 const logoUrl = `${SITE}/icon-512.png`;
 const org = { "@type": "Organization", "@id": `${SITE}/#org`, name: "Noforgetti", url: `${SITE}/`, logo: logoUrl, sameAs: [REPO] };
 const crumbs = (lang, trail) => ({ "@type": "BreadcrumbList", itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: SITE + path })) });
+const earlier = (updated) => (updated && updated < UPDATED ? updated : UPDATED);
 const article = (lang, { title, description, path, updated }) => ({ "@type": "Article", headline: title, description, inLanguage: lang, url: SITE + path,
-  mainEntityOfPage: SITE + path, datePublished: UPDATED, dateModified: updated ?? UPDATED, author: { "@id": `${SITE}/#org` }, publisher: { "@id": `${SITE}/#org` } });
+  mainEntityOfPage: SITE + path, datePublished: earlier(updated), dateModified: updated ?? UPDATED, author: { "@id": `${SITE}/#org` }, publisher: { "@id": `${SITE}/#org` } });
 const graph = (...nodes) => ({ "@context": "https://schema.org", "@graph": nodes });
 
 // The visible date and publisher every subpage carries (also in its structured data).
@@ -122,12 +123,12 @@ const homeSchema = (lang) => graph(
   org,
   { "@type": "WebSite", "@id": `${SITE}/#site`, name: "Noforgetti", url: `${SITE}/`, inLanguage: ["de", "en"], publisher: { "@id": `${SITE}/#org` } },
   { "@type": "SoftwareApplication", name: "Noforgetti", applicationCategory: "BusinessApplication", operatingSystem: expand("{{osLd}}", lang),
-    description: T(lang, "Records meetings, transcribes them on your own computer and writes notes as plain text files. No bot, no upload.",
-      "Nimmt Meetings auf, transkribiert sie auf dem eigenen Rechner und schreibt Notizen als einfache Textdateien. Ohne Bot, ohne Upload."),
+    description: T(lang, "Records calls, transcribes them on your own computer and writes notes as plain text files. No bot, no upload.",
+      "Nimmt Gespräche auf, transkribiert sie auf dem eigenen Rechner und schreibt Notizen als einfache Textdateien. Ohne Bot, ohne Upload."),
     offers: [
       { "@type": "Offer", name: T(lang, "Free, open source", "Kostenlos, Open Source"), price: "0", priceCurrency: "EUR" },
       { "@type": "Offer", name: T(lang, "Support package for companies", "Support-Paket für Firmen"), price: "490", priceCurrency: "EUR", description: T(lang, "from, per year for the whole company", "ab, pro Jahr für die ganze Firma") }],
-    isAccessibleForFree: true, license: `${REPO}/blob/main/LICENSE`, codeRepository: REPO, downloadUrl: `${REPO}/releases/latest`,
+    isAccessibleForFree: true, license: `${REPO}/blob/main/LICENSE`, codeRepository: REPO, ...(RELEASED ? { downloadUrl: `${REPO}/releases/latest` } : {}),
     publisher: { "@id": `${SITE}/#org` } });
 
 // href="@id" in a source is the address of that page in this language; data-copy="@id" its full address.
@@ -187,7 +188,7 @@ function renderWritten(chrome, out, id, langs, helpPages, registry) {
       pager = `<div class="pager">${prev ? `<a href="${registry.get(prev.id)[lang]}"><small>${T(lang, "Previous", "Zurück")}</small>${esc(prev[lang].title)}</a>` : ""}` +
         `${next ? `<a class="next" href="${registry.get(next.id)[lang]}"><small>${T(lang, "Next", "Weiter")}</small>${esc(next[lang].title)}</a>` : ""}</div>`;
     }
-    const cta = p.kind === "solution" ? `<div class="cta-band"><p>${T(lang, "Free and open source. Download Noforgetti.", "Kostenlos und Open Source. Noforgetti laden.")}</p><div class="cta" data-dl></div></div>` : "";
+    const cta = p.kind === "solution" ? `<div class="cta-band"><p>${RELEASED ? T(lang, "Free and open source. Download Noforgetti.", "Kostenlos und Open Source. Noforgetti laden.") : T(lang, "Free and open source. Version 1.0 is coming soon.", "Kostenlos und Open Source. Version 1.0 kommt bald.")}</p><div class="cta" data-dl></div></div>` : "";
     const main = `<main id="main"><div class="wrap doc${isHelp ? " has-side" : ""}">${side}<article>${crumbHtml(lang, trail)}${sideMobile}<h1>${esc(p.title)}</h1>` +
       `<div class="prose">${html}</div>${pager}${cta}${stamp(lang, updated)}</article></div></main>`;
     const faq = faqData(html);
@@ -238,7 +239,7 @@ ${quote}
   </div>
 </section>
 <section class="closing wrap">
-  <h2 class="rv">${T(lang, "Try it for 30 days.", "30 Tage ausprobieren.")}</h2>
+  <h2 class="rv">${T(lang, "Free, for as long as you like.", "Kostenlos, so lange du willst.")}</h2>
   <div class="cta" data-dl></div>
   <p class="cta-note"><a href="${registry.get("solutions")[lang]}">${T(lang, "All solutions", "Alle Lösungen")}</a></p>
   <div class="wrap">${stamp(lang, UPDATED)}</div>
@@ -264,11 +265,11 @@ function searchIndex(out, helpPages, registry) {
 
 // ---- Sitemap and link check ----------------------------------------------------------------------------
 
-function sitemap(out, pairs) {
-  const entry = (loc, pair) => `  <url>\n    <loc>${SITE}${loc}</loc>\n    <lastmod>${UPDATED}</lastmod>\n` +
+function sitemap(out, pages) {
+  const entry = (loc, pair, updated) => `  <url>\n    <loc>${SITE}${loc}</loc>\n    <lastmod>${updated}</lastmod>\n` +
     Object.entries(pair).map(([l, p]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${SITE}${p}"/>`).join("\n") +
     `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${pair.en}"/>\n  </url>`;
-  const urls = pairs.flatMap((pair) => Object.values(pair).map((loc) => entry(loc, pair)));
+  const urls = pages.flatMap(({ pair, updated }) => Object.entries(pair).map(([lang, loc]) => entry(loc, pair, updated[lang])));
   writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>\n`);
 }
 
@@ -289,6 +290,10 @@ export function checkLinks(out) {
   const broken = new Set();
   for (const file of files.filter((f) => f.endsWith(".html"))) {
     const html = readFileSync(file, "utf8");
+    // Two elements with one id: a link to the second reaches the first.
+    const all = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+    const twice = all.find((id, i) => all.indexOf(id) !== i);
+    if (twice) broken.add(`id "${twice}" stands twice (in ${file.slice(out.length + 1)})`);
     for (const [, url, frag] of html.matchAll(/\s(?:href|src)="(\/(?!\/)[^"#?]*)(?:#([^"]*))?/g)) {
       if (url.startsWith("/images/") && !url.startsWith("/images/app/")) continue;
       const target = fileOf(url);
@@ -322,7 +327,7 @@ export function buildPages(out, here) {
   for (const p of PROFESSIONS) renderProfession(chrome, out, p, registry);
   searchIndex(out, helpPages, registry);
 
-  const pairs = [...registry.values()];
-  sitemap(out, pairs);
-  return pairs.length;
+  const pages = [...registry].map(([id, pair]) => ({ pair, updated: Object.fromEntries(LANGS.map((lang) => [lang, written.get(id)?.[lang].updated ?? UPDATED])) }));
+  sitemap(out, pages);
+  return pages.length;
 }

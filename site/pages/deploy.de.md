@@ -4,7 +4,7 @@ slug: verteilen
 title: Noforgetti im Unternehmen verteilen
 description: Ein Befehl für Intune, RMM oder Gruppenrichtlinie, ADMX-Vorlagen, Modelle einmal pro Rechner, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
 kind: business
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Noforgetti läuft unter {{os}} und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT. Zum Ausrollen reicht der erste Abschnitt, der Rest ist zum Nachschlagen. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
@@ -91,7 +91,7 @@ Alles bis hierher gilt für Windows. Ein Mac braucht einen Apple-Chip und macOS 
 
 ## Herunterladen
 
-Jede Version liegt bei den [GitHub-Releases](https://github.com/noforgetti/noforgetti/releases/latest). Bevor du eine Datei verteilst, berechne ihren Hash, etwa um ihn in deinem Verteilwerkzeug oder für eine Regel der Anwendungssteuerung festzuhalten:
+{{releases}} Bevor du eine Datei verteilst, berechne ihren Hash, etwa um ihn in deinem Verteilwerkzeug oder für eine Regel der Anwendungssteuerung festzuhalten:
 
 ```powershell
 Get-FileHash .\<Datei> -Algorithm SHA256
@@ -159,7 +159,7 @@ Woher die Regeln kommen:
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` für einzelne Benutzer.
 - `policy.json` im Rechner-Ordner, `C:\ProgramData\Noforgetti\policy.json`, für Werkzeuge, die Dateien leichter ausrollen als Registry-Werte. Der Ordner und die Datei müssen den Administratoren oder dem System gehören, und Benutzer dürfen dort nur lesen; sonst beachtet Noforgetti die Datei nicht und schreibt das ins Fehlerprotokoll.
 
-Steht dieselbe Einstellung an mehreren Stellen, gilt `HKLM` vor `HKCU`, und die Registry geht vor `policy.json`. Die Regeln werden einmal beim Start gelesen, eine geänderte Regel gilt also beim nächsten Start von Noforgetti.
+Steht dieselbe Einstellung an mehreren Stellen, gilt `HKLM` vor `HKCU`, und die Registry geht vor `policy.json`. Noforgetti liest die Regeln beim Start und danach alle fünf Minuten. Eine geänderte Regel gilt also nach spätestens fünf Minuten, auch wenn Noforgetti schon läuft.
 
 Jeder Wert heißt nach genau einer Einstellung, als `Gruppe.Einstellung`, etwa `recording.start_mode`. Texte sind `REG_SZ` oder `REG_EXPAND_SZ`. Schalter und Zahlen sind `REG_DWORD`: `1` ist an, `0` ist aus. Eine Liste, etwa `recording.disabled_apps`, ist ein `REG_MULTI_SZ` oder ein Text, dessen Einträge durch Semikolon getrennt sind. In den Texten unter `general` gehen Variablen, etwa `%USERPROFILE%\Noforgetti` für `general.notes_folder`. In `policy.json` stehen einfache JSON-Werte: `true`, Zahlen, Texte und Listen. Ein Name für eine ganze Gruppe wie `summary`, ein Name, der keine Einstellung ist, und ein Wert, den die Einstellung nicht kennt, werden ignoriert. `--policy` und das Protokoll nennen den Namen und den Grund.
 
@@ -187,13 +187,13 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | Einstellung | Werte | Standard | Wirkung |
 |---|---|---|---|
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` nimmt nur auf, wenn der Benutzer die Aufnahme startet. `Always` nimmt jedes erkannte Gespräch ohne Frage auf |
-| `recording.disabled_apps` | Liste von App-IDs | keine | Apps, deren Gespräche nicht erkannt werden: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
+| `recording.disabled_apps` | Liste von App-IDs | keine | Apps, deren Gespräche nicht erkannt werden: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `SkypeBusiness`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord`, auf dem Mac auch `FaceTime` und `Browser` |
 | `recording.keep_audio_days` | `0`, Zahl der Tage, `-1` | `30` | Wie lange das Audio nach dem Schreiben der Notiz bleibt. `0` löscht es sofort, `-1` behält es für immer |
 | `recording.minimum_seconds` | Sekunden | `20` | Kürzere Aufnahmen werden ohne Notiz verworfen. `0` behält jede Aufnahme |
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und kleine Anzeige in Bildschirmfreigaben |
 | `recording.read_call_window` | `0`, `1` | `1` | Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
-| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Sprachmodell |
+| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper`, nur auf dem Mac `cohere-nano` | `parakeet` | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen |
 | `transcription.verbatim` | `0`, `1` | `0` | Schreibt auch „äh“ und doppelte Wörter mit (nur `cohere`) |
@@ -213,6 +213,8 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `general.notes_folder` | vollständiger Pfad, mit Variablen | leer | Notizen-Ordner. Leer heißt `Dokumente\Noforgetti`, und das liegt in OneDrive, wenn *Dokumente* dorthin umgeleitet ist |
 | `general.watch_folder` | vollständiger Pfad, mit Variablen | leer | Beobachteter Ordner: neue Audiodateien darin werden von selbst transkribiert (was beim Einstellen schon da ist, nicht). Leer heißt aus |
 | `general.autostart` | `0`, `1` | `1` | Beim Anmelden starten |
+
+Nach jeder Notiz kann Noforgetti ein Programm starten, etwa um sie abzulegen: `general.after_note_command`, standardmäßig leer. Soll das niemand nutzen, legt die Einstellung per Regel als leeren Text fest.
 
 Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` fest, oder auf `ollama` zusammen mit einer `summary.ollama_url`, die auf diesen Rechner zeigt. Ein Benutzer kann dann keinen Cloud-Anbieter wählen.
 
@@ -257,7 +259,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 | `github.com` und die Download-Server von GitHub | Das Modell, das Sprecher unterscheidet, und mit dem eingebauten KI-Modell oder dem Sprachmodell `cohere` deren Laufzeit | Abruf von Dateien | Wie oben |
 | `github.com` und die Download-Server von GitHub, mit `updates.beta` auch `api.github.com` | Update-Prüfung einmal am Tag und **Jetzt prüfen**; Download beim Installieren eines Updates | Nur der User-Agent | `updates.auto` auf `0` oder Offline-Modus |
 | `license.noforgetti.com` | Nur mit einer Lizenz mit Enddatum, von 45 Tagen vor bis 60 Tage nach dem Enddatum: einige Minuten nach dem Start und dann täglich (`GET /license/latest?id=<Lizenz-ID>`) | Die Lizenz-ID | Offline-Modus, oder sperren und verlängerte Dateien selbst ablegen |
-| `ingest.de.sentry.io` (Sentry, EU) | Wenn ein Benutzer im Feedback bei einem Problem oder Lob auf **Senden** klickt. Ein Absturzbericht geht beim nächsten Start raus, nur wenn `privacy.crash_reports` an ist | Die Nachricht, dazu Version, System (Windows-Version und Build), Architektur, Sprachmodell und App-Sprache. Bei einem Problem auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehler, dieselben Angaben und die bereinigten letzten 300 Protokollzeilen | Offline-Modus oder sperren; Absturzberichte sind standardmäßig aus |
+| `ingest.de.sentry.io` (Sentry, EU) | Wenn ein Benutzer im Feedback auf **Senden** klickt. Ein Absturzbericht geht beim nächsten Start raus, nur wenn `privacy.crash_reports` an ist | Die Nachricht, dazu Version, System (Windows-Version und Build), Architektur, Sprachmodell und App-Sprache. Bei einem Problem auf Wunsch die letzten 300 Protokollzeilen, bereinigt. Ein Absturzbericht: der bereinigte Fehler, dieselben Angaben und die bereinigten letzten 300 Protokollzeilen | Offline-Modus oder sperren; Absturzberichte sind standardmäßig aus |
 | `api.openai.com`, `auth.openai.com` | Nur wenn ein Benutzer ChatGPT für Zusammenfassungen wählt: Zusammenfassen, *Fragen*, Übersetzen, Anmelden, Laden der Modelle | Beim Zusammenfassen der Text der Notiz: Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript, dazu die Wortliste | `summary.provider` festlegen oder am Proxy sperren |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur wenn ein Benutzer diesen Anbieter mit einem API-Schlüssel wählt | Wie oben, dazu der API-Schlüssel des Benutzers | `summary.provider` festlegen oder am Proxy sperren |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434`, oder die Adresse eures eigenen Servers | Nur mit diesen Anbietern | Wie oben, an diese Adresse | |

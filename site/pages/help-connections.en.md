@@ -5,7 +5,7 @@ title: What goes online
 description: Every network connection of Noforgetti: address, moment, what is sent and how to switch it off. Audio never leaves the computer.
 kind: help
 order: 7
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Audio, transcripts and notes stay on your computer. The one exception is the text of a note, which goes to the summary provider you choose yourself, if you choose an online one. This page lists every connection Noforgetti makes. There are no others, no telemetry and no analytics, and nobody counts your users. The same list, shorter, is under Settings → Privacy → "What goes online".
@@ -24,14 +24,14 @@ Every connection shows your IP address to the server it reaches, as any connecti
 | `github.com` and its download servers | With the first transcription for the model that tells speakers apart, and for the program that runs the built-in summary model and Cohere Transcribe | The download request | Offline mode, or copy the models folder |
 | `github.com`, with beta versions also `api.github.com` | Once a day, and when you click "Check now" in Settings → About | The request only | "Check for updates" under Settings → Privacy, or Offline mode |
 | `license.noforgetti.com` | Only with a licence, from 45 days before its end date until 60 days after it: a few minutes after the start, then daily. The request is `GET /license/latest?id=<licence number>` | The licence number | Offline mode |
-| `o4512560368779264.ingest.de.sentry.io` (Sentry, EU) | When you click "Send" for a problem or praise. A crash report goes at the next start, and only if "Send crash reports" is on | The message you wrote, version, system, architecture, speech model and app language. Optionally the last 300 lines of the log, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines | Crash reports are off by default. Offline mode stops both |
+| `o4512560368779264.ingest.de.sentry.io` (Sentry, EU) | When you click "Send" in the feedback form. A crash report goes at the next start, and only if "Send crash reports" is on | The message you wrote, version, system, architecture, speech model and app language. Optionally the last 300 lines of the log, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines | Crash reports are off by default. Offline mode stops both |
 | `auth.openai.com`, `api.openai.com` | Only if you chose "Your ChatGPT plan": signing in, loading the model list, summarising, asking, translating, signing out | The text of the note, see below | Choose another way under Settings → Summary, or Offline mode |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if you chose "API key" and that provider | The text of the note and your key | Same |
 | The address you enter for an own server | Only if you chose "API key" with an own server | The text of the note | Same |
 | The Ollama address, by default `http://localhost:11434` | Only with Ollama | The text of the note | Same |
 | The server in your calendar link, for example `calendar.google.com` | Only if you connected a calendar: at the start, every 15 minutes and when a recording starts | The request for the link, nothing else | "Disconnect" under Settings → General, or Offline mode |
 
-The text of the note is the title, date, times, your own notes, the transcript and your word list, in a summary or a translation. For "Ask", only excerpts of the notes that match your question go. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
+The text of the note is the title, date, times, your own notes, the transcript and your word list, in a summary or a translation. For "Ask", only excerpts of the notes that match your question go. If you ask about a single conversation, its whole text goes along, as far as it fits. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
 
 An Ollama or own server on another computer counts as online. One on this computer does not.
 
@@ -55,4 +55,4 @@ The buy page, the customer portal, a provider's page for API keys, the usage pag
 
 ## Checking it yourself
 
-The source code is public, so the addresses above can be found in it. A firewall or a proxy log shows the same list. Noforgetti on its own makes only the connections in the table. Which of them happen depends on what you set up.
+The source code is public, so the addresses above can be found in it. Every connection is written to `logs\connections.log` in the data folder with time, server, path and result, and Settings → Privacy shows the latest eight. A firewall or a proxy log shows the same list. Noforgetti on its own makes only the connections in the table. Which of them happen depends on what you set up.

@@ -91,4 +91,4 @@ Dann kommt es auch auf deren Einverständnis an. Transkribier nur Aufnahmen von 
 
 ## Download
 
-Lade Noforgetti aus der [neuesten Version](https://github.com/noforgetti/noforgetti/releases/latest) herunter und folge der [Hilfe](/de/hilfe/). Dann zieh deine erste Datei ins Fenster.
+{{get}} Dann zieh deine erste Datei ins Fenster.

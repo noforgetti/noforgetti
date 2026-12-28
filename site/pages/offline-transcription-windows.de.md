@@ -4,7 +4,7 @@ slug: transkription-offline-windows
 title: Sprache in Text umwandeln, offline unter Windows
 description: Gespräche und Audiodateien unter Windows offline transkribieren: keine Cloud, kein Konto, ein Schalter sperrt jede Verbindung. Kostenlos für dich.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
 Noforgetti wandelt Sprache auf deinem Windows-Rechner in Text um, ohne Internet. Das gilt für Gespräche in Teams, Zoom, Google Meet und anderen Apps genauso wie für Audio- und Videodateien. Nach dem einmaligen Laden des Sprachmodells läuft die Spracherkennung vollständig auf dem Rechner, und der Offline-Modus sorgt dafür, dass Noforgetti keine einzige Verbindung mehr öffnet. Ein Konto brauchst du nicht. Für dich ist es kostenlos.
@@ -26,7 +26,7 @@ Jede Verbindung, die Noforgetti überhaupt öffnen kann, steht mit Zweck und Sch
 
 - **Transkription:** läuft auf dem Prozessor, eine Grafikkarte ist nicht nötig. Als Richtwert braucht eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten.
 - **Zusammenfassung auf dem Rechner:** 8 GB Arbeitsspeicher für das kleinere Modell, 16 GB für das größere.
-- **Windows:** {{os}}.
+- **Windows:** Windows 10 und 11.
 
 ## Wo ein Cloud-Dienst besser ist
 

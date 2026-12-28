@@ -5,7 +5,7 @@ title: Zusammenfassung und Fragen in Noforgetti
 description: Wer die Zusammenfassung schreibt, was den Rechner verlässt, Vorlagen, automatische Zusammenfassungen, die KI-Kennzeichnung, Fragen und Übersetzen.
 kind: help
 order: 4
-updated: 2026-12-18
+updated: 2026-12-28
 ---
 
 Die Transkription läuft immer auf deinem Rechner. Eine Zusammenfassung, eine Übersetzung und eine Antwort bei „Fragen“ sind anders: Sie brauchen ein Sprachmodell, und du entscheidest, wo es läuft. Ohne deine Wahl geht nichts davon ins Internet.
@@ -50,7 +50,11 @@ Die Zusammenfassung steht oben in der Notiz, über dem Transkript. Als KI-erstel
 
 *Eine Antwortkarte mit den Quellen darunter und der Zeile, die sagt, wohin die Frage geht.*
 
-Noforgetti sucht die passenden Notizen auf deinem Rechner anhand von Stichwörtern. Nur Auszüge dieser Notizen gehen an das Modell, das du gewählt hast. Die Antwort nennt ihre Quellen als Zeilen mit Notiz und Zeit. Ein Klick öffnet die Notiz an dieser Stelle, „‹ Fragen“ führt zurück. Unter jeder Antwort steht „KI-Antwort. Bitte an den Notizen prüfen.“
+Noforgetti sucht die passenden Notizen auf deinem Rechner anhand von Stichwörtern. Nur Auszüge dieser Notizen gehen an das Modell, das du gewählt hast. Die Antwort nennt ihre Quellen als Zeilen mit Notiz und Zeit. Ein Klick öffnet die Notiz an dieser Stelle, „‹ Fragen“ führt zurück.
+
+Geht es dir nur um ein Gespräch, öffne seine Notiz und wähle „Mehr“ → „Dieses Gespräch fragen“. Dann liest das Modell dessen ganzen Text, bei sehr langen Gesprächen die passenden Teile.
+
+Unter jeder Antwort steht „KI-Antwort. Bitte an den Notizen prüfen.“
 
 Ganz unten sagt eine Zeile, wohin die Frage geht: „Antwortet auf diesem Rechner. Nichts geht ins Internet.“ oder der Hinweis, dass Auszüge an OpenAI gehen. Ohne Modell bietet „Fragen“ den Knopf „Einrichten“ an.
 

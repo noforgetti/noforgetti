@@ -11,7 +11,7 @@ Noforgetti records your calls, transcribes them on your own computer and writes 
 
 ## Noforgetti vs Granola
 
-Every statement about Granola comes from Granola's own pages, listed under Sources with the date we read them (2026-12-18). Plans and prices change, so check Granola's site before you decide. Granola shows its prices with a dollar sign and no currency code.
+Every statement about Granola comes from Granola's own pages, listed under Sources with the date we read them (2026-12-28). Plans and prices change, so check Granola's site before you decide. Granola shows its prices with a dollar sign and no currency code.
 
 | | Noforgetti | Granola |
 |---|---|---|
@@ -19,7 +19,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. Granola uses your computer's audio [2][6]. |
 | Account | None. | Granola runs with a Google or Microsoft account, or with SSO on Enterprise [8]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Says it works with any meeting app. Apps for macOS 14.2 or later, Windows 10 or later, iOS, Android and Apple Watch [1][8]. |
-| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic costs $0 per user per month and keeps 30 days of meeting history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
+| Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic costs $0 per user per month and shows the last 30 days of history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | On Basic and Business, Granola may use anonymized data to improve its services unless you switch it off in Settings. Enterprise is off by default. Third-party AI providers may not train on your data [1][5]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 31 languages on desktop and 17 on mobile, German on both [7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The help page for exporting notes describes a CSV export under Settings, Profile, which is sent to you by email [9]. |
@@ -38,7 +38,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 Pick Noforgetti if you take calls with clients, customers or patients and the audio should not go to a transcription provider. It also fits if you want no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
 
-Pick Granola if you need an app for the phone, notes that you share inside a team, a calendar that starts your notes, or connections to your CRM and chat tools.
+Pick Granola if you need an app for the phone, notes that you share inside a team, a calendar that reminds you of calls, so one click starts the transcript, or connections to your CRM and chat tools.
 
 You can also use both: Noforgetti for the calls that must stay on your computer, Granola for the rest.
 
@@ -52,15 +52,15 @@ Noforgetti's notes are plain text files in a folder on your computer. You can op
 
 ## Sources
 
-All pages opened and read on 2026-12-18.
+All pages opened and read on 2026-12-28.
 
-1. Granola, Pricing. <https://www.granola.ai/pricing>. Checked 2026-12-18.
-2. Granola, home page. <https://www.granola.ai/>. Checked 2026-12-18.
-3. Granola, Security, privacy, and how it all works. <https://www.granola.ai/security>. Checked 2026-12-18.
-4. Granola help, Security, privacy and data FAQs. <https://docs.granola.ai/help-center/consent-security-privacy/security-privacy-data-faqs>. Checked 2026-12-18.
-5. Granola help, Model training. <https://docs.granola.ai/help-center/consent-security-privacy/model-training>. Checked 2026-12-18.
-6. Granola help, How transcription works. <https://docs.granola.ai/help-center/taking-notes/transcription.md>. Checked 2026-12-18.
-7. Granola help, Multi-language support. <https://docs.granola.ai/help-center/customising-granola/multi-language>. Checked 2026-12-18.
-8. Granola help, Setting up Granola for the first time. <https://docs.granola.ai/help-center/getting-started/setting-up-granola-for-the-first-time.md>. Checked 2026-12-18.
-9. Granola help, Exporting notes. <https://docs.granola.ai/help-center/sharing/exporting-notes.md>. Checked 2026-12-18.
-10. Granola help, documentation index (page titles for sharing and integrations). <https://docs.granola.ai/llms.txt>. Checked 2026-12-18.
+1. Granola, Pricing. <https://www.granola.ai/pricing>. Checked 2026-12-28.
+2. Granola, home page. <https://www.granola.ai/>. Checked 2026-12-28.
+3. Granola, Security, privacy, and how it all works. <https://www.granola.ai/security>. Checked 2026-12-28.
+4. Granola help, Security, privacy and data FAQs. <https://docs.granola.ai/help-center/consent-security-privacy/security-privacy-data-faqs>. Checked 2026-12-28.
+5. Granola help, Model training. <https://docs.granola.ai/help-center/consent-security-privacy/model-training>. Checked 2026-12-28.
+6. Granola help, How transcription works. <https://docs.granola.ai/help-center/taking-notes/transcription.md>. Checked 2026-12-28.
+7. Granola help, Multi-language support. <https://docs.granola.ai/help-center/customising-granola/multi-language>. Checked 2026-12-28.
+8. Granola help, Setting up Granola for the first time. <https://docs.granola.ai/help-center/getting-started/setting-up-granola-for-the-first-time.md>. Checked 2026-12-28.
+9. Granola help, Exporting notes. <https://docs.granola.ai/help-center/sharing/exporting-notes.md>. Checked 2026-12-28.
+10. Granola help, documentation index (page titles for sharing and integrations). <https://docs.granola.ai/llms.txt>. Checked 2026-12-28.

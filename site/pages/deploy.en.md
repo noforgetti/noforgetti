@@ -4,7 +4,7 @@ slug: deploy
 title: Deploying Noforgetti
 description: One command for Intune, RMM or Group Policy, ADMX templates, models once per computer, updates, offline mode and every network address Noforgetti contacts.
 kind: business
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Noforgetti runs on {{os}} and needs no service and no driver. This page is for IT. The first section is enough to roll it out, the rest is there to look things up. It describes Noforgetti 0.9 (December 2026).
@@ -91,7 +91,7 @@ Everything above this line is about Windows. A Mac needs Apple silicon and macOS
 
 ## Download
 
-Every version is on [GitHub releases](https://github.com/noforgetti/noforgetti/releases/latest). Before you distribute a file, calculate its hash, for example to record it in your software distribution tool or for an application control rule:
+{{releases}} Before you distribute a file, calculate its hash, for example to record it in your software distribution tool or for an application control rule:
 
 ```powershell
 Get-FileHash .\<file> -Algorithm SHA256
@@ -159,7 +159,7 @@ Where the rules come from:
 - Registry `HKCU\SOFTWARE\Policies\Noforgetti` for single users.
 - `policy.json` in the machine folder, `C:\ProgramData\Noforgetti\policy.json`, for tools that find files easier than registry values. The folder and the file must belong to the administrators or the system, and users may only read there; otherwise Noforgetti ignores the file and says so in the error log.
 
-If the same setting is in several places, `HKLM` beats `HKCU`, and the registry beats `policy.json`. Rules are read once at start, so a changed rule applies the next time Noforgetti starts.
+If the same setting is in several places, `HKLM` beats `HKCU`, and the registry beats `policy.json`. Noforgetti reads the rules at start and then every five minutes. So a changed rule applies within five minutes, also while Noforgetti is running.
 
 Every value is named after one setting, as `group.setting`, for example `recording.start_mode`. Strings are `REG_SZ` or `REG_EXPAND_SZ`. Switches and numbers are `REG_DWORD`: `1` is on, `0` is off. A list, such as `recording.disabled_apps`, is a `REG_MULTI_SZ` or one string with the entries separated by semicolons. Strings under `general` can hold variables, for example `%USERPROFILE%\Noforgetti` for `general.notes_folder`. In `policy.json` the values are plain JSON: `true`, numbers, strings and arrays. A name for a whole group such as `summary`, a name that is no setting and a value the setting does not know are ignored. `--policy` and the log give the name and the reason.
 
@@ -187,13 +187,13 @@ A selection of the settings companies often fix, with the default of each. A rul
 | Setting | Values | Default | Effect |
 |---|---|---|---|
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` records only when the user starts it. `Always` records every detected conversation without asking |
-| `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord` |
+| `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `SkypeBusiness`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord`, on the Mac also `FaceTime` and `Browser` |
 | `recording.keep_audio_days` | `0`, number of days, `-1` | `30` | How long the audio stays after the note is written. `0` deletes it at once, `-1` keeps it for ever |
 | `recording.minimum_seconds` | seconds | `20` | Shorter recordings are discarded without a note. `0` keeps every recording |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |
 | `recording.read_call_window` | `0`, `1` | `1` | Reads in the Teams window who is there, who is speaking and whether the user is muted |
-| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper` | `parakeet` | Speech model |
+| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper`, on the Mac only `cohere-nano` | `parakeet` | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |
 | `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people |
 | `transcription.verbatim` | `0`, `1` | `0` | Also writes "um" and words said twice (`cohere` only) |
@@ -213,6 +213,8 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `general.notes_folder` | full path, with variables | empty | Notes folder. Empty means `Documents\Noforgetti`, which lies in OneDrive if *Documents* is redirected there |
 | `general.watch_folder` | full path, with variables | empty | Watched folder: new audio files in it are transcribed by themselves (not what is there when it is set). Empty means off |
 | `general.autostart` | `0`, `1` | `1` | Start when signing in |
+
+After each note Noforgetti can start a program, for example to file the note: `general.after_note_command`, empty by default. If nobody should use it, fix the setting to an empty text by rule.
 
 To keep transcripts on the computer, fix `summary.provider` to `local`, or to `ollama` together with a `summary.ollama_url` that points to this computer. A user then cannot pick a cloud provider.
 
@@ -257,7 +259,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 | `github.com` and GitHub's download servers | The model that tells speakers apart, and the runtime of the built-in AI model and of the speech model `cohere` along with them | Download requests | As above |
 | `github.com` and GitHub's download servers, with `updates.beta` also `api.github.com` | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
 | `license.noforgetti.com` | Only with a licence that has an end date, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
-| `ingest.de.sentry.io` (Sentry, EU) | When a user clicks **Send** in the feedback window for a problem or praise. A crash report goes at the next start, only if `privacy.crash_reports` is on | The message, then version, system (Windows version and build), architecture, speech model and app language. For a problem, optionally the last 300 log lines, cleaned. A crash report: the cleaned error, the same facts and the cleaned last 300 log lines | Offline mode, or block it; crash reports are off by default |
+| `ingest.de.sentry.io` (Sentry, EU) | When a user clicks **Send** in the feedback window. A crash report goes at the next start, only if `privacy.crash_reports` is on | The message, then version, system (Windows version and build), architecture, speech model and app language. For a problem, optionally the last 300 log lines, cleaned. A crash report: the cleaned error, the same facts and the cleaned last 300 log lines | Offline mode, or block it; crash reports are off by default |
 | `api.openai.com`, `auth.openai.com` | Only if a user picks ChatGPT for summaries: summarising, *Ask*, translating, sign-in, loading models | The note's text when summarising: title, date, times, the user's own notes and the transcript, plus the word list | Fix `summary.provider`, or block at the proxy |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if a user picks that provider with an API key | As above, plus the user's API key | Fix `summary.provider`, or block at the proxy |
 | The Ollama address, `http://localhost:11434` by default, or your own server's address | Only with these providers | As above, to that address | |

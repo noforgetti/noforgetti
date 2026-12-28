@@ -4,7 +4,7 @@ slug: datenschutz-unterlagen
 title: Für Datenschutzbeauftragte und Betriebsräte
 description: Systembeschreibung, TOM, Muster fürs Verarbeitungsverzeichnis, DSFA-Vorprüfung, Hinweistexte und Anlage zur Betriebsvereinbarung für Noforgetti.
 kind: privacy
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 0.9 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
@@ -13,7 +13,7 @@ Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzer
 
 ### Was Noforgetti tut
 
-Noforgetti läuft im Infobereich der Taskleiste und merkt, wenn eine App für Gespräche das Mikrofon benutzt. Es kennt 23 Apps: Teams, Zoom, Google Meet, Webex, GoTo, Jitsi und Whereby, Telefonsysteme und Chat-Apps wie 3CX, Phone Link, WhatsApp oder Slack, außerdem Teams, Google Meet, Zoom, Webex, 3CX und WhatsApp im Browser. Jede App lässt sich einzeln abschalten. Für den Namen der Notiz liest Noforgetti den Fenstertitel der App oder des Browser-Tabs. Aus dem Teams-Fenster liest es während einer Aufnahme außerdem, wer dabei ist, wer spricht und ob der Benutzer stumm ist; das lässt sich abschalten. Einen Kalender liest es nur, wenn der Benutzer dessen privaten Link einträgt. Chats und andere Inhalte liest es nicht.
+Noforgetti läuft unter Windows im Infobereich der Taskleiste, auf dem Mac in der Menüleiste, und merkt, wenn eine App für Gespräche das Mikrofon benutzt. Unter Windows kennt es 24 Apps: Teams, Zoom, Google Meet, Webex, GoTo, Skype for Business, Jitsi und Whereby, Telefonsysteme und Chat-Apps wie 3CX, Phone Link, WhatsApp oder Slack, außerdem Teams, Google Meet, Zoom, Webex, 3CX und WhatsApp im Browser. Auf dem Mac sind es die Apps, die es dort gibt, dazu FaceTime und jedes Gespräch in einem Browser, weil Noforgetti dort nicht sieht, welche Seite offen ist. Jede App lässt sich einzeln abschalten. Für den Namen der Notiz liest Noforgetti den Fenstertitel der App oder des Browser-Tabs. Aus dem Teams-Fenster liest es während einer Aufnahme außerdem, wer dabei ist, wer spricht und ob der Benutzer stumm ist; das lässt sich abschalten. Einen Kalender liest es nur, wenn der Benutzer dessen privaten Link einträgt. Chats und andere Inhalte liest es nicht.
 
 Aufgenommen werden zwei getrennte Spuren: das eigene Mikrofon („Ich“) und der Ton, den der Rechner abspielt („Teilnehmer“). Nach dem Gespräch wandelt ein Sprachmodell auf dem Rechner beide Spuren in Text um und trennt auf der Teilnehmerspur die Stimmen (Teilnehmer 1, Teilnehmer 2 und so weiter). Das Ergebnis ist eine Textdatei in einem Notizen-Ordner, den der Benutzer festlegt. Auf Wunsch kommt eine Zusammenfassung dazu. Sie entsteht auf dem Rechner oder bei einem Anbieter, den der Benutzer selbst wählt und mit eigenem Konto nutzt.
 
@@ -39,14 +39,15 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | Wortlisten-Zeichen beim Transkribieren, nur mit Wortliste | `%TEMP%\noforgetti-hotwords-*.txt` | Gelöscht gleich nach der Nutzung |
 | Notizen mit Titel, Datum, Uhrzeiten, Transkript mit Sprechern und Zeitstempeln, gegebenenfalls Zusammenfassung, eigenen Notizen und den laut Kalender Eingeladenen | Notizen-Ordner | Noforgetti löscht Notizen nie von selbst. Löscht ein Benutzer eine Notiz, kommt sie samt dem von Noforgetti aufgenommenen Audio in den Papierkorb. Die Frist legt ihr fest |
 | Einstellungen, darin die Titel gemerkter Gespräche („immer“ und „nie aufnehmen“), die Wortliste und der Pfad des Notizen-Ordners | `settings.json` im Datenordner | Bis der Datenordner gelöscht wird |
-| API-Schlüssel und die privaten Links verbundener Kalender, mit DPAPI für den Windows-Benutzer verschlüsselt | `secrets.json` im Datenordner | Bis der Benutzer den Schlüssel entfernt oder den Kalender trennt |
+| API-Schlüssel und die privaten Links verbundener Kalender, verschlüsselt für den Benutzer: unter Windows mit DPAPI, auf dem Mac mit einem Schlüssel im Anmelde-Schlüsselbund | `secrets.json` im Datenordner | Bis der Benutzer den Schlüssel entfernt oder den Kalender trennt |
 | Aus dem Teams-Fenster, nur mit *Namen aus Teams übernehmen* (standardmäßig an): Namen der gezeigten Personen, wer gerade spricht, ob der Benutzer stumm ist | `window.jsonl` neben der Aufnahme | So lange wie das Audio |
-| ChatGPT-Anmeldung, nur wenn jemand sie nutzt: Tokens und Konto-E-Mail, mit DPAPI verschlüsselt | `chatgpt.json` im Datenordner | Bis *Abmelden* |
+| ChatGPT-Anmeldung, nur wenn jemand sie nutzt: Tokens und Konto-E-Mail, ebenso verschlüsselt | `chatgpt.json` im Datenordner | Bis *Abmelden* |
 | Stimmabdrücke, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` im Datenordner | Bis *Vergessen*. Abdrücke noch unbenannter Sprecher 90 Tage |
 | Eigene Vorlagen für Zusammenfassungen | `templates.json` im Datenordner | Bis der Benutzer sie löscht |
 | Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Zahl der Personen, Enddatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json` | Bis zum Entfernen |
 | Regeln der Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT festgelegt |
 | Protokoll: App-, Geräte- und Fehlermeldungen, kein Transkripttext, keine Schlüssel oder Tokens. Der Titel eines Gesprächs kann in Dateinamen innerhalb von Fehlermeldungen vorkommen | `logs\noforgetti.log` | Ab 5 MB wird die Datei zu `noforgetti.old.log`, eine ältere Datei bleibt erhalten |
+| Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |
 | Absturznotiz nach einem Absturz, bereinigt | `error-report.json` im Datenordner | Beim nächsten Start entfernt, nachdem sie gesendet wurde (nur wenn der Benutzer Absturzberichte erlaubt hat) oder verworfen |
 | Sprachmodelle und das eingebaute KI-Modell, keine personenbezogenen Daten | `models\` im Datenordner | Bis der Datenordner gelöscht wird |
 
@@ -88,7 +89,7 @@ Außerhalb von Noforgetti liegen diese Wege, die deshalb in eure Regeln gehören
 - Updates installiert Noforgetti nur, wenn ihre Signatur zum öffentlichen Schlüssel passt, der in der App steckt. Sonst verwirft es den Download. Ein Update wartet, bis eine Aufnahme fertig ist. Die automatische Update-Prüfung lässt sich abschalten.
 - Die Lizenzdatei ist ebenfalls mit ECDSA (P-256) signiert und wird auf dem Rechner geprüft. Ohne Lizenz wird keine Funktion gesperrt.
 - Feedback geht nur auf Klick raus. Absturzberichte gehen nur raus, wenn der Benutzer sie eingeschaltet hat; standardmäßig sind sie aus. Vor dem Senden entfernt Noforgetti Benutzerordner, Benutzer- und Rechnernamen, E-Mail-Adressen, alles in Anführungszeichen und die Dateinamen in Pfaden. Ein Bericht trägt eine feste lokale Adresse statt der des Absenders, und das Sentry-Projekt ist so eingestellt, dass es keine IP-Adressen speichert. Eine Nutzungsstatistik gibt es nicht.
-- Unter Windows verschlüsselt Noforgetti API-Schlüssel und die Tokens der ChatGPT-Anmeldung mit DPAPI für den angemeldeten Windows-Benutzer. Ein kopierter Datenordner oder ein Backup verrät sie nicht, und ins Protokoll kommen sie nie.
+- Noforgetti verschlüsselt API-Schlüssel und die Tokens der ChatGPT-Anmeldung für den angemeldeten Benutzer, unter Windows mit DPAPI, auf dem Mac mit einem Schlüssel im Anmelde-Schlüsselbund. Ein kopierter Datenordner oder ein Backup verrät sie nicht, und ins Protokoll kommen sie nie.
 - Audio bleibt nur begrenzt und wird dann gelöscht: standardmäßig 30 Tage nach dem Schreiben der Notiz. Bei *Nie* wird es gelöscht, sobald die Notiz geschrieben ist. Die Zahl der Tage lässt sich per Regel festlegen. Aufnahmen unter 20 Sekunden werden ohne Notiz gelöscht (auch das ist eine Einstellung), und eine Aufnahme endet nach sechs Stunden von selbst.
 - Im Standardmodus fragt beim Beginn eines Gesprächs eine Karte mit *Behalten* und *Verwerfen*. Während der Aufnahme zeigt eine kleine Anzeige die laufende Zeit, mit *Pause* und *Stopp*. *Verwerfen* löscht das ganze Gespräch, auch spät im Gespräch, im Menü am Symbol, in der Live-Ansicht und mit dem Kürzel Strg+Alt+F10, jeweils nach einer Rückfrage. Im Menü am Symbol gibt es *Automatik pausieren*. Wiederkehrende Termine lassen sich auf „nie aufnehmen“ setzen und einzelne Apps ganz abschalten.
 - Der Hinweistext für den Chat ist einen Klick entfernt, auf der Karte und im Menü am Symbol unter *Hinweis für den Chat kopieren*. Auf Wunsch zeigt die Karte beim Aufnahmestart außerdem „Wissen alle Bescheid?“ (ab Werk aus, per Richtlinie `privacy.consent_reminder` = `1` für alle einschaltbar). Den Text passt ihr unter *Datenschutz* an.
@@ -100,7 +101,7 @@ Außerhalb von Noforgetti liegen diese Wege, die deshalb in eure Regeln gehören
 
 ### Was Noforgetti eurer Organisation überlässt
 
-Regeln legen Einstellungen fest, nicht, was mit den Dateien geschieht. Notizen und behaltenes Audio sind gewöhnliche Dateien, die Noforgetti nicht selbst verschlüsselt. Wer das Profil des Benutzers, ein Backup oder einen synchronisierten Ordner lesen kann, kann sie lesen. Regeln werden beim Start von Noforgetti gelesen und gelten ab dem nächsten Start. All das gehört in eure organisatorischen Regeln.
+Regeln legen Einstellungen fest, nicht, was mit den Dateien geschieht. Notizen und behaltenes Audio sind gewöhnliche Dateien, die Noforgetti nicht selbst verschlüsselt. Wer das Profil des Benutzers, ein Backup oder einen synchronisierten Ordner lesen kann, kann sie lesen. Regeln liest Noforgetti beim Start und danach alle fünf Minuten. All das gehört in eure organisatorischen Regeln.
 
 ### Empfehlungen für euren Betrieb
 
@@ -122,7 +123,7 @@ Ein Vorschlag für den Eintrag nach Art. 30 DSGVO. Was in eckigen Klammern steht
 | Bezeichnung | Gesprächsnotizen mit Noforgetti |
 | Verantwortlicher | [Unternehmen, Anschrift, Kontakt des Datenschutzbeauftragten] |
 | Zweck | Aufnahme und Transkription von Telefonaten und Videokonferenzen auf dem Rechner der nutzenden Person, die selbst am Gespräch teilnimmt, um Inhalte, Vereinbarungen und Aufgaben festzuhalten. Keine Bewertung von Leistung oder Verhalten |
-| Rechtsgrundlage | Für die Aufnahme die Einwilligung der Gesprächspartner (Art. 6 Abs. 1 lit. a DSGVO), die zugleich die Voraussetzung nach § 201 StGB erfüllt. Für die weitere Verarbeitung der Notizen [Art. 6 Abs. 1 lit. b oder f DSGVO, bei Beschäftigten gegebenenfalls mit einer Betriebsvereinbarung nach Art. 88 DSGVO]. § 26 Abs. 1 BDSG ist nach dem Urteil des EuGH (C-34/21) nicht mehr anwendbar |
+| Rechtsgrundlage | Für die Aufnahme die Einwilligung der Gesprächspartner (Art. 6 Abs. 1 lit. a DSGVO), die zugleich die Voraussetzung nach § 201 StGB erfüllt. Für die weitere Verarbeitung der Notizen [Art. 6 Abs. 1 lit. b oder f DSGVO, bei Beschäftigten gegebenenfalls mit einer Betriebsvereinbarung nach Art. 88 DSGVO]. Ob § 26 Abs. 1 Satz 1 BDSG nach dem Urteil des EuGH (C-34/21) noch angewendet werden kann, ist umstritten |
 | Betroffene | Beschäftigte, die Noforgetti nutzen; Beschäftigte und externe Gesprächspartner in aufgenommenen Gesprächen, etwa Kunden, Lieferanten und Partner |
 | Datenkategorien | Tonaufnahme (vorübergehend); Transkript mit Sprecherbezeichnungen und Zeitstempeln; Titel, Datum, Uhrzeit und Dauer des Gesprächs; Namen, die Benutzer Sprechern geben oder die das Teams-Fenster zeigt; Eingeladene laut verbundenem Kalender; Zusammenfassung und eigene Notizen; Protokolle, in denen der Titel eines Gesprächs in Dateinamen vorkommen kann. Gesprächsinhalte können zufällig besondere Kategorien nach Art. 9 DSGVO enthalten. Nur mit *Stimmen wiedererkennen*: Stimmabdrücke, also biometrische Daten nach Art. 9 DSGVO |
 | Empfänger | Intern die nutzende Person und alle, an die sie Notizen weitergibt. Der Hersteller von Noforgetti erhält keine Gesprächsdaten. Nur wenn freigegeben: der gewählte Anbieter für Zusammenfassungen als Auftragsverarbeiter [Name] |

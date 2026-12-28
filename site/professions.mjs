@@ -1,6 +1,8 @@
 // The profession pages: one data block per page, English and German side by side, all in the same shape
 // (pages.mjs draws them). Every statement here is about what the app does; what the law requires stays
 // the reader's decision, and each page says so.
+import { MORE_COUNT } from "./site.mjs";
+
 export const PROFESSIONS = [
   {
     id: "practice", slug: { en: "practice", de: "praxis" },
@@ -17,8 +19,9 @@ export const PROFESSIONS = [
         ["In the room too.", "For a conversation on site, the computer's microphone is enough. You start the recording by hand."],
         ["The summary stays too.", "With the built-in model, the summary is written on your computer as well."]],
       quote: {
-        text: "The German Chamber of Psychotherapists draws a line: if an AI for transcripts runs on your own computers, nothing beyond ordinary IT security is required. With cloud AI, patient data has to be anonymised or encrypted.",
-        cite: "Paraphrased from the practice information on administrative AI, Bundespsychotherapeutenkammer, February 2026. This is not an endorsement of Noforgetti by the Chamber." },
+        text: "The German Chamber of Psychotherapists writes: if the data stays on your own hardware in the practice, no additional encryption or anonymisation is needed beyond general safeguards such as regular updates. With a cloud provider, patient data has to be anonymised or encrypted. An AI that listens in always needs consent.",
+        url: "https://api.bptk.de/uploads/bptk_praxisinfo_Administrative_KI_f7ee131776.pdf",
+        cite: "Paraphrased and translated from the practice information on administrative AI, Bundespsychotherapeutenkammer, February 2026, p. 6. This is not an endorsement of Noforgetti by the Chamber." },
       remains: ["What remains your call.", "Consent, professional secrecy and your documentation duties. Noforgetti takes the technology off your hands, not the decision."],
       faq: [
         ["What does it cost for my practice?", "Nothing: Noforgetti is free and open source, for practices too. If you want help by email and an invoice, take a support package from €490 a year; if it helps you, you can also chip in monthly from €3 or once, at an amount you choose."],
@@ -40,8 +43,9 @@ export const PROFESSIONS = [
         ["Auch im Raum.", "Für ein Gespräch vor Ort reicht das Mikrofon des Rechners. Die Aufnahme startest du von Hand."],
         ["Auch die Kurzfassung bleibt.", "Mit dem eingebauten Modell entsteht auch die Zusammenfassung auf deinem Rechner."]],
       quote: {
-        text: "Die Bundespsychotherapeutenkammer unterscheidet: Läuft eine KI für Transkripte auf eigenen Rechnern, braucht es über die übliche IT-Sicherheit hinaus keine weiteren Maßnahmen. Bei Cloud-KI müssen Patientendaten anonymisiert oder verschlüsselt sein.",
-        cite: "Sinngemäß nach der Praxis-Info zu administrativer KI, Bundespsychotherapeutenkammer, Februar 2026. Das ist keine Empfehlung von Noforgetti durch die Kammer." },
+        text: "Die Bundespsychotherapeutenkammer schreibt: Liegen die Daten auf eigener Hardware in der Praxis, ist neben allgemeinen Sicherheitsvorkehrungen wie regelmäßigen Updates keine zusätzliche Verschlüsselung oder Anonymisierung nötig. Bei einem Cloud-Anbieter müssen Patientendaten anonymisiert oder verschlüsselt werden. Eine KI, die mithört, braucht immer die Einwilligung.",
+        url: "https://api.bptk.de/uploads/bptk_praxisinfo_Administrative_KI_f7ee131776.pdf",
+        cite: "Sinngemäß nach der Praxis-Info zu administrativer KI, Bundespsychotherapeutenkammer, Februar 2026, S. 6. Das ist keine Empfehlung von Noforgetti durch die Kammer." },
       remains: ["Was deine Sache bleibt.", "Einwilligung, Schweigepflicht und deine Dokumentationspflichten. Noforgetti nimmt dir die Technik ab, nicht die Entscheidung."],
       faq: [
         ["Was kostet es für meine Praxis?", "Nichts: Noforgetti ist kostenlos und Open Source, auch für Praxen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ab 490 € im Jahr; wenn es dir hilft, kannst du mithelfen, monatlich ab 3 € oder einmalig, den Betrag wählst du."],
@@ -64,7 +68,7 @@ export const PROFESSIONS = [
         ["A card at every call.", "Recording starts when a call is detected and a card asks Keep or Discard. One click on “Discard” deletes everything. For no recording before the yes, use “Only by hand”. A ready-made notice for the chat is included."],
         ["Notes you can file.", "Every note is a text file in a folder you choose. Export to Word or PDF with one click."],
         ["Find it again.", "Search across all notes, or ask a question and get the answer with the note and the time it came from."],
-        ["One licence for the firm.", "One licence file for everyone, per person and year. IT can fix settings by policy."]],
+        ["One package for the firm.", "If you want help by email and an invoice, it is one flat price a year for the whole firm, not per person. IT can fix settings by policy."]],
       remains: ["What remains your call.", "Whether you may record, whom you have to inform and how long you keep a note: that stays with you. Noforgetti does not replace your professional duties."],
       faq: [
         ["What does it cost for a law firm?", "Nothing: Noforgetti is free and open source, for law firms too. If you want help by email and an invoice, take a support package from €490 a year; if it helps you, you can also chip in monthly from €3 or once, at an amount you choose."],
@@ -84,7 +88,7 @@ export const PROFESSIONS = [
         ["Eine Karte bei jedem Gespräch.", "Die Aufnahme beginnt, sobald ein Gespräch erkannt ist, und eine Karte fragt Behalten oder Verwerfen. Ein Klick auf „Verwerfen“ löscht alles. Soll vor dem Ja nichts aufgenommen werden, nimm „Nur von Hand“. Ein fertiger Hinweis für den Chat liegt bei."],
         ["Notizen zum Ablegen.", "Jede Notiz ist eine Textdatei in einem Ordner deiner Wahl. Export nach Word oder PDF mit einem Klick."],
         ["Wiederfinden.", "Suche über alle Notizen, oder stell eine Frage und erhalte die Antwort mit Notiz und Zeitpunkt."],
-        ["Eine Lizenz für die Kanzlei.", "Eine Lizenzdatei für alle, pro Person und Jahr. Die IT kann Einstellungen per Richtlinie festlegen."]],
+        ["Ein Paket für die Kanzlei.", "Wer Hilfe per E-Mail und eine Rechnung will, zahlt einen festen Preis im Jahr für die ganze Kanzlei, nicht pro Person. Die IT kann Einstellungen per Richtlinie festlegen."]],
       remains: ["Was deine Sache bleibt.", "Ob du aufnehmen darfst, wen du informieren musst und wie lange du eine Notiz aufbewahrst, entscheidest du. Noforgetti ersetzt keine Berufspflicht."],
       faq: [
         ["Was kostet es für eine Kanzlei?", "Nichts: Noforgetti ist kostenlos und Open Source, auch für Kanzleien. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein Support-Paket ab 490 € im Jahr; wenn es dir hilft, kannst du mithelfen, monatlich ab 3 € oder einmalig, den Betrag wählst du."],
@@ -349,11 +353,11 @@ export const PROFESSIONS = [
       description: "For IT service providers and MSPs: notes from client calls, written on your own computer and ready for the ticket. No bot, no upload.",
       h1: "Every client call in the ticket. Without typing along.",
       sub: "Noforgetti takes notes in your calls with clients, on your own computer, and turns them into a summary with tasks for the ticket.",
-      note: "Free and open source, also when you roll it out to your team or your clients. Support package with help by email and an invoice: from €490 a year for the whole company.",
+      note: "Free and open source, also when you roll it out to your team or your clients. Support package with help by email and an invoice: from €490 a year for the whole company plus VAT.",
       big: ["Client details stay with you.", "Recording, transcript and summary are made on your computer. No cloud service hears about your clients' networks, incidents or access details.", "No account either."],
       tiles: [
         ["Into the ticket in one click.", "Copy the summary with its tasks and paste it into the ticket, the CRM or the wiki. The note stays as a text file in your folder."],
-        ["Teams, Zoom and more.", "Calls in Teams, Zoom, Google Meet, Webex and 19 more apps are noticed by themselves. Anything else you start by hand or with a shortcut."],
+        ["Teams, Zoom and more.", `Calls in Teams, Zoom, Google Meet, Webex and ${MORE_COUNT} more apps are noticed by themselves. Anything else you start by hand or with a shortcut.`],
         ["Rolled out like any tool.", "Silent install with Intune or your RMM tool, settings fixed by registry rule, no admin rights for users. Everything is on the deployment page."],
         ["Your AI assistant reads along.", "The built-in MCP server lets an assistant such as Claude Desktop search and read your call notes. It only reads, it changes nothing."]],
       remains: ["What remains your call.", "What you write down about clients, how you tell them and how long you keep it. Passwords said aloud in a call end up in the transcript: delete or redact them."],
@@ -368,11 +372,11 @@ export const PROFESSIONS = [
       description: "Für IT-Dienstleister und Systemhäuser: Notizen aus Kundengesprächen, auf dem eigenen Rechner geschrieben und fertig fürs Ticket. Kein Bot, kein Upload.",
       h1: "Jedes Kundengespräch im Ticket. Ohne mitzutippen.",
       sub: "Noforgetti schreibt deine Gespräche mit Kunden auf deinem eigenen Rechner mit und macht daraus eine Zusammenfassung mit Aufgaben fürs Ticket.",
-      note: "Kostenlos und Open Source, auch wenn ihr es im Team oder bei Kunden ausrollt. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma.",
+      note: "Kostenlos und Open Source, auch wenn ihr es im Team oder bei Kunden ausrollt. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma zuzüglich Umsatzsteuer.",
       big: ["Kundendaten bleiben bei dir.", "Aufnahme, Transkript und Zusammenfassung entstehen auf deinem Rechner. Kein Cloud-Dienst erfährt etwas über Netze, Störungen oder Zugänge deiner Kunden.", "Auch kein Konto."],
       tiles: [
         ["Mit einem Klick ins Ticket.", "Kopier die Zusammenfassung mit ihren Aufgaben und füg sie ins Ticket, ins CRM oder ins Wiki ein. Die Notiz bleibt als Textdatei in deinem Ordner."],
-        ["Teams, Zoom und mehr.", "Gespräche in Teams, Zoom, Google Meet, Webex und 19 weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel."],
+        ["Teams, Zoom und mehr.", `Gespräche in Teams, Zoom, Google Meet, Webex und ${MORE_COUNT} weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel.`],
         ["Verteilt wie jedes Werkzeug.", "Stille Installation per Intune oder RMM, Einstellungen per Registry-Regel festgelegt, keine Adminrechte für Benutzer. Alles steht auf der Seite zum Verteilen."],
         ["Dein KI-Assistent liest mit.", "Der eingebaute MCP-Server lässt einen Assistenten wie Claude Desktop deine Gesprächsnotizen durchsuchen und lesen. Er liest nur, er ändert nichts."]],
       remains: ["Was deine Sache bleibt.", "Was du über Kunden festhältst, wie du sie informierst und wie lange du aufbewahrst. Im Gespräch genannte Passwörter landen im Transkript: lösch oder schwärz sie."],
@@ -390,7 +394,7 @@ export const PROFESSIONS = [
       description: "For agencies: briefings, kick-offs and feedback rounds with clients, written on your own computer. No bot in the client's call, no upload.",
       h1: "Every briefing on record. No bot in the client's call.",
       sub: "Noforgetti takes notes in briefings and feedback rounds on your computer and turns them into a summary with decisions and tasks.",
-      note: "Free and open source, for the whole team and for freelancers too. Support package with help by email and an invoice: from €490 a year for the whole company.",
+      note: "Free and open source, for the whole team and for freelancers too. Support package with help by email and an invoice: from €490 a year for the whole company plus VAT.",
       big: ["No stranger in the call.", "Clients often dislike a note-taking bot in their meeting. Noforgetti records on your computer, so nobody joins.", "Nothing is uploaded."],
       tiles: [
         ["What the client really said.", "Every word with who said it, so feedback rounds do not turn into guesswork a week later."],
@@ -409,8 +413,8 @@ export const PROFESSIONS = [
       description: "Für Agenturen: Briefings, Kick-offs und Feedbackrunden mit Kunden, auf dem eigenen Rechner geschrieben. Kein Bot im Kundentermin, kein Upload.",
       h1: "Jedes Briefing festgehalten. Ohne Bot im Kundentermin.",
       sub: "Noforgetti schreibt Briefings und Feedbackrunden auf deinem Rechner mit und macht daraus eine Zusammenfassung mit Entscheidungen und Aufgaben.",
-      note: "Kostenlos und Open Source, fürs ganze Team und für Freelancer. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma.",
-      big: ["Kein Fremder im Termin.", "Kunden mögen oft keinen Notiz-Bot in ihrem Meeting. Noforgetti nimmt auf deinem Rechner auf, es tritt also niemand bei.", "Hochgeladen wird nichts."],
+      note: "Kostenlos und Open Source, fürs ganze Team und für Freelancer. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma zuzüglich Umsatzsteuer.",
+      big: ["Kein Fremder im Termin.", "Kunden mögen oft keinen Notiz-Bot in ihrem Gespräch. Noforgetti nimmt auf deinem Rechner auf, es tritt also niemand bei.", "Hochgeladen wird nichts."],
       tiles: [
         ["Was der Kunde wirklich gesagt hat.", "Jedes Wort mit Sprecher, damit Feedbackrunden eine Woche später nicht zum Ratespiel werden."],
         ["Deine eigene Vorlage.", "Die Zusammenfassung folgt eurer Arbeitsweise: Ziele, Zielgruppe, Leistungen, Termine, offene Fragen."],

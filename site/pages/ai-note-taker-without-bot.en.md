@@ -4,10 +4,10 @@ slug: ai-note-taker-without-bot
 title: AI note taker without a bot: what exists and where your audio goes
 description: Bot, browser extension or app on your computer: how bot-free AI note takers work, where the audio goes and what you must tell people. With comparisons.
 kind: solution
-updated: 2026-12-19
+updated: 2026-12-28
 ---
 
-Many people dislike the stranger who joins the call as a "notetaker". So more and more tools take notes without a bot: they record the sound right on your computer. What happens to that sound afterwards differs a lot, though. This page explains the three ways note takers work and compares the well-known tools. Every statement about another vendor comes with its source on the comparison page for that vendor.
+Some people would rather not have an extra participant in the call who takes notes. So more and more tools take notes without a bot: they record the sound right on your computer. What happens to that sound afterwards differs a lot, though. This page explains the three ways note takers work and compares the well-known tools. Every statement about another vendor comes with its source on the comparison page for that vendor.
 
 ## Three ways to take notes in a call
 
@@ -28,7 +28,7 @@ As of 2026-12-19, from the vendors' own pages. The sources are on the comparison
 | Noforgetti | Yes, always | On your computer | No | Yes, x64 and ARM64 |
 | [Granola](@granola-alternative) | Yes, always | Cloud | Yes | Yes |
 | [Jamie](@jamie-alternative) | Yes, always | Cloud in Europe | Yes | Yes |
-| [Tactiq](@tactiq-alternative) | Yes, always | Platform captions, transcripts in the cloud in the US | Yes | Yes |
+| [Tactiq](@tactiq-alternative) | Yes, always | Platform captions or computer audio (desktop app), cloud in the US | Yes | Yes |
 | [Bluedot](@bluedot-alternative) | Yes, always | Cloud, Frankfurt by default | Yes | Yes |
 | [Fireflies](@fireflies-alternative) | Desktop app and Chrome extension | Cloud in the US | Yes | Yes |
 | [tl;dv](@tldv-alternative) | Desktop app, audio only | Cloud, mostly EEA | Yes | Yes |
@@ -43,7 +43,7 @@ As of 2026-12-19, from the vendors' own pages. The sources are on the comparison
 | [MacWhisper](@macwhisper-windows) | Yes | On the Mac | No | No |
 | Meetily | Yes, always | On your computer [1] | Not stated | Yes, x64 [1] |
 | Yogurt | Yes, always | On your computer [2] | No [2] | Yes, x64 [2] |
-| anarlog | Yes, always | On the Mac locally; on Windows through your own server or a provider [3] | Not stated | Beta, x64 [3] |
+| anarlog | Yes, always | On the Mac locally; on Windows through your own server or a provider per the docs, or built-in Whisper per the README [3] | No, for local use [3] | Beta, x64 [3] |
 | Talat | Yes, always | On your computer [4] | No [4] | Yes, Windows 10 and 11 [4] |
 | Quill | Yes, always | On your computer [5] | Sign-in at first start [5] | Yes, x64 and ARM64 [5] |
 | OpenWhispr | Yes, always | On your computer or in the cloud, your choice [6] | No, for local use [6] | Yes, x64 [6] |
@@ -52,7 +52,7 @@ The local tools are compared in more detail on [Local AI note takers for Windows
 
 Sources for the tools without their own comparison page, all read on 2026-12-19:
 
-1. Meetily, website and README on GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meeting-minutes>.
+1. Meetily, website and README on GitHub. <https://meetily.ai>, <https://github.com/Zackriya-Solutions/meetily>.
 2. Yogurt, website and README on GitHub. <https://yogurt.so>, <https://github.com/FrigadeHQ/yogurt>.
 3. anarlog, download and docs. <https://anarlog.so/download>, <https://docs.anarlog.so/desktop-installation>.
 4. Talat, home, download and FAQ. <https://talat.app>, <https://talat.app/download>, <https://talat.app/faq>.
@@ -65,7 +65,7 @@ A bot records even when your computer is off or you are not in the call, and it 
 
 ## When Noforgetti fits
 
-When your calls are confidential, with customers, clients or patients, and the audio must not leave your computer. When you want no account and would rather keep your notes as plain files. And when you work on Windows, where many note takers run only in beta or not locally at all. Noforgetti is free and open source, at work and in large organisations too.
+When your calls are confidential, with customers, clients or patients, and the audio must not leave your computer. When you want no account and would rather keep your notes as plain files. And when you work on Windows, where some note takers run only in beta or only in the cloud. Noforgetti is free and open source, at work and in large organisations too.
 
 ## Frequently asked questions
 
