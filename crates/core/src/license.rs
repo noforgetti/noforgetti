@@ -186,7 +186,7 @@ pub enum Action {
     Support(Tier),
     /// Link: opens the support page, where monthly and once can be any amount.
     OtherAmount,
-    /// Link: opens the page for organisations.
+    /// Opens the page with the support packages for companies.
     ForOrganisations,
     /// File picker, then `import`.
     LoadFile,
@@ -207,7 +207,7 @@ impl Action {
             Action::ChooseSupport => t("Support Noforgetti…", "Noforgetti unterstützen…"),
             Action::Support(tier) => tier.label(),
             Action::OtherAmount => t("Once, or another amount…", "Einmalig oder eigener Betrag…"),
-            Action::ForOrganisations => t("For companies", "Für Firmen"),
+            Action::ForOrganisations => t("See the support packages", "Support-Pakete ansehen"),
             Action::LoadFile => t("Load licence file…", "Lizenzdatei laden…"),
             Action::LoadOtherFile => t("Load another file…", "Andere Datei laden…"),
             Action::Manage => t("Manage", "Verwalten"),
@@ -222,7 +222,7 @@ impl Action {
         match self {
             Action::Support(tier) => Some(tier.url()),
             Action::OtherAmount => Some(SUPPORT_URL),
-            Action::ForOrganisations | Action::Renew => Some(t("https://noforgetti.com/business/", "https://noforgetti.com/de/firmen/")),
+            Action::ForOrganisations | Action::Renew => Some(t("https://noforgetti.com/business/#packages", "https://noforgetti.com/de/firmen/#packages")),
             Action::Manage => Some(PORTAL_URL),
             _ => None,
         }
@@ -258,13 +258,13 @@ impl Tier {
     }
 }
 
-/// Why support, in the words of the dialogs: a private side project with real costs.
+/// Why support, in the words of the dialogs: one developer, and real costs.
 fn why_support() -> &'static str {
     t(
-        "Noforgetti is my private side project, and it stays free and open source. The server, the Windows certificate \
+        "I build Noforgetti on my own, and it stays free and open source. The server, the Windows certificate \
          and the Apple developer account still cost money. If you like, chip in. You get an invoice, and the monthly \
          amounts can be cancelled any time.",
-        "Noforgetti ist mein privates Nebenprojekt und bleibt kostenlos und Open Source. Server, das Zertifikat für \
+        "Ich baue Noforgetti allein, und es bleibt kostenlos und Open Source. Server, das Zertifikat für \
          Windows und das Apple-Konto für den Mac kosten trotzdem Geld. Wenn du magst, hilf mit. Es gibt eine Rechnung, \
          und die monatlichen Beträge sind jederzeit kündbar.",
     )
@@ -313,14 +313,14 @@ impl Status {
                 t("Open source · GPL-3.0", "Open Source · GPL-3.0"),
                 t("Free for everyone", "Kostenlos für alle"),
                 t(
-                    "Privately, at work and in organisations of any size. Nothing is ever locked. Noforgetti is my private \
-                     side project. If it helps you, chip in for the server, the Windows certificate and the Apple developer \
-                     account: monthly from €3 or once, at an amount you choose.",
-                    "Privat, im Job und in Organisationen jeder Größe. Gesperrt wird nie etwas. Noforgetti ist mein privates \
-                     Nebenprojekt. Wenn es dir hilft, hilf mit bei Server, Zertifikat für Windows und Apple-Konto für den Mac: \
+                    "Privately, at work and in organisations of any size. Nothing is ever locked. If Noforgetti helps you, \
+                     chip in for the server, the Windows certificate and the Apple developer account: monthly from €3 or \
+                     once, at an amount you choose.",
+                    "Privat, im Job und in Organisationen jeder Größe. Gesperrt wird nie etwas. Wenn dir Noforgetti hilft, \
+                     hilf mit bei Server, Zertifikat für Windows und Apple-Konto für den Mac: \
                      monatlich ab 3 € oder einmalig, den Betrag wählst du.",
                 ),
-                &[ChooseSupport, ForOrganisations, LoadFile],
+                &[ChooseSupport, LoadFile],
             ),
             Status::Supporter(l) => card(
                 false,
@@ -328,16 +328,16 @@ impl Status {
                 &if l.name.is_empty() { t("Thank you!", "Danke!").to_string() } else { t("Thank you, {name}!", "Danke, {name}!").replace("{name}", &l.name) },
                 &if l.valid_until.year() >= 2099 {
                     t(
-                        "You support Noforgetti and make this side project possible. This licence never runs out, and \
+                        "You support Noforgetti and help keep it free for everyone. This licence never runs out, and \
                          Noforgetti will not ask again.",
-                        "Du unterstützt Noforgetti und machst dieses Nebenprojekt möglich. Diese Lizenz läuft nie ab, und \
+                        "Du unterstützt Noforgetti und hilfst, dass es für alle kostenlos bleibt. Diese Lizenz läuft nie ab, und \
                          Noforgetti fragt nicht mehr.",
                     )
                     .to_string()
                 } else {
                     format!(
                         "{} {}",
-                        t("You support Noforgetti every month and make this side project possible.", "Du unterstützt Noforgetti jeden Monat und machst dieses Nebenprojekt möglich."),
+                        t("You support Noforgetti every month and help keep it free for everyone.", "Du unterstützt Noforgetti jeden Monat und hilfst, dass es für alle kostenlos bleibt."),
                         t("Cancel any time under Manage.", "Kündigen geht jederzeit unter „Verwalten“.")
                     )
                 },
@@ -367,6 +367,24 @@ impl Status {
                 &[CopyItNote],
             ),
         }
+    }
+
+    /// The card under it, for whoever has no support package yet: companies can buy one. The price is on the page it
+    /// opens, so that an old version never names a wrong one.
+    pub fn company_card(&self) -> Option<Card> {
+        matches!(self, Status::Free | Status::Supporter(_)).then(|| Card {
+            warn: false,
+            kicker: t("Support packages", "Support-Pakete").into(),
+            title: t("Help for your company", "Hilfe für deine Firma").into(),
+            body: t(
+                "By email straight from the developer, with rollout, rules and bugs. One flat price a year for the whole \
+                 company, not per person, paid by invoice.",
+                "Per E-Mail direkt vom Entwickler, beim Verteilen, bei Regeln und bei Fehlern. Ein fester Preis im Jahr für \
+                 die ganze Firma, nicht pro Person, bezahlt auf Rechnung.",
+            )
+            .into(),
+            actions: vec![Action::ForOrganisations],
+        })
     }
 
     /// What "Copy a note for IT" puts on the clipboard: what ran out and where the renewed file goes.
@@ -409,24 +427,18 @@ pub fn hint_dialog(calls: u64, seconds: f64) -> Card {
         kicker: String::new(),
         title: t("Enjoying Noforgetti?", "Gefällt dir Noforgetti?").into(),
         body: format!(
-            "{since}{} {}",
+            "{since}{} {} {}",
             why_support(),
+            t("For companies there are support packages with help by email.", "Für Firmen gibt es Support-Pakete mit Hilfe per E-Mail."),
             t("This question comes only this once.", "Diese Frage kommt nur dieses eine Mal.")
         ),
-        actions: Tier::ALL.iter().map(|tier| Action::Support(*tier)).chain([Action::OtherAmount, Action::Later]).collect(),
+        actions: Tier::ALL.iter().map(|tier| Action::Support(*tier)).chain([Action::OtherAmount, Action::ForOrganisations, Action::Later]).collect(),
     }
 }
 
 /// Under the card, always.
 pub fn fine_print() -> &'static str {
-    t(
-        "You may use, study, change and share Noforgetti. For \
-         companies that want help by email and an invoice there is a support package; it unlocks nothing, because nothing \
-         is locked.",
-        "Du darfst Noforgetti nutzen, prüfen, ändern und weitergeben. Für \
-         Firmen, die Hilfe per E-Mail und eine Rechnung wollen, gibt es ein Support-Paket; freigeschaltet wird damit \
-         nichts, weil nichts gesperrt ist.",
-    )
+    t("You may use, study, change and share Noforgetti.", "Du darfst Noforgetti nutzen, prüfen, ändern und weitergeben.")
 }
 
 fn seats(l: &License) -> String {
@@ -909,7 +921,7 @@ tFNEazIPtVJjnjwf/3u8Hl2GKMHnvFdfCfqcML27/2J/vl+n4/g+Xci5BA==
         let unnamed = License { name: String::new(), seats: 1, ..named.clone() };
         let it = License { machine: true, ..named.clone() };
         let cases = [
-            (Status::Free, None, vec![ChooseSupport, ForOrganisations, LoadFile]),
+            (Status::Free, None, vec![ChooseSupport, LoadFile]),
             (Status::Supporter(License { supporter: true, valid_until: date!(2100 - 01 - 31), ..named.clone() }), None, vec![]),
             (Status::Supporter(License { supporter: true, ..named.clone() }), None, vec![Manage]),
             (Status::Licensed(named.clone()), None, vec![LoadOtherFile]),
@@ -928,6 +940,8 @@ tFNEazIPtVJjnjwf/3u8Hl2GKMHnvFdfCfqcML27/2J/vl+n4/g+Xci5BA==
             assert!(!card.title.is_empty() && !card.body.is_empty() && !card.body.contains("  "), "{card:?}");
             assert!(card.actions.iter().all(|a| !a.label().is_empty()));
             assert_eq!(status.it_note().is_some(), actions == [CopyItNote]);
+            // The packages are offered to whoever has none.
+            assert_eq!(status.company_card().is_some(), matches!(status, Status::Free | Status::Supporter(_)), "{status:?}");
         }
 
         // A name fills its sentence; without one there is no sentence with a gap.
@@ -950,7 +964,8 @@ tFNEazIPtVJjnjwf/3u8Hl2GKMHnvFdfCfqcML27/2J/vl+n4/g+Xci5BA==
     #[test]
     fn the_hint_names_what_was_recorded() {
         let card = hint_dialog(46, 31.0 * 3600.0);
-        assert_eq!(card.actions.len(), 5);
+        assert_eq!(card.actions.len(), 6);
+        assert!(card.actions.contains(&Action::ForOrganisations));
         assert_eq!(card.actions.last(), Some(&Action::Later));
         assert!(card.body.contains("46") && card.body.contains("31"), "{}", card.body);
         assert!(hint_dialog(1, 42.0 * 60.0).body.contains("42 min"));

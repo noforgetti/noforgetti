@@ -80,6 +80,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     let own_file = matches!(status, Status::Licensed(_) | Status::Expired(_) | Status::Supporter(_));
     page(t("Licence", "Lizenz"), None, cx)
         .child(card_view(&status.card(), "licence", cx))
+        .children(status.company_card().map(|card| card_view(&card, "company", cx)))
         .when(own_file, |el| {
             el.child(
                 h_flex().child(
@@ -97,10 +98,12 @@ pub fn render(m: &Model, cx: &App) -> Div {
         ))
 }
 
-/// A card as the page and the dialog draw it: small line, title, text, then the buttons in the card's order.
-fn card_view(card: &Card, id: &'static str, cx: &App) -> Div {
+/// A card of the page: small line, title, text, then the buttons in the card's order. The ID keeps two cards apart, or a
+/// screen reader would read only the first (texts are named by where they are made).
+fn card_view(card: &Card, id: &'static str, cx: &App) -> Stateful<Div> {
     let tone = if card.warn { cx.theme().warning } else { cx.theme().muted_foreground };
     v_flex()
+        .id(id)
         .gap_3()
         .p_5()
         .rounded(px(12.))
@@ -114,9 +117,6 @@ fn card_view(card: &Card, id: &'static str, cx: &App) -> Div {
 }
 
 fn buttons(actions: &[Action], id: &'static str, in_dialog: bool) -> Div {
-    // Links last, after the buttons.
-    let mut actions = actions.to_vec();
-    actions.sort_by_key(|a| matches!(a, Action::ForOrganisations | Action::OtherAmount));
     h_flex().pt_1().gap_2().flex_wrap().items_center().children(actions.iter().enumerate().map(|(i, action)| button(*action, (id, i), in_dialog)))
 }
 
@@ -124,7 +124,8 @@ fn button(action: Action, id: impl Into<ElementId>, in_dialog: bool) -> Button {
     let button = Button::new(id).label(action.label());
     let button = match action {
         Action::ChooseSupport | Action::Renew | Action::Support(Tier::Monthly3) => button.primary(),
-        Action::ForOrganisations | Action::OtherAmount => button.link(),
+        Action::OtherAmount => button.link(),
+        Action::ForOrganisations if in_dialog => button.link(),
         Action::Later => button.ghost(),
         _ => button.outline(),
     };
@@ -137,7 +138,7 @@ fn button(action: Action, id: impl Into<ElementId>, in_dialog: bool) -> Button {
 }
 
 /// The support dialogs ("Support Noforgetti…" and the one-time hint): the text, the monthly amounts side by side
-/// at equal width, then "Once, or another amount…" and "No thanks".
+/// at equal width, then "Once, or another amount…" and, in the hint, the packages for companies and "No thanks".
 fn open_card_dialog(card: Card, id: &'static str, window: &mut Window, cx: &mut App) {
     window.open_dialog(cx, move |dialog, _, cx| {
         let (monthly, rest): (Vec<Action>, Vec<Action>) = card.actions.iter().partition(|a| matches!(a, Action::Support(_)));
@@ -150,7 +151,7 @@ fn open_card_dialog(card: Card, id: &'static str, window: &mut Window, cx: &mut 
                     .pt_3()
                     .gap_3()
                     .child(h_flex().gap_2().children(monthly.iter().enumerate().map(|(i, a)| button(*a, (id, i), true).flex_1())))
-                    .child(h_flex().gap_2().items_center().children(rest.iter().enumerate().map(|(i, a)| button(*a, (id, 10 + i), true)))),
+                    .child(h_flex().gap_4().items_center().children(rest.iter().enumerate().map(|(i, a)| button(*a, (id, 10 + i), true)))),
             )
     });
 }
