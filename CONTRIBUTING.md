@@ -39,6 +39,7 @@ Changes to recording, detection, transcription or the window should also be trie
 
 ```powershell
 pwsh -File scripts\e2e.ps1            # Windows: a call, its note, and recovery after a crash
+pwsh -File scripts\redraw.ps1         # Windows: the window draws what a click changed
 pwsh -File scripts\e2e-update.ps1     # install, signed update, forged update, uninstall (in a temp folder)
 scripts/e2e.sh                         # macOS: the same call
 ```

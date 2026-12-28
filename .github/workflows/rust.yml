@@ -2,14 +2,15 @@ name: Build
 
 # The app (crates/), built and unit-tested on Windows (x64 and ARM64) and macOS (Apple silicon)
 # on every change to it. End-to-end runs with real windows happen on the developers' machines
-# (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small. Only the installation for
-# everyone on a computer runs here: it needs a machine that may be changed. A run by hand also loads the models.
+# (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small. Two things run here: whether the window
+# draws what a click changed (scripts/redraw.ps1), and the installation for everyone on a computer, which needs a
+# machine that may be changed. A run by hand also loads the models.
 on:
   push:
     branches: [main]
-    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
+    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", "scripts/redraw.ps1", ".github/workflows/rust.yml"]
   pull_request:
-    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", ".github/workflows/rust.yml"]
+    paths: ["crates/**", ".cargo/**", "Cargo.toml", "Cargo.lock", "docs/signing/**", "site/pages/deploy.*", "scripts/e2e-all-users.ps1", "scripts/redraw.ps1", ".github/workflows/rust.yml"]
   workflow_dispatch:
 
 permissions:
@@ -50,6 +51,11 @@ jobs:
         if: runner.os == 'macOS'
         run: cargo test -p noforgetti
 
+      - name: Check that the window follows the clicks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: scripts/redraw.ps1 -Out ${{ runner.temp }}/redraw
+
       - name: Install for everyone, as administrator and as SYSTEM
         if: runner.os == 'Windows'
         shell: pwsh
@@ -60,6 +66,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: window-${{ matrix.os }}
-          path: ${{ runner.temp }}/e2e/window-*.png
+          path: |
+            ${{ runner.temp }}/e2e/window-*.png
+            ${{ runner.temp }}/redraw/*.png
           if-no-files-found: ignore
           retention-days: 7
