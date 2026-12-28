@@ -332,9 +332,12 @@ async function latest(url, env) {
 
 // ---------- pages ----------
 
+// The website says which language its page has (?lang=de); without it the browser's counts.
+export const langOf = (url, request) => ((url.searchParams.get("lang") || request.headers.get("accept-language") || "").toLowerCase().startsWith("de") ? "de" : "en");
+
 async function licensePage(url, env, request) {
-  const de = (request.headers.get("accept-language") || "").toLowerCase().startsWith("de");
-  const T = (en, deText) => (de ? deText : en);
+  const lang = langOf(url, request);
+  const T = (en, deText) => (lang === "de" ? deText : en);
   const rec = await recordForSession(url, env);
   if (!rec) {
     // The webhook usually lands within seconds of the redirect; keep the page polling for a while.
@@ -343,6 +346,7 @@ async function licensePage(url, env, request) {
       `<p>${T("Thank you! Your licence is being created. This page refreshes by itself.", "Danke! Deine Lizenz wird gerade erstellt. Die Seite lädt sich von selbst neu.")}</p>
        <p class="small">${T("Still nothing after a minute? Write to", "Nach einer Minute immer noch nichts? Schreib an")} <a href="mailto:hello@noforgetti.com">hello@noforgetti.com</a>.</p>`,
       `<meta http-equiv="refresh" content="3">`,
+      lang,
     );
   }
   const file = `/license/file?session_id=${encodeURIComponent(url.searchParams.get("session_id"))}`;
@@ -355,6 +359,8 @@ async function licensePage(url, env, request) {
        <p><a class="button" href="${file}">${T("Download supporter licence", "Unterstützer-Lizenz herunterladen")}</a></p>
        <p>${T("Double-click the file, or load it in Noforgetti under <b>Settings</b> → <b>Licence</b>. The app then says thank you and stops asking.", "Doppelklick auf die Datei, oder lade sie in Noforgetti unter <b>Einstellungen</b> → <b>Lizenz</b>. Die App sagt dann Danke und fragt nicht mehr.")}</p>
        <p class="small">${T("The invoice comes from Link by email. Noforgetti stays free and open source; the licence unlocks nothing.", "Die Rechnung kommt von Link per E-Mail. Noforgetti bleibt kostenlos und Open Source; die Lizenz schaltet nichts frei.")}</p>`,
+      "",
+      lang,
     );
   }
   const until = new Date(rec.periodEnd * 1000).toISOString().slice(0, 10);
@@ -365,18 +371,19 @@ async function licensePage(url, env, request) {
      <dt>${T("People", "Personen")}</dt><dd>${rec.seats}</dd>
      <dt>${T("Paid until", "Bezahlt bis")}</dt><dd>${until}</dd></dl>
      <p><a class="button" href="${file}">${T("Download licence file", "Lizenzdatei herunterladen")}</a></p>
-     <ol><li>${T("Open Noforgetti, then <b>General</b> → <b>Licence</b>.", "Öffne Noforgetti, dann <b>Allgemein</b> → <b>Lizenz</b>.")}</li>
+     <ol><li>${T("Open Noforgetti, then <b>Settings</b> → <b>Licence</b>.", "Öffne Noforgetti, dann <b>Einstellungen</b> → <b>Lizenz</b>.")}</li>
      <li>${T("Click <b>Load licence file</b> and pick the downloaded file.", "Klick auf <b>Lizenzdatei laden</b> und wähle die heruntergeladene Datei.")}</li>
      <li>${T("For several people: give everyone the same file, or let IT place it in", "Für mehrere Personen: gib allen dieselbe Datei, oder die IT legt sie nach")} <code>C:\\ProgramData\\Noforgetti\\license.json</code> (Mac: <code>/Library/Application Support/Noforgetti/license.json</code>).</li></ol>
      <p>${T("Renewals reach the app by themselves. Invoices and cancelling:", "Verlängerungen kommen von selbst in der App an. Rechnungen und Kündigung:")} <a href="/portal">${T("customer portal", "Kundenportal")}</a>.</p>
      <p class="small">${T("Keep this page or the file: it is your proof of licence.", "Bewahre diese Seite oder die Datei auf, sie ist dein Lizenznachweis.")}</p>`,
+    "",
+    lang,
   );
 }
 
 // Old links to the shop lead to the page with the prices of the support packages.
 function buy(request) {
-  const de = (request.headers.get("accept-language") || "").toLowerCase().startsWith("de");
-  return redirect(`https://noforgetti.com/${de ? "de/firmen" : "business"}/#packages`);
+  return redirect(`https://noforgetti.com/${langOf(new URL(request.url), request) === "de" ? "de/firmen" : "business"}/#packages`);
 }
 
 // Supporting Noforgetti, open to everyone: monthly or once, three amounts or your own each. Each buys a
@@ -395,8 +402,8 @@ function supportLinks(env) {
 }
 
 function support(env, request) {
-  const de = (request.headers.get("accept-language") || "").toLowerCase().startsWith("de");
-  const T = (en, deText) => (de ? deText : en);
+  const lang = langOf(new URL(request.url), request);
+  const T = (en, deText) => (lang === "de" ? deText : en);
   const links = supportLinks(env);
   const own = T("Your amount", "Eigener Betrag");
   const chips = (list, ownKey) =>
@@ -414,8 +421,10 @@ function support(env, request) {
      ${choose}
      <p class="small">${T("For a company there are", "Für Firmen gibt es")} <a href="${T("https://noforgetti.com/business/#packages", "https://noforgetti.com/de/firmen/#packages")}">${T("support packages with help and an invoice", "Support-Pakete mit Hilfe und Rechnung")}</a>.</p>
      <div class="band"><h2>${T("What it pays for", "Wofür das Geld ist")}</h2>
-     <ul class="costs"><li>${T("The server for updates and licences", "Der Server für Updates und Lizenzen")}</li><li>${T("The code-signing certificate, so Windows stops warning", "Das Zertifikat, damit Windows nicht mehr warnt")}</li><li>${T("The Apple developer account for the Mac version", "Das Apple-Entwicklerkonto für die Mac-Version")}</li><li>${T("The tools I build and test with", "Die Werkzeuge, mit denen ich entwickle und teste")}</li></ul></div>
+     <ul class="costs"><li>${T("The licence server", "Der Lizenz-Server")}</li><li>${T("The code-signing certificate, so Windows stops warning", "Das Zertifikat, damit Windows nicht mehr warnt")}</li><li>${T("The Apple developer account for the Mac version", "Das Apple-Entwicklerkonto für die Mac-Version")}</li><li>${T("The tools I build and test with", "Die Werkzeuge, mit denen ich entwickle und teste")}</li></ul></div>
      <p class="small">${T("You get a supporter licence: the app says thank you and stops asking. It unlocks nothing, because nothing is locked. Card, Apple Pay, Google Pay and more; the invoice comes from Link, Stripe's checkout, by email. Monthly amounts are cancelled in the", "Du bekommst eine Unterstützer-Lizenz: Die App sagt Danke und fragt nicht mehr. Freigeschaltet wird nichts, weil nichts gesperrt ist. Karte, Apple Pay, Google Pay und mehr; die Rechnung kommt von Link, der Kasse von Stripe, per E-Mail. Monatliches kündigst du im")} <a href="/portal">${T("customer portal", "Kundenportal")}</a>. ${T("Thank you!", "Danke!")}</p>`,
+    "",
+    lang,
   );
 }
 

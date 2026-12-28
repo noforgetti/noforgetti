@@ -62,7 +62,7 @@ function form(env, lang, v, error = "") {
      ${field("street", T("Street and number", "Straße und Hausnummer"), 'required autocomplete="address-line1"')}
      ${field("extra", T("Addition (optional)", "Zusatz (freiwillig)"), 'autocomplete="address-line2"', T("For example a department or a contact person", "Zum Beispiel Abteilung oder Ansprechperson"))}
      <div class="two">${field("zip", T("Postcode", "Postleitzahl"), 'required autocomplete="postal-code"')}${field("city", T("City", "Ort"), 'required autocomplete="address-level2"')}</div>
-     <label>${T("Country", "Land")}<select name="country" required autocomplete="country"><option value="">${T("Please choose", "Bitte wählen")}</option>${countries}</select><small>${T("Another country? Write to", "Anderes Land? Schreib an")} <a href="mailto:${US}">${US}</a>.</small></label>
+     <label>${T("Country", "Land")}<select name="country" required autocomplete="country"><option value="">${T("Please choose", "Bitte wählen")}</option>${countries}</select><small>${T("Another country? Write to", "Anderes Land? Schreibt an")} <a href="mailto:${US}">${US}</a>.</small></label>
      ${field("vat", T("VAT number", "USt-IdNr."), "", T("Needed in the EU outside Germany, otherwise optional", "Nötig in der EU außerhalb Deutschlands, sonst freiwillig"))}
      ${field("people", T("People in the company", "Personen in der Firma"), 'required type="number" min="1" max="1000000" inputmode="numeric"')}
      ${field("email", T("Email for the invoice", "E-Mail für die Rechnung"), 'required type="email" autocomplete="email"')}
@@ -71,7 +71,7 @@ function form(env, lang, v, error = "") {
      <div class="cf-turnstile" data-sitekey="${esc(env.TURNSTILE_SITEKEY || "")}" data-language="${lang}"></div>
      <noscript><p>${T("The check against bots needs JavaScript. You can also order by email:", "Die Prüfung gegen Bots braucht JavaScript. Bestellen geht auch per E-Mail:")} <a href="mailto:${US}">${US}</a></p></noscript>
      <button class="button">${T("Continue", "Weiter")}</button>
-     <p class="small">${T("Nothing is ordered yet: you get an email with a link and see the full price first. VAT is added where it applies.", "Damit ist noch nichts bestellt: Du bekommst eine E-Mail mit einem Link und siehst zuerst den vollen Preis. Umsatzsteuer kommt hinzu, wo sie anfällt.")}</p>
+     <p class="small">${T("Nothing is ordered yet: you get an email with a link and see the full price first. VAT is added where it applies.", "Damit ist noch nichts bestellt: Ihr bekommt eine E-Mail mit einem Link und seht zuerst den vollen Preis. Umsatzsteuer kommt hinzu, wo sie anfällt.")}</p>
      </form>`,
     `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`,
     lang,
@@ -162,20 +162,20 @@ export async function orderSend(request, env) {
   await mail(env, {
     to: order.email,
     lang: order.lang,
-    subject: T("Please confirm your order", "Bitte bestätige deine Bestellung"),
-    title: T("Please confirm your order", "Bitte bestätige deine Bestellung"),
-    lead: T("Have a quick look at it first. After that the invoice comes by email.", "Sieh sie dir kurz an. Danach kommt die Rechnung per E-Mail."),
+    subject: T("Please confirm your order", "Bitte bestätigt eure Bestellung"),
+    title: T("Please confirm your order", "Bitte bestätigt eure Bestellung"),
+    lead: T("Have a quick look at it first. After that the invoice comes by email.", "Seht sie euch kurz an. Danach kommt die Rechnung per E-Mail."),
     facts: [
       [T("Package", "Paket"), p[order.lang]],
       [T("Price", "Preis"), `${euro(totalCents(order) / 100, order.lang)} ${T("a year", "im Jahr")}${taxOf(order).rate ? T(", 19% VAT included", ", mit 19\u00a0% Umsatzsteuer") : ""}`],
     ],
     button: [T("Check the order", "Bestellung prüfen"), `https://license.noforgetti.com/order/confirm?t=${token}`],
-    small: [T("The link works for two days. You did not order anything? Then ignore this email, nothing happens.", "Der Link gilt zwei Tage. Du hast nichts bestellt? Dann ignorier diese E-Mail, es passiert nichts.")],
+    small: [T("The link works for two days. You did not order anything? Then ignore this email, nothing happens.", "Der Link gilt zwei Tage. Ihr habt nichts bestellt? Dann ignoriert diese E-Mail, es passiert nichts.")],
   });
   return page(
-    T("Look into your inbox", "Schau in dein Postfach"),
-    `<p>${T(`We sent a link to <b>${esc(order.email)}</b>. Open it, check the order and confirm it. Then the invoice comes.`, `Wir haben einen Link an <b>${esc(order.email)}</b> geschickt. Öffne ihn, prüf die Bestellung und bestätige sie. Dann kommt die Rechnung.`)}</p>
-     <p class="small">${T("Nothing after a few minutes? Look into the spam folder or write to", "Nach ein paar Minuten nichts da? Schau im Spam-Ordner nach oder schreib an")} <a href="mailto:${US}">${US}</a>.</p>`,
+    T("Look into your inbox", "Schaut in euer Postfach"),
+    `<p>${T(`We sent a link to <b>${esc(order.email)}</b>. Open it, check the order and confirm it. Then the invoice comes.`, `Wir haben einen Link an <b>${esc(order.email)}</b> geschickt. Öffnet ihn, prüft die Bestellung und bestätigt sie. Dann kommt die Rechnung.`)}</p>
+     <p class="small">${T("Nothing after a few minutes? Look into the spam folder or write to", "Nach ein paar Minuten nichts da? Schaut im Spam-Ordner nach oder schreibt an")} <a href="mailto:${US}">${US}</a>.</p>`,
     "",
     order.lang,
   );
@@ -220,7 +220,7 @@ export async function orderConfirm(url, env, request) {
   const country = new Intl.DisplayNames([o.lang], { type: "region" }).of(o.country);
   // Opening the link orders nothing: mail filters open links too. Only the button does.
   return page(
-    T("Check your order", "Prüf deine Bestellung"),
+    T("Check your order", "Prüft eure Bestellung"),
     `<dl>${row(T("Package", "Paket"), `${p[o.lang]}, ${T("one year", "ein Jahr")}`)}
      ${row(T("Company", "Firma"), esc(o.company))}
      ${row(T("Address", "Anschrift"), [o.extra, o.street, `${o.zip} ${o.city}`, country].filter(Boolean).map(esc).join("<br>"))}
@@ -243,7 +243,7 @@ function ordered(o) {
   return page(
     T("Thank you, that's it", "Danke, das war's"),
     o.url
-      ? `<p>${T(`The invoice is on its way to <b>${esc(o.email)}</b>. You can also open it here:`, `Die Rechnung ist unterwegs an <b>${esc(o.email)}</b>. Du kannst sie auch hier öffnen:`)}</p><p><a class="button" href="${esc(o.url)}">${T("Open the invoice", "Rechnung öffnen")}</a></p>
+      ? `<p>${T(`The invoice is on its way to <b>${esc(o.email)}</b>. You can also open it here:`, `Die Rechnung ist unterwegs an <b>${esc(o.email)}</b>. Ihr könnt sie auch hier öffnen:`)}</p><p><a class="button" href="${esc(o.url)}">${T("Open the invoice", "Rechnung öffnen")}</a></p>
          <p>${T("Your support starts now: just write to", "Euer Support beginnt jetzt: Schreibt einfach an")} <a href="mailto:${US}">${US}</a>. ${T("Once the money has arrived, the licence file with your company's name comes by email.", "Sobald das Geld da ist, kommt die Lizenzdatei mit eurem Firmennamen per E-Mail.")}</p>`
       : `<p>${T(`Your order has arrived. The invoice comes to <b>${esc(o.email)}</b> within two working days.`, `Eure Bestellung ist da. Die Rechnung kommt innerhalb von zwei Werktagen an <b>${esc(o.email)}</b>.`)}</p>`,
     "",
