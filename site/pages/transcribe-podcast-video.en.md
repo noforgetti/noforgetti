@@ -1,7 +1,7 @@
 ---
 id: transcribe-podcast-video
 slug: transcribe-podcast-video
-title: Transcribe a podcast or video and make subtitles (SRT), locally
+title: Transcribe a podcast or video, with subtitles (SRT)
 description: Turn podcast episodes and videos into text on your own computer, with speakers and timestamps, as Word, PDF or subtitles. No upload.
 kind: solution
 updated: 2026-12-19

@@ -1,7 +1,7 @@
 ---
 id: meeting-minutes-template
 slug: besprechungsprotokoll-vorlage
-title: Besprechungsprotokoll: Vorlage zum Kopieren, und automatisch aus dem Gespräch
+title: "Besprechungsprotokoll: Vorlage zum Kopieren"
 description: Eine Vorlage für Ergebnisprotokolle zum Kopieren, was hineingehört, und wie Noforgetti das Protokoll aus dem Gespräch vorschreibt, auf deinem Rechner.
 kind: solution
 updated: 2026-12-28

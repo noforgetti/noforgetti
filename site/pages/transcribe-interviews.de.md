@@ -1,7 +1,7 @@
 ---
 id: transcribe-interviews
 slug: interview-transkribieren
-title: Interview transkribieren, kostenlos und auf dem eigenen Rechner
+title: Interview transkribieren, kostenlos auf deinem Rechner
 description: Interviews für Abschlussarbeit und Forschung lokal in Text umwandeln: Sprecher getrennt, mit Zeitstempeln, ohne Upload. Kostenlos für Studierende.
 kind: solution
 updated: 2026-12-25

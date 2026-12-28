@@ -1,7 +1,7 @@
 ---
 id: google-meet-transcription
 slug: google-meet-transcription
-title: Transcribe Google Meet without a bot or a paid Workspace plan
+title: Transcribe Google Meet without a bot or a paid plan
 description: Take notes in Google Meet, as a guest and without paid Workspace: Noforgetti transcribes on your own computer, with no bot. And what Google offers itself.
 kind: solution
 updated: 2026-12-28

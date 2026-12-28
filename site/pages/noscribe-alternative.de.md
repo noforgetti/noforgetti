@@ -1,7 +1,7 @@
 ---
 id: noscribe-alternative
 slug: noscribe-alternative
-title: noScribe-Alternative: Gespräche aufnehmen und lokal transkribieren
+title: noScribe-Alternative, die auch Gespräche aufnimmt
 description: noScribe und Noforgetti transkribieren beide auf deinem Rechner. Noforgetti nimmt Gespräche auch selbst auf. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
 updated: 2026-12-28

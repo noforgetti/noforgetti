@@ -1,7 +1,7 @@
 ---
 id: works-council
 slug: betriebsrat-ki-protokoll
-title: Betriebsrat und KI-Protokolle: was vor der Einführung zu klären ist
+title: "Betriebsrat und KI-Protokolle: was vorher zu klären ist"
 description: Mitbestimmung, Tabu-Zonen, Löschfristen: eine Checkliste für IT, Datenschutz und Betriebsrat, wenn Gespräche lokal transkribiert werden sollen.
 kind: solution
 updated: 2026-12-28

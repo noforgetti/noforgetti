@@ -1,7 +1,7 @@
 ---
 id: meeting-minutes-template
 slug: meeting-minutes-template
-title: Meeting minutes template to copy, and minutes written from the call
+title: Meeting minutes template to copy, or written for you
 description: A meeting minutes template to copy, what belongs in it, and how Noforgetti drafts the minutes from the call itself, on your own computer.
 kind: solution
 updated: 2026-12-28

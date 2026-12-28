@@ -1,7 +1,7 @@
 ---
 id: one-on-one
 slug: mitarbeitergespraech-1zu1
-title: Mitarbeitergespräch und 1:1 dokumentieren, ohne aufzuzeichnen
+title: Mitarbeitergespräch dokumentieren, ohne aufzuzeichnen
 description: Was du bei Mitarbeitergesprächen aufnehmen darfst, was besser nicht, und wie du trotzdem gute Notizen bekommst: diktiert, lokal, in deinem Ordner.
 kind: solution
 updated: 2026-12-25

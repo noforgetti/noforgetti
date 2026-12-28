@@ -226,7 +226,7 @@ export const PROFESSIONS = [
   {
     id: "club", slug: { en: "club-minutes", de: "verein" },
     en: {
-      title: "Minutes for club and association meetings, on your own laptop", crumb: "Clubs and associations", eyebrow: "Clubs and associations",
+      title: "Minutes for club meetings, on your own laptop", crumb: "Clubs and associations", eyebrow: "Clubs and associations",
       description: "For club boards: Noforgetti drafts the minutes from the meeting, on your own laptop. Free for every club.",
       h1: "The minutes are drafted when the meeting ends.",
       sub: "Noforgetti takes notes at the board meeting, in the room or online, and drafts decisions and tasks. The secretary checks and signs.",
@@ -245,7 +245,7 @@ export const PROFESSIONS = [
         ["Does the secretary need a powerful laptop?", "Transcription runs on an ordinary laptop. For a summary written on the laptop itself, 8 GB of memory is enough for the smaller model."]],
     },
     de: {
-      title: "Protokoll für Vorstandssitzung und Verein, auf dem eigenen Laptop", crumb: "Vereine", eyebrow: "Vereine",
+      title: "Protokoll für Vorstand und Verein, auf dem eigenen Laptop", crumb: "Vereine", eyebrow: "Vereine",
       description: "Für Vorstände und Schriftführer: Noforgetti schreibt den Protokollentwurf aus der Sitzung, auf dem eigenen Laptop. Für jeden Verein kostenlos.",
       h1: "Das Protokoll steht, wenn die Sitzung endet.",
       sub: "Noforgetti schreibt die Vorstandssitzung mit, im Raum oder online, und entwirft Beschlüsse und Aufgaben. Die Schriftführung prüft und unterschreibt.",
@@ -267,7 +267,7 @@ export const PROFESSIONS = [
   {
     id: "journalists", slug: { en: "journalists", de: "journalismus" },
     en: {
-      title: "Transcribe interviews as a journalist, without uploading your sources", crumb: "Journalism", eyebrow: "Journalism",
+      title: "Interviews for journalists, without uploading your sources", crumb: "Journalism", eyebrow: "Journalism",
       description: "For journalists: interviews and calls transcribed on your own laptop, with timestamps and search across all interviews. Nothing goes to a cloud service.",
       h1: "Your sources stay on your laptop.",
       sub: "Noforgetti transcribes interviews, phone and video calls on your own computer. Search across all of them, quotes with timestamps.",
@@ -286,7 +286,7 @@ export const PROFESSIONS = [
         ["Is it free for freelancers too?", "Yes. Noforgetti is free and open source, employed or freelance. If it helps you, you can chip in monthly from €3 or once, at an amount you choose."]],
     },
     de: {
-      title: "Interviews transkribieren im Journalismus, ohne Quellen hochzuladen", crumb: "Journalismus", eyebrow: "Journalismus",
+      title: "Journalismus: Interviews transkribieren ohne Upload", crumb: "Journalismus", eyebrow: "Journalismus",
       description: "Für Journalistinnen und Journalisten: Interviews und Gespräche auf dem eigenen Laptop transkribiert, mit Zeitstempeln und Suche. Nichts geht in eine Cloud.",
       h1: "Deine Quellen bleiben auf deinem Laptop.",
       sub: "Noforgetti transkribiert Interviews, Telefonate und Videogespräche auf deinem eigenen Rechner. Suche über alle, Zitate mit Zeitstempel.",
@@ -409,7 +409,7 @@ export const PROFESSIONS = [
         ["What does it cost as a freelancer?", "Nothing: Noforgetti is free and open source. If it helps you, you can chip in monthly from €3 or once, at an amount you choose, invoice included."]],
     },
     de: {
-      title: "Kundenbriefings für Agenturen, auf dem eigenen Rechner geschrieben", crumb: "Agenturen", eyebrow: "Agenturen",
+      title: "Kundenbriefings für Agenturen, lokal mitgeschrieben", crumb: "Agenturen", eyebrow: "Agenturen",
       description: "Für Agenturen: Briefings, Kick-offs und Feedbackrunden mit Kunden, auf dem eigenen Rechner geschrieben. Kein Bot im Kundentermin, kein Upload.",
       h1: "Jedes Briefing festgehalten. Ohne Bot im Kundentermin.",
       sub: "Noforgetti schreibt Briefings und Feedbackrunden auf deinem Rechner mit und macht daraus eine Zusammenfassung mit Entscheidungen und Aufgaben.",

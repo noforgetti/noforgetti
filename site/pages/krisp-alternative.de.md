@@ -1,7 +1,7 @@
 ---
 id: krisp-alternative
 slug: krisp-alternative
-title: Krisp-Alternative für Gesprächsnotizen auf dem eigenen Rechner
+title: "Krisp-Alternative: Notizen auf dem eigenen Rechner"
 description: Noforgetti transkribiert auf deinem Rechner, auch Deutsch, ohne Konto. Der Vergleich mit Krisp, jede Angabe mit Quelle.
 kind: solution
 updated: 2026-12-28

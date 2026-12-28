@@ -1,7 +1,7 @@
 ---
 id: noscribe-alternative
 slug: noscribe-alternative
-title: noScribe alternative: record calls and transcribe them locally
+title: noScribe alternative that also records calls
 description: noScribe and Noforgetti both transcribe on your computer. Noforgetti also records your calls. Compared, every statement with its source.
 kind: solution
 updated: 2026-12-28

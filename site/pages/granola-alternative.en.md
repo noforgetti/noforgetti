@@ -1,7 +1,7 @@
 ---
 id: granola-alternative
 slug: granola-alternative
-title: Granola alternative: recording and transcript stay on your computer
+title: "Granola alternative: recordings stay on your computer"
 description: Noforgetti transcribes on your own computer, no bot, no account; by default only downloads and the update check go online. Compared with Granola, with sources.
 kind: solution
 updated: 2026-12-28

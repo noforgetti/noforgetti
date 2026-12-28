@@ -1,7 +1,7 @@
 ---
 id: ai-note-taker-without-bot
 slug: ai-note-taker-without-bot
-title: AI note taker without a bot: what exists and where your audio goes
+title: "AI note taker without a bot: where your audio goes"
 description: Bot, browser extension or app on your computer: how bot-free AI note takers work, where the audio goes and what you must tell people. With comparisons.
 kind: solution
 updated: 2026-12-28

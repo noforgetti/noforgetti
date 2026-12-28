@@ -1,7 +1,7 @@
 ---
 id: works-council
 slug: works-council-meeting-transcription
-title: Works council and meeting transcription: what to settle first
+title: "Works council and AI notes: what to settle first"
 description: Co-determination, no-go areas, deletion periods: a checklist for IT, data protection and works councils when calls are to be transcribed locally.
 kind: solution
 updated: 2026-12-28

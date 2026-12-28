@@ -1,7 +1,7 @@
 ---
 id: yogurt-alternative
 slug: yogurt-alternative
-title: Noforgetti oder Yogurt? Zwei kostenlose Programme im Vergleich
+title: Noforgetti oder Yogurt? Zwei Programme im Vergleich
 description: Beide sind kostenlos, Open Source und transkribieren auf deinem Rechner. Wo Yogurt besser ist, wo Noforgetti, jede Angabe mit Quelle.
 kind: solution
 updated: 2026-12-28

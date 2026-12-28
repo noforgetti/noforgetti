@@ -1,7 +1,7 @@
 ---
 id: transcribe-lectures
 slug: vorlesung-mitschreiben
-title: Vorlesung aufnehmen und mitschreiben lassen, lokal und kostenlos
+title: Vorlesung aufnehmen und mitschreiben lassen, lokal
 description: Online-Vorlesungen und Seminare auf dem eigenen Laptop mitschreiben lassen, mit Zusammenfassung und Suche vor der Prüfung. Kostenlos für Studierende.
 kind: solution
 updated: 2026-12-28

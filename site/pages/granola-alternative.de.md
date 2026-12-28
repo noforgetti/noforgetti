@@ -1,7 +1,7 @@
 ---
 id: granola-alternative
 slug: granola-alternative
-title: Granola-Alternative: Aufnahme und Transkript bleiben auf deinem Rechner
+title: "Granola-Alternative: Aufnahmen bleiben auf deinem Rechner"
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot und Konto; standardmäßig gehen nur Downloads und Update-Prüfung ins Netz. Der Vergleich mit Granola.
 kind: solution
 updated: 2026-12-28

@@ -1,7 +1,7 @@
 ---
 id: f4x-alternative
 slug: f4x-alternative
-title: f4x alternative: transcription on your computer instead of a server
+title: "f4x alternative: transcription on your own computer"
 description: f4x uploads recordings to a server in Germany; Noforgetti transcribes on your own computer. Compared, every statement with its source.
 kind: solution
 updated: 2026-12-28

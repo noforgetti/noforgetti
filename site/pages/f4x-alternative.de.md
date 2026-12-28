@@ -1,7 +1,7 @@
 ---
 id: f4x-alternative
 slug: f4x-alternative
-title: f4x-Alternative: Transkription auf deinem Rechner statt auf dem Server
+title: "f4x-Alternative: Transkription auf deinem Rechner"
 description: f4x lädt Aufnahmen auf einen Server in Deutschland, Noforgetti transkribiert auf deinem Rechner. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
 updated: 2026-12-28

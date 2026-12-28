@@ -1,7 +1,7 @@
 ---
 id: read-ai-alternative
 slug: read-ai-alternative
-title: Read-AI-Alternative: Gesprächsnotizen, die auf deinem Rechner bleiben
+title: "Read-AI-Alternative: Notizen bleiben auf deinem Rechner"
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot, Konto und Upload. Der Vergleich mit Read AI, jede Angabe mit Quelle und Datum.
 kind: solution
 updated: 2026-12-28
