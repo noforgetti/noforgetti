@@ -51,8 +51,9 @@ jobs:
         if: runner.os == 'macOS'
         run: cargo test -p noforgetti
 
+      # Not on ARM64: that runner shows the first-start screen of Windows on top of every window.
       - name: Check that the window follows the clicks
-        if: runner.os == 'Windows'
+        if: matrix.os == 'windows-latest'
         shell: pwsh
         run: scripts/redraw.ps1 -Out ${{ runner.temp }}/redraw
 

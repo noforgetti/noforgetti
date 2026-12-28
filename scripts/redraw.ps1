@@ -45,6 +45,7 @@ public class Redraw {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags);
@@ -105,6 +106,10 @@ foreach ($way in "straight", "tray", "minimised") {
             }
             [Redraw]::SetWindowPos($h, [IntPtr](-1), 0, 0, 0, 0, 0x13) | Out-Null # in front, without taking the focus
             Start-Sleep -Milliseconds 400
+            # Another window on top (a lock screen, a first-start screen of Windows) would look like a picture that stands still.
+            $scale = [Redraw]::GetDpiForWindow($h) / 96; $spot = New-Object Redraw+POINT; $spot.X = 78 * $scale; $spot.Y = 152 * $scale
+            [Redraw]::ClientToScreen($h, [ref]$spot) | Out-Null
+            if ([Redraw]::WindowFromPoint($spot) -ne $h) { throw "another window covers the app, so its picture cannot be read" }
             $times = foreach ($y in 152, 186, 118) { # Ask, Automation, Calls
                 $before = Fingerprint $h
                 $clock = [Diagnostics.Stopwatch]::StartNew(); Click $h 78 $y
