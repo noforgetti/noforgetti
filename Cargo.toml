@@ -16,3 +16,14 @@ noforgetti-core = { path = "crates/core" }
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# A development build works on sound, too, and without this it takes as long as the call did. Only the code that computes:
+# the rest stays quick to build.
+[profile.dev.package]
+noforgetti-core = { opt-level = 1 }
+realfft = { opt-level = 3 }
+rustfft = { opt-level = 3 }
+rubato = { opt-level = 3 }
+symphonia-core = { opt-level = 3 }
+flacenc = { opt-level = 3 }
+sha2 = { opt-level = 3 }

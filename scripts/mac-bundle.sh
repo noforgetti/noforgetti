@@ -7,7 +7,7 @@
 # --debug     a debug build (default: release)
 # --driver    with GPUI Kit's driver, for test scripts (debug builds)
 # --no-build  take the program that is already built
-# --out       where Noforgetti.app goes (default: target/mac)
+# --out       where Noforgetti.app goes (default: target/mac, a debug build target/mac-debug)
 #
 # Signed with $NOFORGETTI_SIGN_IDENTITY, a "Developer ID Application" identity for a release. Without it the signature is
 # ad hoc: the app runs, but macOS forgets the permissions with every new build.
@@ -15,7 +15,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.cargo/bin:$PATH"
 target="${CARGO_TARGET_DIR:-$root/target}"
-profile=release build=1 out="$target/mac" features=()
+profile=release build=1 out= features=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --debug) profile=debug ;;
@@ -26,6 +26,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Never in each other's place: nobody can tell by looking at it that an app is a debug build.
+[ -n "$out" ] || { [ "$profile" = debug ] && out="$target/mac-debug" || out="$target/mac"; }
 
 parts="$root/crates/desktop/macos"
 if [ "$build" = 1 ]; then
