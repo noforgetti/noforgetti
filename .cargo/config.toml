@@ -1,3 +1,8 @@
 # The C++ runtime goes into the program: a freshly installed Windows does not have it, and the app would not start there.
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# The oldest macOS the app runs on, the same as in crates/desktop/macos/Info.plist. Here and not in a script, or every
+# change between a test and an app bundle would build all the C++ again.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "14.6"

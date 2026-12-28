@@ -116,18 +116,33 @@ pub fn behind_everything() {
     unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST) };
 }
 
+#[cfg(target_os = "macos")]
+pub fn on_mains() -> bool {
+    crate::mac::on_mains()
+}
+
+#[cfg(target_os = "macos")]
+pub fn free_ram_gb() -> Option<f64> {
+    crate::mac::free_memory().map(|bytes| bytes as f64 / 1e9)
+}
+
+#[cfg(target_os = "macos")]
+pub fn behind_everything() {
+    crate::mac::give_way();
+}
+
 // Not measured on other systems yet: without a figure for the free memory nothing is done ahead there.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn on_mains() -> bool {
     true
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn free_ram_gb() -> Option<f64> {
     None
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn behind_everything() {}
 
 /// The processor's name as people say it: "Intel Core Ultra 7 258V", without the trademark signs, the trailing

@@ -239,7 +239,7 @@ pub fn deletes_audio(entry: &Entry, all: &[Entry], recordings: &Path) -> bool {
 /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
 /// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
 pub fn delete(entry: &Entry, all: &[Entry], recordings: &Path) -> Result<()> {
-    trash::delete_all(trash_list(entry, all, recordings))
+    note::bin().delete_all(trash_list(entry, all, recordings))
         .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
     entry.parts.iter().flat_map(|part| &part.audio).for_each(|audio| crate::spoken::forget(audio));
     log::info!("Deleted a call from the history.");

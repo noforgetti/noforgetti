@@ -74,9 +74,10 @@ pub enum Line {
 
 pub fn setup(cx: &mut App) -> anyhow::Result<()> {
     let tray = TrayIconBuilder::new()
-        .with_menu_on_left_click(false)
+        // In the menu bar of a Mac every click opens the menu.
+        .with_menu_on_left_click(cfg!(target_os = "macos"))
         .with_tooltip(format!("Noforgetti – {}", t("Ready", "Bereit")))
-        .with_icon(draw(Look::Ready, taskbar_is_light(), icon_size()))
+        .with_icon(draw(Look::Ready, false, icon_size()))
         .build()?;
     cx.set_global(Tray {
         icon: tray,
@@ -101,6 +102,7 @@ pub fn setup(cx: &mut App) -> anyhow::Result<()> {
     }
     TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
         let ev = match e {
+            _ if cfg!(target_os = "macos") => return,
             TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } | TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => Ev::Open,
             #[cfg(windows)]
             TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, rect, position, .. } => Ev::Menu(on_screen(rect, position)),
@@ -250,6 +252,9 @@ pub fn refresh(cx: &mut App) {
         return;
     }
     let look = look_of(cx);
+    #[cfg(target_os = "macos")]
+    let light = menu_bar_is_light(&cx.global::<Tray>().icon);
+    #[cfg(not(target_os = "macos"))]
     let light = taskbar_is_light();
     let size = icon_size();
     let tooltip = format!("Noforgetti – {}", status(cx));
@@ -270,10 +275,10 @@ pub fn refresh(cx: &mut App) {
         if tray.built.as_ref().is_none_or(|b| (b.look, b.light, b.size) != (look, light, size)) {
             if look == Look::Recording {
                 tray.frames = recording_frames(light, size);
-                let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % FRAMES].clone()));
+                show(&tray.icon, tray.frames[tray.frame % FRAMES].clone(), false);
             } else {
                 tray.frames.clear();
-                let _ = tray.icon.set_icon(Some(draw(look, light, size)));
+                show(&tray.icon, draw(look, light, size), is_plain(look));
             }
         }
         #[cfg(not(windows))]
@@ -330,14 +335,6 @@ pub fn next(cx: &App) -> Option<String> {
     Some(format!("{} {} · {}", t("Next:", "Als Nächstes:"), crate::calendar::when(next.start), next.title))
 }
 
-/// "Strg+Alt+R" in German, "Ctrl+Alt+R" otherwise.
-fn shortcut(combo: &str) -> String {
-    combo.split('+').map(|k| match k.trim() {
-        "Ctrl" if german() => "Strg".to_string(),
-        k => k.to_string(),
-    }).collect::<Vec<_>>().join("+")
-}
-
 /// What the menu at the icon offers now: a waiting update, the recording, the tools, the app.
 pub fn lines(cx: &App) -> Vec<Line> {
     let entry = |id: &'static str, text: &str, icon: Icon| Line::Entry { id, text: text.to_string(), icon, keys: String::new(), danger: false };
@@ -355,7 +352,7 @@ pub fn lines(cx: &App) -> Vec<Line> {
         lines.push(Line::Entry { id: "discard", text: t("Discard recording…", "Aufnahme verwerfen…").into(), icon: Icon::new(Lucide::Trash), keys: String::new(), danger: true });
     } else {
         // A combination another program holds is not advertised.
-        let keys = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { shortcut(&model.config.recording.hotkey_record) } else { String::new() };
+        let keys = if crate::hotkeys::works(crate::hotkeys::Which::Record, cx) { crate::hotkeys::shown(&model.config.recording.hotkey_record) } else { String::new() };
         lines.push(Line::Entry { id: "record", text: t("Start recording", "Aufnahme starten").into(), icon: crate::filled("circle").text_color(red), keys, danger: false });
     }
     lines.push(entry("open", t("Open Noforgetti", "Noforgetti öffnen"), Icon::new(Lucide::AppWindow)));
@@ -408,7 +405,7 @@ fn system_menu(lines: &[Line], next: Option<String>) -> (Menu, MenuItem) {
     for line in lines {
         let _ = match line {
             Line::Separator => menu.append(&PredefinedMenuItem::separator()),
-            Line::Entry { id, text, .. } => menu.append(&MenuItem::with_id(*id, text, true, None)),
+            Line::Entry { id, text, keys, .. } => menu.append(&MenuItem::with_id(*id, text, true, crate::hotkeys::parse(keys).map(|k| tray_icon::menu::accelerator::Accelerator::new(k.mods, k.key)))),
             Line::More { text, entries, .. } => {
                 let more = Submenu::new(text, true);
                 for (id, text) in entries {
@@ -463,9 +460,31 @@ fn icon_size() -> u32 {
     if size > 0 { size as u32 } else { 16 }
 }
 
+/// 18 points, as the icons of the system, at the resolution of a Retina screen.
 #[cfg(not(windows))]
 fn icon_size() -> u32 {
-    32
+    36
+}
+
+/// Puts a picture into the bar. A `plain` one is only a shape to macOS, which gives it the colour of the other icons there.
+fn show(tray: &TrayIcon, picture: tray_icon::Icon, plain: bool) {
+    #[cfg(target_os = "macos")]
+    let _ = if plain { tray.set_icon_templated(Some(picture)) } else { tray.set_icon(Some(picture)) };
+    #[cfg(not(target_os = "macos"))]
+    let _ = (plain, tray.set_icon(Some(picture)));
+}
+
+/// The states without a colour of their own. The others carry a red or amber mark, which a mere shape would lose.
+fn is_plain(look: Look) -> bool {
+    matches!(look, Look::Ready | Look::Working | Look::AutomaticPaused)
+}
+
+/// Whether the menu bar is light behind the icon. That follows the picture on the desktop, not light or dark mode.
+#[cfg(target_os = "macos")]
+fn menu_bar_is_light(tray: &TrayIcon) -> bool {
+    use objc2_app_kit::NSAppearanceCustomization as _;
+    let button = objc2::MainThreadMarker::new().and_then(|main| tray.ns_status_item()?.button(main));
+    button.is_some_and(|b| !b.effectiveAppearance().name().to_string().contains("Dark"))
 }
 
 /// How long one frame of the recording animation shows, and how many there are in one loop (about 9 frames a second).
@@ -492,7 +511,7 @@ fn animate(id: u64, cx: &mut App) {
                 // Whoever switched animations off in the system gets the recording icon standing still.
                 if n == 1 || !still {
                     tray.frame = tray.frame.wrapping_add(1);
-                    let _ = tray.icon.set_icon(Some(tray.frames[tray.frame % tray.frames.len()].clone()));
+                    show(&tray.icon, tray.frames[tray.frame % tray.frames.len()].clone(), false);
                 }
                 // About once a second: the running time in the tooltip.
                 if n % 9 == 0 {
@@ -562,6 +581,9 @@ impl Canvas {
             }
             rgba.push((a * 255.0).round() as u8);
         }
+        #[cfg(target_os = "macos")]
+        return tray_icon::Icon::from_rgba_with_scale(rgba, self.n, self.n, 2.0).expect("valid icon");
+        #[cfg(not(target_os = "macos"))]
         tray_icon::Icon::from_rgba(rgba, self.n, self.n).expect("valid icon")
     }
 }

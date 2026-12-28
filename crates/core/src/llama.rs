@@ -2,8 +2,7 @@
 //! and Cohere's speech model (`cohere`), each in a server of its own. The download is pinned and checked against SHA-256.
 //! A server listens on 127.0.0.1 only and ends together with the app.
 //!
-//! Windows only for now (the Vulkan build uses any graphics chip and falls back to the processor). The Mac side adds
-//! llama.cpp's Metal build, a `.tar.gz` that `download::extract` does not read yet.
+//! Windows gets the Vulkan build, which uses any graphics chip and falls back to the processor; a Mac the Metal build.
 
 use crate::i18n::t;
 use crate::models::ModelFile;
@@ -37,9 +36,20 @@ static ARM64: ModelFile = ModelFile {
     size: 18_840_618,
 };
 
+static MAC: ModelFile = ModelFile {
+    path: "llm/llama-b13335-arm64.tar.gz",
+    url: "https://github.com/ggml-org/llama.cpp/releases/download/b13335/llama-b13335-bin-macos-arm64.tar.gz",
+    sha256: "b2b4a5f84587254a49bdfe3a42ccd4678a15c87484d864e44a6f43f44defe2e6",
+    size: 17_596_964,
+};
+
 /// The pinned llama.cpp release for this system; None where it does not run yet.
 fn runtime() -> Option<&'static ModelFile> {
-    cfg!(windows).then(|| if crate::arch::arm64() { &ARM64 } else { &X64 })
+    if cfg!(windows) {
+        Some(if crate::arch::arm64() { &ARM64 } else { &X64 })
+    } else {
+        cfg!(all(target_os = "macos", target_arch = "aarch64")).then_some(&MAC)
+    }
 }
 
 pub fn supported() -> bool {
@@ -202,9 +212,13 @@ impl Server {
         self.cpu_only.store(on, Ordering::Relaxed);
     }
 
-    /// Stops the server. A crash of the app is covered by the job object (Windows).
+    /// Stops the server. A crash of the app is covered by `keep_with_us`.
     pub fn stop(&self) {
         if let Some(mut r) = self.running().take() {
+            // On the Mac the child is the shell that watches over the server: closing its input ends both.
+            #[cfg(not(windows))]
+            drop(r.child.stdin.take());
+            #[cfg(windows)]
             let _ = r.child.kill();
             let _ = r.child.wait();
         }
@@ -259,7 +273,10 @@ impl Server {
         // The server allows any web page to call it (CORS), so it only answers with this per-start key.
         let key = crate::summary::secrets::hex(&crate::summary::secrets::random_bytes(16));
         let threads = (std::thread::available_parallelism().map_or(2, |n| n.get()) / 2).max(1);
+        #[cfg(windows)]
         let mut command = Command::new(server_exe());
+        #[cfg(not(windows))]
+        let mut command = watched(&server_exe());
         command
             .current_dir(runtime_dir())
             .args(args)
@@ -268,10 +285,10 @@ impl Server {
             .args(["--no-webui", "--offline", "--api-key", &key])
             // Its cache of earlier requests grew by 2 GB over one long call.
             .args(["--cache-ram", "0"])
-            .stdin(Stdio::null())
+            .stdin(if cfg!(windows) { Stdio::null() } else { Stdio::piped() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        if crate::summary::local::ram_gb() >= 16 {
+        if cfg!(windows) && crate::summary::local::ram_gb() >= 16 {
             // Read straight into place, the model is there three times as fast. Where memory is short it stays mapped, so that
             // the system can drop parts of it instead of writing them to the page file.
             command.args(["--load-mode", "none"]);
@@ -317,7 +334,7 @@ impl Server {
             }
             // 503 while it loads, 200 when it is ready.
             if http::get(&format!("{endpoint}/health"), &[]).is_ok_and(|r| r.status == 200) {
-                let note: Vec<String> = output.lock().map(|o| o.iter().filter(|l| l.contains("Vulkan") || l.contains("offloaded")).take(3).cloned().collect()).unwrap_or_default();
+                let note: Vec<String> = output.lock().map(|o| o.iter().filter(|l| ["Vulkan", "MTL0", "offloaded"].iter().any(|w| l.contains(w))).take(3).cloned().collect()).unwrap_or_default();
                 log::info!("{model} loaded in {:.1} s ({threads} threads). {}", started.elapsed().as_secs_f32(), note.join(" | "));
                 return Ok(Some((endpoint, key)));
             }
@@ -350,7 +367,23 @@ fn free_port() -> Result<u16> {
     Ok(listener.local_addr()?.port())
 }
 
+/// A shell that runs the server behind everything else, and ends it when its own input closes. That happens when this app
+/// ends in whatever way: a Mac has nothing that ends a program together with the one that started it.
+#[cfg(not(windows))]
+fn watched(server: &Path) -> Command {
+    const WATCH: &str = r#"exec 3<&0
+nice -n 5 "$0" "$@" 3<&- </dev/null & server=$!
+{ read -r _ <&3; kill $server; sleep 3; kill -9 $server; } >/dev/null 2>&1 & watch=$!
+wait $server; code=$?
+kill $watch 2>/dev/null
+exit $code"#;
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", WATCH]).arg(server);
+    command
+}
+
 /// Puts the server into a job that Windows closes with Noforgetti, so a crash never leaves 3 GB of model in memory.
+/// Elsewhere `watched` does it.
 fn keep_with_us(child: &Child) {
     #[cfg(windows)]
     {
@@ -376,6 +409,51 @@ fn keep_with_us(child: &Child) {
     }
     #[cfg(not(windows))]
     let _ = child;
+}
+
+#[cfg(all(test, not(windows)))]
+mod watch_tests {
+    use super::*;
+
+    /// The number of the process the shell runs, once it does.
+    fn started(marker: &str) -> Option<i32> {
+        (0..100).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            let out = Command::new("pgrep").args(["-f", &format!("^/bin/sleep {marker}")]).output().ok()?;
+            String::from_utf8_lossy(&out.stdout).lines().next()?.parse().ok()
+        })
+    }
+
+    fn gone(marker: &str) -> bool {
+        (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            Command::new("pgrep").args(["-f", &format!("^/bin/sleep {marker}")]).output().is_ok_and(|o| o.stdout.is_empty())
+        })
+    }
+
+    #[test]
+    fn the_server_ends_with_whoever_started_it() {
+        // Stopped on purpose: the input closes, and the shell is waited for.
+        let mut child = watched(Path::new("/bin/sleep")).arg("97531.5").stdin(Stdio::piped()).spawn().unwrap();
+        assert!(started("97531.5").is_some());
+        drop(child.stdin.take());
+        child.wait().unwrap();
+        assert!(gone("97531.5"));
+
+        // Its owner is killed: nobody closes anything, the system does.
+        let owner = r#"( sleep 97532 & exec sleep 97532 ) | "$@""#;
+        let watched = watched(Path::new("/bin/sleep"));
+        let mut owner = Command::new("/bin/sh").args(["-c", owner, "owner"]).arg(watched.get_program()).args(watched.get_args()).arg("97533.5").spawn().unwrap();
+        assert!(started("97533.5").is_some());
+        Command::new("pkill").args(["-9", "-f", "^sleep 97532"]).status().unwrap();
+        assert!(gone("97533.5"));
+        let _ = owner.wait();
+
+        // It ends by itself: so does the shell, with the same code.
+        let mut child = self::watched(Path::new("/usr/bin/false")).stdin(Stdio::piped()).spawn().unwrap();
+        let _open = child.stdin.take(); // `wait` would close it
+        assert_eq!(child.wait().unwrap().code(), Some(1));
+    }
 }
 
 #[cfg(all(test, windows))]

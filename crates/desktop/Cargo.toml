@@ -38,6 +38,11 @@ windows = { version = "0.62", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSAppearance", "NSControl", "NSPasteboard", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView"] }
+objc2-foundation = { version = "0.3", features = ["NSString"] }
+
 [features]
 # GPUI Kit's in-process driver: lets a test script click, type and take screenshots in
 # the running app (debug builds only, started by GPUI_KIT_DRIVER=stdin). Used by scripts/e2e.*.

@@ -36,12 +36,18 @@ pub enum Want {
     /// A microphone; empty = the default (Windows: the communications default).
     Mic(String),
     /// A playback device, recorded as loopback; empty = the default.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     Output(String),
     /// Windows: the communications playback device, only if it is not the default one.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     CommsOutput,
     /// Windows: the playback device a call app uses, if it is neither of the two.
     /// With the name of the device the user chose, if they did: that one is recorded anyway.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     CallOutput(String),
+    /// macOS: whatever is played, on all devices.
+    #[cfg(target_os = "macos")]
+    Everything,
 }
 
 /// Keeps each device open on a thread of its own: a driver that hangs while a headset connects holds up neither the
@@ -96,6 +102,9 @@ pub struct Slot {
     want: Want,
     source: Arc<Source>,
     open: Option<(cpal::Stream, String)>,
+    /// The tap `open` records from. It goes after the stream (fields are dropped in this order).
+    #[cfg(target_os = "macos")]
+    tap: Option<Tapped>,
     /// Samples a second and channels of a playback device when it was opened.
     format: Option<(u32, u16)>,
     /// The number of the stream whose sound counts. While another device opens, the old one keeps recording.
@@ -140,6 +149,43 @@ impl Pulse {
     }
 }
 
+/// A tap that is being recorded from, and what is known about it.
+#[cfg(target_os = "macos")]
+struct Tapped {
+    _tap: crate::coreaudio::Tap,
+    /// Where the Mac played when it was made.
+    output: Option<crate::coreaudio::Output>,
+    /// Set by the stream whenever it delivers anything but digital silence.
+    sounded: Arc<AtomicBool>,
+    deaf: Deaf,
+}
+
+/// Notices a tap that delivers nothing but zeros although a program plays: macOS sometimes leaves one like that for
+/// minutes, and only a new one hears again. Silence looks the same, so each time in vain it waits twice as long.
+#[cfg(target_os = "macos")]
+struct Deaf {
+    since: f64,
+    patience: f64,
+}
+
+#[cfg(target_os = "macos")]
+impl Deaf {
+    const FIRST: f64 = 10.0;
+
+    fn is_it(&mut self, now: f64, sounded: bool, plays: impl FnOnce() -> bool) -> bool {
+        if sounded {
+            *self = Self { since: now, patience: Self::FIRST };
+        } else if now - self.since >= self.patience {
+            self.since = now;
+            if plays() {
+                self.patience = (self.patience * 2.0).min(600.0);
+                return true;
+            }
+        }
+        false
+    }
+}
+
 /// What `refresh` found.
 struct Switched {
     side: Side,
@@ -148,7 +194,7 @@ struct Switched {
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
+        Self { side, want, source, open: None, #[cfg(target_os = "macos")] tap: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
     }
 
     /// Opens the device, says whether that worked, and looks after it until `stopped`.
@@ -195,6 +241,10 @@ impl Slot {
     /// Looks at the devices again (call about once a second, with wall-clock seconds): opens the wanted
     /// device, or moves to another one when the old is gone, broke, or is no longer the default.
     fn refresh(&mut self, host: &cpal::Host, now: f64) -> Option<Switched> {
+        #[cfg(target_os = "macos")]
+        if matches!(self.want, Want::Everything) {
+            return self.refresh_tap(host, now);
+        }
         if self.errored.swap(false, Ordering::Relaxed) && self.open.take().is_some() {
             self.retry_at = now + REOPEN_AFTER;
         }
@@ -246,6 +296,59 @@ impl Slot {
         }
     }
 
+    /// `refresh` for the tap: it is made anew when it broke, when the Mac plays on another device or in another format
+    /// (AirPods go over to telephone sound for a call), and when it has gone deaf. The old one goes on until then.
+    #[cfg(target_os = "macos")]
+    fn refresh_tap(&mut self, host: &cpal::Host, now: f64) -> Option<Switched> {
+        if self.errored.swap(false, Ordering::Relaxed) && self.open.take().is_some() {
+            self.tap = None;
+            self.retry_at = now + REOPEN_AFTER;
+        }
+        if now < self.retry_at {
+            return None;
+        }
+        let output = crate::coreaudio::default_output();
+        let mut patience = Deaf::FIRST;
+        if let Some(t) = self.tap.as_mut().filter(|_| self.open.is_some()) {
+            let deaf = t.deaf.is_it(now, t.sounded.swap(false, Ordering::Relaxed), || crate::coreaudio::clients().iter().any(|c| c.plays));
+            if !deaf && t.output == output {
+                return None;
+            }
+            if deaf {
+                log::info!("nothing but silence from the Mac although something plays, listening anew");
+                patience = t.deaf.patience;
+            }
+        }
+        let opened = crate::coreaudio::Tap::open().and_then(|tap| {
+            let id = cpal::DeviceId::new(cpal::HostId::CoreAudio, tap.uid.clone());
+            // It is there a moment after it was made.
+            let device = (0..20).find_map(|n| {
+                std::thread::sleep(Duration::from_millis(if n == 0 { 0 } else { 50 }));
+                host.device_by_id(&id)
+            });
+            let device = device.ok_or_else(|| anyhow!("the tap's device is not there"))?;
+            let sounded = Arc::new(AtomicBool::new(false));
+            Ok((self.open_with(&device, false, Some(sounded.clone()))?, tap, sounded))
+        });
+        match opened {
+            Ok((stream, tap, sounded)) => {
+                log::info!("audio device opened ({:?})", self.side);
+                let name = output.as_ref().map(|o| o.name.clone()).unwrap_or_default();
+                let moved = self.tap.as_ref().is_some_and(|t| t.output.as_ref().map(|o| &o.name) != output.as_ref().map(|o| &o.name));
+                self.open = Some((stream, name.clone()));
+                self.tap = Some(Tapped { _tap: tap, output, sounded, deaf: Deaf { since: now, patience } });
+                self.errored.store(false, Ordering::Relaxed);
+                self.ever_opened = true;
+                (moved && !name.is_empty()).then_some(Switched { side: self.side, name })
+            }
+            Err(e) => {
+                log::warn!("what the Mac plays cannot be recorded: {e:#}");
+                self.retry_at = now + if self.open.is_some() { 2.0 } else { RETRY };
+                None
+            }
+        }
+    }
+
     /// The playback device runs in another format than it was opened in (a headset that went over to telephone sound, the
     /// setting in Windows): what it plays may no longer arrive, and nothing says so. A microphone is noticed by its pulse.
     fn has_changed(&self, device: &cpal::Device) -> bool {
@@ -259,17 +362,19 @@ impl Slot {
 
     /// With the long buffer, or with the driver's own if it refuses that.
     fn open_device(&mut self, device: &cpal::Device) -> Result<cpal::Stream> {
-        self.open_with(device, cfg!(windows)).or_else(|e| {
+        self.open_with(device, cfg!(windows), None).or_else(|e| {
             if !cfg!(windows) {
                 return Err(e);
             }
             log::warn!("audio device refused the long buffer ({:?}): {e:#}", self.side);
-            self.open_with(device, false)
+            self.open_with(device, false, None)
         })
     }
 
-    fn open_with(&mut self, device: &cpal::Device, long_buffer: bool) -> Result<cpal::Stream> {
-        let output = !matches!(self.want, Want::Mic(_));
+    /// `sounded` is set as soon as the device delivers anything but digital silence.
+    fn open_with(&mut self, device: &cpal::Device, long_buffer: bool, sounded: Option<Arc<AtomicBool>>) -> Result<cpal::Stream> {
+        // The tap is a device to record from, like a microphone.
+        let output = !matches!(self.want, Want::Mic(_)) && sounded.is_none();
         // An input stream on an output device is WASAPI loopback: everything the PC plays.
         let cfg = if output { device.default_output_config()? } else { device.default_input_config()? };
         let rate = cfg.sample_rate();
@@ -299,7 +404,12 @@ impl Slot {
         let stream = match cfg.sample_format() {
             cpal::SampleFormat::F32 => device.build_input_stream(
                 stream_config,
-                move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s) },
+                move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id {
+                    if let Some(sounded) = &sounded && data.iter().any(|s| *s != 0.0) {
+                        sounded.store(true, Ordering::Relaxed);
+                    }
+                    beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s)
+                },
                 on_error,
                 None,
             )?,
@@ -444,6 +554,8 @@ fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, Stri
             find(host.output_devices().ok()?, &comms, true)
         }
         Want::CallOutput(_) => None,
+        #[cfg(target_os = "macos")]
+        Want::Everything => None, // see `refresh_tap`
     }
 }
 
@@ -455,6 +567,8 @@ pub fn list(side: Side) -> Vec<String> {
         Side::System => host.output_devices(),
     };
     let mut names: Vec<String> = devices.into_iter().flatten().filter_map(|d| name_of(&d)).collect();
+    #[cfg(target_os = "macos")]
+    names.retain(|name| !system::is_made_up(name));
     names.dedup();
     names
 }
@@ -478,6 +592,18 @@ mod tests {
         assert_eq!(out(&["Speakers"], None), None, "recorded as the default already");
         assert_eq!(out(&["Speakers", "Headset"], None).as_deref(), Some("Headset"));
         assert_eq!(out(&["Monitor", "Headset"], Some("Headset")).as_deref(), Some("Headset"), "no jumping");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_deaf_tap_is_noticed_and_silence_does_not_wear_it_out() {
+        let mut deaf = Deaf { since: 0.0, patience: Deaf::FIRST };
+        assert!(!(1..60).any(|t| deaf.is_it(t.into(), t % 9 == 0, || true)), "it hears");
+        assert!(!(60..200).any(|t| deaf.is_it(t.into(), false, || false)), "nobody plays anything");
+        let anew = (200..1000).filter(|t| deaf.is_it((*t).into(), false, || true)).count();
+        assert!((4..=7).contains(&anew), "a program that plays silence all day: {anew}");
+        assert!(!deaf.is_it(1000.0, true, || true));
+        assert!(deaf.is_it(1010.0, false, || true), "it had heard something, so it is watched closely again");
     }
 
     #[test]

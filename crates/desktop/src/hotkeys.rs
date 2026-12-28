@@ -33,8 +33,29 @@ impl Which {
     }
 }
 
+/// A combination as it reads on this system and in this language: "Strg+Alt+R", "Ctrl+Alt+R", on the Mac "⌃⌥R".
+pub fn shown(combo: &str) -> String {
+    let mac = cfg!(target_os = "macos");
+    let names = combo.split('+').map(|k| match k.trim() {
+        "Ctrl" if mac => "⌃",
+        "Alt" if mac => "⌥",
+        "Shift" if mac => "⇧",
+        "Cmd" if mac => "⌘",
+        "Enter" if mac => "↩",
+        "Backspace" if mac => "⌫",
+        "Delete" if mac => "⌦",
+        "Up" if mac => "↑",
+        "Down" if mac => "↓",
+        "Left" if mac => "←",
+        "Right" if mac => "→",
+        "Ctrl" if noforgetti_core::i18n::german() => "Strg",
+        k => k,
+    });
+    names.collect::<Vec<_>>().join(if mac { "" } else { "+" })
+}
+
 /// "Ctrl+Alt+R" -> the crate's notation "control+alt+KeyR".
-fn parse(combo: &str) -> Option<HotKey> {
+pub fn parse(combo: &str) -> Option<HotKey> {
     let parts: Vec<String> = combo
         .split('+')
         .map(|p| p.trim())
@@ -138,7 +159,12 @@ pub fn change(which: Which, combo: &str, other: &str, cx: &mut App) -> Result<()
 pub fn validate(combo: &str, other: &str) -> Result<HotKey, String> {
     let has_modifier = combo.split('+').any(|p| matches!(p.trim().to_ascii_lowercase().as_str(), "ctrl" | "alt" | "cmd" | "win" | "super"));
     if !has_modifier {
-        return Err(t("Use Ctrl or Alt together with a key.", "Nimm Strg oder Alt zusammen mit einer Taste.").into());
+        return Err(if cfg!(target_os = "macos") {
+            t("Use ⌃, ⌥ or ⌘ together with a key.", "Nimm ⌃, ⌥ oder ⌘ zusammen mit einer Taste.")
+        } else {
+            t("Use Ctrl or Alt together with a key.", "Nimm Strg oder Alt zusammen mit einer Taste.")
+        }
+        .into());
     }
     let key = parse(combo).ok_or_else(|| t("This combination is not possible.", "Diese Kombination geht nicht.").to_string())?;
     if parse(other).is_some_and(|o| o.id() == key.id()) {
@@ -197,6 +223,13 @@ mod tests {
         assert!(parse("Ctrl+Alt+R").is_some());
         assert!(parse("Strg + Alt + X").is_some());
         assert!(parse("Ctrl+Alt+").is_none());
+    }
+
+    #[test]
+    fn combinations_read_as_on_the_keyboard() {
+        assert_eq!(super::shown("Ctrl+Alt+R").chars().filter(|c| c.is_ascii_uppercase()).next_back(), Some('R'));
+        #[cfg(target_os = "macos")]
+        assert_eq!(super::shown("Ctrl+Alt+Shift+Cmd+Up"), "⌃⌥⇧⌘↑");
     }
 
     #[test]

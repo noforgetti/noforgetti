@@ -259,7 +259,7 @@ impl Render for MainView {
         let motion = cx.theme().motion_tokens().spring_move.with_travel(true);
         let width = f32::from(gpui_kit::base::spring((ElementId::from("sidebar"), "width"), px(target), motion, window, cx));
         let m = model.read(cx);
-        let title_bar = self.title_bar(m, Some(width), cx);
+        let title_bar = self.title_bar(m, Some(width), window.is_fullscreen(), cx);
         let sidebar = Some(
             div()
                 .h_full()
@@ -428,10 +428,7 @@ pub fn badge(text: &str, cx: &App) -> impl IntoElement {
 /// A key combination as it reads on this system and in this language ("Strg + Alt + R" in German).
 #[track_caller]
 pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {
-    let text = combo.split('+').map(|k| match k.trim() {
-        "Ctrl" if noforgetti_core::i18n::german() => "Strg",
-        k => k,
-    }).collect::<Vec<_>>().join(" + ");
+    let text = crate::hotkeys::shown(combo).replace('+', " + ");
     div().px_2().py_0p5().rounded_sm().border_1().border_color(cx.theme().border).child(Label::new(text).text_sm())
 }
 

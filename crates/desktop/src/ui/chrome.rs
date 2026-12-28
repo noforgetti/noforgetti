@@ -28,6 +28,8 @@ pub const COLLAPSE_BELOW: f32 = 820.;
 /// The open sidebar; the title bar's left part has the same width, so the sidebar reaches to the top of the window.
 pub const SIDEBAR_WIDTH: f32 = 232.;
 const ICONS_WIDTH: f32 = 48.;
+/// What the Mac's round window buttons take on the left of the title bar.
+const LIGHTS: f32 = 78.;
 /// The title bar: the caption buttons, the search button, in the settings the way back.
 pub const TITLE_HEIGHT: f32 = 40.;
 
@@ -54,10 +56,13 @@ impl MainView {
     /// The window's own title bar: on the left, in the sidebar's colour, the search over everything, or in the settings
     /// the way back; in the settings their name in the middle; on the right the caption buttons. It moves the
     /// window, a double click maximises it, closing goes to the tray as before (the close button sends WM_CLOSE).
-    pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, cx: &App) -> impl IntoElement + use<> {
+    pub(super) fn title_bar(&self, m: &Model, side: Option<f32>, full_screen: bool, cx: &App) -> impl IntoElement + use<> {
         let settings = matches!(m.route, Route::Settings { .. });
         // While the width moves, the shape it is closer to.
         let narrow = side.is_some_and(|w| w < (ICONS_WIDTH + SIDEBAR_WIDTH + wider(cx)) / 2.);
+        // The Mac's round window buttons lie on the left, except in full screen. They are wider than a sidebar of icons,
+        // so there the search stands beside them, on the page.
+        let lights = cfg!(target_os = "macos") && !full_screen;
         let left = h_flex()
             .id("title-left")
             .h_full()
@@ -66,7 +71,8 @@ impl MainView {
             .gap_0p5()
             // Wide, so that the icon and the word stand exactly over those of the places below.
             .px(px(if narrow { 8. } else { 11. }))
-            .when_some(side, |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
+            .when(lights, |d| d.pl(px(LIGHTS)))
+            .when_some(side.filter(|_| !(lights && narrow)), |d, w| d.w(px(w)).bg(cx.theme().sidebar).border_r_1().border_color(cx.theme().sidebar_border))
             // The title bar is the window's drag area; a button has to cover it, or Windows takes the click to move
             // the window and the button never hears it.
             .child(div().occlude().when(!settings, |d| d.flex_1()).child(if settings { back_button(narrow) } else { search_button(narrow, cx) }));

@@ -1,16 +1,13 @@
-//! macOS: what the Mac plays, as the second track. NOT BUILT YET: it needs a Core Audio process tap
-//! (`CATapDescription`, macOS 14.4+) plus the "system audio" permission, and is written and tested on a Mac.
-//!
-//! What to do here: return the device(s) for the setting `playback` from `wants` as a new kind of `Want`
-//! (or add a tap-based source next to the cpal slots in `devices.rs`), feeding `track::Source::push` with
-//! mono samples like every other source. Everything else is done: the second track is aligned by the
-//! clock, so until then it is a silent file of the right length and the rest of the app runs on the Mac.
+//! macOS: what the Mac plays, as the second track. One tap takes everything on whichever device it is played, so there
+//! is nothing to choose and nothing to follow; only when the Mac goes over to another device the tap is made anew.
 
 use super::devices::Want;
+use crate::coreaudio;
+use crate::detect::apps;
 
+/// The chosen playback device means nothing here: the tap hears all of them.
 pub fn wants(_playback: &str) -> Vec<Want> {
-    log::warn!("system audio capture is not built for this system yet; the second track stays silent");
-    Vec::new()
+    vec![Want::Everything]
 }
 
 /// Roles do not exist outside Windows: the plain default is used.
@@ -18,7 +15,23 @@ pub fn default_name(_capture: bool, _communications: bool) -> Option<String> {
     None
 }
 
-/// Which devices the call apps use: not looked up here yet, so the defaults are recorded.
-pub fn used_by_calls(_capture: bool) -> Vec<String> {
-    Vec::new()
+/// The microphones the call apps use now.
+pub fn used_by_calls(capture: bool) -> Vec<String> {
+    let mut names = Vec::new();
+    for client in coreaudio::clients().into_iter().filter(|c| capture && c.records) {
+        let app = crate::mac::app_of(client.pid, &client.bundle);
+        if apps::for_process(&app).is_some() || apps::is_browser(&apps::app_id(&app)) {
+            for name in client.devices(capture).into_iter().filter(|name| !is_made_up(name)) {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+        }
+    }
+    names
+}
+
+/// Devices no voice comes from: our own tap, and what call apps set up to share a computer's sound.
+pub fn is_made_up(name: &str) -> bool {
+    name.starts_with(coreaudio::TAP_NAME) || ["Microsoft Teams Audio", "ZoomAudioDevice"].iter().any(|n| name.contains(n)) || name.starts_with("CADefaultDeviceAggregate")
 }

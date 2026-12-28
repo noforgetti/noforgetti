@@ -131,7 +131,8 @@ pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
             }
             Err(e) => log::info!("no running instance ({e})"),
         }
-        listener = ListenerOptions::new().name(ns.clone()).create_sync();
+        // Nobody answered. On the Mac the socket is a file, and one that a crash left behind is replaced.
+        listener = ListenerOptions::new().name(ns.clone()).try_overwrite(cfg!(unix)).create_sync();
         if listener.is_ok() {
             break;
         }
@@ -177,6 +178,19 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(claim(&Request::Open(vec!["x".into()])).is_none(), "second claim must hand over");
         assert_eq!(rx.recv_blocking().unwrap(), Request::Open(vec!["x".into()]));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_socket_left_by_a_crash_is_replaced() {
+        use interprocess::local_socket::{GenericNamespaced, ListenerOptions, ToNsName as _, traits::ListenerExt as _, traits::Listener as _};
+        let name = || format!("noforgetti-left-{}.sock", std::process::id()).to_ns_name::<GenericNamespaced>().unwrap();
+        let mut left = ListenerOptions::new().name(name()).create_sync().unwrap();
+        left.do_not_reclaim_name_on_drop();
+        drop(left);
+        assert!(ListenerOptions::new().name(name()).create_sync().is_err(), "the file is still there");
+        let ours = ListenerOptions::new().name(name()).try_overwrite(true).create_sync().unwrap();
+        let _ = ours.incoming();
     }
 
     #[test]

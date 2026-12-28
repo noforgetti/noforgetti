@@ -19,7 +19,7 @@ pub struct App {
     /// Windows process names (exe without ".exe"), compared ignoring case. A Store app's package family name
     /// contains one of them ("MSTeams_8wekyb3d8bbwe"), which is how its microphone marker is traced back.
     pub windows: &'static [&'static str],
-    /// macOS bundle ids. Only the ones known for certain; the Mac side checks and completes them.
+    /// macOS bundle ids. One also stands for everything under it: "us.zoom" for "us.zoom.xos".
     pub macos: &'static [&'static str],
     /// A browser window title that shows one of its calls (regex, ignoring case); `None` without a web version.
     pub browser_title: Option<&'static str>,
@@ -53,27 +53,30 @@ const fn phone(id: &'static str, name: &'static str, short: &'static str, badge:
 pub static APPS: &[App] = &[
     meeting("Teams", "Microsoft Teams", "Teams", "T", &["ms-teams", "Teams", "Teams1"], &["com.microsoft.teams2", "com.microsoft.teams"], Some("Microsoft Teams")),
     meeting("GoogleMeet", "Google Meet", "Google Meet", "M", &[], &[], Some(r"^Meet\s*[-–—]|Google Meet")),
-    meeting("Zoom", "Zoom", "Zoom", "Z", &["Zoom"], &["us.zoom.xos"], Some(r"\bZoom\b")),
-    meeting("Webex", "Webex", "Webex", "W", &["CiscoCollabHost", "webexmta", "atmgr"], &["Cisco-Systems.Spark"], Some(r"\bWebex\b")),
+    meeting("Zoom", "Zoom", "Zoom", "Z", &["Zoom"], &["us.zoom"], Some(r"\bZoom\b")),
+    meeting("Webex", "Webex", "Webex", "W", &["CiscoCollabHost", "webexmta", "atmgr"], &["Cisco-Systems.Spark", "com.cisco.webex", "com.cisco.webexmeetingsapp", "com.webex.meetingmanager"], Some(r"\bWebex\b")),
     meeting("GoTo", "GoTo", "GoTo", "G", &["GoTo"], &[], None),
     meeting("Jitsi", "Jitsi Meet", "Jitsi", "JM", &[], &[], Some(r"\bJitsi Meet\b")),
     // Only as the name at the end: "whereby" is also an English word.
     meeting("Whereby", "Whereby", "Whereby", "WB", &[], &[], Some(r"(^|\|\s*)Whereby$")),
+    // On the Mac nobody can see which page it is, only that a page is in a call.
+    meeting("Browser", "Google Meet, Jitsi, Whereby …", "Browser", "B", &[], &[], None),
+    phone("FaceTime", "FaceTime", "FaceTime", "FT", &[], &["com.apple.FaceTime", "com.apple.avconferenced"], None),
     phone("3CX", "3CX", "3CX", "3CX", &["3CXSoftphone", "3CXDMCC.3CX"], &[], Some(r"\b3CX\b")),
     phone("PhoneLink", "Phone Link", "Phone Link", "PL", &["PhoneExperienceHost", "Microsoft.YourPhone"], &[], None),
     phone("WhatsApp", "WhatsApp", "WhatsApp", "WA", &["WhatsApp.Root", "WhatsApp"], &["net.whatsapp.WhatsApp"], Some(r"\bWhatsApp\b")),
     phone("Slack", "Slack", "Slack", "S", &["slack"], &["com.tinyspeck.slackmacgap"], None),
-    phone("RingCentral", "RingCentral", "RingCentral", "RC", &["RingCentral"], &[], None),
-    phone("Dialpad", "Dialpad", "Dialpad", "D", &["Dialpad"], &[], None),
-    phone("Aircall", "Aircall", "Aircall", "A", &["AircallWorkspace"], &[], None),
+    phone("RingCentral", "RingCentral", "RingCentral", "RC", &["RingCentral"], &["com.ringcentral.glip"], None),
+    phone("Dialpad", "Dialpad", "Dialpad", "D", &["Dialpad"], &["com.electron.dialpad"], None),
+    phone("Aircall", "Aircall", "Aircall", "A", &["AircallWorkspace"], &["io.aircall.phone"], None),
     phone("Swyx", "SwyxIt!", "SwyxIt!", "SW", &["SwyxIt!"], &[], None),
     phone("Cloudya", "NFON Cloudya", "Cloudya", "C", &["Cloudya"], &[], None),
     phone("Jabber", "Cisco Jabber", "Jabber", "J", &["CiscoJabber"], &["com.cisco.Jabber"], None),
     phone("Zoiper", "Zoiper", "Zoiper", "ZP", &["Zoiper5", "Zoiper"], &[], None),
     phone("MicroSIP", "MicroSIP", "MicroSIP", "MS", &["MicroSIP"], &[], None),
-    phone("Linphone", "Linphone", "Linphone", "L", &["Linphone"], &[], None),
+    phone("Linphone", "Linphone", "Linphone", "L", &["Linphone"], &["com.belledonnecommunications.linphone", "com.linphone.linphone"], None),
     phone("Signal", "Signal", "Signal", "SG", &["Signal"], &["org.whispersystems.signal-desktop"], None),
-    phone("Telegram", "Telegram", "Telegram", "TG", &["Telegram"], &["ru.keepcoder.Telegram", "org.telegram.desktop"], None),
+    phone("Telegram", "Telegram", "Telegram", "TG", &["Telegram"], &["ru.keepcoder.Telegram", "org.telegram.desktop", "com.tdesktop.Telegram"], None),
     phone("Discord", "Discord", "Discord", "DC", &["Discord"], &["com.hnc.Discord"], None),
 ];
 
@@ -82,8 +85,29 @@ pub static APPS: &[App] = &[
 pub static BROWSERS: &[&str] = &[
     "msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "arc",
     "com.microsoft.edgemac", "com.google.Chrome", "org.mozilla.firefox", "com.brave.Browser", "com.operasoftware.Opera",
-    "com.vivaldi.Vivaldi", "company.thebrowser.Browser", "com.apple.Safari",
+    "com.vivaldi.Vivaldi", "company.thebrowser.Browser", "company.thebrowser.dia", "com.apple.Safari", "com.kagi.kagimacOS",
+    "app.zen-browser.zen", "com.duckduckgo.macos.browser", "ai.perplexity.comet", "com.openai.atlas",
 ];
+
+/// A call in a browser whose page nobody can see (macOS).
+pub fn in_browser() -> &'static App {
+    by_id("Browser").expect("in the catalogue")
+}
+
+/// The apps that exist on this system, for the settings and for lists people read.
+pub fn here() -> impl Iterator<Item = &'static App> {
+    APPS.iter().filter(|app| if cfg!(windows) { !app.windows.is_empty() || app.browser_title.is_some() } else { !app.macos.is_empty() || app.id == "Browser" })
+}
+
+/// Whether a bundle id is `id` or something under it.
+fn is_under(id: &str, bundle: &str) -> bool {
+    bundle.get(..id.len()).is_some_and(|start| start.eq_ignore_ascii_case(id)) && matches!(bundle.as_bytes().get(id.len()), None | Some(b'.'))
+}
+
+/// A macOS bundle id as the catalogue writes it: that of the browser for one of its helpers.
+pub fn app_id(bundle: &str) -> String {
+    BROWSERS.iter().filter(|b| b.contains('.')).find(|b| is_under(b, bundle)).map_or_else(|| bundle.to_string(), |b| b.to_string())
+}
 
 impl App {
     /// Whether a window of the app ever carries the call's name. Only Teams, Webex and Google Meet do. Zoom and GoTo show
@@ -109,7 +133,7 @@ pub fn by_id(id: &str) -> Option<&'static App> {
 
 /// The app a running process belongs to: a Windows process name ("ms-teams") or a macOS bundle id.
 pub fn for_process(name: &str) -> Option<&'static App> {
-    APPS.iter().find(|app| app.windows.iter().chain(app.macos).any(|p| p.eq_ignore_ascii_case(name)))
+    APPS.iter().find(|app| app.windows.iter().any(|p| p.eq_ignore_ascii_case(name)) || app.macos.iter().any(|id| is_under(id, name)))
 }
 
 /// The app a Windows package family name belongs to ("MSTeams_8wekyb3d8bbwe", "3CXDMCC.3CX_bhm4yemhnd70e").
@@ -151,12 +175,23 @@ mod tests {
             ("SwyxIt!", Some("Swyx")),
             ("microsip", Some("MicroSIP")),
             ("us.zoom.xos", Some("Zoom")),
+            ("us.zoom.CptHost", Some("Zoom")),
+            ("us.zoomed", None),
+            ("com.microsoft.teams2.modulehost", Some("Teams")),
+            ("com.apple.avconferenced", Some("FaceTime")),
             ("ZoomIt", None),
             ("msedge", None),
             ("noforgetti", None),
         ] {
             assert_eq!(for_process(process).map(|a| a.id), id, "{process}");
         }
+    }
+
+    #[test]
+    fn a_browser_answers_for_its_helpers() {
+        assert_eq!(app_id("com.google.Chrome.helper"), "com.google.Chrome");
+        assert_eq!(app_id("com.google.ChromeRemoteDesktop"), "com.google.ChromeRemoteDesktop");
+        assert_eq!(app_id("us.zoom.xos"), "us.zoom.xos");
     }
 
     #[test]
@@ -204,8 +239,11 @@ mod tests {
         badges.dedup();
         assert_eq!(ids.len(), APPS.len());
         assert_eq!(badges.len(), APPS.len());
-        assert!(APPS.iter().all(|a| !a.windows.is_empty() || a.browser_title.is_some()));
-        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 7);
+        assert!(APPS.iter().all(|a| !a.windows.is_empty() || !a.macos.is_empty() || a.browser_title.is_some() || a.id == "Browser"));
+        assert_eq!(APPS.iter().filter(|a| a.group == Group::Meetings).count(), 8);
+        let here: Vec<_> = here().map(|a| a.id).collect();
+        assert_eq!(here.contains(&"FaceTime"), !cfg!(windows));
+        assert_eq!(here.contains(&"PhoneLink"), cfg!(windows));
         assert_eq!(by_id("teams").map(|a| a.name), Some("Microsoft Teams"));
     }
 

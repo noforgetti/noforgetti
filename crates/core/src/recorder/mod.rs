@@ -29,7 +29,7 @@ mod system;
 
 use anyhow::{Context, Result, anyhow, bail};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::Arc;
 use std::thread::JoinHandle;
@@ -56,6 +56,9 @@ const TICK: Duration = Duration::from_millis(100);
 /// Whoever opens the computer after this long is not in the recorded call any more: a recording started by hand and
 /// forgotten must not go on the next morning.
 const OVER_AFTER_SLEEP: f64 = 3.0 * 3600.0;
+
+/// Leaves the microphone alone, so that a test of what the computer plays records nobody in the room.
+const NO_MICROPHONE_VAR: &str = "NOFORGETTI_NO_MICROPHONE";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -175,6 +178,20 @@ static RUNNING: AtomicUsize = AtomicUsize::new(0);
 /// Whether a call is being recorded right now.
 pub fn running() -> bool {
     RUNNING.load(Ordering::Relaxed) > 0
+}
+
+/// When the others were last heard in a recording, in milliseconds since the first question or answer. 0: never.
+static OTHERS_HEARD: AtomicU64 = AtomicU64::new(0);
+
+fn milliseconds() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// Whether the recording that runs has had sound from the others within `time`.
+pub fn others_heard_within(time: Duration) -> bool {
+    let last = OTHERS_HEARD.load(Ordering::Relaxed);
+    running() && last != 0 && milliseconds().saturating_sub(last) <= time.as_millis() as u64
 }
 
 struct Running;
@@ -394,6 +411,9 @@ impl Engine {
             let mic_src = Source::new(clock.clone(), RATE);
             mic.sources.push(mic_src.clone());
             let mut slots = vec![devices::Slot::new(Side::Mic, devices::Want::Mic(o.microphone.clone()), mic_src)];
+            if std::env::var_os(NO_MICROPHONE_VAR).is_some_and(|v| !v.is_empty()) {
+                slots.clear();
+            }
             for want in system::wants(&o.playback) {
                 let src = Source::new(clock.clone(), RATE);
                 system.sources.push(src.clone());
@@ -508,6 +528,9 @@ impl Engine {
         if !self.clock.is_paused() {
             let (mic, system) = (self.mic.take_stats(), self.system.take_stats());
             let _ = self.events.send(Event::Levels { mic: mic.rms, system: system.rms });
+            if system.peak > monitor::SILENCE_PEAK {
+                OTHERS_HEARD.store(milliseconds(), Ordering::Relaxed);
+            }
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
                 for change in self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked) {
@@ -584,7 +607,12 @@ fn keep_awake(on: bool) {
             log::warn!("the computer cannot be kept awake");
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        thread_local!(static AWAKE: std::cell::RefCell<Option<crate::mac::KeepAwake>> = const { std::cell::RefCell::new(None) });
+        AWAKE.with_borrow_mut(|awake| *awake = on.then(|| crate::mac::KeepAwake::new("Noforgetti records a call")));
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = on;
 }
 

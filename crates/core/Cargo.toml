@@ -93,6 +93,19 @@ windows = { version = "0.62", features = [
 # rustls with the platform verifier (OS trust store, so company TLS inspection works) and the system proxy.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "http2", "system-proxy"] }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+# API keys and sign-ins: encrypted with a key that lies in the login keychain.
+chacha20poly1305 = "0.10"
+security-framework = "3"
+# The tap on what the Mac plays, who uses the microphone, permissions, what keeps the Mac awake. cpal brings most along.
+libc = "0.2"
+objc2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVCaptureDevice", "AVMediaFormat", "block2"] }
+objc2-core-audio = "0.3"
+objc2-core-foundation = { version = "0.3", features = ["CFDictionary", "CFString"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSBundle", "NSDictionary", "NSProcessInfo", "NSString", "NSUUID", "NSValue"] }
+
 [build-dependencies]
 # Finds the Visual Studio Build Tools (build.rs). cc brings it along anyway.
 find-msvc-tools = "0.1"

@@ -93,6 +93,11 @@ pub fn run(args: &[String]) -> Option<i32> {
             None => usage_error("Noforgetti.exe --policy-templates <folder>"),
         });
     }
+    #[cfg(target_os = "macos")]
+    if has("--audio-programs") {
+        print!("{}", noforgetti_core::detect::report());
+        return Some(0);
+    }
     #[cfg(windows)]
     if has("--call-window") {
         attach_console();

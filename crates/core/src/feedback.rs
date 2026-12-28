@@ -62,7 +62,7 @@ pub fn system_name() -> String {
     }
     #[cfg(target_os = "macos")]
     {
-        "macOS".into()
+        crate::mac::version().map_or_else(|| "macOS".into(), |(version, build)| format!("macOS {version} (build {build})"))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {

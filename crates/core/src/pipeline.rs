@@ -143,7 +143,7 @@ impl Pipeline {
     pub fn discard(&self, id: JobId) {
         if let Some(Source::Call { dir, .. }) = self.0.failed.lock().unwrap().remove(&id)
             // The tests leave the user's bin alone. A folder that has no bin (a network drive) is deleted.
-            && (cfg!(test) || trash::delete(&dir).is_err())
+            && (cfg!(test) || note::bin().delete(&dir).is_err())
         {
             let _ = std::fs::remove_dir_all(dir);
         }
@@ -356,7 +356,13 @@ fn set_background(on: bool) {
     unsafe { SetPriorityClass(GetCurrentProcess(), if on { BELOW_NORMAL_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS }) };
 }
 
-#[cfg(not(windows))]
+/// This thread, and with it those the speech model starts for its work.
+#[cfg(target_os = "macos")]
+fn set_background(on: bool) {
+    if on { crate::mac::give_way() } else { crate::mac::take_turn() }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn set_background(_on: bool) {}
 
 /// How the recording in `dir` is transcribed, and who was invited to it: their names are spelled right.

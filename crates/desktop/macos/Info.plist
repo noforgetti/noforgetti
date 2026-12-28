@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>com.noforgetti.desktop</string>
+	<key>CFBundleName</key><string>Noforgetti</string>
+	<key>CFBundleDisplayName</key><string>Noforgetti</string>
+	<key>CFBundleExecutable</key><string>noforgetti</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<!-- Filled in by scripts/mac-bundle.sh from Cargo.toml. -->
+	<key>CFBundleShortVersionString</key><string>0.0.0</string>
+	<key>CFBundleVersion</key><string>0.0.0</string>
+	<key>CFBundleIconFile</key><string>Noforgetti</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key><string>14.6</string>
+	<!-- Lives in the menu bar; the Dock shows it only while its window is open. -->
+	<key>LSUIElement</key><true/>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSHumanReadableCopyright</key><string>© 2026 Noforgetti</string>
+	<!-- The questions macOS asks; in German in de.lproj/InfoPlist.strings. -->
+	<key>NSMicrophoneUsageDescription</key><string>Noforgetti records your microphone, so that your words are in the note.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>Noforgetti records what the others say in the call.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Noforgetti keeps your notes in Documents.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.noforgetti.license</string>
+			<key>UTTypeDescription</key><string>Noforgetti license</string>
+			<key>UTTypeConformsTo</key><array><string>public.json</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>nflicense</string></array></dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Noforgetti license</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>com.noforgetti.license</string></array>
+		</dict>
+		<!-- Recordings dropped on the icon are transcribed; no other program loses its files to that. -->
+		<dict>
+			<key>CFBundleTypeName</key><string>Audio or video</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>None</string>
+			<key>LSItemContentTypes</key><array><string>public.audiovisual-content</string></array>
+		</dict>
+	</array>
+</dict>
+</plist>

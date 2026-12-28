@@ -841,7 +841,8 @@ impl VoiceLibrary {
 fn same_file(a: &Path, b: &Path) -> bool {
     let key = |p: &Path| {
         let full = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().into_owned();
-        if cfg!(windows) { full.to_lowercase() } else { full }
+        // Neither Windows nor a Mac tells capital letters apart in names of files.
+        if cfg!(any(windows, target_os = "macos")) { full.to_lowercase() } else { full }
     };
     key(a) == key(b)
 }

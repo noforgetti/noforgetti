@@ -1,0 +1,115 @@
+//! What only the Mac has: the bundle the app lies in, the menu bar at the top of the screen, the Dock, files opened in the
+//! Finder.
+
+use crate::shell::{OpenSettings, ToggleRecord, TranscribeFile};
+use gpui_kit::component::input;
+use gpui_kit::*;
+use noforgetti_core::i18n::t;
+use std::path::PathBuf;
+
+actions!(noforgetti_menu, [About, Hide, HideOthers, ShowAll, Quit, CloseWindow, Minimize, Zoom, Help]);
+
+/// "…/Noforgetti.app", or `None` for a program started on its own (a development build).
+pub fn bundle() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
+}
+
+/// The Dock shows the app while its window is open, and with it the menu at the top of the screen. Without a window it
+/// lives in the menu bar alone.
+pub fn show_in_dock(show: bool, cx: &mut App) {
+    cx.set_activation_policy(if show { ActivationPolicy::Regular } else { ActivationPolicy::Accessory });
+}
+
+/// The menus at the top of the screen. Called again when the language changes.
+pub fn set_menus(cx: &mut App) {
+    let item = |en, de, action: Box<dyn Action>| MenuItem::Action { name: t(en, de).into(), action, os_action: None, checked: false, disabled: false };
+    let edit = |en, de, action: Box<dyn Action>, os| MenuItem::Action { name: t(en, de).into(), action, os_action: Some(os), checked: false, disabled: false };
+    let line = MenuItem::separator;
+    cx.set_menus(vec![
+        Menu::new("Noforgetti").items([
+            item("About Noforgetti", "Über Noforgetti", Box::new(About)),
+            line(),
+            item("Settings…", "Einstellungen …", Box::new(OpenSettings)),
+            line(),
+            item("Hide Noforgetti", "Noforgetti ausblenden", Box::new(Hide)),
+            item("Hide Others", "Andere ausblenden", Box::new(HideOthers)),
+            item("Show All", "Alle einblenden", Box::new(ShowAll)),
+            line(),
+            item("Quit Noforgetti", "Noforgetti beenden", Box::new(Quit)),
+        ]),
+        Menu::new(t("File", "Ablage")).items([
+            item("Start or Stop Recording", "Aufnahme starten oder beenden", Box::new(ToggleRecord)),
+            item("Transcribe a File…", "Datei transkribieren …", Box::new(TranscribeFile)),
+            line(),
+            item("Close Window", "Fenster schließen", Box::new(CloseWindow)),
+        ]),
+        Menu::new(t("Edit", "Bearbeiten")).items([
+            edit("Undo", "Widerrufen", Box::new(input::Undo), OsAction::Undo),
+            edit("Redo", "Wiederholen", Box::new(input::Redo), OsAction::Redo),
+            line(),
+            edit("Cut", "Ausschneiden", Box::new(input::Cut), OsAction::Cut),
+            edit("Copy", "Kopieren", Box::new(input::Copy), OsAction::Copy),
+            edit("Paste", "Einsetzen", Box::new(input::Paste), OsAction::Paste),
+            edit("Select All", "Alles auswählen", Box::new(input::SelectAll), OsAction::SelectAll),
+        ]),
+        Menu::new(t("Window", "Fenster")).items([
+            item("Minimize", "Im Dock ablegen", Box::new(Minimize)),
+            item("Zoom", "Zoomen", Box::new(Zoom)),
+        ]),
+        Menu::new(t("Help", "Hilfe")).items([item("Noforgetti Help", "Noforgetti-Hilfe", Box::new(Help))]),
+    ]);
+}
+
+pub fn init(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("cmd-q", Quit, None),
+        KeyBinding::new("cmd-h", Hide, None),
+        KeyBinding::new("cmd-alt-h", HideOthers, None),
+        KeyBinding::new("cmd-w", CloseWindow, None),
+        KeyBinding::new("cmd-m", Minimize, None),
+        KeyBinding::new("cmd-?", Help, None),
+    ]);
+    cx.on_action(|_: &Quit, cx| crate::recording::request_quit(cx));
+    cx.on_action(|_: &Hide, cx| cx.hide());
+    cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+    cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+    cx.on_action(|_: &About, cx| {
+        crate::app::model(cx).update(cx, |m, cx| m.open_settings(crate::app::Section::About, cx));
+        crate::open_main(cx);
+    });
+    cx.on_action(|_: &Help, cx| cx.open_url(t("https://noforgetti.com/en/help", "https://noforgetti.com/hilfe")));
+    fn main(cx: &mut App, act: impl FnOnce(&mut Window, &mut App) + 'static) {
+        if let Some(window) = crate::main_window(cx) {
+            cx.defer(move |cx| drop(window.update(cx, |_, window, cx| act(window, cx))));
+        }
+    }
+    cx.on_action(|_: &CloseWindow, cx| main(cx, crate::close_main));
+    cx.on_action(|_: &Minimize, cx| main(cx, |window, _| window.minimize_window()));
+    cx.on_action(|_: &Zoom, cx| main(cx, |window, _| window.zoom_window()));
+    set_menus(cx);
+}
+
+/// The files behind the addresses the Finder hands over ("file:///Volumes/Daten/Lizenz%202.nflicense").
+pub fn files(urls: &[String]) -> Vec<PathBuf> {
+    urls.iter().filter_map(|url| {
+        let path = url.strip_prefix("file://")?;
+        let path = path.strip_prefix("localhost").unwrap_or(path);
+        let (mut bytes, mut rest) = (Vec::new(), path.as_bytes());
+        while let Some((&byte, after)) = rest.split_first() {
+            let hex = after.get(..2).filter(|_| byte == b'%').and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok());
+            bytes.push(hex.unwrap_or(byte));
+            rest = if hex.is_some() { &after[2..] } else { after };
+        }
+        Some(PathBuf::from(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(bytes)))
+    }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn addresses_from_the_finder_become_files() {
+        let files = super::files(&["file:///Volumes/Daten/Meine%20Lizenz%20f%C3%BCr%20100%25.nflicense".into(), "https://noforgetti.com".into()]);
+        assert_eq!(files, [std::path::PathBuf::from("/Volumes/Daten/Meine Lizenz für 100%.nflicense")]);
+    }
+}

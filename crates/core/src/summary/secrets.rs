@@ -1,6 +1,5 @@
 //! API keys and sign-in tokens, bound to the OS user so a copied settings folder or backup does not leak them.
-//! Windows uses DPAPI. macOS (Keychain) is for the Mac side to add:
-//! implement [`Protector`] there and return it from [`default_protector`].
+//! Windows uses DPAPI, macOS a key in the login keychain.
 
 use crate::paths;
 use anyhow::{Context, Result};
@@ -10,6 +9,8 @@ use std::sync::Arc;
 
 #[cfg(windows)]
 mod dpapi;
+#[cfg(target_os = "macos")]
+mod keychain;
 
 pub trait Protector: Send + Sync {
     fn protect(&self, data: &[u8]) -> Result<Vec<u8>>;
@@ -17,10 +18,10 @@ pub trait Protector: Send + Sync {
     fn unprotect(&self, data: &[u8]) -> Result<Vec<u8>>;
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 struct Unsupported;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 impl Protector for Unsupported {
     fn protect(&self, _: &[u8]) -> Result<Vec<u8>> {
         anyhow::bail!(crate::i18n::t("Keys cannot be stored on this system yet.", "Schlüssel lassen sich auf diesem System noch nicht speichern."))
@@ -34,7 +35,9 @@ impl Protector for Unsupported {
 pub fn default_protector() -> Arc<dyn Protector> {
     #[cfg(windows)]
     return Arc::new(dpapi::Dpapi);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return Arc::new(keychain::Keychain);
+    #[cfg(not(any(windows, target_os = "macos")))]
     return Arc::new(Unsupported);
 }
 

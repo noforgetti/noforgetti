@@ -228,7 +228,6 @@ mod tests {
         let mut good = wav::WavWriter::create(&dir.join("system.wav")).unwrap();
         good.append(&[1; 1600]).unwrap();
         // Written to by a recording that runs: hands off, whatever its session says.
-        #[cfg(windows)]
         assert!(recover(dir).is_err());
         good.finalize().unwrap();
         std::fs::write(dir.join("mic.wav"), [7; 5000]).unwrap();

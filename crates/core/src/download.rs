@@ -237,7 +237,9 @@ pub fn free_space(path: &Path) -> Option<u64> {
         let mut free = 0u64;
         (unsafe { windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) } != 0).then_some(free)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return crate::mac::free_space(path);
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = path;
         None
@@ -252,7 +254,9 @@ pub fn metered() -> bool {
         let cost = NetworkInformation::GetInternetConnectionProfile().and_then(|p| p.GetConnectionCost()).and_then(|c| c.NetworkCostType());
         matches!(cost, Ok(NetworkCostType::Fixed | NetworkCostType::Variable))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    return crate::mac::metered();
+    #[cfg(not(any(windows, target_os = "macos")))]
     false
 }
 
@@ -413,7 +417,7 @@ pub fn sha256(path: &Path) -> Result<String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Unpacks a `.tar.bz2` (sherpa-onnx models) or `.zip` (llama.cpp server) into `into`, replacing that folder as a
+/// Unpacks a `.tar.bz2` (sherpa-onnx models), `.zip` or `.tar.gz` (llama.cpp server) into `into`, replacing that folder as a
 /// whole. It unpacks next to it first and renames at the end, so a failed or interrupted run leaves the old folder
 /// or none, never half a model. A single top-level folder in the archive is unwrapped:
 /// `extract("parakeet.tar.bz2", models/parakeet)` gives `models/parakeet/tokens.txt`. Entries that would land
@@ -424,7 +428,9 @@ pub fn extract(archive: &Path, into: &Path) -> Result<()> {
     let _ = fs::remove_dir_all(&temp); // left by a crash
     fs::create_dir_all(&temp)?;
     let unpacked = if name.ends_with(".tar.bz2") || name.ends_with(".tbz2") {
-        untar(archive, &temp)
+        File::open(archive).map_err(anyhow::Error::from).and_then(|f| untar(bzip2::read::MultiBzDecoder::new(io::BufReader::new(f)), &temp))
+    } else if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+        File::open(archive).map_err(anyhow::Error::from).and_then(|f| untar(flate2::read::MultiGzDecoder::new(io::BufReader::new(f)), &temp))
     } else if name.ends_with(".zip") {
         // zip's extract refuses names that leave the folder and links that point outside.
         File::open(archive).map_err(anyhow::Error::from).and_then(|f| Ok(zip::ZipArchive::new(f)?.extract(&temp)?))
@@ -442,9 +448,8 @@ pub fn extract(archive: &Path, into: &Path) -> Result<()> {
     placed.map_err(|e| anyhow!("{} {e:#}", t("Could not unpack the download:", "Der Download ließ sich nicht entpacken:")))
 }
 
-fn untar(archive: &Path, into: &Path) -> Result<()> {
-    let file = io::BufReader::new(File::open(archive)?);
-    let mut tar = tar::Archive::new(bzip2::read::MultiBzDecoder::new(file));
+fn untar(archive: impl Read, into: &Path) -> Result<()> {
+    let mut tar = tar::Archive::new(archive);
     for entry in tar.entries()? {
         let mut entry = entry?;
         // unpack_in skips paths with ".." silently; an archive like that is broken or hostile, so stop.

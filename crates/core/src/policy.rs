@@ -210,10 +210,12 @@ pub fn placed_by_admin(path: &std::path::Path) -> bool {
     }
 }
 
-/// Only an administrator can write to /Library and /etc.
+/// The file belongs to the system's administrator, and nobody else may write to it.
 #[cfg(not(windows))]
-pub fn placed_by_admin(_: &std::path::Path) -> bool {
-    true
+pub fn placed_by_admin(path: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    // A folder named by the environment belongs to a test or to the user alone.
+    std::env::var_os("NOFORGETTI_MACHINE_DIR").is_some_and(|d| !d.is_empty()) || std::fs::metadata(path).is_ok_and(|m| m.uid() == 0 && m.mode() & 0o022 == 0)
 }
 
 /// Sets `a.b` in the tree, keeping the type of the existing value (a DWORD 1 becomes `true` for a switch).

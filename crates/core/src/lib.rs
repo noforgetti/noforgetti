@@ -12,6 +12,8 @@ pub mod callnames;
 mod cancel;
 mod cohere;
 pub mod config;
+#[cfg(target_os = "macos")]
+mod coreaudio;
 pub mod detect;
 pub mod diarize;
 pub mod download;
@@ -27,6 +29,8 @@ pub mod keep;
 pub mod license;
 mod llama;
 pub mod logging;
+#[cfg(target_os = "macos")]
+pub mod mac;
 pub mod mcp;
 pub mod mend;
 pub mod models;

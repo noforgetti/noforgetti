@@ -10,6 +10,8 @@ mod cli;
 mod hotkeys;
 mod install;
 mod instance;
+#[cfg(target_os = "macos")]
+mod mac;
 mod notify;
 mod overlay;
 mod clipboard;
@@ -73,8 +75,33 @@ fn main() {
 
     let auto_record = arg_value("--auto-record").and_then(|v| v.parse::<u64>().ok());
 
-    gpui_kit::application().with_assets(AppAssets).run(move |cx: &mut App| {
+    let application = gpui_kit::application().with_assets(AppAssets);
+    // The Finder hands over files, and says when the app is opened that runs already, in its own ways.
+    #[cfg(target_os = "macos")]
+    let (application, opened) = {
+        let (tx, opened) = async_channel::unbounded();
+        application.on_open_urls(move |urls| {
+            let files = mac::files(&urls);
+            if !files.is_empty() {
+                let _ = tx.send_blocking(instance::Request::Open(files));
+            }
+        });
+        application.on_reopen(open_main);
+        // Without a place in the Dock until the window opens.
+        (application.with_windowing(WindowingRequest::Headless), opened)
+    };
+    application.run(move |cx: &mut App| {
         gpui_kit::init(cx);
+        #[cfg(target_os = "macos")]
+        {
+            mac::init(cx);
+            cx.spawn(async move |cx| {
+                while let Ok(request) = opened.recv().await {
+                    cx.update(|cx| handle(request, cx));
+                }
+            })
+            .detach();
+        }
         // Enter in a dialog presses the button that has the focus. The kit's own rule confirms whatever is focused, so
         // Enter on "Cancel" deleted.
         cx.bind_keys([KeyBinding::new("enter", NoAction, Some("Dialog"))]);
@@ -120,11 +147,18 @@ fn main() {
         update::setup(cx);
         // Appearance and autostart changes made in the settings apply at once.
         let mut autostart_was = model.read(cx).config.general.autostart;
+        #[cfg(target_os = "macos")]
+        let mut language_was = model.read(cx).config.general.language.clone();
         cx.observe(&model, move |m, cx| {
             let autostart = m.read(cx).config.general.autostart;
             if autostart != autostart_was {
                 autostart_was = autostart;
                 autostart::apply(autostart);
+            }
+            #[cfg(target_os = "macos")]
+            if m.read(cx).config.general.language != language_was {
+                language_was = m.read(cx).config.general.language.clone();
+                mac::set_menus(cx);
             }
             let appearance = m.read(cx).config.general.appearance.clone();
             let mode_now = gpui_kit::component::Theme::global(cx).mode;
@@ -290,6 +324,8 @@ pub fn open_main(cx: &mut App) {
     if let Some(h) = cx.try_global::<MainWindow>().and_then(|w| w.0) {
         if cx.windows().contains(&h) {
             let _ = h.update(cx, |_, window, _| window.activate_window());
+            #[cfg(target_os = "macos")]
+            cx.activate(true);
             return;
         }
     }
@@ -297,39 +333,61 @@ pub fn open_main(cx: &mut App) {
     if OPENING.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
+    #[cfg(target_os = "macos")]
+    mac::show_in_dock(true, cx);
     let place = app::model(cx).read(cx).config.general.window;
     // The window draws its own title bar (the sidebar and the page reach to the top, the caption buttons sit on them).
     let options = WindowOptions {
         window_bounds: Some(bounds(place, cx)),
         window_min_size: Some(size(px(640.), px(440.))),
+        // The Mac's round buttons in the middle of our title bar, which is a little higher than usual.
+        titlebar: Some(TitlebarOptions { traffic_light_position: Some(point(px(13.), px(13.))), ..gpui_kit::component::TitleBar::title_bar_options() }),
         ..gpui_kit::component::TitleBar::window_options()
     };
     let task = gpui_kit::open_window(options, cx, |window, cx| {
-        // Remember size and place when the window closes (it closes to the tray, the app keeps running).
+        // It closes to the tray, the app keeps running.
         window.on_window_should_close(cx, |window, cx| {
-            let b = window.window_bounds();
-            let (maximized, r) = match b {
-                WindowBounds::Maximized(r) | WindowBounds::Fullscreen(r) => (true, r),
-                WindowBounds::Windowed(r) => (false, r),
-            };
-            notify::first_close(cx);
-            let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized, rule: WindowPlace::RULE };
-            app::model(cx).update(cx, |m, cx| {
-                m.stop_sound_check();
-                m.set(cx, |c| c.general.window = Some(place));
-            });
-            rest_in(Duration::from_secs(10), cx);
+            closing(window, cx);
             true
         });
         cx.new(|cx| ui::MainView::new(window, cx))
     });
     cx.spawn(async move |cx| {
         if let Ok((h, _)) = task.await {
-            cx.update(|cx| cx.set_global(MainWindow(Some(h))));
+            cx.update(|cx| {
+                cx.set_global(MainWindow(Some(h)));
+                #[cfg(target_os = "macos")]
+                cx.activate(true);
+            });
         }
         OPENING.store(false, std::sync::atomic::Ordering::SeqCst);
     })
     .detach();
+}
+
+/// Closes the main window from the keyboard or a menu, as its own button does.
+#[cfg(target_os = "macos")]
+pub fn close_main(window: &mut Window, cx: &mut App) {
+    closing(window, cx);
+    window.remove_window();
+}
+
+/// Remembers size and place of the main window, which closes to the tray.
+fn closing(window: &mut Window, cx: &mut App) {
+    let b = window.window_bounds();
+    let (maximized, r) = match b {
+        WindowBounds::Maximized(r) | WindowBounds::Fullscreen(r) => (true, r),
+        WindowBounds::Windowed(r) => (false, r),
+    };
+    notify::first_close(cx);
+    let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized, rule: WindowPlace::RULE };
+    app::model(cx).update(cx, |m, cx| {
+        m.stop_sound_check();
+        m.set(cx, |c| c.general.window = Some(place));
+    });
+    rest_in(Duration::from_secs(10), cx);
+    #[cfg(target_os = "macos")]
+    mac::show_in_dock(false, cx);
 }
 
 /// Without a window the app only waits for the next call: what the window needed is given back.

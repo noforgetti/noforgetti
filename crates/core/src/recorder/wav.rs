@@ -31,13 +31,21 @@ fn header(data_len: u32) -> [u8; HEADER as usize] {
 
 /// Others may read the file while it is written, but not write or delete it: a second Noforgetti that finds the
 /// recording must not take it for one that was left behind.
-fn own(options: &mut OpenOptions) -> &mut OpenOptions {
+fn open_own(options: &mut OpenOptions, path: &Path) -> io::Result<File> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
-        options.share_mode(1); // FILE_SHARE_READ
+        options.share_mode(1).open(path) // FILE_SHARE_READ
     }
-    options
+    #[cfg(not(windows))]
+    {
+        let file = options.open(path)?;
+        // Held until the file is closed. A drive that knows no locks goes without.
+        match file.try_lock() {
+            Err(std::fs::TryLockError::WouldBlock) => Err(io::Error::new(io::ErrorKind::ResourceBusy, "another program writes this recording")),
+            _ => Ok(file),
+        }
+    }
 }
 
 pub struct WavWriter {
@@ -50,14 +58,16 @@ pub struct WavWriter {
 
 impl WavWriter {
     pub fn create(path: &Path) -> io::Result<Self> {
-        let mut file = own(OpenOptions::new().write(true).create(true).truncate(true)).open(path)?;
+        // Emptied only once it is ours.
+        let mut file = open_own(OpenOptions::new().write(true).create(true).truncate(false), path)?;
+        file.set_len(0)?;
         file.write_all(&header(0))?;
         Ok(Self { file, data: 0, owed: 0 })
     }
 
     /// Continues a file after `repair`, to append silence to the shorter of two recovered tracks.
     pub fn open_existing(path: &Path) -> io::Result<Self> {
-        let mut file = own(OpenOptions::new().read(true).write(true)).open(path)?;
+        let mut file = open_own(OpenOptions::new().read(true).write(true), path)?;
         let data = file.metadata()?.len().saturating_sub(HEADER);
         file.seek(SeekFrom::End(0))?;
         Ok(Self { file, data, owed: 0 })
@@ -115,7 +125,7 @@ impl WavWriter {
 /// Returns the number of samples. An odd trailing byte (cut off mid-sample) is dropped; a file that is
 /// not one of ours at all is an error and stays untouched.
 pub fn repair(path: &Path) -> io::Result<u64> {
-    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+    let mut file = open_own(OpenOptions::new().read(true).write(true), path)?;
     let len = file.metadata()?.len();
     if len < HEADER {
         // Crashed before the first header was written; an empty track is better than none.

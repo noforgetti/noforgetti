@@ -390,7 +390,17 @@ pub fn write_through(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// Moves a file to the bin.
 pub fn to_bin(path: &Path) -> Result<()> {
-    Ok(trash::delete(path)?)
+    Ok(bin().delete(path)?)
+}
+
+/// The recycle bin, or the Trash on the Mac.
+pub(crate) fn bin() -> trash::TrashContext {
+    #[allow(unused_mut)]
+    let mut bin = trash::TrashContext::new();
+    // Not by remote control of the Finder, which needs a permission of its own and plays a sound.
+    #[cfg(target_os = "macos")]
+    trash::macos::TrashContextExtMacos::set_delete_method(&mut bin, trash::macos::DeleteMethod::NsFileManager);
+    bin
 }
 
 /// Two changes to the same note put together: the user's in the editor (`mine`) and what the app wrote meanwhile

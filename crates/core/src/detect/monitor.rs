@@ -24,6 +24,9 @@ const START_AFTER_HITS: u32 = 2;
 /// recorded from then on.
 const SURELY_A_CALL: u32 = 45;
 
+/// A browser that never says when it is in a call: microphone and playback together for this many looks (ten seconds).
+const START_AFTER_HITS_UNSURE: u32 = 5;
+
 const STOP_AFTER_MISSES: u32 = 6;
 
 /// Some apps let go of the microphone while the user is muted. An app heard this many times without it is still in the
@@ -143,6 +146,8 @@ struct Seen {
     browser: bool,
     /// The process holding the microphone; its windows name the call.
     process: String,
+    /// Only a guess: a browser that uses the microphone and plays something.
+    unsure: bool,
 }
 
 impl Seen {
@@ -175,6 +180,14 @@ trait Sound {
     fn is_heard(&mut self, process: &str) -> bool;
     /// Whether this program has a playback running, silent or not.
     fn plays(&mut self, process: &str) -> bool;
+    /// Whether this program itself says that it is in a call; `None` if it never does.
+    fn in_call(&mut self, _process: &str) -> Option<bool> {
+        None
+    }
+    /// Whether the names of windows can be read here. They tell a meeting in the browser from anything else.
+    fn sees_windows(&self) -> bool {
+        true
+    }
 }
 
 impl Sound for platform::Probe {
@@ -189,6 +202,34 @@ impl Sound for platform::Probe {
     fn plays(&mut self, process: &str) -> bool {
         platform::Probe::plays(self, process)
     }
+
+    #[cfg(target_os = "macos")]
+    fn in_call(&mut self, process: &str) -> Option<bool> {
+        platform::Probe::in_call(self, process)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn sees_windows(&self) -> bool {
+        false
+    }
+}
+
+/// The browsers on the microphone that are in a call as far as can be told without their windows, each with whether that
+/// is only a guess.
+fn browser_calls(users: &[String], sound: &mut impl Sound) -> Vec<(String, bool)> {
+    if sound.sees_windows() {
+        return Vec::new();
+    }
+    let mut calls = Vec::new();
+    for browser in users.iter().filter(|p| apps::is_browser(p)) {
+        match sound.in_call(browser) {
+            Some(true) => calls.push((browser.clone(), false)),
+            Some(false) => {}
+            None if sound.plays(browser) => calls.push((browser.clone(), true)),
+            None => {}
+        }
+    }
+    calls
 }
 
 #[derive(Default)]
@@ -247,6 +288,7 @@ impl Detector {
         }
 
         let users = sound.mic_users();
+        let pages = browser_calls(&users, sound);
         // A browser already on the microphone may open a meeting without the system telling anything new.
         self.near = users.iter().any(|p| apps::is_browser(p) || apps::for_process(p).is_some());
         self.aside.retain_mut(|(seen, missed)| {
@@ -257,13 +299,13 @@ impl Detector {
             && let Some(left) = self.call.as_ref().filter(|call| !call.reported).map(|call| call.seen.clone())
         {
             self.aside.push((left, 0));
-            if self.new_call(rules, &users, &titles).is_some() {
+            if self.new_call(rules, &users, &pages, &titles).is_some() {
                 (self.call, self.hits, self.misses, self.heard) = (None, 0, 0, 0);
             } else {
                 self.aside.pop();
             }
         }
-        let seen = self.look(rules, &users, &titles);
+        let seen = self.look(rules, &users, &pages, &titles);
         // Another app on the microphone is not this call: this one ends as if nobody used the microphone, and then the
         // other one starts.
         let Some(seen) = seen.filter(|seen| self.call.as_ref().is_none_or(|call| call.is_in(seen))) else {
@@ -272,10 +314,16 @@ impl Detector {
                 call.gap = true;
             }
             self.away += 1;
+            // Muted, and the app itself says that it is still in the call: that counts more than any sound.
+            if self.call.as_ref().is_some_and(|call| sound.in_call(&call.seen.process) == Some(true)) {
+                (self.misses, self.away, self.heard) = (0, 0, self.heard.max(LISTENING_AFTER));
+                return None;
+            }
+            let titled = sound.sees_windows();
             // A messenger or phone app shows no call in its windows, and a chat that beeps now and then is no call either.
             let over = |call: &Call| match call.seen.app.group {
                 Group::Phone => self.away >= NO_CALL_AFTER,
-                Group::Meetings => self.heard >= NO_CALL_AFTER && !call.stand_in && !shows(&call.seen, &call.title, &titles),
+                Group::Meetings => self.heard >= NO_CALL_AFTER && (!titled || !call.stand_in && !shows(&call.seen, &call.title, &titles)),
             };
             if self.call.as_ref().is_some_and(|call| !over(call) && still_heard(call, sound, &titles)) {
                 self.heard += 1;
@@ -316,7 +364,7 @@ impl Detector {
             let unwanted = !self.by_hand && listed(&rules.never_titles, &title);
             return Some(if unwanted { Event::Unwanted { title } } else { Event::TitleChanged { title } });
         }
-        if self.hits < START_AFTER_HITS {
+        if self.hits < if seen.unsure { START_AFTER_HITS_UNSURE } else { START_AFTER_HITS } {
             return None;
         }
         // Talking to a messenger may be a voice message, and to a browser with a chat open dictation.
@@ -328,7 +376,8 @@ impl Detector {
             Some(title) => (title, false),
             None => (title::stand_in(seen.app), true),
         };
-        let ask = if self.by_hand { None } else { decide(rules, &title) };
+        // A guess is always asked about, unless the user said "always" to exactly this.
+        let ask = if self.by_hand { None } else { decide(rules, &title).map(|ask| ask || seen.unsure && !listed(&rules.always_titles, &title)) };
         log::info!(
             "call detected: {}{}, {}",
             seen.app.id,
@@ -347,7 +396,7 @@ impl Detector {
 
     /// The call on the microphone now: a switched-on app first; a browser only while one of its windows shows
     /// a meeting, because browsers use the microphone for dictation and voice messages too.
-    fn look(&self, rules: &Recording, users: &[String], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
+    fn look(&self, rules: &Recording, users: &[String], pages: &[(String, bool)], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
         let on = |app: &&App| app.is_on(&rules.disabled_apps);
         // The call being followed comes first: another app beside it on the microphone changes nothing.
         if let Some(call) = self.call.as_ref().filter(|c| !c.seen.browser)
@@ -356,26 +405,31 @@ impl Detector {
             return Some(Seen { process: p.clone(), ..call.seen.clone() });
         }
         // Once a browser call runs, the meeting tab need not stay the visible one: this browser on the microphone keeps it.
+        // One whose page nobody saw lasts as long as the browser says so.
         if let Some(call) = self.call.as_ref().filter(|c| c.seen.browser)
-            && users.contains(&call.seen.process)
+            && if call.seen.app == apps::in_browser() && !call.seen.unsure { pages.iter().any(|(p, _)| *p == call.seen.process) } else { users.contains(&call.seen.process) }
         {
             return Some(call.seen.clone());
         }
-        self.new_call(rules, users, titles)
+        self.new_call(rules, users, pages, titles)
     }
 
     /// A call on the microphone that is not one of those left aside.
-    fn new_call(&self, rules: &Recording, users: &[String], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
+    fn new_call(&self, rules: &Recording, users: &[String], pages: &[(String, bool)], titles: &impl Fn(&str) -> Vec<String>) -> Option<Seen> {
         let on = |app: &&App| app.is_on(&rules.disabled_apps);
         let aside = |app: &App, browser: bool| self.aside.iter().any(|(seen, _)| seen.app == app && seen.browser == browser);
-        if let Some(seen) = users.iter().find_map(|p| apps::for_process(p).filter(on).filter(|app| !aside(app, false)).map(|app| Seen { app, browser: false, process: p.clone() })) {
+        if let Some(seen) = users.iter().find_map(|p| apps::for_process(p).filter(on).filter(|app| !aside(app, false)).map(|app| Seen { app, browser: false, process: p.clone(), unsure: false })) {
             return Some(seen);
         }
-        users.iter().filter(|p| apps::is_browser(p)).find_map(|browser| {
+        let by_window = users.iter().filter(|p| apps::is_browser(p)).find_map(|browser| {
             titles(browser)
                 .iter()
                 .find_map(|caption| apps::for_browser_title(&title::strip_browser_suffix(caption)).filter(on).find(|app| !aside(app, true)))
-                .map(|app| Seen { app, browser: true, process: browser.clone() })
+                .map(|app| Seen { app, browser: true, process: browser.clone(), unsure: false })
+        });
+        by_window.or_else(|| {
+            let app = Some(apps::in_browser()).filter(on).filter(|app| !aside(app, true))?;
+            pages.first().map(|(browser, unsure)| Seen { app, browser: true, process: browser.clone(), unsure: *unsure })
         })
     }
 }
@@ -441,6 +495,9 @@ mod tests {
         /// Programs that only listen: no playback runs.
         dictated: Vec<&'static str>,
         windows: Vec<(&'static str, &'static str)>,
+        /// A Mac: no names of windows, but some programs say whether they are in a call.
+        mac: bool,
+        says: Vec<(&'static str, bool)>,
     }
 
     impl Sound for &World {
@@ -454,6 +511,14 @@ mod tests {
 
         fn plays(&mut self, process: &str) -> bool {
             !self.dictated.contains(&process)
+        }
+
+        fn in_call(&mut self, process: &str) -> Option<bool> {
+            self.says.iter().find(|(p, _)| *p == process).map(|(_, says)| *says)
+        }
+
+        fn sees_windows(&self) -> bool {
+            !self.mac
         }
     }
 
@@ -803,6 +868,48 @@ mod tests {
         let world = World { mic: vec!["Zoom"], windows: vec![("ms-teams", "Weekly sync | Microsoft Teams")], ..World::default() };
         let (_, _, title, _) = started(&world.polls(&mut Detector::default(), &Recording::default(), 2)).unwrap();
         assert!(title::is_stand_in(apps::by_id("Zoom").unwrap(), &title), "{title}");
+    }
+
+    const CHROME: &str = "com.google.Chrome";
+    const SAFARI: &str = "com.apple.Safari";
+
+    #[test]
+    fn a_call_in_a_browser_is_found_without_its_window() {
+        let always = Recording { start_mode: "Always".into(), ..Recording::default() };
+        let page = |says| World { mic: vec![CHROME], mac: true, says: vec![(CHROME, says)], ..World::default() };
+        assert_eq!(page(false).polls(&mut Detector::default(), &always, 100), [], "dictation, however long");
+        let mut d = Detector::default();
+        let (id, browser, title, ask) = started(&page(true).polls(&mut d, &always, 2)).unwrap();
+        assert!(id == "Browser" && browser && !ask && title::is_stand_in(apps::in_browser(), &title), "{title}");
+        let muted = World { mac: true, says: vec![(CHROME, true)], ..World::default() };
+        assert_eq!(muted.polls(&mut d, &always, 1_000), [], "half an hour of listening");
+        assert_eq!(page(false).polls(&mut d, &always, 5), []);
+        assert!(page(false).polls(&mut d, &always, 40).contains(&Event::Ended), "hung up, and dictating since");
+        let off = Recording { disabled_apps: vec!["Browser".into()], ..always };
+        assert_eq!(page(true).polls(&mut Detector::default(), &off, 5), []);
+    }
+
+    #[test]
+    fn a_browser_that_says_nothing_is_asked_about() {
+        let always = Recording { start_mode: "Always".into(), ..Recording::default() };
+        let call = World { mic: vec![SAFARI], mac: true, ..World::default() };
+        let mut d = Detector::default();
+        assert_eq!(call.polls(&mut d, &always, 4), [], "a moment of both is nothing yet");
+        assert_eq!(started(&call.polls(&mut d, &always, 1)).map(|s| (s.0, s.3)), Some(("Browser", true)), "asks, also in the mode that never does");
+        assert_eq!(World { mac: true, ..World::default() }.polls(&mut d, &always, 6), [Event::Ended]);
+        let dictation = World { mic: vec![SAFARI], dictated: vec![SAFARI], mac: true, ..World::default() };
+        assert_eq!(dictation.polls(&mut Detector::default(), &always, 100), []);
+    }
+
+    #[test]
+    fn a_video_after_a_call_without_a_name_ends_it() {
+        let rules = Recording::default();
+        let mut d = Detector::default();
+        let teams = "com.microsoft.teams2";
+        assert!(started(&World { mic: vec![teams], mac: true, ..World::default() }.polls(&mut d, &rules, 3)).is_some());
+        let video = World { plays: vec![teams], mac: true, ..World::default() };
+        assert_eq!(video.polls(&mut d, &rules, 140), [], "perhaps muted");
+        assert_eq!(video.polls(&mut d, &rules, 100), [Event::Ended]);
     }
 
     /// A call with one colleague while the main window, in front, shows a group chat (Dec 2026): the chat

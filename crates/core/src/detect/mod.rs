@@ -31,6 +31,8 @@ use self::macos as platform;
 pub use apps::{APPS, App, Group};
 pub use monitor::{Event, Monitor};
 pub use platform::{Probe, attention, microphone_blocked, window_titles};
+#[cfg(target_os = "macos")]
+pub use platform::{microphone_unasked, report, system_audio_allowed};
 #[cfg(windows)]
 pub(crate) use platform::{Processes, active_sessions};
 

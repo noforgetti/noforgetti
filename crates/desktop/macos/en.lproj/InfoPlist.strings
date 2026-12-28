@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Noforgetti records your microphone, so that your words are in the note.";
+"NSAudioCaptureUsageDescription" = "Noforgetti records what the others say in the call.";
+"NSDocumentsFolderUsageDescription" = "Noforgetti keeps your notes in Documents.";

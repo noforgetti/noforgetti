@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Noforgetti nimmt dein Mikrofon auf, damit deine Worte in der Notiz stehen.";
+"NSAudioCaptureUsageDescription" = "Noforgetti nimmt auf, was die anderen im Gespräch sagen.";
+"NSDocumentsFolderUsageDescription" = "Noforgetti legt deine Notizen in „Dokumente“ ab.";

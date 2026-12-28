@@ -27,9 +27,16 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 
 /// Every extension Noforgetti transcribes (without the dot), for open-file dialogs and dropped folders.
-pub const EXTENSIONS: [&str; 26] = [
+#[cfg(windows)]
+pub const EXTENSIONS: &[&str] = &[
     "mp3", "m4a", "m4b", "aac", "wav", "wave", "flac", "ogg", "oga", "opus", "webm", "wma", "aif", "aiff", "aifc", "amr",
     "3gp", "3g2", "mp4", "m4v", "mov", "mkv", "mka", "avi", "wmv", "asf",
+];
+/// Windows' own formats need Windows.
+#[cfg(not(windows))]
+pub const EXTENSIONS: &[&str] = &[
+    "mp3", "m4a", "m4b", "aac", "wav", "wave", "flac", "ogg", "oga", "opus", "webm", "aif", "aiff", "aifc", "amr",
+    "3gp", "3g2", "mp4", "m4v", "mov", "mkv", "mka", "avi",
 ];
 
 /// Whether the file's extension is one of [`EXTENSIONS`].
