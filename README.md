@@ -28,6 +28,9 @@
 </picture>
 <p align="center"><sub>Every call in one place, searchable, with the audio to play back.</sub></p>
 
+<img src="docs/images/readme/note-mac-en.png" alt="The same note in Noforgetti on a Mac." width="100%">
+<p align="center"><sub>The same on a Mac.</sub></p>
+
 ## What it does
 
 - **Notices calls and records them** from the first second, and asks whether to keep the recording. Your microphone and what the computer plays are two tracks, and the voices on the other side are told apart, so every line says who spoke.

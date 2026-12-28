@@ -28,6 +28,9 @@
 </picture>
 <p align="center"><sub>Alle Gespräche an einem Ort, durchsuchbar, mit Ton zum Nachhören.</sub></p>
 
+<img src="docs/images/readme/note-mac-de.png" alt="Dieselbe Notiz in Noforgetti auf dem Mac." width="100%">
+<p align="center"><sub>Und so sieht es auf dem Mac aus.</sub></p>
+
 ## Was es kann
 
 - **Bemerkt Gespräche und nimmt sie auf**, ab der ersten Sekunde, und fragt, ob die Aufnahme bleiben soll. Dein Mikrofon und das, was der Rechner abspielt, sind zwei Spuren, und die Stimmen der Gegenseite werden getrennt, so steht an jeder Zeile, wer gesprochen hat.
