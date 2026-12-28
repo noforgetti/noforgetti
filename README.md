@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-en.png" alt="Download Noforgetti" width="300"></a>
+  <a href="https://github.com/noforgetti/noforgetti/releases/latest"><img src="docs/images/readme/button-en.png" alt="Download Noforgetti" width="278"></a>
 </p>
 
 <p align="center">

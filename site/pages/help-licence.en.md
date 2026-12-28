@@ -42,4 +42,4 @@ For supporters, "Manage" opens the customer portal at `license.noforgetti.com/po
 
 ## A licence file from IT
 
-IT can place the licence file for all users of a computer at `C:\ProgramData\Noforgetti\license.json`. The card then says "Provided by your IT" and has no buttons. If it has run out, "Copy a note for IT" puts a message on the clipboard. The steps for IT are in [Deploy Noforgetti in your organisation](/deploy/).
+IT can place the licence file for all users of a computer at `C:\ProgramData\Noforgetti\license.json`, on a Mac at `/Library/Application Support/Noforgetti/license.json`. The card then says "Provided by your IT" and has no buttons. If it has run out, "Copy a note for IT" puts a message on the clipboard. The steps for IT are in [Deploy Noforgetti in your organisation](/deploy/).

@@ -44,7 +44,7 @@ Yes, if you are allowed to download it. Drop the file into the window, see [Tran
 
 ### Does it run on my Mac?
 
-Not yet; the Mac version is coming. Today Noforgetti runs on {{os}}.
+Yes, on Macs with Apple silicon (M1 or newer) from macOS 14.6.
 
 ## Sources
 

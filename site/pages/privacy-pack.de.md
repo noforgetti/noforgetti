@@ -50,7 +50,7 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | Absturznotiz nach einem Absturz, bereinigt | `error-report.json` im Datenordner | Beim nächsten Start entfernt, nachdem sie gesendet wurde (nur wenn der Benutzer Absturzberichte erlaubt hat) oder verworfen |
 | Sprachmodelle und das eingebaute KI-Modell, keine personenbezogenen Daten | `models\` im Datenordner | Bis der Datenordner gelöscht wird |
 
-Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Notizen-Ordner in OneDrive. Auf einem Mac nutzt der Code `~/Library/Application Support/Noforgetti` als Datenordner und `~/Documents/Noforgetti` als Notizen-Ordner.
+Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Notizen-Ordner in OneDrive. Auf einem Mac nutzt Noforgetti `~/Library/Application Support/Noforgetti` als Datenordner und `~/Documents/Noforgetti` als Notizen-Ordner.
 
 ### Was den Rechner verlässt
 

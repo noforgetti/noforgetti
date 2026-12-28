@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SITE, REPO, MAC_READY, APP_VERSION, T, esc, only, expand } from "./site.mjs";
+import { SITE, REPO, MAC_DOWNLOAD, APP_VERSION, T, esc, only, expand } from "./site.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SHEETS = readFileSync(join(here, "index.html"), "utf8").match(/<template id="sheets">([\s\S]*?)<\/template>/)[1];
@@ -135,16 +135,17 @@ const APPLE_LOGO = `<svg class="os" aria-hidden="true" viewBox="0 0 256 256" fil
 
 // <div class="cta" data-dl></div> becomes the download buttons: Windows and Mac side by side, "Other versions" to
 // their right; site.js puts the visitor's own system first. Each button carries its full label and a short one for
-// phones. While there is no Mac build the Mac button says "soon" and opens a mail to us, so people can ask to be told.
+// phones. While there is no Mac download the button says "soon" and opens a mail to us, so people can ask to be told.
 function downloads(html, lang) {
   const file = (arch) => `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-${arch}.exe`;
+  const dmg = `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-mac.dmg`;
   const label = (full, short) => `<span class="l-full">${full}</span><span class="l-short">${short}</span>`;
   const win = `<a class="btn" data-os="win" href="${file("x64")}" data-arm="${file("arm64")}">${WIN_LOGO}${label(T(lang, "Download for Windows", "Für Windows laden"), "Windows")}</a>`;
-  const mac = MAC_READY
-    ? `<a class="btn ghost" data-os="mac" href="${REPO}/releases/latest">${APPLE_LOGO}${label(T(lang, "Download for Mac", "Für Mac laden"), "Mac")}</a>`
+  const mac = MAC_DOWNLOAD
+    ? `<a class="btn ghost" data-os="mac" href="${dmg}">${APPLE_LOGO}${label(T(lang, "Download for Mac", "Für Mac laden"), "Mac")}</a>`
     : `<a class="btn ghost" data-os="mac" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(T(lang, "Noforgetti for Mac: tell me when it is ready", "Noforgetti für Mac: Bescheid sagen, wenn es so weit ist"))}">${APPLE_LOGO}${label(T(lang, "For Mac: soon", "Für Mac: bald"), T(lang, "Mac: soon", "Mac: bald"))}</a>`;
-  const macItem = MAC_READY
-    ? `<a href="${REPO}/releases/latest">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Apple silicon", "Apple Silicon")}</small></span></a>`
+  const macItem = MAC_DOWNLOAD
+    ? `<a href="${dmg}">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Apple silicon, M1 or newer", "Apple-Chip, M1 oder neuer")}</small></span></a>`
     : `<span class="off">${APPLE_LOGO}<span><b>Mac</b><small>${T(lang, "Coming soon", "Kommt bald")}</small></span></span>`;
   const other = `<span class="dl-other"><button type="button" class="dl-other-btn" aria-haspopup="true" aria-label="${T(lang, "Other versions", "Andere Versionen")}"><span>${T(lang, "Other versions", "Andere Versionen")}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>` +
     `<span class="dl-pop" role="menu">` +

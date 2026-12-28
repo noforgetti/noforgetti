@@ -2,13 +2,13 @@
 id: help-start
 slug: hilfe/erste-schritte
 title: Erste Schritte mit Noforgetti
-description: Herunterladen, der erste Start in fünf Schritten, die Mikrofonfreigabe unter Windows, das Symbol neben der Uhr und alle Tastenkürzel.
+description: Herunterladen, der erste Start in fünf Schritten, die Freigaben für das Mikrofon, das Symbol neben der Uhr und alle Tastenkürzel.
 kind: help
 order: 1
 updated: 2026-12-18
 ---
 
-Noforgetti läuft unter {{os}}. Lade es von noforgetti.com herunter und öffne die Datei. Es läuft pro Benutzer und braucht keine Administratorrechte, keinen Dienst und keinen Treiber. Solange das Programm nicht signiert ist, warnt Windows SmartScreen beim ersten Start vielleicht vor einem unbekannten Herausgeber. „Weitere Informationen“ und dann „Trotzdem ausführen“ startet es.
+Noforgetti läuft unter {{os}}. Lade es von noforgetti.com herunter und öffne die Datei. Auf dem Mac ziehst du Noforgetti aus dem Fenster, das aufgeht, in den Ordner „Programme“ und startest es dort. Von einem anderen Ort geöffnet, bietet es an, selbst umzuziehen. Es läuft pro Benutzer und braucht keine Administratorrechte, keinen Dienst und keinen Treiber. Solange das Programm nicht signiert ist, warnt Windows SmartScreen beim ersten Start vielleicht vor einem unbekannten Herausgeber. „Weitere Informationen“ und dann „Trotzdem ausführen“ startet es.
 
 ## Wo das Symbol sitzt
 
@@ -28,9 +28,9 @@ Das Fenster zeigt nur den aktuellen Schritt. Unten siehst du, wie weit das Sprac
 
 1. Willkommen. „Du redest. Noforgetti schreibt mit.“ Oben links wählst du Deutsch oder Englisch. Noforgetti nimmt das Sprachmodell, das zu deiner Sprache und deinem Rechner passt, für Deutsch und Englisch meist Parakeet mit etwa 670 MB. Es wird einmal geladen, danach braucht die Transkription kein Internet mehr.
 2. Kurz zu dir. Dein Name steht dann in der Notiz statt „Ich“. Und wenn du magst, verbindest du deinen Kalender: Gespräche heißen dann wie deine Termine. Beides geht auch später.
-3. Windows sperrt das Mikrofon. Dieser Schritt erscheint nur, wenn das so ist. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
+3. Auf dem Mac: zwei Fragen von macOS. „Erlauben…“ neben „Mikrofon“ und „Ton des Gesprächs“ lässt macOS je einmal fragen. Beides ist nötig, für deine Worte und die der anderen. Unter Windows erscheint dieser Schritt nur, wenn Windows das Mikrofon sperrt. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
 4. Wenn ein Gespräch beginnt. Drei Karten: „Erst fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
-5. Alles bereit. Hier schaltest du die Zusammenfassung zu jedem Gespräch ein oder aus, holst das Symbol in die Taskleiste, wählst den Notizen-Ordner und prüfst den Ton mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt.
+5. Alles bereit. Hier schaltest du die Zusammenfassung zu jedem Gespräch ein oder aus, holst das Symbol in die Taskleiste (Windows), wählst den Notizen-Ordner und prüfst den Ton mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt.
 
 Legt deine IT den Modus per Regel fest, fällt Schritt 4 weg. Ein Konto gibt es nicht. Die Zusammenfassung entsteht auf deinem Rechner und braucht dafür einmal einen größeren Download; wie groß er ist, steht neben dem Schalter.
 
@@ -63,4 +63,4 @@ Diese Kürzel gelten im Fenster:
 | `Strg + E` | Zwischen Lesen und Bearbeiten wechseln |
 | `Umschalt + F10` | Kontextmenü der Zeile |
 
-Auf dem Mac ersetzt `⌘` die Taste `Strg` bei den Kürzeln im Fenster. Die globalen Kürzel heißen dort `⌃ ⌥ R` und `⌃ ⌥ X`.
+Auf dem Mac ersetzt `⌘` die Taste `Strg` bei den Kürzeln im Fenster, und `⌘ ⌫` löscht. Die globalen Kürzel heißen dort `⌃ ⌥ R` und `⌃ ⌥ X`. `⌘ W` schließt das Fenster, Noforgetti läuft in der Menüleiste weiter. `⌘ Q` beendet es.

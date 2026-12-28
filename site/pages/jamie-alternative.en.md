@@ -27,7 +27,7 @@ Every statement about Jamie comes from Jamie's own pages, listed under Sources w
 ## Where Jamie is better
 
 - **Phones.** Jamie has apps for iOS and Android, also for in-person meetings [2]. Noforgetti does not record on phones.
-- **Mac.** Jamie already runs on the Mac [2]. Noforgetti runs on {{os}}; the Mac version is coming.
+- **Phone.** Jamie has apps for iOS and Android [2][6]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **Teams and integrations.** Shared workspace, SSO and audit logs, integrations with CRM and task tools [1].
 - **Telling the others.** Jamie can email the invitees before the meeting that notes are being taken [5]. Noforgetti gives you a sentence for the chat that you paste yourself.
 - **Certifications.** Jamie states ISO 27001 and SOC 2 Type II [2].
@@ -36,7 +36,7 @@ Every statement about Jamie comes from Jamie's own pages, listed under Sources w
 
 Pick Noforgetti if your calls with customers, clients or patients should stay on your computer, if you want no bot and no account, and if you work on Windows. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](@business).
 
-Pick Jamie if you want to work without a bot but need your notes in the cloud on every device, phone and Mac included, or if your team should share them.
+Pick Jamie if you want to work without a bot but need your notes in the cloud on every device, phone included, or if your team should share them.
 
 ## Switching from Jamie
 

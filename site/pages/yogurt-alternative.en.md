@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-22
 ---
 
-Yogurt and Noforgetti are both free and open source, transcribe on your computer and send no bot into the call. Yogurt also runs on Mac and Linux, has an iPhone beta and can take dictation. Noforgetti is made for Windows: it tells the other voices apart in every calling app, records phone calls by itself too, and saves every note as a plain file in your folder.
+Yogurt and Noforgetti are both free and open source, transcribe on your computer and send no bot into the call. Both run on Windows and Mac. Yogurt also runs on Linux, has an iPhone beta and can take dictation. Noforgetti tells the other voices apart in every calling app, records phone calls by itself too, and saves every note as a plain file in your folder.
 
 ## Noforgetti and Yogurt compared
 
@@ -27,7 +27,7 @@ Every statement about Yogurt comes from its own pages and its public source code
 
 ## Where Yogurt is better
 
-- **Mac, Linux and iPhone.** Yogurt runs on the Mac and on Linux and has a beta for the iPhone [1][8]. Today Noforgetti runs on Windows only.
+- **Linux and iPhone.** Yogurt runs on Linux and has a beta for the iPhone [1][8]. Noforgetti runs on {{os}}.
 - **Names from the call.** In Zoom, Teams and Meet, Yogurt takes over the participants' names [3].
 - **An interface in 32 languages.** Noforgetti comes in English and German [2].
 - **Dictation.** On Mac and Windows, Yogurt types what you dictate into any app [11]. Noforgetti does not take dictation.
@@ -37,7 +37,7 @@ Every statement about Yogurt comes from its own pages and its public source code
 
 ## Which one to pick
 
-Pick Yogurt if you use a Mac, Linux or an iPhone, dictate a lot or want to share calls by link.
+Pick Yogurt if you use Linux or an iPhone, dictate a lot or want to share calls by link.
 
 Pick Noforgetti if you work on Windows and want to know who said what, on the phone too and in apps that give no names away. Or if your notes should be plain files that open without the app.
 

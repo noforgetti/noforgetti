@@ -70,9 +70,24 @@ if (-not (Test-Path $have) -or (Get-Item $have).VersionInfo.FileVersionRaw -lt (
 | Autostart | Wert `Noforgetti` unter `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, bei einer Installation für einen Benutzer unter `HKCU` |
 | Fenster | Das eigene Fenster von Noforgetti. Es braucht kein WebView2 und keine Browser-Komponente |
 
-Für einen Mac nutzt der Code diese Orte: `~/Library/Application Support/Noforgetti` für die Daten, `~/Documents/Noforgetti` für die Notizen und `/Library/Application Support/Noforgetti` für `policy.json` und `license.json`. Regeln aus der Registry gibt es nur unter Windows.
-
 `%APPDATA%` ist der Roaming-Ordner. Bei servergespeicherten Profilen oder umgeleiteten Ordnern nimm `Noforgetti\models` und `Noforgetti\recordings` aus dem Profil heraus. Liegen die Modelle für alle auf dem Rechner, bleibt der erste Ordner fast leer.
+
+## Auf dem Mac
+
+Alles bis hierher gilt für Windows. Ein Mac braucht einen Apple-Chip und macOS 14.6 oder neuer.
+
+| Was | Wo oder wie |
+|---|---|
+| Programm | `Noforgetti.app` in `/Applications`, aus der `.dmg` der Version. Ein Verwaltungswerkzeug kopiert die App dorthin, ein Installationspaket gibt es nicht |
+| Einstellungen und weitere Daten des Benutzers | `~/Library/Application Support/Noforgetti` |
+| Notizen | Standardmäßig `~/Documents/Noforgetti` |
+| Rechner-Ordner | `/Library/Application Support/Noforgetti`: `models/`, `policy.json` und `license.json` wie unter Windows. Die Dateien zählen nur, wenn sie `root` gehören und sonst niemand darin schreiben darf |
+| Regeln | `policy.json` im Rechner-Ordner, mit denselben Namen wie unten. Konfigurationsprofile liest Noforgetti nicht |
+| Start beim Anmelden | Ein Anmeldeobjekt der App, zu sehen in den Systemeinstellungen unter Allgemein → Anmeldeobjekte |
+| Updates | Die App ersetzt sich in `/Applications` selbst, wenn der Benutzer dort schreiben darf. Ist `updates.auto` fest aus, kommen Updates von euch |
+| Berechtigungen | Mikrofon und Aufnahme des Systemtons. macOS fragt jeden Benutzer einmal, das Mikrofon kann kein Verwaltungswerkzeug für ihn erlauben |
+
+`Noforgetti.app/Contents/MacOS/noforgetti` versteht die Schalter der Befehlszeile, darunter `--policy` und `--uninstall`.
 
 ## Herunterladen
 

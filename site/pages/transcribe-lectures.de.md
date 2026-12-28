@@ -44,7 +44,7 @@ Ja, wenn du sie herunterladen darfst. Zieh die Datei ins Fenster, siehe [Audioda
 
 ### Läuft es auf meinem Mac?
 
-Noch nicht, die Mac-Version folgt. Heute läuft Noforgetti unter {{os}}.
+Ja, auf Macs mit Apple-Chip (M1 oder neuer) ab macOS 14.6.
 
 ## Quellen
 

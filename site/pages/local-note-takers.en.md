@@ -36,7 +36,7 @@ Call notes without a cloud now come from several directions: open-source project
 
 ## What Noforgetti does not have
 
-Today Noforgetti runs on Windows only; the Mac version is coming. There is no Linux version and no phone app. If you need exactly that, one of the projects above suits you better.
+Noforgetti runs on Windows and on Macs with Apple silicon. There is no Linux version and no phone app. If you need exactly that, one of the projects above suits you better.
 
 ## Sources
 

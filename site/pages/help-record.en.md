@@ -14,7 +14,7 @@ Noforgetti starts a recording when an app from its list uses your microphone for
 
 A call counts once an app has held the microphone for a few seconds, so a short voice message starts nothing. It ends when the microphone has been free for about twelve seconds.
 
-In the default mode **Ask first**, the recording runs from the first second. A small card appears at the bottom right above the taskbar and does not take the focus from your call. It reads "Meeting detected · Teams" with a red dot and the running time, then the title and two buttons.
+In the default mode **Ask first**, the recording runs from the first second. A small card appears at the bottom right above the taskbar, on the Mac at the top right under the menu bar, and does not take the focus from your call. It reads "Meeting detected · Teams" with a red dot and the running time, then the title and two buttons.
 
 ![The card when a call is detected](/images/app/card-en.png)
 
@@ -60,13 +60,13 @@ If you connected your calendar, the conversation is called like your appointment
 
 ## Devices, audio and short recordings
 
-Under Settings → Recording you pick the **Microphone** (your voice) and the **Speakers or headset** (the others). **Check** next to "Check sound" shows both levels without recording. On Windows, Noforgetti also records the devices the call app itself uses, and it follows when you change them during the call, for example from the headset to the speakers.
+Under Settings → Recording you pick the **Microphone** (your voice) and the **Speakers or headset** (the others). **Check** next to "Check sound" shows both levels without recording. On Windows, Noforgetti also records the devices the call app itself uses, and it follows when you change them during the call, for example from the headset to the speakers. On the Mac there is nothing to choose for the others: Noforgetti hears whatever the Mac plays, on whichever device, and leaves out its own sound.
 
 **It works without a headset too.** When you hear the others over the speakers, your microphone picks them up as well. Noforgetti takes that out again, so nothing appears twice. When you talk at the same time, a few of your words are still more likely to go missing than with a headset.
 
-**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** In Zoom and other apps it does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in Windows, or pause the recording.
+**When you mute yourself in Teams on Windows, Noforgetti leaves out what you say meanwhile.** On the Mac, in Zoom and in other apps it does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in the system, or pause the recording.
 
-- **Hide in screen shares** (off by default) keeps card and small display out of what others see when you share your screen.
+- **Hide in screen shares** (Windows, off by default) keeps card and small display out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.
 - **Discard short recordings** deletes recordings under 20 seconds, such as test calls.
 

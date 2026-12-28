@@ -1,7 +1,7 @@
 {
   "name": "Noforgetti",
   "short_name": "Noforgetti",
-  "description": "You talk. Noforgetti takes notes. Free and open source, for Windows.",
+  "description": "You talk. Noforgetti takes notes. Free and open source, for Windows and Mac.",
   "start_url": "./",
   "scope": "./",
   "display": "browser",

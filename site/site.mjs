@@ -4,9 +4,10 @@ import { readFileSync } from "node:fs";
 
 export const SITE = "https://noforgetti.com";
 export const REPO = "https://github.com/noforgetti/noforgetti";
-// Flip to true when the Mac build can be downloaded: the Mac button, titles, descriptions, the fact sheet
-// and the structured data then say "Windows and Mac" instead of "Windows".
-export const MAC_READY = false;
+// Titles, descriptions, the fact sheet and the structured data say "Windows and Mac" instead of "Windows".
+export const MAC_READY = true;
+// Flip to true with the first release that carries a disk image: until then the Mac button says "soon".
+export const MAC_DOWNLOAD = false;
 // The version in Cargo.toml: the release files are named Noforgetti-<version>-<arch>.exe. The site is built on
 // every push to main and so is a release, so the two never point past each other.
 export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8").match(/\[workspace\.package\][^[]*?\nversion = "([^"]+)"/)[1];
@@ -59,9 +60,9 @@ const TOKENS = {
   }).join(""),
   appsrow: (l, n) => appsPopover(l, n, T(l, `${MORE_COUNT} more apps`, `${MORE_COUNT} weiteren Apps`)),
   os: (l) => (MAC_READY ? T(l, "Windows and Mac", "Windows und Mac") : "Windows"),
-  sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.4 or later", "Windows 10 und 11 · macOS 14.4 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),
+  sys: (l) => (MAC_READY ? T(l, "Windows 10 and 11 · macOS 14.6 or later", "Windows 10 und 11 · macOS 14.6 oder neuer") : T(l, "Windows 10 and 11 · Mac is coming", "Windows 10 und 11 · Mac folgt")),
   osApp: () => (MAC_READY ? "Windows, macOS" : "Windows"),
-  osLd: () => (MAC_READY ? "Windows 10, Windows 11, macOS 14.4" : "Windows 10, Windows 11"),
+  osLd: () => (MAC_READY ? "Windows 10, Windows 11, macOS 14.6" : "Windows 10, Windows 11"),
 };
 // {{os}} and friends in any text; <!-- mac -->…<!-- /mac --> blocks only while the Mac build is not ready.
 export function expand(html, lang) {

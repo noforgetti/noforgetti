@@ -367,7 +367,7 @@ async function licensePage(url, env, request) {
      <p><a class="button" href="${file}">${T("Download licence file", "Lizenzdatei herunterladen")}</a></p>
      <ol><li>${T("Open Noforgetti, then <b>General</b> → <b>Licence</b>.", "Öffne Noforgetti, dann <b>Allgemein</b> → <b>Lizenz</b>.")}</li>
      <li>${T("Click <b>Load licence file</b> and pick the downloaded file.", "Klick auf <b>Lizenzdatei laden</b> und wähle die heruntergeladene Datei.")}</li>
-     <li>${T("For several people: give everyone the same file, or let IT place it in", "Für mehrere Personen: gib allen dieselbe Datei, oder die IT legt sie nach")} <code>C:\\ProgramData\\Noforgetti\\license.json</code>.</li></ol>
+     <li>${T("For several people: give everyone the same file, or let IT place it in", "Für mehrere Personen: gib allen dieselbe Datei, oder die IT legt sie nach")} <code>C:\\ProgramData\\Noforgetti\\license.json</code> (Mac: <code>/Library/Application Support/Noforgetti/license.json</code>).</li></ol>
      <p>${T("Renewals reach the app by themselves. Invoices and cancelling:", "Verlängerungen kommen von selbst in der App an. Rechnungen und Kündigung:")} <a href="/portal">${T("customer portal", "Kundenportal")}</a>.</p>
      <p class="small">${T("Keep this page or the file: it is your proof of licence.", "Bewahre diese Seite oder die Datei auf, sie ist dein Lizenznachweis.")}</p>`,
   );

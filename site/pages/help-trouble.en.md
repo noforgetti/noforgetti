@@ -38,11 +38,11 @@ Possible causes:
 
 - Your headset is muted, or its cable is loose.
 - Under Settings → Recording → Microphone, the wrong device is selected. **Check** shows both levels without recording.
-- Windows does not allow apps to use the microphone. Then a hint above the history says "Windows blocks the microphone for apps". **Open settings** goes to Settings → Privacy & security → Microphone. Without access, your voice is missing from the note.
+- Windows does not allow apps to use the microphone. Then a hint above the history says "Windows blocks the microphone for apps". **Open settings** goes to Settings → Privacy & security → Microphone. On the Mac, macOS asks once; what you answered is in System Settings → Privacy & Security → Microphone. Without access, your voice is missing from the note.
 
 ### No sound from the others
 
-The same kind of hint appears when the other side is silent. On Windows, Noforgetti finds the device the call app plays on by itself, so first check whether you can hear the others at all. If you can, select the device you hear them on under "Speakers or headset" and check it with "Check sound". Meanwhile only your words end up in the note.
+The same kind of hint appears when the other side is silent. On Windows, Noforgetti finds the device the call app plays on by itself, so first check whether you can hear the others at all. If you can, select the device you hear them on under "Speakers or headset" and check it with "Check sound". On the Mac, look in System Settings → Privacy & Security whether Noforgetti may record system audio; without it macOS delivers silence, and Noforgetti says so in the window. Meanwhile only your words end up in the note.
 
 ## Models and summaries
 
@@ -50,7 +50,7 @@ The same kind of hint appears when the other side is silent. On Windows, Noforge
 
 A hint above the history says "The speech model could not be downloaded" and offers **Try again**. Recordings wait until the model is there. A download continues where it stopped, retries by itself and checks the file at the end. Common causes:
 
-- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` from a computer where the download worked, while Noforgetti is closed. For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
+- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` (Mac: `~/Library/Application Support/Noforgetti/models`) from a computer where the download worked, while Noforgetti is closed. For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
 - Offline mode is on. The message says "Offline mode is on: Noforgetti opens no connections." Switch it off under Settings → Privacy.
 - Not enough free disk space. The default model is about 670 MB. Under Settings → Transcription → Storage, **Delete unused** frees space.
 
@@ -86,7 +86,7 @@ The data folder also has `settings.json`, `models`, `recordings` (the kept audio
 
 ### Uninstalling
 
-Remove Noforgetti in Windows under Settings → Apps. It asks whether its data should go too; your notes always stay. Delete the notes folder only if you no longer need the notes.
+Remove Noforgetti in Windows under Settings → Apps. It asks whether its data should go too. On the Mac, quit it from the menu at the icon and drag it from the Applications folder to the Trash; its data lies in `~/Library/Application Support/Noforgetti`. Your notes always stay. Delete the notes folder only if you no longer need the notes.
 
 ## Getting help
 

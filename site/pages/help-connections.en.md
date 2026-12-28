@@ -10,7 +10,7 @@ updated: 2026-12-18
 
 Audio, transcripts and notes stay on your computer. The one exception is the text of a note, which goes to the summary provider you choose yourself, if you choose an online one. This page lists every connection Noforgetti makes. There are no others, no telemetry and no analytics, and nobody counts your users. The same list, shorter, is under Settings → Privacy → "What goes online".
 
-Every connection shows your IP address to the server it reaches, as any connection does, and carries the user agent `Noforgetti/<version>`. On Windows, Noforgetti uses the Windows proxy settings and certificate store.
+Every connection shows your IP address to the server it reaches, as any connection does, and carries the user agent `Noforgetti/<version>`. Noforgetti uses the proxy settings and the certificates of the system.
 
 ## Every connection
 
@@ -21,7 +21,7 @@ Every connection shows your IP address to the server it reaches, as any connecti
 | Address | When | What is sent | Switch off |
 |---|---|---|---|
 | `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after you pick another model, for the model that recognises voices if speakers are told apart, and for the built-in model when you switch on summaries on your computer | The download request for the model files | Offline mode, or copy the models folder |
-| `github.com` and its download servers | With the first transcription for the model that tells speakers apart, and for the program that runs the built-in summary model and Cohere Transcribe (Windows) | The download request | Offline mode, or copy the models folder |
+| `github.com` and its download servers | With the first transcription for the model that tells speakers apart, and for the program that runs the built-in summary model and Cohere Transcribe | The download request | Offline mode, or copy the models folder |
 | `github.com`, with beta versions also `api.github.com` | Once a day, and when you click "Check now" in Settings → About | The request only | "Check for updates" under Settings → Privacy, or Offline mode |
 | `license.noforgetti.com` | Only with a licence, from 45 days before its end date until 60 days after it: a few minutes after the start, then daily. The request is `GET /license/latest?id=<licence number>` | The licence number | Offline mode |
 | `o4512560368779264.ingest.de.sentry.io` (Sentry, EU) | When you click "Send" for a problem or praise. A crash report goes at the next start, and only if "Send crash reports" is on | The message you wrote, version, system, architecture, speech model and app language. Optionally the last 300 lines of the log, cleaned. A crash report: the cleaned error text and place in the program, the same facts and the cleaned log lines | Crash reports are off by default. Offline mode stops both |

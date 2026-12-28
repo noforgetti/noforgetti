@@ -58,7 +58,7 @@ Gelten zwei Personen als eine, wähle „Neu transkribieren“ und gib an, wie v
 
 ## Das Transkript korrigieren
 
-Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. `Strg + Z` nimmt die letzte Korrektur zurück.
+Doppelklick auf eine Zeile, und du schreibst direkt darin. `Enter` speichert, `Umschalt + Enter` teilt die Zeile in zwei, `Esc` verwirft. Mit `Strg + Leertaste` (auf dem Mac `⌘ P`) läuft oder stoppt der Ton, während du tippst. Eine leer gemachte Zeile verschwindet. `Strg + Z` nimmt die letzte Korrektur zurück.
 
 Hast du einen Namen oder Fachbegriff berichtigt, der in der Notiz noch öfter falsch steht, fragt Noforgetti, ob er überall eingesetzt werden soll. Ein Klick, und er kommt auch in die Wortliste (Einstellungen → Transkription), damit er in den nächsten Gesprächen gleich stimmt.
 

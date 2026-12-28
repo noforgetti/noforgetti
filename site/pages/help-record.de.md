@@ -14,7 +14,7 @@ Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon f
 
 Ein Gespräch zählt, sobald eine App das Mikrofon ein paar Sekunden hält. Eine kurze Sprachnachricht startet also nichts. Es endet, wenn das Mikrofon etwa zwölf Sekunden frei war.
 
-Im Standardmodus „Erst fragen“ läuft die Aufnahme von der ersten Sekunde an. Unten rechts über der Taskleiste erscheint eine kleine Karte, die deinem Gespräch nicht den Fokus nimmt. Sie zeigt „Gespräch erkannt · Teams“ mit rotem Punkt und laufender Zeit, darunter den Titel und zwei Knöpfe.
+Im Standardmodus „Erst fragen“ läuft die Aufnahme von der ersten Sekunde an. Unten rechts über der Taskleiste, auf dem Mac oben rechts unter der Menüleiste, erscheint eine kleine Karte, die deinem Gespräch nicht den Fokus nimmt. Sie zeigt „Gespräch erkannt · Teams“ mit rotem Punkt und laufender Zeit, darunter den Titel und zwei Knöpfe.
 
 ![Die Karte, wenn ein Gespräch erkannt wird](/images/app/card.png)
 
@@ -60,13 +60,13 @@ Hast du deinen Kalender verbunden, heißt das Gespräch wie dein Termin. Sonst l
 
 ## Geräte, Audio und kurze Aufnahmen
 
-Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen. Unter Windows nimmt Noforgetti außerdem die Geräte auf, die die Gesprächs-App selbst benutzt, und geht mit, wenn du sie im Gespräch wechselst, zum Beispiel vom Headset auf die Lautsprecher.
+Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) und „Lautsprecher oder Headset“ (die anderen). „Prüfen“ neben „Ton prüfen“ zeigt beide Pegel, ohne aufzunehmen. Unter Windows nimmt Noforgetti außerdem die Geräte auf, die die Gesprächs-App selbst benutzt, und geht mit, wenn du sie im Gespräch wechselst, zum Beispiel vom Headset auf die Lautsprecher. Auf dem Mac gibt es für die anderen nichts zu wählen: Noforgetti hört, was der Mac abspielt, egal auf welchem Gerät, und lässt den eigenen Ton weg.
 
 **Es geht auch ohne Headset.** Hörst du die anderen über die Lautsprecher, landen sie auch in deinem Mikrofon. Noforgetti rechnet das wieder heraus, damit nichts doppelt dasteht. Redet ihr gleichzeitig, fehlen ohne Headset trotzdem eher ein paar deiner Wörter.
 
-**Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** In Zoom und anderen Apps erkennt es das nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder in Windows stumm, oder halte die Aufnahme an.
+**Schaltest du dich unter Windows in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac, in Zoom und in anderen Apps erkennt es das nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder im System stumm, oder halte die Aufnahme an.
 
-- „In Bildschirmfreigaben verbergen“ (standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
+- „In Bildschirmfreigaben verbergen“ (Windows, standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
 - „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.
 - „Kurze Aufnahmen verwerfen“ löscht Aufnahmen unter 20 Sekunden, zum Beispiel Testanrufe.
 

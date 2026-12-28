@@ -70,9 +70,24 @@ if (-not (Test-Path $have) -or (Get-Item $have).VersionInfo.FileVersionRaw -lt (
 | Autostart | Value `Noforgetti` under `HKLM\Software\Microsoft\Windows\CurrentVersion\Run`, installed for one user under `HKCU` |
 | Window | Noforgetti's own window. It needs no WebView2 and no browser component |
 
-For a Mac, the code uses these places: `~/Library/Application Support/Noforgetti` for the data, `~/Documents/Noforgetti` for the notes and `/Library/Application Support/Noforgetti` for `policy.json` and `license.json`. Rules from the registry exist only on Windows.
-
 `%APPDATA%` is the roaming folder. With roaming profiles or folder redirection, keep `Noforgetti\models` and `Noforgetti\recordings` out of the profile. With the models on the computer for everyone, the first folder stays almost empty.
+
+## On a Mac
+
+Everything above this line is about Windows. A Mac needs Apple silicon and macOS 14.6 or later.
+
+| What | Where or how |
+|---|---|
+| Program | `Noforgetti.app` in `/Applications`, from the `.dmg` of the release. A management tool copies the app there; there is no installer package |
+| Settings and other data of the user | `~/Library/Application Support/Noforgetti` |
+| Notes | `~/Documents/Noforgetti` by default |
+| Machine folder | `/Library/Application Support/Noforgetti`: `models/`, `policy.json` and `license.json`, as on Windows. The files count only if they belong to `root` and nobody else may write to them |
+| Rules | `policy.json` in the machine folder, with the same names as below. Configuration profiles are not read |
+| Start at login | A login item of the app, listed in System Settings → General → Login Items |
+| Updates | The app replaces itself in `/Applications` if the user may write there. With `updates.auto` fixed to off, updates come from you |
+| Permissions | Microphone and system audio recording. macOS asks each user once; a management tool cannot allow the microphone for them |
+
+`Noforgetti.app/Contents/MacOS/noforgetti` takes the switches of the command line, `--policy` and `--uninstall` among them.
 
 ## Download
 

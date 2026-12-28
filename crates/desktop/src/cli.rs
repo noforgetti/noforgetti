@@ -156,7 +156,14 @@ fn usage() -> String {
     ]
     .into_iter()
     .filter(|line| cfg!(windows) || !WINDOWS_ONLY.iter().any(|w| line.contains(w)))
-    .map(|line| if cfg!(windows) { line.to_string() } else { line.replace("Noforgetti.exe ", "noforgetti     ").replace("in the tray", "in the menu bar") })
+    .map(|line| match line.split_once("Noforgetti.exe") {
+        // A shorter name, and what it does still in one column.
+        Some((before, rest)) if !cfg!(windows) => {
+            let (what, does) = rest.split_once("  ").map_or((rest, None), |(what, does)| (what, Some(does)));
+            format!("{before}noforgetti{what}{}", does.map(|d| format!("      {d}")).unwrap_or_default()).replace("in the tray", "in the menu bar")
+        }
+        _ => line.to_string(),
+    })
     .collect::<Vec<_>>()
     .join("\n")
 }

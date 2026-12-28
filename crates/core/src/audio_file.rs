@@ -36,7 +36,7 @@ pub const EXTENSIONS: &[&str] = &[
 #[cfg(not(windows))]
 pub const EXTENSIONS: &[&str] = &[
     "mp3", "m4a", "m4b", "aac", "wav", "wave", "flac", "ogg", "oga", "opus", "webm", "aif", "aiff", "aifc", "amr",
-    "3gp", "3g2", "mp4", "m4v", "mov", "mkv", "mka", "avi",
+    "3gp", "3g2", "mp4", "m4v", "mov", "mkv", "mka",
 ];
 
 /// Whether the file's extension is one of [`EXTENSIONS`].

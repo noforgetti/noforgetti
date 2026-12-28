@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-22
 ---
 
-Yogurt und Noforgetti sind beide kostenlos und Open Source, transkribieren auf deinem Rechner und schicken keinen Bot ins Gespräch. Yogurt gibt es auch für Mac und Linux, fürs iPhone als Beta, und es kann diktieren. Noforgetti ist für Windows gemacht: Es trennt die Stimmen der anderen in jeder Anruf-App, nimmt auch Telefongespräche von selbst auf und legt jede Notiz als normale Datei in deinen Ordner.
+Yogurt und Noforgetti sind beide kostenlos und Open Source, transkribieren auf deinem Rechner und schicken keinen Bot ins Gespräch. Beide laufen unter Windows und auf dem Mac. Yogurt gibt es auch für Linux, fürs iPhone als Beta, und es kann diktieren. Noforgetti trennt die Stimmen der anderen in jeder Anruf-App, nimmt auch Telefongespräche von selbst auf und legt jede Notiz als normale Datei in deinen Ordner.
 
 ## Noforgetti und Yogurt im Vergleich
 
@@ -27,7 +27,7 @@ Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Qu
 
 ## Wo Yogurt besser ist
 
-- **Mac, Linux und iPhone.** Yogurt läuft auf dem Mac und unter Linux und hat eine Beta fürs iPhone [1][8]. Noforgetti läuft heute nur unter Windows.
+- **Linux und iPhone.** Yogurt läuft unter Linux und hat eine Beta fürs iPhone [1][8]. Noforgetti läuft unter {{os}}.
 - **Namen aus dem Gespräch.** In Zoom, Teams und Meet übernimmt Yogurt die Namen der Teilnehmer [3].
 - **32 Sprachen in der Oberfläche.** Noforgetti gibt es auf Deutsch und Englisch [2].
 - **Diktieren.** Unter Mac und Windows tippt Yogurt dein Diktat in jede App [11]. Noforgetti diktiert nicht.
@@ -37,7 +37,7 @@ Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Qu
 
 ## Wer was wählen sollte
 
-Nimm Yogurt, wenn du einen Mac, Linux oder das iPhone benutzt, viel diktierst oder Gespräche per Link teilen willst.
+Nimm Yogurt, wenn du Linux oder das iPhone benutzt, viel diktierst oder Gespräche per Link teilen willst.
 
 Nimm Noforgetti, wenn du unter Windows arbeitest und wissen willst, wer was gesagt hat, auch am Telefon und in Programmen, die keine Namen verraten. Oder wenn deine Notizen normale Dateien sein sollen, die du auch ohne das Programm öffnen kannst.
 

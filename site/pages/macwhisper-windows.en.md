@@ -26,7 +26,7 @@ Every statement about MacWhisper comes from MacWhisper's own pages, listed under
 
 ## Where MacWhisper is better
 
-- **Mac.** MacWhisper is built for the Mac, with an iPhone app [1][4]. Noforgetti runs on {{os}}; the Mac version is coming.
+- **Mac.** MacWhisper is built for the Mac, with an iPhone app [1][4]. Noforgetti runs on {{os}}, not on the phone.
 - **File tools.** Watched folders, batch transcription and dictation into any text field [4]. Noforgetti takes files and folders by drag and drop.
 - **More export formats.** HTML among others [1].
 

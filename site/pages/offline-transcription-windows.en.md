@@ -46,4 +46,4 @@ Yes. Drop MP3, M4A, WAV, MP4 and many more formats into the window. More under [
 
 ### And on the Mac?
 
-The Mac version is coming. Today Noforgetti runs on {{os}}.
+Noforgetti also runs on Macs with Apple silicon, from macOS 14.6, and works offline there in the same way.

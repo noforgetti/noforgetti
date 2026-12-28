@@ -46,4 +46,4 @@ Ja. Zieh MP3, M4A, WAV, MP4 und viele weitere Formate ins Fenster. Mehr unter [A
 
 ### Und auf dem Mac?
 
-Die Mac-Version folgt. Heute läuft Noforgetti unter {{os}}.
+Noforgetti läuft auch auf Macs mit Apple-Chip ab macOS 14.6 und transkribiert dort genauso ohne Internet.

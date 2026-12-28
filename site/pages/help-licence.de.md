@@ -42,4 +42,4 @@ Verlängerungen kommen von selbst an. Von 45 Tagen vor dem Ablaufdatum bis 60 Ta
 
 ## Eine Lizenzdatei von der IT
 
-Die IT kann die Lizenzdatei für alle Benutzer eines Rechners ablegen, unter `C:\ProgramData\Noforgetti\license.json`. Die Karte sagt dann „Von deiner IT bereitgestellt“ und hat keine Knöpfe. Ist sie abgelaufen, legt „Hinweis für die IT kopieren“ eine Nachricht in die Zwischenablage. Die Schritte für die IT stehen unter [Noforgetti im Unternehmen verteilen](/de/verteilen/).
+Die IT kann die Lizenzdatei für alle Benutzer eines Rechners ablegen, unter `C:\ProgramData\Noforgetti\license.json`, auf dem Mac unter `/Library/Application Support/Noforgetti/license.json`. Die Karte sagt dann „Von deiner IT bereitgestellt“ und hat keine Knöpfe. Ist sie abgelaufen, legt „Hinweis für die IT kopieren“ eine Nachricht in die Zwischenablage. Die Schritte für die IT stehen unter [Noforgetti im Unternehmen verteilen](/de/verteilen/).

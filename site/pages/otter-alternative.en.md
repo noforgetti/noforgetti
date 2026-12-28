@@ -36,7 +36,7 @@ Every statement about Otter comes from Otter's own pages, listed under Sources w
 
 Pick Noforgetti if you take calls with clients, customers or patients and the audio should stay on your computer. It also fits if you want no bot in the call and no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
 
-Pick Otter if you need apps for Mac or phone today, a bot that joins scheduled meetings, shared workspaces for a team, or connections to your CRM and chat tools.
+Pick Otter if you need an app for the phone, a bot that joins scheduled meetings, shared workspaces for a team, or connections to your CRM and chat tools.
 
 You can also use both: Noforgetti for the calls that must stay on your computer, Otter for the rest.
 

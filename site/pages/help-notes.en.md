@@ -58,7 +58,7 @@ If two people came out as one, choose **Transcribe again** and say how many peop
 
 ## Correcting the transcript
 
-Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` starts and stops the audio while you type. A line you empty disappears. `Ctrl + Z` takes the last correction back.
+Double-click a line and type right in it. `Enter` saves, `Shift + Enter` cuts the line in two, `Esc` discards. `Ctrl + Space` (on the Mac `⌘ P`) starts and stops the audio while you type. A line you empty disappears. `Ctrl + Z` takes the last correction back.
 
 If you corrected a name or a term that is wrong in more places of the note, Noforgetti asks whether to put it right everywhere. One click, and it also goes into the word list (Settings → Transcription), so it is spelled right in the next calls.
 
@@ -82,7 +82,7 @@ You can drop finished transcripts too: files from noScribe (HTML) and subtitles 
 
 ## Deleting and the bin
 
-**Delete** asks first. The note and the audio Noforgetti recorded go to the bin (the Recycle Bin on Windows), where you can restore them. For a transcribed file, only the note goes, and the file stays where it is.
+**Delete** asks first. The note and the audio Noforgetti recorded go to the Recycle Bin (on the Mac to the Trash), where you can restore them. For a transcribed file, only the note goes, and the file stays where it is.
 
 ## When the notes folder cannot be reached
 

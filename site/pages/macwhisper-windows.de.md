@@ -26,7 +26,7 @@ Jede Angabe zu MacWhisper stammt von den eigenen Seiten von MacWhisper. Sie steh
 
 ## Wo MacWhisper besser ist
 
-- **Mac.** MacWhisper ist für den Mac gebaut, mit iPhone-App [1][4]. Noforgetti läuft unter {{os}}, die Mac-Version folgt.
+- **Mac.** MacWhisper ist für den Mac gebaut, mit iPhone-App [1][4]. Noforgetti läuft unter {{os}}, auf dem Handy nicht.
 - **Werkzeuge für Dateien.** Ordner, die automatisch transkribiert werden, Stapelverarbeitung und Diktieren in jedes Textfeld [4]. Noforgetti nimmt Dateien und Ordner per Ziehen entgegen.
 - **Mehr Exportformate.** Unter anderem HTML [1].
 

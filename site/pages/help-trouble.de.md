@@ -38,11 +38,11 @@ Mögliche Ursachen:
 
 - Dein Headset ist stumm geschaltet, oder das Kabel sitzt locker.
 - Unter Einstellungen → Aufnahme → „Mikrofon“ ist nicht das richtige Gerät gewählt. „Prüfen“ zeigt beide Pegel, ohne aufzunehmen.
-- Windows erlaubt Apps den Zugriff aufs Mikrofon nicht. Dann steht über den Gesprächen „Windows sperrt das Mikrofon für Apps“. „Einstellungen öffnen“ führt zu Einstellungen → Datenschutz und Sicherheit → Mikrofon. Ohne Zugriff fehlt deine Stimme in der Notiz.
+- Windows erlaubt Apps den Zugriff aufs Mikrofon nicht. Dann steht über den Gesprächen „Windows sperrt das Mikrofon für Apps“. „Einstellungen öffnen“ führt zu Einstellungen → Datenschutz und Sicherheit → Mikrofon. Auf dem Mac fragt macOS einmal. Deine Antwort steht in den Systemeinstellungen unter Datenschutz & Sicherheit → Mikrofon. Ohne Zugriff fehlt deine Stimme in der Notiz.
 
 ### Von den anderen kommt kein Ton
 
-Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Windows findet Noforgetti das Gerät, auf dem die Gesprächs-App spielt, von selbst. Prüf also zuerst, ob du die anderen überhaupt hörst. Wenn ja, wähle unter „Lautsprecher oder Headset“ das Gerät, auf dem du sie hörst, und prüf es mit „Ton prüfen“. Solange steht nur deine Seite in der Notiz.
+Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Windows findet Noforgetti das Gerät, auf dem die Gesprächs-App spielt, von selbst. Prüf also zuerst, ob du die anderen überhaupt hörst. Wenn ja, wähle unter „Lautsprecher oder Headset“ das Gerät, auf dem du sie hörst, und prüf es mit „Ton prüfen“. Auf dem Mac sieh in den Systemeinstellungen unter Datenschutz & Sicherheit nach, ob Noforgetti den Systemton aufnehmen darf. Ohne die Erlaubnis liefert macOS Stille, und Noforgetti sagt das im Fenster. Solange steht nur deine Seite in der Notiz.
 
 ## Modelle und Zusammenfassungen
 
@@ -50,7 +50,7 @@ Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Window
 
 Über den Gesprächen steht „Das Sprachmodell ließ sich nicht laden“ mit dem Knopf „Erneut laden“. Aufnahmen warten, bis das Modell da ist. Ein Download macht dort weiter, wo er stehen blieb, versucht es von selbst noch einmal und prüft die Datei am Ende. Häufige Ursachen:
 
-- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
+- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` (Mac: `~/Library/Application Support/Noforgetti/models`) von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
 - Der Offline-Modus ist an. Die Meldung lautet „Offline-Modus ist an: Noforgetti öffnet keine Verbindungen.“ Schalte ihn unter Einstellungen → Datenschutz aus.
 - Zu wenig freier Speicherplatz. Das Standardmodell ist etwa 670 MB groß. Unter Einstellungen → Transkription → „Speicher“ gibt „Ungenutzte löschen“ Platz frei.
 
@@ -82,11 +82,11 @@ Hören Noforgetti oder der Rechner mitten in einer Aufnahme auf zu arbeiten, ble
 
 Einstellungen → Info → Hilfe → „Fehlerprotokoll“ öffnet es. Es ist die Datei `logs\noforgetti.log` im Datenordner, unter Windows `%APPDATA%\Noforgetti`, auf dem Mac `~/Library/Application Support/Noforgetti`. Bei 5 MB beginnt eine neue Datei, eine ältere bleibt erhalten. Das Protokoll enthält keine Transkripte und keine Schlüssel, kann aber Titel von Gesprächen enthalten.
 
-Im Datenordner liegen außerdem `settings.json`, `models`, `recordings` (der aufbewahrte Ton) und, falls du sie nutzt, `templates.json` und `voices.json`. Deine Notizen liegen im Notizen-Ordner, standardmäßig Dokumente\Noforgetti. Eine Lizenz für alle Benutzer eines Rechners liegt unter `C:\ProgramData\Noforgetti`.
+Im Datenordner liegen außerdem `settings.json`, `models`, `recordings` (der aufbewahrte Ton) und, falls du sie nutzt, `templates.json` und `voices.json`. Deine Notizen liegen im Notizen-Ordner, standardmäßig Dokumente\Noforgetti. Eine Lizenz für alle Benutzer eines Rechners liegt unter `C:\ProgramData\Noforgetti`, auf dem Mac unter `/Library/Application Support/Noforgetti`.
 
 ### Deinstallieren
 
-Entferne Noforgetti in Windows unter Einstellungen → Apps. Dabei fragt es, ob auch seine Daten gelöscht werden sollen; deine Notizen bleiben immer. Lösche den Notizen-Ordner nur, wenn du die Notizen nicht mehr brauchst.
+Entferne Noforgetti in Windows unter Einstellungen → Apps. Dabei fragt es, ob auch seine Daten gelöscht werden sollen. Auf dem Mac beendest du es über das Menü am Symbol und ziehst es aus dem Ordner „Programme“ in den Papierkorb, seine Daten liegen in `~/Library/Application Support/Noforgetti`. Deine Notizen bleiben immer. Lösche den Notizen-Ordner nur, wenn du die Notizen nicht mehr brauchst.
 
 ## Hilfe holen
 

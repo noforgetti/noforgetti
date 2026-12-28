@@ -50,7 +50,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Crash note after a crash, cleaned | `error-report.json` in the data folder | Removed at the next start, after it was sent (only if the user allowed crash reports) or dropped |
 | Speech models and the built-in AI model, no personal data | `models\` in the data folder | Until the data folder is deleted |
 
-If the *Documents* folder is redirected to OneDrive, the default notes folder is in OneDrive too. On a Mac the code uses `~/Library/Application Support/Noforgetti` as the data folder and `~/Documents/Noforgetti` as the notes folder.
+If the *Documents* folder is redirected to OneDrive, the default notes folder is in OneDrive too. On a Mac Noforgetti uses `~/Library/Application Support/Noforgetti` as the data folder and `~/Documents/Noforgetti` as the notes folder.
 
 ### What leaves the computer
 

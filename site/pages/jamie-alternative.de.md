@@ -27,7 +27,7 @@ Jede Angabe zu Jamie stammt von den eigenen Seiten von Jamie. Sie stehen unter �
 ## Wo Jamie besser ist
 
 - **Handy.** Jamie hat Apps für iOS und Android, auch für Gespräche vor Ort [2]. Noforgetti nimmt auf dem Handy nicht auf.
-- **Mac.** Jamie läuft heute schon auf dem Mac [2]. Noforgetti läuft unter {{os}}, die Mac-Version folgt.
+- **Handy.** Jamie hat Apps für iOS und Android [2][6]. Noforgetti läuft unter {{os}} und kann auf dem Handy nicht aufnehmen.
 - **Teams und Anbindungen.** Gemeinsamer Arbeitsbereich, SSO und Audit-Logs, Anbindungen an CRM und Aufgabenwerkzeuge [1].
 - **Hinweis an die anderen.** Jamie kann vor dem Termin eine E-Mail an die Eingeladenen schicken, dass mitgeschrieben wird [5]. Noforgetti gibt dir einen Satz für den Chat, den du selbst einfügst.
 - **Zertifizierungen.** Jamie gibt ISO 27001 und SOC 2 Type II an [2].
@@ -36,7 +36,7 @@ Jede Angabe zu Jamie stammt von den eigenen Seiten von Jamie. Sie stehen unter �
 
 Nimm Noforgetti, wenn deine Gespräche mit Kunden, Mandanten oder Patienten auf deinem Rechner bleiben sollen, wenn du keinen Bot und kein Konto willst und wenn du unter Windows arbeitest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](@business).
 
-Nimm Jamie, wenn du ohne Bot arbeiten willst, aber Notizen in der Cloud auf allen Geräten brauchst, auch auf dem Handy und dem Mac, oder wenn dein Team gemeinsam darauf zugreifen soll.
+Nimm Jamie, wenn du ohne Bot arbeiten willst, aber Notizen in der Cloud auf allen Geräten brauchst, auch auf dem Handy, oder wenn dein Team gemeinsam darauf zugreifen soll.
 
 ## Wechseln von Jamie
 

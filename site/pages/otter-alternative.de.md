@@ -36,7 +36,7 @@ Jede Angabe zu Otter stammt von Otters eigenen Seiten. Sie stehen unter „Quell
 
 Nimm Noforgetti, wenn du Gespräche mit Mandanten, Kunden oder Patienten führst und der Ton auf deinem Rechner bleiben soll. Es passt auch, wenn du keinen Bot im Gespräch und kein Konto willst, wenn du unter Windows arbeitest oder wenn du einfache Textdateien behalten möchtest. Es ist kostenlos und Open Source, auch im Job und in großen Organisationen. Wer Hilfe per E-Mail und eine Rechnung will, nimmt ein [Support-Paket](/de/firmen/).
 
-Nimm Otter, wenn du heute Apps für Mac oder Handy brauchst, einen Bot, der bei geplanten Meetings beitritt, gemeinsame Arbeitsbereiche für ein Team oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
+Nimm Otter, wenn du eine App fürs Handy brauchst, einen Bot, der bei geplanten Meetings beitritt, gemeinsame Arbeitsbereiche für ein Team oder Anbindungen an dein CRM und deine Chat-Werkzeuge.
 
 Du kannst auch beides nutzen: Noforgetti für die Gespräche, die auf deinem Rechner bleiben müssen, Otter für den Rest.
 

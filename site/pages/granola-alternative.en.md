@@ -7,7 +7,7 @@ kind: solution
 updated: 2026-12-28
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for Mac and phones, shared notes and integrations that Noforgetti does not have.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for the phones, shared notes and integrations that Noforgetti does not have.
 
 ## Noforgetti vs Granola
 
@@ -26,7 +26,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 ## Where Granola is better
 
-- **Apps on more devices.** Granola has apps for macOS, iOS, Android and Apple Watch besides Windows [1][8]. Noforgetti runs on {{os}} and cannot record from a phone.
+- **Apps on more devices.** Besides Windows and Mac, Granola has apps for iOS, Android and Apple Watch [1][8]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **Any meeting app.** Granola says it works with any meeting app [1] and captures the combined sound of your computer [6]. Noforgetti starts by itself only for the apps it knows. For other apps you start a recording by hand.
 - **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads your calendar only if you give it the private link, and then names calls after the appointment.
 - **Names in the transcript.** In Google Meet, Zoom and Microsoft Teams, Granola can label speakers with the participants' display names [6]. Noforgetti labels the other side Participant 1, Participant 2 and so on, and you type the real names.
@@ -38,7 +38,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 Pick Noforgetti if you take calls with clients, customers or patients and the audio should not go to a transcription provider. It also fits if you want no account, if you work on Windows, or if you want plain text files that you keep. It is free and open source, at work and in large organisations too. If you want help by email and an invoice, take a [support package](/business/).
 
-Pick Granola if you need apps for Mac or phone today, notes that you share inside a team, a calendar that starts your notes, or connections to your CRM and chat tools.
+Pick Granola if you need an app for the phone, notes that you share inside a team, a calendar that starts your notes, or connections to your CRM and chat tools.
 
 You can also use both: Noforgetti for the calls that must stay on your computer, Granola for the rest.
 
