@@ -174,6 +174,10 @@ fn size_of(key: Key, cx: &App) -> Size<Pixels> {
 }
 
 fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Point<Pixels> {
+    // For a test of the way back (development builds): "1700,-20".
+    if let Some((x, y)) = std::env::var("NOFORGETTI_PILL_AT").ok().filter(|_| cfg!(debug_assertions) && matches!(key, Key::Pill(_))).and_then(|at| at.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))) {
+        return point(px(x), px(y));
+    }
     let kept = anchor.filter(|_| matches!(key, Key::Pill(_))).and_then(|a| a.screen);
     let screen = cx.displays().into_iter().find(|d| Some(d.id()) == kept).or_else(|| cx.primary_display());
     let Some(area) = screen.map(|d| d.visible_bounds()) else { return point(px(100.), px(100.)) };
@@ -187,6 +191,74 @@ fn origin_of(key: Key, s: Size<Pixels>, anchor: Option<Anchor>, cx: &App) -> Poi
     let y = if a.bottom { area.bottom() - s.height - px(a.dy) } else { area.origin.y + px(a.dy) };
     point(x, y)
 }
+
+/// How far a window has to move to lie in `area` with all but its margin for the shadow.
+fn way_back(window: Bounds<Pixels>, area: Bounds<Pixels>) -> Point<Pixels> {
+    let room = area.dilate(px(SHADOW));
+    let along = |from: Pixels, to: Pixels, low: Pixels, high: Pixels| if from < low { low - from } else if to > high { (high - to).max(low - from) } else { px(0.) };
+    point(along(window.left(), window.right(), room.left(), room.right()), along(window.top(), window.bottom(), room.top(), room.bottom()))
+}
+
+/// Moves the pill back onto the screen it is nearest to, as soon as the mouse lets go of it.
+fn bring_back(window: &Window, cx: &App) {
+    let here = window.bounds();
+    let ways = cx.displays().into_iter().map(|d| way_back(here, d.visible_bounds()));
+    let Some(way) = ways.min_by(|a, b| a.magnitude().total_cmp(&b.magnitude())) else { return };
+    if way.magnitude() >= 1. && !mouse_is_down() {
+        move_by(window, way);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn mouse_is_down() -> bool {
+    objc2_app_kit::NSEvent::pressedMouseButtons() != 0
+}
+
+#[cfg(target_os = "macos")]
+fn move_by(window: &Window, way: Point<Pixels>) {
+    with_native(window, |native| {
+        // The Mac counts from the bottom of the screen.
+        let mut origin = native.frame().origin;
+        origin.x += f64::from(f32::from(way.x));
+        origin.y -= f64::from(f32::from(way.y));
+        native.setFrameOrigin(origin);
+    });
+}
+
+#[cfg(windows)]
+fn mouse_is_down() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
+    // Safety: plain calls. The highest bit says that the button is down now, whichever way round the mouse is set up.
+    [VK_LBUTTON, VK_RBUTTON].iter().any(|button| unsafe { GetAsyncKeyState((*button).into()) } < 0)
+}
+
+#[cfg(windows)]
+fn move_by(window: &Window, way: Point<Pixels>) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos};
+    if let Ok(handle) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(h) = handle.as_raw()
+    {
+        let (hwnd, scale) = (h.hwnd.get() as _, window.scale_factor());
+        let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        // Safety: the handle belongs to this window, the structure outlives the call.
+        unsafe {
+            if GetWindowRect(hwnd, &mut at) != 0 {
+                let step = |way: Pixels| (f32::from(way) * scale).round() as i32;
+                SetWindowPos(hwnd, std::ptr::null_mut(), at.left + step(way.x), at.top + step(way.y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn mouse_is_down() -> bool {
+    false
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn move_by(_window: &Window, _way: Point<Pixels>) {}
 
 fn open(key: Key, cx: &mut App) {
     let s = size_of(key, cx);
@@ -222,7 +294,7 @@ fn open(key: Key, cx: &mut App) {
         // Card and pill are different views; the window holds either behind one type.
         match key {
             Key::Card { .. } => cx.new(|cx| Root(cx.new(|cx| Card::new(key, cx)).into())),
-            Key::Pill(mode) => cx.new(|cx| Root(cx.new(|cx| Pill::new(mode, cx)).into())),
+            Key::Pill(mode) => cx.new(|cx| Root(cx.new(|cx| Pill::new(mode, window, cx)).into())),
         }
     });
     cx.spawn(async move |cx| {
@@ -287,16 +359,23 @@ fn flatten_frame(window: &Window) {
 /// own: a second frame around the pill and the card. A window without all that is only what we paint.
 #[cfg(target_os = "macos")]
 fn flatten_frame(window: &Window) {
-    use objc2_app_kit::{NSView, NSWindowStyleMask};
+    use objc2_app_kit::NSWindowStyleMask;
+    with_native(window, |native| {
+        native.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
+        native.setHasShadow(false);
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn with_native(window: &Window, act: impl FnOnce(&objc2_app_kit::NSWindow)) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     if let Ok(handle) = HasWindowHandle::window_handle(window)
         && let RawWindowHandle::AppKit(h) = handle.as_raw()
     {
-        // SAFETY: the view belongs to the window being opened, on the main thread.
-        let view: &NSView = unsafe { h.ns_view.cast().as_ref() };
-        if let Some(window) = view.window() {
-            window.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
-            window.setHasShadow(false);
+        // SAFETY: the view belongs to this window, on the main thread.
+        let view: &objc2_app_kit::NSView = unsafe { h.ns_view.cast().as_ref() };
+        if let Some(native) = view.window() {
+            act(&native);
         }
     }
 }
@@ -448,16 +527,23 @@ pub struct Pill {
 }
 
 impl Pill {
-    fn new(mode: Mode, cx: &mut Context<Self>) -> Self {
+    fn new(mode: Mode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let call = rec::state(cx);
         cx.observe(&call, |_, _, cx| cx.notify()).detach();
         let model = app::model(cx);
         cx.observe(&model, |_, _, cx| cx.notify()).detach();
-        // The clock moves once a second even when nothing else changes.
-        let _tick = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+        // The clock moves once a second even when nothing else changes. In between: whether it was dropped where nobody
+        // can take hold of it any more, or its screen went away.
+        let _tick = cx.spawn_in(window, async move |this, cx| {
+            for n in 1u32.. {
+                cx.background_executor().timer(Duration::from_millis(250)).await;
+                let there = this.update_in(cx, |_, window, cx| {
+                    bring_back(window, cx);
+                    if n.is_multiple_of(4) {
+                        cx.notify();
+                    }
+                });
+                if there.is_err() {
                     break;
                 }
             }
@@ -494,6 +580,13 @@ impl Render for Pill {
         let mode = self.mode;
         // Round at the left and right whatever the height; a soft shadow below, like a system HUD.
         let shell = h_flex()
+            // Everything but the buttons takes hold of it: whatever part of it can be seen brings it back. "Note ready" is
+            // one large button and stays where it is.
+            .when(mode != Mode::Done, |el| {
+                el.window_control_area(WindowControlArea::Drag)
+                    // The Mac knows no such area in a window without a title bar.
+                    .when(cfg!(target_os = "macos"), |el| el.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()))
+            })
             .size_full()
             .items_center()
             .gap(px(if cfg!(target_os = "macos") { 8. } else { 12. }))
@@ -514,22 +607,14 @@ impl Render for Pill {
         let dot = |color: Hsla| {
             div().size(px(14.)).flex_none().rounded_full().bg(color.opacity(0.18)).flex().items_center().justify_center().child(div().size(px(8.)).rounded_full().bg(color))
         };
-        let text = |s: SharedString, color: Hsla| {
-            div()
-                .flex_1()
-                .min_w_0()
-                .overflow_hidden()
-                .window_control_area(WindowControlArea::Drag)
-                // The Mac knows no such area in a window without a title bar.
-                .when(cfg!(target_os = "macos"), |el| el.on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()))
-                .child(Label::new(s).text_sm().text_color(color).truncate())
-        };
+        let text = |s: SharedString, color: Hsla| div().flex_1().min_w_0().overflow_hidden().child(Label::new(s).text_sm().text_color(color).truncate());
         let a = call.active.as_ref();
         let secs = a.map_or(0, |a| a.seconds());
         let title: SharedString = a.map(|a| a.title.clone()).unwrap_or_default().into();
         let time = |s: u64| Label::new(clock(s)).text_sm().font_semibold().text_color(white).flex_none();
 
-        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(2.)).children(buttons);
+        // It covers the area that moves the window, or a click would never reach the buttons.
+        let group = |buttons: Vec<AnyElement>| h_flex().flex_none().gap(px(2.)).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).children(buttons);
         let body = match mode {
             Mode::Asking => shell
                 .child(dot(red))
@@ -606,5 +691,27 @@ impl Render for Pill {
         };
         // The window is transparent and a little larger than the pill, so the shadow has room.
         div().size_full().p(px(SHADOW)).child(body)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::way_back;
+    use gpui_kit::{Bounds, point, px, size};
+
+    #[test]
+    fn the_pill_comes_back_from_beyond_every_edge() {
+        let area = Bounds::new(point(px(0.), px(34.)), size(px(1728.), px(1021.)));
+        let pill = |x: f32, y: f32| Bounds::new(point(px(x), px(y)), size(px(290.), px(52.)));
+        for (x, y) in [(1600., 5.), (-250., 500.), (400., 1090.), (5000., -900.), (-300., 2000.)] {
+            let way = way_back(pill(x, y), area);
+            let back = pill(x + f32::from(way.x), y + f32::from(way.y));
+            assert!(way.magnitude() > 0. && way_back(back, area).magnitude() == 0., "{x} {y}: {back:?}");
+        }
+        // Where it opens, with its shadow in the margin, it stays.
+        assert_eq!(way_back(pill(1728. - 290. - 6., 40.), area).magnitude(), 0.);
+        assert_eq!(way_back(pill(-10., 24.), area).magnitude(), 0.);
+        // A screen narrower than the pill shows its beginning.
+        assert_eq!(way_back(pill(50., 50.), Bounds::new(point(px(0.), px(0.)), size(px(200.), px(400.)))).x, px(-60.));
     }
 }
