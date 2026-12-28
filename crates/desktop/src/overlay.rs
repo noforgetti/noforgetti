@@ -215,6 +215,10 @@ fn open(key: Key, cx: &mut App) {
             crate::capture::exclude(window);
         }
         see_through(window, cx);
+        // Its size is part of its shape. The test driver gives every new window that of the main one.
+        if window.viewport_size() != s {
+            window.resize(s);
+        }
         // Card and pill are different views; the window holds either behind one type.
         match key {
             Key::Card { .. } => cx.new(|cx| Root(cx.new(|cx| Card::new(key, cx)).into())),
