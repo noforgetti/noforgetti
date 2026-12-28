@@ -4,7 +4,8 @@ name: Build
 # on every change to it. End-to-end runs with real windows happen on the developers' machines
 # (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small. Two things run here: whether the window
 # draws what a click changed (scripts/redraw.ps1), and the installation for everyone on a computer, which needs a
-# machine that may be changed. A run by hand also loads the models.
+# machine that may be changed. A run by hand also loads the models, and makes the synthetic call on every macOS that is
+# supported.
 on:
   push:
     branches: [main]
@@ -70,5 +71,33 @@ jobs:
           path: |
             ${{ runner.temp }}/e2e/window-*.png
             ${{ runner.temp }}/redraw/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The Mac app promises macOS 14.6 or later; developers have the newest.
+  older-macs:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Test the core
+        run: sw_vers && cargo test -p noforgetti-core
+
+      - name: Record, transcribe and rescue synthetic calls
+        run: TMPDIR=${{ runner.temp }} scripts/e2e.sh
+
+      - name: Keep what the app showed and said
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: calls-${{ matrix.os }}
+          path: ${{ runner.temp }}/noforgetti-e2e
           if-no-files-found: ignore
           retention-days: 7
