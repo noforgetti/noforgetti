@@ -7,8 +7,9 @@
 # the permissions for microphone and system audio, given once by a person. It is started through `open`: started from a
 # terminal, macOS would ask on behalf of the terminal, and without the permission deliver silence and no error.
 #
-# The microphone stays off, so nobody in the room is recorded. A voice reads a sentence aloud while the app records, the volume is as it is. The sentence has to be in the note, on the
-# side of the others. Exit code 0 = passed.
+# The microphone stays off, so nobody in the room is recorded. A voice counts, so quietly that nobody hears it, and the app
+# listens to that program alone. In the middle the Mac "goes over" to other headphones, twice: the app has to follow
+# without losing more than a moment. The words have to be in the note, on the side of the others. Exit code 0 = passed.
 set -euo pipefail
 app="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 models="${2:-$HOME/Library/Caches/noforgetti-e2e/models}"
@@ -18,14 +19,22 @@ rm -rf "${out:?}"; mkdir -p "$out/data"
 export NOFORGETTI_DATA_DIR="$out/data"
 echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual"},"onboarding":{"done":true}}' > "$out/data/settings.json"
 
-open -n -g --env NOFORGETTI_DATA_DIR="$NOFORGETTI_DATA_DIR" --env NOFORGETTI_MODELS_DIR="$models" --env NOFORGETTI_NO_MICROPHONE=1 --stderr "$out/app.log" "$app" --args --tray
+say -v Anna -o "$out/voice.wav" --file-format=WAVE --data-format=LEI16@24000 "[[slnc 9000]] Guten Morgen zusammen. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr. \
+Der erste Termin ist am Dienstag um zehn Uhr. Der zweite Termin ist am Freitag um vierzehn Uhr. Danach schicken wir das Angebot an die Kanzlei Müller in Hamburg. Vielen Dank und auf Wiederhören."
+began=$SECONDS
+afplay -v 0.03 "$out/voice.wav" & voice=$! # silent for nine seconds, until the app records
+echo "MacBook" > "$out/output"
+open -n -g --env NOFORGETTI_DATA_DIR="$NOFORGETTI_DATA_DIR" --env NOFORGETTI_MODELS_DIR="$models" --env NOFORGETTI_NO_MICROPHONE=1 \
+  --env NOFORGETTI_HEAR_ONLY=$voice --env NOFORGETTI_FAKE_OUTPUT="$out/output" --stderr "$out/app.log" "$app" --args --tray
 pid=""
 for _ in $(seq 50); do pid="$(pgrep -nf "^$exe" || true)"; [ -z "$pid" ] || break; sleep 0.2; done
 [ -n "$pid" ] || { echo "FAIL: the app did not start"; exit 1; }
-trap 'kill "$pid" 2>/dev/null || true' EXIT
+trap 'kill "$pid" $voice 2>/dev/null || true' EXIT
 for _ in $(seq 50); do "$exe" --start-recording 2>/dev/null && break; sleep 0.2; done
 sleep 2
-say -v Anna "Guten Morgen zusammen. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr."
+while [ $((SECONDS - began)) -lt 13 ]; do sleep 0.2; done; echo "AirPods" > "$out/output"
+sleep 5; echo "MacBook" > "$out/output"
+wait $voice || true
 sleep 1
 "$exe" --stop-recording
 note=""
@@ -34,6 +43,8 @@ grep -h "audio\|tap\|permission" "$out/data/logs/"*.log 2>/dev/null | tail -n 12
 [ -n "$note" ] || { echo "FAIL: no note, see $out"; exit 1; }
 sed -n '/^## /,$p' "$note"
 failed=0
-for want in "Teilnehmer" "Euro"; do grep -q "$want" "$note" || { echo "FAIL: the note lacks '$want'"; failed=1; }; done
-[ "$failed" = 0 ] && echo "PASS: what the Mac played is in the note"
+moves="$(grep -c "audio device opened (System)" "$out/data/logs/noforgetti.log")"
+[ "$moves" -ge 3 ] || { echo "FAIL: the app did not follow to the other device ($moves)"; failed=1; }
+for want in "Teilnehmer" "Morgen" "Preis" "Euro" "Dienstag" "Freitag" "Hamburg" "Wiederhören"; do grep -q "$want" "$note" || { echo "FAIL: the note lacks '$want'"; failed=1; }; done
+[ "$failed" = 0 ] && echo "PASS: what the Mac played is in the note, also across two changes of device"
 exit "$failed"
