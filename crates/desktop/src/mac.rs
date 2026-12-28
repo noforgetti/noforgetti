@@ -85,7 +85,7 @@ pub fn init(cx: &mut App) {
         crate::app::model(cx).update(cx, |m, cx| m.open_settings(crate::app::Section::About, cx));
         crate::open_main(cx);
     });
-    cx.on_action(|_: &Help, cx| cx.open_url(t("https://noforgetti.com/en/help", "https://noforgetti.com/hilfe")));
+    cx.on_action(|_: &Help, cx| cx.open_url(t("https://noforgetti.com/help/", "https://noforgetti.com/de/hilfe/")));
     fn main(cx: &mut App, act: impl FnOnce(&mut Window, &mut App) + 'static) {
         if let Some(window) = crate::main_window(cx) {
             cx.defer(move |cx| drop(window.update(cx, |_, window, cx| act(window, cx))));

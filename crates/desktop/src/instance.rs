@@ -114,10 +114,23 @@ pub fn send(request: &Request) -> bool {
     }
 }
 
+/// Held by one start at a time, until dropped. Without it (a drive that knows no locks) the app starts all the same.
+#[cfg(unix)]
+fn turn() -> Option<std::fs::File> {
+    let dir = noforgetti_core::paths::data_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let file = std::fs::File::create(dir.join("start.lock")).ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
 /// Either passes `request` to the running instance (`None`: this process should exit now) or becomes the
 /// instance and returns the channel on which later starts arrive.
 pub fn claim(request: &Request) -> Option<async_channel::Receiver<Request>> {
     let Ok(ns) = name().to_ns_name::<GenericNamespaced>() else { return Some(async_channel::unbounded().1) };
+    // On the Mac whoever finds nobody takes the socket even if its file is there: one start after the other.
+    #[cfg(unix)]
+    let _turn = turn();
     // Two starts in the same moment (two entries at sign-in) both find nobody: one gets the socket, the other looks again.
     let mut listener = Err(std::io::ErrorKind::AddrInUse.into());
     for _ in 0..10 {
@@ -178,6 +191,12 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(200));
         assert!(claim(&Request::Open(vec!["x".into()])).is_none(), "second claim must hand over");
         assert_eq!(rx.recv_blocking().unwrap(), Request::Open(vec!["x".into()]));
+
+        // Several at once, as at sign-in: one becomes the app, the others hand over.
+        unsafe { std::env::set_var("NOFORGETTI_DATA_DIR", std::env::temp_dir().join(format!("noforgetti-instance-test-{}", std::process::id()))) };
+        let starts: Vec<_> = (0..8).map(|_| std::thread::spawn(|| claim(&Request::Show))).collect();
+        let running: Vec<_> = starts.into_iter().filter_map(|start| start.join().unwrap()).collect();
+        assert_eq!(running.len(), 1);
     }
 
     #[cfg(unix)]

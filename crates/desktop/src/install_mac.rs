@@ -11,7 +11,8 @@ use crate::{instance, mac};
 use anyhow::{Context, Result, bail, ensure};
 use noforgetti_core::i18n::t;
 use noforgetti_core::paths;
-use std::ffi::OsStr;
+use objc2_foundation::NSString;
+use std::ffi::{OsStr, c_void};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -20,6 +21,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 const APP: &str = "Noforgetti.app";
+
+/// Development builds offer to move only with this set. The question then goes away by itself after so many seconds.
+const OFFER_VAR: &str = "NOFORGETTI_OFFER_INSTALL";
 
 /// Set while the window is open, so that the app comes back the way it was.
 pub static WINDOW: AtomicBool = AtomicBool::new(false);
@@ -96,6 +100,15 @@ fn staged_path() -> PathBuf {
 /// Puts the update in `zip` in the place of the installed app and has it started when this process ends. From the command
 /// line another Noforgetti may be running; one that is busy keeps the update and installs it when it is done.
 pub fn spawn_installer(zip: &Path) -> Result<()> {
+    install(zip).inspect_err(|_| {
+        // One that waited and cannot be installed would be tried again every half minute.
+        if zip == staged_path() {
+            clean_staged();
+        }
+    })
+}
+
+fn install(zip: &Path) -> Result<()> {
     let app = mac::bundle().filter(|app| installed(app)).with_context(|| not_possible())?;
     if from_command_line() && !stop_running(Duration::from_secs(10)) {
         std::fs::rename(zip, staged_path()).or_else(|_| std::fs::copy(zip, staged_path()).map(|_| ()))?;
@@ -250,13 +263,13 @@ pub fn offer_install(args: &[String]) -> bool {
     let place = app.to_string_lossy();
     // macOS runs an app that was only just downloaded from a copy that nothing can be written to.
     let passing = place.contains("/AppTranslocation/") || place.starts_with("/Volumes/") || place.contains("/Downloads/");
-    let wanted = !cfg!(debug_assertions) || std::env::var_os("NOFORGETTI_OFFER_INSTALL").is_some();
+    let wanted = !cfg!(debug_assertions) || std::env::var_os(OFFER_VAR).is_some();
     if !wanted || !passing || installed(&app) || args.len() > 1 {
         return false;
     }
     let target = applications().join(APP);
     let answer = ask(
-        &if target.exists() {
+        if target.exists() {
             t("Replace the Noforgetti in the Applications folder?", "Noforgetti im Ordner „Programme“ ersetzen?")
         } else {
             t("Move Noforgetti to the Applications folder?", "Noforgetti in den Ordner „Programme“ legen?")
@@ -265,9 +278,10 @@ pub fn offer_install(args: &[String]) -> bool {
             "From there it can start by itself and keep itself up to date. Your settings and notes stay.",
             "Von dort kann es von selbst starten und sich aktuell halten. Einstellungen und Notizen bleiben.",
         ),
-        &[t("Move", "In „Programme“ legen"), t("Just try it", "Nur ausprobieren")],
+        t("Move", "In „Programme“ legen"),
+        Some(t("Just try it", "Nur ausprobieren")),
     );
-    if answer != 0 {
+    if !answer {
         return false;
     }
     match move_to(&app, &target) {
@@ -277,7 +291,8 @@ pub fn offer_install(args: &[String]) -> bool {
             ask(
                 t("Noforgetti could not be moved", "Noforgetti ließ sich nicht verschieben"),
                 t("Please drag it into the Applications folder in the Finder.", "Zieh es bitte im Finder in den Ordner „Programme“."),
-                &["OK"],
+                "OK",
+                None,
             );
             false
         }
@@ -305,20 +320,46 @@ fn move_to(app: &Path, target: &Path) -> Result<()> {
     done
 }
 
-/// A question before there is a window of our own. Returns the number of the button.
-fn ask(question: &str, more: &str, buttons: &[&str]) -> isize {
-    use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication, NSApplicationActivationPolicy};
-    use objc2_foundation::NSString;
-    let Some(main) = objc2::MainThreadMarker::new() else { return -1 };
-    let app = NSApplication::sharedApplication(main);
-    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
-    #[allow(deprecated)]
-    app.activateIgnoringOtherApps(true);
-    let alert = NSAlert::new(main);
-    alert.setMessageText(&NSString::from_str(question));
-    alert.setInformativeText(&NSString::from_str(more));
-    for button in buttons {
-        alert.addButtonWithTitle(&NSString::from_str(button));
-    }
-    alert.runModal() - NSAlertFirstButtonReturn
+#[link(name = "CoreFoundation", kind = "framework")]
+unsafe extern "C" {
+    fn CFUserNotificationDisplayAlert(
+        timeout: f64,
+        flags: usize,
+        icon: *const c_void,
+        sound: *const c_void,
+        localization: *const c_void,
+        header: *const NSString,
+        message: *const NSString,
+        default_button: *const NSString,
+        alternate_button: *const NSString,
+        other_button: *const NSString,
+        response: *mut usize,
+    ) -> i32;
+}
+
+/// A question before there is a window of our own, with one or two buttons. True: the first one. The system shows it for
+/// us: an alert of AppKit would make the application object here, and the window library needs one of its own kind.
+fn ask(question: &str, more: &str, yes: &str, no: Option<&str>) -> bool {
+    const PLAIN: usize = 3;
+    let [question, more, yes] = [question, more, yes].map(NSString::from_str);
+    let no = no.map(NSString::from_str);
+    let patience = std::env::var(OFFER_VAR).ok().filter(|_| cfg!(debug_assertions)).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+    let mut answer = 1;
+    // SAFETY: an NSString is a CFString to the system; all of them live as long as the call.
+    let shown = unsafe {
+        CFUserNotificationDisplayAlert(
+            patience,
+            PLAIN,
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            &*question,
+            &*more,
+            &*yes,
+            no.as_deref().map_or(std::ptr::null(), |no| no),
+            std::ptr::null(),
+            &mut answer,
+        )
+    };
+    shown == 0 && answer & 3 == 0
 }

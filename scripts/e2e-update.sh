@@ -67,6 +67,14 @@ check "the disk image is whole" hdiutil verify -quiet "$out/packed/Noforgetti-1.
 ditto -x -k "$out/packed/Noforgetti-1.0.0-mac.zip" "$out/apps"
 check "the unpacked app is signed as before" codesign --verify --deep --strict -R="$requirement" "$installed"
 
+echo "1b. opened from the downloads, and nobody wants to move it"
+mkdir -p "$out/Downloads"; ditto "$source_app" "$out/Downloads/Noforgetti.app"
+NOFORGETTI_OFFER_INSTALL=2 NOFORGETTI_DATA_DIR="$out/tried" "$out/Downloads/Noforgetti.app/Contents/MacOS/noforgetti" 2> "$out/tried.log" & tried=$!
+sleep 10
+check "it goes on where it is" kill -0 "$tried"
+kill "$tried"; wait "$tried" 2>/dev/null || true
+check "nothing was moved" codesign --verify --deep --strict -R="$requirement" "$installed"
+
 echo "2. forged updates are refused"
 serve 98.0.0; check "signed with another key" not app --update --silent
 serve 98.1.0; check "the right key, but an app somebody else signed" not app --update --silent
@@ -90,6 +98,13 @@ check "the old one has ended" within 100 ended
 check "the new one runs" within 100 runs
 check "nothing left beside it" within 50 alone
 check "its signature is whole" codesign --verify --deep --strict -R="$requirement" "$installed"
+
+echo "3b. one that waited and cannot be installed is given up"
+now="$(pids | head -n 1)"
+cp "$out/foreign.zip" "$out/data/waiting.tmp" && mv "$out/data/waiting.tmp" "$out/data/update-waiting.zip"
+given_up() { [ ! -e "$out/data/update-waiting.zip" ]; }
+check "it is gone" within 100 given_up
+check "the app still runs" kill -0 "$now"
 
 echo "4. removing"
 within 50 app --show-live || true
