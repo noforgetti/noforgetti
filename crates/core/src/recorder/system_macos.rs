@@ -31,7 +31,20 @@ pub fn used_by_calls(capture: bool) -> Vec<String> {
     names
 }
 
-/// Devices no voice comes from: our own tap, and what call apps set up to share a computer's sound.
+/// Devices that are no microphone of their own: our tap, what call apps set up to share a computer's sound, and what macOS
+/// puts together for one program (its default devices, or a microphone with echo cancellation).
 pub fn is_made_up(name: &str) -> bool {
-    name.starts_with(coreaudio::TAP_NAME) || ["Microsoft Teams Audio", "ZoomAudioDevice"].iter().any(|n| name.contains(n)) || name.starts_with("CADefaultDeviceAggregate")
+    name.starts_with(coreaudio::TAP_NAME) || ["Microsoft Teams Audio", "ZoomAudioDevice"].iter().any(|n| name.contains(n)) || ["CADefaultDeviceAggregate", "VPAUAggregate"].iter().any(|n| name.starts_with(n))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_real_microphones_count() {
+        for (name, made_up) in [("MacBook Pro-Mikrofon", false), ("AirPods Pro", false), ("VPAUAggregateAudioDevice-0x10f8040a0", true), ("CADefaultDeviceAggregate-4711-0", true), ("Noforgetti tap 1 0", true)] {
+            assert_eq!(is_made_up(name), made_up, "{name}");
+        }
+    }
 }

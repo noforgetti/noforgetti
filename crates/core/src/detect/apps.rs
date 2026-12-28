@@ -190,6 +190,7 @@ mod tests {
     #[test]
     fn a_browser_answers_for_its_helpers() {
         assert_eq!(app_id("com.google.Chrome.helper"), "com.google.Chrome");
+        assert_eq!(app_id("com.google.Chrome.canary"), "com.google.Chrome");
         assert_eq!(app_id("com.google.ChromeRemoteDesktop"), "com.google.ChromeRemoteDesktop");
         assert_eq!(app_id("us.zoom.xos"), "us.zoom.xos");
     }

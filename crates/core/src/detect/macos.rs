@@ -79,7 +79,8 @@ impl Probe {
     /// Whether this app says that it is in a call, by what it keeps the Mac awake for; `None` if it never says.
     pub fn in_call(&mut self, process: &str) -> Option<bool> {
         let held = mac::awake();
-        let mut its = held.iter().filter(|a| mac::app_of(a.pid, "").eq_ignore_ascii_case(process));
+        // Under the same name as in `users`: a beta of Chrome is Chrome in both.
+        let mut its = held.iter().filter(|a| apps::app_id(&mac::app_of(a.pid, "")).eq_ignore_ascii_case(process));
         if apps::is_browser(process) {
             return SAYS_CALLS.contains(&process).then(|| its.any(|a| a.name.contains("PeerConnection")));
         }

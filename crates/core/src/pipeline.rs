@@ -331,12 +331,19 @@ struct Finished {
 
 /// While a note is written, the whole program steps back behind the others: the next call may be running already, and
 /// its picture and sound come first. (The recording itself has the system's audio priority either way.)
-struct Polite;
+struct Polite {
+    /// A Mac slows down an app without a window, and goes to sleep while nobody touches it.
+    #[cfg(target_os = "macos")]
+    _awake: crate::mac::KeepAwake,
+}
 
 impl Polite {
     fn new() -> Self {
         set_background(true);
-        Self
+        Self {
+            #[cfg(target_os = "macos")]
+            _awake: crate::mac::KeepAwake::new("Noforgetti writes a note"),
+        }
     }
 }
 
