@@ -63,12 +63,15 @@ fn add_html(html: &str) -> bool {
 
 #[cfg(target_os = "macos")]
 fn add_html(html: &str) -> bool {
-    use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML};
+    add_html_to(&objc2_app_kit::NSPasteboard::generalPasteboard(), html)
+}
+
+#[cfg(target_os = "macos")]
+fn add_html_to(board: &objc2_app_kit::NSPasteboard, html: &str) -> bool {
     // Without the word about the letters some programs read them as Latin 1.
     let page = format!("<html><head><meta charset=\"utf-8\"></head><body>{html}</body></html>");
     // SAFETY: a constant of the framework.
-    let kind = unsafe { NSPasteboardTypeHTML };
-    let board = NSPasteboard::generalPasteboard();
+    let kind = unsafe { objc2_app_kit::NSPasteboardTypeHTML };
     // SAFETY: nobody is asked to deliver anything later.
     unsafe { board.addTypes_owner(&objc2_foundation::NSArray::from_slice(&[kind]), None) };
     board.setString_forType(&objc2_foundation::NSString::from_str(&page), kind)
@@ -106,5 +109,20 @@ mod tests {
     #[cfg(windows)]
     fn the_clipboard_takes_the_formatted_text() {
         assert!(add_html("<p>Müller</p>"));
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn the_clipboard_has_the_text_plain_and_formatted() {
+        use objc2_app_kit::{NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString};
+        // One of the test's own: that of the user stays as it is.
+        let board = NSPasteboard::pasteboardWithUniqueName();
+        // SAFETY: constants of the framework.
+        let (plain, html) = unsafe { (NSPasteboardTypeString, NSPasteboardTypeHTML) };
+        board.clearContents();
+        assert!(board.setString_forType(&objc2_foundation::NSString::from_str("Müller"), plain));
+        assert!(add_html_to(&board, "<b>Müller</b>"));
+        assert_eq!(board.stringForType(plain).unwrap().to_string(), "Müller");
+        assert!(board.stringForType(html).unwrap().to_string().contains("<b>Müller</b>"));
     }
 }
