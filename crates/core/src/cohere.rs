@@ -11,7 +11,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 use std::ffi::OsString;
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 static SERVER: Server = Server::new();
@@ -87,10 +87,14 @@ impl Cohere {
             answer["choices"][0]["message"]["content"].as_str().map(|text| text.trim().to_string()).ok_or_else(|| anyhow!("no text in the answer"))
         };
         let seconds = samples.len() as f32 / RATE as f32;
+        let interrupted = INTERRUPTED.load(Ordering::Relaxed);
         for again in [false, true] {
             match ask() {
                 Ok(text) => return Ok(text),
                 Err(e) => log::warn!("the speech model did not hear {seconds:.1} s: {e:#}"),
+            }
+            if INTERRUPTED.load(Ordering::Relaxed) != interrupted {
+                bail!("interrupted");
             }
             if again {
                 SERVER.use_cpu_only(true);
@@ -98,6 +102,17 @@ impl Cohere {
             }
         }
         ask().inspect_err(|_| SERVER.use_cpu_only(false)) // it was not the graphics chip
+    }
+}
+
+static INTERRUPTED: AtomicU32 = AtomicU32::new(0);
+
+/// The user cancelled, and the model still does not answer: a graphics driver that hangs would keep them waiting for minutes.
+/// Not while somebody else listens with it too.
+pub fn interrupt() {
+    if SERVER.users() == 1 {
+        INTERRUPTED.fetch_add(1, Ordering::Relaxed);
+        SERVER.stop();
     }
 }
 

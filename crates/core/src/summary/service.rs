@@ -100,6 +100,8 @@ fn answer_in(instructions: &str, language: Option<&str>) -> String {
 fn with_vocabulary(instructions: &str, vocabulary: &[String], german: bool) -> String {
     let mut terms: Vec<&str> = vocabulary.iter().map(|w| w.trim()).filter(|w| !w.is_empty()).collect();
     terms.dedup();
+    // Thousands of them would leave a small model no room for the call.
+    terms.truncate(crate::vocabulary::MAX_TERMS);
     if terms.is_empty() {
         return instructions.to_string();
     }
@@ -211,8 +213,8 @@ pub fn summarize_note(config: &Config, path: &Path, options: &Options, ctl: &mut
     let (text, _) = nt::read_note(path)?;
     let text = crate::note::ours(path, &text);
     // Who was invited is spelled right too.
-    let mut vocabulary = options.vocabulary.to_vec();
-    vocabulary.extend(crate::note::full_names(&crate::note::front_list(&text, "invited")));
+    let mut vocabulary = crate::note::full_names(&crate::note::front_list(&text, "invited"));
+    vocabulary.extend_from_slice(options.vocabulary);
     let options = &Options { template: options.template, vocabulary: &vocabulary, app_names: options.app_names };
     let plan = plan(&text, config, &templates::load_custom(), options)?;
     summarize(config, path, &text, plan, options, ctl, &now())

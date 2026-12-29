@@ -186,6 +186,13 @@ pub fn stop() {
     SERVER.stop();
 }
 
+/// Cancelled, and it still reads the text without a word: it ends, unless it works for somebody else too.
+pub fn interrupt() {
+    if SERVER.users() == 1 {
+        SERVER.stop();
+    }
+}
+
 /// Memory for something else, where there is little of it: a server that only waits for the next question goes.
 pub fn make_room() {
     if ram_gb() < 24 {

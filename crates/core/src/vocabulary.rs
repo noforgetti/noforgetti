@@ -11,33 +11,69 @@ pub const MAX_TERMS: usize = 200;
 /// nothing in a recording without them (Dec 2026).
 pub const BOOST: f32 = 3.0;
 
-/// The usable terms: characters that would break a note or the hotword file removed, 2 to 60 characters,
-/// no duplicates in any letter case.
+/// The terms that are used: the first of a long list.
 pub fn terms(raw: &[String]) -> Vec<String> {
-    let mut seen = HashSet::new();
-    raw.iter()
-        .map(|t| clean(t))
-        .filter(|t| (2..=60).contains(&t.chars().count()))
-        .filter(|t| seen.insert(t.to_lowercase()))
-        .take(MAX_TERMS)
-        .collect()
+    let mut terms = tidy(raw);
+    terms.truncate(MAX_TERMS);
+    terms
 }
 
-/// The list with one more term. The same word in other letters gives way to it; a full list stays as it is.
+/// The list as it is kept, however long: characters that would break a note or the hotword file removed, 2 to 60
+/// characters, no duplicates in any letter case.
+pub fn tidy(raw: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    raw.iter().map(|t| clean(t)).filter(|t| (2..=60).contains(&t.chars().count())).filter(|t| seen.insert(t.to_lowercase())).collect()
+}
+
+/// The list with one more term. The same word in other letters gives way to it. In a list so long that not all of it is
+/// used, the new one comes first.
 pub fn with(list: &[String], term: &str) -> Vec<String> {
     let mut list: Vec<String> = list.iter().filter(|t| t.to_lowercase() != term.to_lowercase()).cloned().collect();
-    list.push(term.to_string());
-    terms(&list)
+    list.insert(if list.len() < MAX_TERMS { list.len() } else { 0 }, term.to_string());
+    tidy(&list)
 }
 
 /// Splits what the user typed (one per line, or separated by commas or semicolons) into terms.
 pub fn parse(text: &str) -> Vec<String> {
-    terms(&text.split(['\n', '\r', ',', ';']).map(String::from).collect::<Vec<_>>())
+    tidy(&text.split(['\n', '\r', ',', ';']).map(String::from).collect::<Vec<_>>())
 }
 
 fn clean(term: &str) -> String {
-    let spaced: String = term.chars().map(|c| if c.is_whitespace() || ":*#|[]".contains(c) { ' ' } else { c }).collect();
-    spaced.split_whitespace().collect::<Vec<_>>().join(" ")
+    let spaced: String = term.chars().map(|c| if c.is_whitespace() || ":*|[]".contains(c) { ' ' } else { c }).collect();
+    // "C#" is a name; anywhere else the sign makes a heading or a tag.
+    let word = |word: &str| {
+        let bare = word.trim_end_matches('#');
+        format!("{}{}", bare.replace('#', " "), if bare.ends_with(char::is_alphabetic) && bare.len() < word.len() { "#" } else { "" })
+    };
+    spaced.split_whitespace().map(word).collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Names that are everyday words in small letters: "I will send it to us" is no Will, no IT and no US.
+const ENGLISH: &str = "will may mark bill rose art frank sue pat grant chase rob jack hope grace joy faith dawn april june august summer iris ivy lily \
+    ruby pearl amber olive ginger daisy dean earl duke king bishop baker cook carter cooper fisher hunter taylor turner walker mason miller potter smith \
+    young white black brown green gray grey long short rich stone wood woods field fields hill lake banks page price power powers rice wells west north \
+    day case cash cross frost gold hall hardy hart house land lane little love moon noble park pike pope post read reed ross rush sharp snow sparks stark \
+    steel strong swift wise bush bell bird ball best bright chance christian clay cole drew eve gene guy heath holly jean major max miles nick norm penny \
+    ray reel robin rod sandy skip sky storm terry tom tony van victor wade wayne wolf it us am in is as an or so no on at to do go be we he me my up if \
+    of by who all any can aid aids sap spa ram sad app bit chat door drive edge meet notes outlook pages signal slack teams word zoom";
+const GERMAN: &str = "will am in es er so an ab um da wo wer was hat war ist bin mal nur noch ernst lang klein kurz jung alt schwarz weiß weiss braun \
+    rot grün blau gelb neu schnell reich stark fein lieb frei frank hell dick voll kühn zart scharf süß still arm groß gross früh laut dunkel hart roth \
+    sauer frisch froh fromm gut recht schön schlecht spät treu wild zahm mai max sucht";
+
+/// Whether `word`, heard in small letters, is most likely just that word. Which language it is, the text around it tells:
+/// "die it ist da" is about the IT.
+fn everyday(word: &str, text: &str) -> bool {
+    let german = || {
+        let count = |of: &[&str]| words(text).filter(|w| of.contains(&w.to_lowercase().as_str())).count();
+        count(&["der", "die", "das", "und", "ist", "nicht", "wir", "ich", "ein", "eine", "mit", "für", "auf", "von", "zu", "den", "sie", "auch", "dass", "da"])
+            > count(&["the", "and", "is", "not", "we", "i", "a", "with", "for", "on", "of", "to", "that", "you", "this", "are", "have", "be", "do", "was"])
+    };
+    let is = |list: &str| list.split_whitespace().any(|w| w == word);
+    match (is(ENGLISH), is(GERMAN)) {
+        (false, false) => false,
+        (true, true) => true,
+        (english, _) => english != german(),
+    }
 }
 
 /// The terms as model tokens, one term per line, for sherpa-onnx's hotword file. Parakeet ships no
@@ -48,6 +84,10 @@ pub fn tokenize(terms: &[String], tokens: &HashSet<String>) -> Vec<String> {
 }
 
 fn pieces(term: &str, tokens: &HashSet<String>) -> Option<String> {
+    // In the hotword file that sign begins a number.
+    if term.contains('#') {
+        return None;
+    }
     let mut out = Vec::new();
     for word in term.split_whitespace() {
         // SentencePiece marks the start of a word with ▁.
@@ -70,6 +110,11 @@ pub fn respell(text: &str, terms: &[String]) -> String {
         let mut i = 0;
         while i < chars.len() {
             match word_at(&chars, i, term) {
+                // In small letters, or with a large one at the head of a sentence, it may be a word like any other.
+                Some(n) if chars[i + 1..i + n].iter().all(|c| !c.is_uppercase()) && everyday(&term.to_lowercase(), &text) => {
+                    out.extend(&chars[i..i + n]);
+                    i += n;
+                }
                 Some(n) => {
                     out.push_str(term);
                     i += n;
@@ -216,6 +261,13 @@ mod tests {
         assert_eq!(terms(&s(&["  Nextcloud ", "nextcloud", "a", "Kanzlei  Müller", "[[Wiki]]", "x:y"])), s(&["Nextcloud", "Kanzlei Müller", "Wiki", "x y"]));
         assert_eq!(parse("Katio, Noforgetti\nSherpa;  \n"), s(&["Katio", "Noforgetti", "Sherpa"]));
         assert_eq!(terms(&vec!["ab".to_string(); 3]).len(), 1);
+        assert_eq!(parse("C#, F#\n# Kunden\n#tag\n##"), s(&["C#", "F#", "Kunden", "tag"]));
+        assert_eq!(respell("Wir schreiben c# und Java.", &s(&["C#"])), "Wir schreiben C# und Java.");
+        // A long list is kept whole, and what comes from a note is used at once.
+        let many: Vec<String> = (0..500).map(|i| format!("Name{i}")).collect();
+        assert_eq!((parse(&many.join("\n")).len(), terms(&many).len()), (500, MAX_TERMS));
+        assert_eq!(terms(&with(&many, "Kaszynski"))[0], "Kaszynski");
+        assert_eq!(with(&s(&["Mia"]), "Ben"), s(&["Mia", "Ben"]));
     }
 
     #[test]
@@ -225,6 +277,12 @@ mod tests {
         // Inside another word nothing changes.
         assert_eq!(respell("nextcloudserver und mitarbeiter", &terms), "nextcloudserver und mitarbeiter");
         assert_eq!(respell("die it ist da", &terms), "die IT ist da");
+        // Names that are words: written small, they are the word. "Will" at the head of a sentence stays as it was heard.
+        let words = s(&["Will", "May", "IT", "US", "Klein", "Ernst", "Mark"]);
+        for text in ["I will send it to us, and we may mark that.", "Das ist zu klein, ich meine das ernst.", "Will you be there? It is late."] {
+            assert_eq!(respell(text, &words), text);
+        }
+        assert_eq!(respell("Frau KLEIN und die it, das will er nicht", &words), "Frau Klein und die IT, das will er nicht");
         assert!(has_word("Hallo, hier ist Mia.", "mia"));
         assert!(!has_word("Hallo Miami", "Mia"));
     }

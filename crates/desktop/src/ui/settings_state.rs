@@ -141,7 +141,7 @@ pub fn init(window: &mut Window, cx: &mut App) {
     window
         .observe(&m, cx, |m, window, cx| {
             let (field, saved) = (self::ui(cx).vocabulary.clone(), m.read(cx).config.transcription.vocabulary.clone());
-            if noforgetti_core::vocabulary::parse(&field.read(cx).value()) != noforgetti_core::vocabulary::terms(&saved) {
+            if noforgetti_core::vocabulary::parse(&field.read(cx).value()) != noforgetti_core::vocabulary::tidy(&saved) {
                 field.update(cx, |f, cx| f.set_value(saved.join("\n"), window, cx));
             }
         })

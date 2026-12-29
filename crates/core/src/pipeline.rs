@@ -172,6 +172,15 @@ impl Pipeline {
         let Some(i) = listed.iter().position(|j| j.id == id) else { return Stopped::Soon };
         listed[i].cancel.store(true, Ordering::Relaxed);
         if listed[i].begun {
+            let (inner, summary) = (self.0.clone(), matches!(listed[i].source, Source::Summary { .. }));
+            // It looks at the flag between two passages. One that hangs in the middle of one is not waited for.
+            let _ = std::thread::Builder::new().name("cancel".into()).spawn(move || {
+                std::thread::sleep(PATIENCE);
+                if inner.listed.lock().unwrap().iter().any(|j| j.id == id && j.begun && j.cancel.load(Ordering::Relaxed)) {
+                    log::info!("job {id} does not stop by itself");
+                    if summary { summary::local::interrupt() } else { crate::cohere::interrupt() }
+                }
+            });
             return Stopped::Soon;
         }
         let job = listed.remove(i);
@@ -195,6 +204,11 @@ impl Pipeline {
         };
         self.0.listed.lock().unwrap().iter_mut().for_each(|job| follow(&mut job.source));
         self.0.failed.lock().unwrap().values_mut().for_each(follow);
+    }
+
+    /// The jobs that summarise this note or wait to.
+    pub fn summaries_of(&self, wanted: &Path) -> Vec<JobId> {
+        self.0.listed.lock().unwrap().iter().filter(|j| matches!(&j.source, Source::Summary { note, .. } if note == wanted)).map(|j| j.id).collect()
     }
 
     /// Whether "Verwerfen" on this line would throw a recording away, and not only the line.
@@ -225,6 +239,9 @@ impl Pipeline {
         }
     }
 }
+
+/// How long a cancelled job may take to notice it.
+const PATIENCE: Duration = Duration::from_secs(8);
 
 /// How long to wait before looking at an unreachable notes folder again.
 const FOLDER_RETRY: Duration = Duration::from_secs(30);
@@ -336,7 +353,7 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
                 events(Event::Summarised { id: job.id, note, title })
             }
             // "Abbrechen" on the summary line is not a failure: the line just goes.
-            Err(e) if summary_job && e.is::<summary::Cancelled>() => events(Event::Discarded { id: job.id }),
+            Err(e) if summary_job && (e.is::<summary::Cancelled>() || job.cancel.load(Ordering::Relaxed)) => events(Event::Discarded { id: job.id }),
             Err(e) if summary_job => {
                 log::warn!("summary job {} failed: {e:#}", job.id);
                 events(Event::SummaryFailed { id: job.id, error: plain(&e) });
@@ -470,7 +487,8 @@ fn set_background(_on: bool) {}
 pub fn call_settings(dir: &Path, config: &Config) -> (config::Transcription, Vec<String>) {
     let mut settings = config.transcription.clone();
     let invited = recorder::Session::load(dir).map(|s| s.people).unwrap_or_default();
-    settings.vocabulary.extend(note::full_names(&invited));
+    // First, for of a long list only the beginning is used.
+    settings.vocabulary.splice(0..0, note::full_names(&invited));
     (settings, invited)
 }
 
@@ -481,6 +499,10 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
     if let Source::Summary { note, .. } = &job.source {
         // Summarised by hand while it waited here: that one stays.
         if note::read(note).is_ok_and(|text| note::has_summary(&text)) {
+            return Ok(Outcome::Discarded);
+        }
+        // Deleted meanwhile (and not on a drive that is away): there is nothing to say about it.
+        if !note.exists() && note.parent().is_some_and(Path::is_dir) {
             return Ok(Outcome::Discarded);
         }
         return summarise(id, note, &config, &job.cancel, events);
@@ -641,7 +663,8 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     std::fs::create_dir_all(work)?;
     let invited = note::front_list(&text, "invited");
     let mut settings = config.transcription.clone();
-    settings.vocabulary.extend(note::full_names(&invited));
+    // First, for of a long list only the beginning is used.
+    settings.vocabulary.splice(0..0, note::full_names(&invited));
     let transcript = (|| {
         let wav = |file: &Path, name: &str| -> Result<(PathBuf, f64)> {
             let out = work.join(name);

@@ -273,7 +273,11 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 t("{} listens out for these words, and the summary spells them this way.", "{} achtet gezielt auf diese Wörter, und die Zusammenfassung schreibt sie so.")
             } else {
                 t("{} cannot listen out for words: the list fixes their spelling and helps the summary. Parakeet uses it best.", "{} kann nicht gezielt auf Wörter achten: Die Liste korrigiert die Schreibweise und hilft der Zusammenfassung. Am meisten bringt sie mit Parakeet.")
-            }.replace("{}", active.name), cx)),
+            }.replace("{}", active.name) + if m.config.transcription.vocabulary.len() > noforgetti_core::vocabulary::MAX_TERMS {
+                t(" Your list is long: the first 200 terms count.", " Deine Liste ist lang: Es zählen die ersten 200 Einträge.")
+            } else {
+                ""
+            }, cx)),
         ], cx))
         .child(group(Some(t("Storage", "Speicher")), false, vec![
             row_i(Lucide::HardDrive, t("Downloaded models", "Geladene Modelle"), Some(storage_text.into()),
