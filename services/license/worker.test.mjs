@@ -179,9 +179,10 @@ test("a paid support package invoice issues a licence for the whole company", as
 
   // An offer accepted in Stripe's dashboard has no metadata and still ends in a licence, in the customer's language.
   await send(env, "invoice.paid", { ...invoice, customer_name: "Alpen AG", collection_method: "send_invoice", customer_address: { country: "CH" },
-    parent: { subscription_details: { subscription: "sub_offer", metadata: {} } }, lines: { data: [{ quantity: 1, period: { end: next } }] } });
+    parent: { subscription_details: { subscription: "sub_offer", metadata: {} } }, lines: { data: [{ quantity: 1, period: { start: periodEnd, end: periodEnd } }, { quantity: 1, period: { end: next } }] } });
   assert.match(mails[1].text, /Lizenzdatei für Alpen AG/);
   assert.equal(JSON.parse(env.LICENSES.map.get("sub:sub_offer")).package, true);
+  assert.equal(JSON.parse(env.LICENSES.map.get("sub:sub_offer")).periodEnd, next, "not the day of what is paid once beside it");
 });
 
 test("a package cancelled before its first invoice is paid is not announced as renewing", async () => {

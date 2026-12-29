@@ -21,6 +21,7 @@ beforeEach(() => {
     calls.push({ method: init.method, path, body: Object.fromEntries(init.body || []), key: init.headers["idempotency-key"] });
     if (answers.busy && answers.busy-- > 0) return json({ error: { message: "in use" } }, 409);
     if (answers.refuse === path) return json({ error: { message: "no" } }, 400);
+    if (answers.silent && answers.silent-- > 0) throw new Error("timeout");
     if (path === "customers") return json({ id: "cus_1" });
     if (path === "subscriptions") return json({ id: "sub_1", latest_invoice: { id: "in_1", status: "draft", total: answers.total } });
     if (answers.lost && path === "invoices/in_1/finalize") throw new Error("timeout");
@@ -167,6 +168,16 @@ test("an invoice that went out although Stripe's answer got lost is not sent a s
   answers.lost = true;
   assert.match(await (await at(env, "/order/place", { t: tokenIn(env) })).text(), /invoice\.stripe\.com\/i\/1/);
   assert.ok(!calls.some((c) => c.method === "DELETE"));
+  assert.match(env.mails.at(-1).subject, /^Bestellt: Klein/);
+});
+
+test("Stripe is asked once more with the same key when it did not answer", async () => {
+  const env = world(READY);
+  await send(env);
+  answers.silent = 1;
+  assert.match(await (await at(env, "/order/place", { t: tokenIn(env) })).text(), /invoice\.stripe\.com\/i\/1/);
+  assert.deepEqual(calls.map((c) => c.path).slice(0, 3), ["customers", "customers", "subscriptions"]);
+  assert.equal(calls[0].key, calls[1].key);
   assert.match(env.mails.at(-1).subject, /^Bestellt: Klein/);
 });
 

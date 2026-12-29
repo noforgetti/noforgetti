@@ -208,8 +208,10 @@ async function onSupporterPaid(session, env) {
 async function onInvoicePaid(inv, env) {
   const sub = subscriptionOf(inv);
   if (!sub) return;
-  const line = (inv.lines && inv.lines.data || []).find((l) => l.quantity) || {};
-  const end = line.period && line.period.end;
+  const lines = (inv.lines && inv.lines.data) || [];
+  const line = lines.find((l) => l.quantity) || {};
+  // An offer may hold something paid once beside the package, and that line's period is over the same day.
+  const end = Math.max(0, ...lines.map((l) => (l.period && l.period.end) || 0));
   if (!end) return;
   const known = await getJson(env, `sub:${sub}`);
   const name = (await env.LICENSES.get(`info:${sub}`)) || (known && known.name) || inv.customer_name || inv.customer_email || "";

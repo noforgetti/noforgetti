@@ -312,13 +312,20 @@ export function flat(d, prefix = "") {
 
 async function stripe(env, method, path, data, step) {
   for (let tries = 0; ; tries++) {
-    const r = await fetch(`https://api.stripe.com/v1/${path}`, {
-      method,
-      headers: { authorization: `Bearer ${env.STRIPE_KEY}`, "stripe-version": "2026-04-22.dahlia", "idempotency-key": step },
-      body: data ? new URLSearchParams(flat(data)) : undefined,
-      signal: AbortSignal.timeout(20000),
-    });
-    const j = await r.json();
+    let r, j;
+    try {
+      r = await fetch(`https://api.stripe.com/v1/${path}`, {
+        method,
+        headers: { authorization: `Bearer ${env.STRIPE_KEY}`, "stripe-version": "2026-04-22.dahlia", "idempotency-key": step },
+        body: data ? new URLSearchParams(flat(data)) : undefined,
+        signal: AbortSignal.timeout(20000),
+      });
+      j = await r.json();
+    } catch (e) {
+      // No answer does not mean that nothing happened. Asked once more with the same key, Stripe tells what it did.
+      if (tries) throw e;
+      continue;
+    }
     if (r.ok) return j;
     // 409: the button was pressed twice and the first request still runs. The same key then gets the same answer.
     if (r.status !== 409 || tries === 5) throw new Error(`Stripe ${method} ${path}: ${r.status} ${(j.error && j.error.message) || ""}`);
