@@ -441,6 +441,7 @@ pub(super) fn confirm_delete(path: &std::path::Path, window: &mut Window, cx: &m
             Ok(()) => {
                 let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&entry.path));
                 m.shell.selected = None;
+                m.note_deleted(&entry.path, cx);
                 m.refresh_history(cx);
                 m.say(app::Tone::Success, super::in_bin("Moved to the {}", "In den Papierkorb gelegt"));
             }

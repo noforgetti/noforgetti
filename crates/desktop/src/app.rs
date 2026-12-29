@@ -243,6 +243,10 @@ pub struct Model {
     pub note_seek: Option<f64>,
     /// Summaries started from a note, by the note: the flag lives as long as the work does, whatever note is open by then.
     pub note_work: Vec<(std::path::PathBuf, std::sync::Weak<std::sync::atomic::AtomicBool>)>,
+    /// What these say and how they end, until the note's page has seen it.
+    pub by_hand: Vec<crate::ui::job::ByHand>,
+    /// Summaries that were replaced while their note was not open: its page offers them again.
+    pub replaced: Vec<(std::path::PathBuf, String)>,
     pub ask: crate::ui::ask::AskState,
     /// The connected calendars and their appointments (`calendar.rs`).
     pub calendar: crate::calendar::State,
@@ -258,7 +262,7 @@ pub const ROWS: usize = 100;
 impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let history = Arc::new(Mutex::new(History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
-        Self { config, shared, policy: Policy::load(), settings_stamp: Config::stamp(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), settings_stamp: Config::stamp(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), by_hand: Vec::new(), replaced: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Asks the notes something beside the window: there can be years of them, or the folder lies on a slow network drive.
@@ -403,6 +407,8 @@ impl Model {
     pub fn note_moved(&mut self, from: &std::path::Path, to: &std::path::Path, title: &str) {
         self.pipeline.note_moved(from, to);
         self.note_work.iter_mut().filter(|(note, _)| note == from).for_each(|(note, _)| *note = to.to_path_buf());
+        self.by_hand.iter_mut().filter(|job| job.note == from).for_each(|job| job.note = to.to_path_buf());
+        self.replaced.iter_mut().filter(|(note, _)| note == from).for_each(|(note, _)| *note = to.to_path_buf());
         if let Some((note, known)) = self.ask.about.as_mut().filter(|(note, _)| note == from) {
             (*note, *known) = (to.to_path_buf(), title.to_string());
         }

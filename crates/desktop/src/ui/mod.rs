@@ -62,7 +62,9 @@ pub struct MainView {
 impl MainView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let model = app::model(cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search conversations", "Gespräche durchsuchen")));
+        // The list is still filtered by what was typed before the window was closed.
+        let query = model.read(cx).query.clone();
+        let search = cx.new(|cx| InputState::new(window, cx).default_value(query).placeholder(t("Search conversations", "Gespräche durchsuchen")));
         let settings_search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search settings", "Einstellung suchen")));
         let focus = cx.focus_handle();
         // The history list is one Tab stop; the arrow keys move inside it.

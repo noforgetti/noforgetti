@@ -28,7 +28,7 @@ use gpui_kit::*;
 use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::speakers::VoiceLibrary;
-use noforgetti_core::summary::{self, service, templates, translate};
+use noforgetti_core::summary::{self, templates, translate};
 use noforgetti_core::{audio_file, export, names, note, spoken, transcript, vocabulary};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -196,7 +196,8 @@ impl NoteView {
                     // Back to the note, so its keys work again.
                     this.focus.focus(window, cx);
                 }
-                InputEvent::Blur => this.commit_title(cx),
+                // Another program in front, to copy the name from it: the field stays open.
+                InputEvent::Blur if window.is_window_active() => this.commit_title(cx),
                 _ => {}
             }),
             cx.subscribe(&find_input, |this, _, ev: &InputEvent, cx| match ev {
@@ -211,6 +212,7 @@ impl NoteView {
                     this.seek(v.end() as f64, cx);
                 }
             }),
+            cx.observe(&app::model(cx), |this, _, cx| this.follow_summary(cx)),
             cx.observe(&crate::recording::state(cx), |this, call, cx| {
                 let recording = call.read(cx).active.is_some();
                 if recording && !std::mem::replace(&mut this.recording, recording) {
@@ -295,7 +297,10 @@ impl NoteView {
                 self.saved = true;
                 self.save_gen += 1;
             }
-            self.write_line(cx);
+            if self.write_line(cx) == Some(false) && self.line.is_some() {
+                let typed = self.line_input.read(cx).value().to_string();
+                self.rescue(&typed, cx);
+            }
             self.line = None;
             self.misheard = None;
             self.undo.clear();
@@ -318,6 +323,10 @@ impl NoteView {
             self.renaming = false;
             self.finding = false;
             self.load(cx);
+            self.follow_summary(cx);
+            if let Some(before) = app::model(cx).update(cx, |m, _| m.take_replaced(path)) {
+                self.other_summary = Some(before);
+            }
             self.focus.focus(window, cx);
         } else if self.mode == Mode::Read && !self.renaming && self.line.is_none() && !matches!(self.summary, SummaryJob::Running { .. }) && self.stamp != stamp(path) {
             self.reload_keeping_place(cx);
@@ -818,11 +827,13 @@ impl NoteView {
             Rc::new(move |name: &str| taken.iter().find(|other| **other != who && other.to_lowercase() == name.to_lowercase()).cloned())
         };
         let apply = {
-            let (view, who, line, ticked, same) = (cx.entity(), who.clone(), line.clone(), ticked.clone(), same.clone());
+            let (view, who, line, ticked, same, path) = (cx.entity(), who.clone(), line.clone(), ticked.clone(), same.clone(), self.path.clone());
             Rc::new(move |typed: &str, cx: &mut App| {
                 let Some(name) = note::clean_speaker_name(typed) else { return false };
                 let name = same(&name).unwrap_or(name);
                 view.update(cx, |this, cx| match &line {
+                    // A click on "Note ready" opened another note behind the question: its speakers are not these.
+                    _ if this.path != path => toast(cx, Tone::Info, t("Another note is open by now, so nothing was changed.", "Inzwischen ist eine andere Notiz offen. Es wurde nichts geändert.").to_string()),
                     Some(clock) => this.give_line(clock, &who, &name, cx),
                     None => this.rename_speaker(&who, &name, ticked.get(), cx),
                 });
@@ -911,6 +922,11 @@ impl NoteView {
             app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.general.name = to.to_string()));
         }
         self.other_summary = self.other_summary.take().map(|s| note::rename_in_summary(&s, from, to));
+        app::model(cx).update(cx, |m, _| {
+            for job in m.by_hand.iter_mut().filter(|job| job.note == self.path) {
+                job.before = job.before.take().map(|s| note::rename_in_summary(&s, from, to));
+            }
+        });
         self.say(&t("Renamed", "Umbenannt"));
         app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
         self.reload_keeping_place(cx);
@@ -957,6 +973,10 @@ impl NoteView {
     /// Turns line `i` into a field, with the cursor at byte `at`.
     fn edit_line(&mut self, i: usize, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.save_line(cx);
+        // It could not be saved and is still open: the other line waits, or what was typed would be gone.
+        if self.line.is_some() {
+            return;
+        }
         let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return };
         let text = turn.text.lines().next().unwrap_or_default().trim().to_string();
         let at = text.floor_char_boundary(at);
@@ -999,7 +1019,18 @@ impl NoteView {
                 (format!("{:02}:{:02}:{:02}", secs / 3600, secs / 60 % 60, secs % 60), piece.to_string())
             })
             .collect();
-        Some(self.change(|text| note::set_line_text(text, &turn.stamp, &turn.who, old, &new), cx))
+        let saved = self.change(|text| note::set_line_text(text, &turn.stamp, &turn.who, old, &new), cx);
+        if !saved && self.line.is_none() {
+            // Another program changed this very line, and the field closes.
+            self.rescue(&typed, cx);
+        }
+        Some(saved)
+    }
+
+    /// What was typed and has no place in the note goes where the user can take it from.
+    fn rescue(&self, typed: &str, cx: &mut App) {
+        crate::clipboard::copy_text(typed.to_string(), cx);
+        toast(cx, Tone::Warning, t("The line could not be saved. Your text is on the clipboard.", "Die Zeile ließ sich nicht speichern. Dein Text liegt in der Zwischenablage.").to_string());
     }
 
     /// Saves the line and closes its field. It stays open when the note could not be written.
@@ -1090,9 +1121,18 @@ impl NoteView {
     fn cut(&mut self, i: usize, before: bool, cx: &mut Context<Self>) {
         let Some(Item::Turn(turn)) = self.doc.items.get(i) else { return };
         let (nth, clock) = (self.doc.items[..i].iter().filter(|item| matches!(item, Item::Turn(_))).count(), turn.stamp.clone());
+        let whole = note::read(&self.path).unwrap_or_default();
         if self.change(|text| note::cut_transcript(text, nth, &clock, before), cx) {
             let undo = if cfg!(target_os = "macos") { "⌘Z" } else { t("Ctrl+Z", "Strg+Z") };
-            toast(cx, Tone::Success, t("Removed. {} brings it back.", "Entfernt. Mit {} kommt es zurück.").replace("{}", undo));
+            // "Undo" ends with the next change and with the page. An hour of talk must not be gone for good by then.
+            let said = match bin_copy(&self.path, &whole) {
+                Ok(()) => super::in_bin("Removed. {undo} brings it back. The note as it was before is in the {}.", "Entfernt. Mit {undo} kommt es zurück. Die Notiz von vorher liegt im Papierkorb.").to_string(),
+                Err(e) => {
+                    log::warn!("the note as it was could not be put into the bin: {e:#}");
+                    t("Removed. {undo} brings it back.", "Entfernt. Mit {undo} kommt es zurück.").to_string()
+                }
+            };
+            toast(cx, Tone::Success, said.replace("{undo}", undo));
         }
         self.reload_keeping_place(cx);
     }
@@ -1145,83 +1185,78 @@ impl NoteView {
         if on_this_computer {
             config.summary.provider = "local".into();
         }
-        let cancel = Arc::new(AtomicBool::new(false));
-        self.summary = SummaryJob::Running { status: t("Summarising …", "Fasse zusammen …").into(), text: String::new(), cancel: cancel.clone() };
         self.say(&t("Summarising …", "Fasse zusammen …"));
-        self.rebuild();
         let path = self.path.clone();
-        let (note, flag) = (path.clone(), cancel.clone());
-        app::model(cx).update(cx, |m, _| {
-            m.note_work.retain(|(_, work)| work.strong_count() > 0);
-            m.note_work.push((path.clone(), Arc::downgrade(&cancel)));
-        });
-        let words = config.transcription.vocabulary.clone();
-        let rx = job::spawn(cancel, move |ctl| {
-            let app_names: Vec<&str> = noforgetti_core::detect::APPS.iter().map(|a| a.name).collect();
-            let options = service::Options { template: template.as_deref(), vocabulary: &words, app_names: &app_names };
-            service::summarize_note(&config, &path, &options, ctl)
-        });
-        job::pump(rx, cx, move |this: &mut Self, p, cx| {
-            let running = match &this.summary {
-                SummaryJob::Running { cancel, .. } => Some(Arc::ptr_eq(cancel, &flag)),
-                _ => None,
-            };
-            if running == Some(true) || (running.is_none() && this.path == note) {
-                // Back at the note while its summary is still being written.
-                if running.is_none() && !matches!(p, Progress::Done(_)) {
-                    this.summary = SummaryJob::Running { status: t("Summarising …", "Fasse zusammen …").into(), text: String::new(), cancel: flag.clone() };
-                    this.rebuild();
-                }
-                return this.on_summary(p, cx);
-            }
-            // Another note is open by now: the summary goes into its own one, and this one shows nothing of it.
-            match p {
-                Progress::Done(Ok(_)) => app::model(cx).update(cx, |m, cx| m.refresh_history(cx)),
-                Progress::Done(Err(e)) => {
-                    if let Some(message) = job::failure(&e) {
-                        toast(cx, Tone::Error, message);
-                    }
-                }
-                _ => {}
-            }
-        });
-        cx.notify();
+        app::model(cx).update(cx, |m, cx| m.summarise_by_hand(config, path, template, cx));
+        self.follow_summary(cx);
     }
 
-    fn on_summary(&mut self, p: Progress<service::Summarised>, cx: &mut Context<Self>) {
-        match p {
-            Progress::Status(s) => {
-                if let SummaryJob::Running { status, .. } = &mut self.summary {
-                    *status = s;
+    /// The summary the user asked for, as far as it is. It goes on in the model while another page is open.
+    fn follow_summary(&mut self, cx: &mut Context<Self>) {
+        let model = app::model(cx);
+        let now = model.read(cx).by_hand.iter().find(|job| job.note == self.path).map(|job| (job.status.clone(), job.text.clone(), job.cancel.clone(), job.ended.is_some()));
+        match (now, &mut self.summary) {
+            (Some((.., true)), _) => {
+                if let Some(job) = model.update(cx, |m, _| m.take_ended(&self.path)) {
+                    self.summary_ended(job, cx);
                 }
             }
-            Progress::Text(piece) => {
-                if let SummaryJob::Running { text, .. } = &mut self.summary {
-                    text.push_str(&piece);
+            (Some((status, text, ..)), SummaryJob::Running { status: shown, text: written, .. }) => {
+                if (&status, &text) != (&*shown, &*written) {
+                    (*shown, *written) = (status, text);
+                    self.refresh_row(|r| matches!(r, Row::Summary));
+                    cx.notify();
                 }
-                self.refresh_row(|r| matches!(r, Row::Summary));
             }
-            Progress::Done(result) => {
+            (Some((status, text, cancel, _)), _) => {
+                self.summary = SummaryJob::Running { status, text, cancel };
+                self.rebuild();
+                cx.notify();
+            }
+            (None, SummaryJob::Running { .. }) => {
                 self.summary = SummaryJob::Idle;
-                match result {
-                    Ok(_) => {
-                        self.say(&t("Summary ready", "Zusammenfassung fertig"));
-                        self.other_summary = self.text.as_deref().and_then(summary::summary_section).map(str::to_string);
-                        self.old_speakers = false;
-                        app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
-                        // The title may have changed with it: the file is renamed by the summary only inside, not on disk.
-                        self.load(cx);
-                    }
-                    Err(e) => {
-                        if let Some(message) = job::failure(&e) {
-                            self.say(&t("The summary did not work", "Die Zusammenfassung hat nicht geklappt"));
-                            let not_set_up = matches!(summary::destination(&app::model(cx).read(cx).config), summary::Destination::NotSet);
-                            self.summary = SummaryJob::Failed { message, not_set_up };
-                        }
-                        self.rebuild();
-                    }
+                self.rebuild();
+                cx.notify();
+            }
+            (None, _) => {}
+        }
+    }
+
+    fn summary_ended(&mut self, job: job::ByHand, cx: &mut Context<Self>) {
+        self.summary = SummaryJob::Idle;
+        let looking = cx.active_window().is_some();
+        match job.ended {
+            Some(job::Ended::Written) => {
+                self.say(&t("Summary ready", "Zusammenfassung fertig"));
+                self.other_summary = job.before;
+                self.old_speakers = false;
+                app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+                // Whoever reads on or corrects a line further down stays there; the line is saved first.
+                if self.line.is_none() && !self.renaming && self.mode == Mode::Read {
+                    self.reload_keeping_place(cx);
+                } else {
+                    self.stamp = None;
+                    self.rebuild();
+                }
+                if !looking {
+                    crate::notify::summary_ready(cx, &self.path, &self.title);
                 }
             }
+            Some(job::Ended::Failed(message)) => {
+                let what = t("The summary did not work", "Die Zusammenfassung hat nicht geklappt");
+                self.say(&what);
+                // Seen on the page itself, unless another one is open.
+                if !matches!(&app::model(cx).read(cx).route, Route::Note { path, .. } if *path == self.path) {
+                    toast(cx, Tone::Error, format!("{what}. {}: {message}", self.title));
+                }
+                if !looking {
+                    crate::notify::system(cx, &format!("nf:note:{}", self.path.display()), what, &message);
+                }
+                let not_set_up = matches!(summary::destination(&app::model(cx).read(cx).config), summary::Destination::NotSet);
+                self.summary = SummaryJob::Failed { message, not_set_up };
+                self.rebuild();
+            }
+            Some(job::Ended::Cancelled) | None => self.rebuild(),
         }
         cx.notify();
     }
@@ -1245,10 +1280,13 @@ impl NoteView {
     }
 
     fn cancel_summary(&mut self, cx: &mut Context<Self>) {
-        if let SummaryJob::Running { cancel, status, .. } = &mut self.summary {
-            cancel.store(true, Ordering::Relaxed);
+        if let SummaryJob::Running { cancel, .. } = &self.summary {
+            job::cancel(cancel);
             // A model on this computer finishes the piece it is reading first.
-            *status = t("Cancelling …", "Wird abgebrochen …").into();
+            app::model(cx).update(cx, |m, _| {
+                m.by_hand.iter_mut().filter(|job| job.note == self.path).for_each(|job| job.status = t("Cancelling …", "Wird abgebrochen …").into());
+            });
+            self.follow_summary(cx);
         }
         self.refresh_row(|r| matches!(r, Row::Summary));
         cx.notify();
@@ -1444,6 +1482,7 @@ impl NoteView {
                 let path = entry.path.clone();
                 let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| lib.forget_note(&path));
                 app::model(cx).update(cx, |m, cx| {
+                    m.note_deleted(&path, cx);
                     m.refresh_history(cx);
                     m.back(cx);
                 });
