@@ -222,9 +222,12 @@ impl Render for MainView {
             settings_state::init(window, cx);
         }
         let route = model.read(cx).route.clone();
-        // Nobody could stop what plays on a page that is not shown.
+        // Nobody could stop what plays on a page that is not shown, or go on typing there.
         if let Some(note) = self.note.as_ref().filter(|_| !matches!(route, Route::Note { .. })) {
-            note.update(cx, |note, cx| note.stop_playing(cx));
+            note.update(cx, |note, cx| {
+                note.stop_playing(cx);
+                note.commit_title(cx);
+            });
         }
         if let Some(ask) = self.ask.as_ref().filter(|_| route != Route::Ask) {
             ask.update(cx, |ask, _| ask.left());

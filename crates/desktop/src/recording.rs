@@ -294,7 +294,13 @@ fn on_detect(event: detect::Event, cx: &mut App) {
         detect::Event::Started { app, browser, title, ask } => {
             // A second call during a recording starts nothing, and neither does any before the first start is through:
             // the user has not yet read what the app does.
-            if read(cx, |c| c.active.is_some()) || !app::model(cx).read(cx).config.onboarding.done {
+            if read(cx, |c| c.active.is_some()) {
+                return;
+            }
+            if !app::model(cx).read(cx).config.onboarding.done {
+                if cx.windows().is_empty() {
+                    crate::notify::not_set_up(cx);
+                }
                 return;
             }
             let stand_in = title == detect::title::stand_in(app);
@@ -1023,6 +1029,7 @@ pub fn sound_check_dir() -> PathBuf {
 fn recover_unfinished(cx: &mut App) {
     // A sound check that the app did not live to finish leaves its few seconds behind.
     let _ = std::fs::remove_dir_all(sound_checks());
+    crate::player::clear_copies();
     // What is there now: a call that begins while they are read is not among them.
     let folders = recorder::folders(&noforgetti_core::paths::recordings_dir());
     let rescue = cx.background_executor().spawn(async move {

@@ -224,10 +224,12 @@ impl NoteView {
             cx.on_release(|this, cx| {
                 this.write_line(cx);
                 this.save_typed(cx);
+                this.keep_title(cx);
             }),
             cx.on_app_quit(|this, cx| {
                 this.write_line(cx);
                 this.save_typed(cx);
+                this.keep_title(cx);
                 async {}
             }),
         ];
@@ -292,6 +294,9 @@ impl NoteView {
         let (opened, at) = app::model(cx).update(cx, |m, _| (m.note_opened, m.note_seek.take()));
         if opened != self.opened || *path != self.path {
             // What was just typed belongs to the note it was typed in, not to the one opened now.
+            let before = self.path.clone();
+            let renamed = self.keep_title(cx);
+            let path = renamed.as_ref().filter(|_| *path == before).unwrap_or(path);
             if self.mode == Mode::Edit {
                 self.save(cx);
                 self.saved = true;
@@ -320,7 +325,6 @@ impl NoteView {
             self.player = None;
             self.path = path.clone();
             self.mode = Mode::Read;
-            self.renaming = false;
             self.finding = false;
             self.load(cx);
             self.follow_summary(cx);
@@ -767,32 +771,39 @@ impl NoteView {
         cx.notify();
     }
 
-    fn commit_title(&mut self, cx: &mut Context<Self>) {
+    pub fn commit_title(&mut self, cx: &mut Context<Self>) {
         if !self.renaming {
             return;
         }
-        self.renaming = false;
-        let new = self.title_input.read(cx).value().trim().to_string();
-        if new.is_empty() || new == self.title {
-            cx.notify();
-            return;
-        }
-        match note::rename(&self.path, &new) {
-            Ok(path) => {
-                let _ = VoiceLibrary::update(|lib| lib.move_note(&self.path, &path));
-                let before = std::mem::replace(&mut self.path, path.clone());
-                app::model(cx).update(cx, |m, cx| {
-                    m.note_moved(&before, &path, &new);
-                    m.refresh_history(cx);
-                    if let Route::Note { back, .. } = &m.route {
-                        m.route = Route::Note { path, back: back.clone() };
-                    }
-                });
-                self.load(cx);
-            }
-            Err(e) => toast(cx, Tone::Error, format!("{e:#}")),
+        if self.keep_title(cx).is_some() {
+            self.load(cx);
         }
         cx.notify();
+    }
+
+    /// Gives the note the title in the open title field, and says where it lies now when it got one.
+    fn keep_title(&mut self, cx: &mut App) -> Option<PathBuf> {
+        if !std::mem::take(&mut self.renaming) {
+            return None;
+        }
+        let new = self.title_input.read(cx).value().trim().to_string();
+        if new.is_empty() || new == self.title {
+            return None;
+        }
+        let path = note::rename(&self.path, &new).map_err(|e| toast(cx, Tone::Error, format!("{e:#}"))).ok()?;
+        let _ = VoiceLibrary::update(|lib| lib.move_note(&self.path, &path));
+        let before = std::mem::replace(&mut self.path, path.clone());
+        app::model(cx).update(cx, |m, cx| {
+            m.note_moved(&before, &path, &new);
+            m.refresh_history(cx);
+            // Another note may be on its way in already.
+            if let Route::Note { path: shown, .. } = &mut m.route
+                && *shown == before
+            {
+                *shown = path.clone();
+            }
+        });
+        Some(path)
     }
 
     // ---- Speakers ----------------------------------------------------------------------------------------------

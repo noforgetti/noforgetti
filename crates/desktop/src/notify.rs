@@ -117,6 +117,11 @@ pub fn recovered(cx: &mut App, titles: &[String]) {
     system(cx, "nf:history", t("Recording rescued", "Aufnahme wiederhergestellt"), &body);
 }
 
+/// A call began, but the first start was left halfway, so nothing is recorded; a click goes on with it.
+pub fn not_set_up(cx: &mut App) {
+    system(cx, "nf:setup", t("This call is not recorded.", "Dieses Gespräch wird nicht aufgenommen."), t("Finish setting up Noforgetti first. Click here to go on.", "Schließ zuerst die Einrichtung von Noforgetti ab. Klick hier, um weiterzumachen."));
+}
+
 /// The first time the window is closed: the app keeps running, and where to find it. Said once.
 pub fn first_close(cx: &mut App) {
     let model = app::model(cx);

@@ -383,6 +383,7 @@ fn closing(window: &mut Window, cx: &mut App) {
     let place = WindowPlace { x: r.origin.x.into(), y: r.origin.y.into(), width: r.size.width.into(), height: r.size.height.into(), maximized, rule: WindowPlace::RULE };
     app::model(cx).update(cx, |m, cx| {
         m.stop_sound_check();
+        m.leave_onboarding(cx);
         m.set(cx, |c| c.general.window = Some(place));
     });
     rest_in(Duration::from_secs(10), cx);

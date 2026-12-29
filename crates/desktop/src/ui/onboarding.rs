@@ -177,6 +177,16 @@ impl Model {
         cx.notify();
     }
 
+    /// The window closes. On the last step, "All set", everything has been said and chosen: whoever closes it there instead
+    /// of clicking "Done" expects the app to work, and it would let every call pass. Only the large model for summaries is
+    /// not fetched without the click.
+    pub fn leave_onboarding(&mut self, cx: &mut Context<Self>) {
+        if !self.config.onboarding.done && self.onboarding_step() == DONE {
+            self.start.summarise = false;
+            self.onboarding_next(cx);
+        }
+    }
+
     pub fn onboarding_back(&mut self, cx: &mut Context<Self>) {
         let current = self.onboarding_step();
         self.stop_check();

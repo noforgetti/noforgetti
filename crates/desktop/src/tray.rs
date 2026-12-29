@@ -329,6 +329,8 @@ pub fn status(cx: &App) -> String {
             Some(until) => format!("{} {}", t("Auto-record paused until", "Automatik pausiert bis"), until_text(until)),
             None => t("Auto-record paused", "Automatik pausiert").to_string(),
         },
+        // Until then no call is recorded.
+        _ if !app::model(cx).read(cx).config.onboarding.done => t("Setup not finished", "Einrichtung noch offen").to_string(),
         _ => t("Ready", "Bereit").to_string(),
     }
 }
