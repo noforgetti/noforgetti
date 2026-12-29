@@ -107,6 +107,12 @@ impl Clock {
         }
     }
 
+    /// How long it has been paused by now, in seconds; 0 while it runs.
+    pub fn paused_for(&self) -> f64 {
+        let now = self.now();
+        self.state.lock().unwrap().since.map_or(0.0, |since| now - since)
+    }
+
     /// Where in the recording the computer slept since the last question, and for how long, in seconds.
     pub fn take_sleep(&self) -> Vec<(f64, f64)> {
         std::mem::take(&mut self.state.lock().unwrap().slept)
@@ -396,6 +402,20 @@ mod tests {
         assert_eq!(clock.active(), 12.0);
         assert_eq!(clock.take_sleep(), [(10.0, 3600.0)]);
         assert!(clock.take_sleep().is_empty());
+    }
+
+    #[test]
+    fn a_pause_goes_on_while_the_computer_sleeps() {
+        let clock = Clock::manual();
+        clock.advance(10.0);
+        assert_eq!((clock.active(), clock.paused_for()), (10.0, 0.0));
+        clock.pause();
+        clock.advance(4.0 * 3600.0);
+        assert_eq!((clock.active(), clock.paused_for()), (10.0, 4.0 * 3600.0));
+        assert!(clock.take_sleep().is_empty(), "no second pause inside the first");
+        clock.resume();
+        clock.advance(1.0);
+        assert_eq!((clock.active(), clock.paused_for()), (11.0, 0.0));
     }
 
     fn track(name: &str, clock: &Arc<Clock>, rates: &[u32]) -> Track {

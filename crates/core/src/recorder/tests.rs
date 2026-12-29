@@ -94,6 +94,52 @@ fn pause_keeps_its_times_and_leaves_the_gap_out_of_the_audio() {
     let _ = std::fs::remove_dir_all(&out);
 }
 
+/// The user pauses, forgets it, and no other call is recorded beside this one.
+#[test]
+fn a_forgotten_pause_is_mentioned_and_ends_after_hours() {
+    let (src, out) = (fake_source("src-forgotten"), folder("out-forgotten"));
+    std::fs::create_dir_all(&out).unwrap();
+    let clock = std::sync::Arc::new(Clock::manual());
+    let (events_tx, events) = channel();
+    let (ctl, ctl_rx) = channel();
+    let engine = Engine::new(&out, fake(&src), clock.clone(), events_tx, Default::default()).unwrap();
+    let recorder = std::thread::spawn(move || engine.run(ctl_rx));
+    let told = |wanted: &str| {
+        let end = Instant::now() + Duration::from_secs(5);
+        while let Ok(event) = events.recv_timeout(end.saturating_duration_since(Instant::now())) {
+            if format!("{event:?}") == wanted {
+                return true;
+            }
+        }
+        false
+    };
+    clock.advance(1.0);
+    for minutes in [9.0, 12.0] {
+        clock.pause();
+        ctl.send(Cmd::Pause).unwrap();
+        clock.advance(minutes * 60.0);
+        wait(300);
+        if minutes > 10.0 {
+            assert!(told("Warning(Paused)"));
+        } else {
+            assert!(!events.try_iter().any(|e| matches!(e, Event::Warning(Warning::Paused))), "a short break");
+        }
+        clock.resume();
+        ctl.send(Cmd::Resume).unwrap();
+        clock.advance(1.0);
+    }
+    assert!(told("WarningEnded(Paused)"));
+    // Away for the rest of the day: it ends where the last pause began, with the two before it.
+    clock.pause();
+    ctl.send(Cmd::Pause).unwrap();
+    wait(300);
+    clock.advance(4.0 * 3600.0);
+    let tracks = recorder.join().unwrap().unwrap().unwrap();
+    assert_eq!((tracks.duration, tracks.pauses.len()), (3.0, 2));
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
 #[test]
 fn a_crash_loses_only_the_last_moments() {
     let (src, out) = (fake_source("src3"), folder("out3"));

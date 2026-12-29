@@ -116,6 +116,9 @@ pub struct LiveText {
 /// from the recording's folder, where they are saved while typing.)
 struct JobInfo {
     recovered: bool,
+    dir: PathBuf,
+    /// "Verwerfen" was said when the call had just ended: it goes as soon as the pipeline lets go of it.
+    unwanted: bool,
 }
 
 pub struct Call {
@@ -127,8 +130,11 @@ pub struct Call {
     /// can hide it.
     pub pill_dismissed: bool,
     pub live: LiveText,
-    /// A request for the main window to ask "Aufnahme verwerfen?" (shortcut, menu at the icon, Live page).
-    pub discard_dialog: bool,
+    /// A request for the main window to ask "Aufnahme verwerfen?" (shortcut, menu at the icon, Live page), and about which
+    /// recording: the call may end, and the next one begin, while the question is open.
+    pub discard_dialog: Option<PathBuf>,
+    /// The recording that question is open for.
+    pub asked_about: Option<PathBuf>,
     /// "Aufnahme beenden und Noforgetti schließen?"
     pub quit_dialog: bool,
     /// Something went wrong that the icon keeps showing until the next recording or a look at the history.
@@ -172,7 +178,8 @@ pub fn init(cx: &mut App) {
         after_gen: 0,
         pill_dismissed: false,
         live: LiveText::default(),
-        discard_dialog: false,
+        discard_dialog: None,
+        asked_about: None,
         quit_dialog: false,
         problem: None,
         jobs: HashMap::new(),
@@ -193,6 +200,9 @@ pub fn init(cx: &mut App) {
     cx.observe(&model, move |m, cx| {
         let rules = m.read(cx).config.recording.clone();
         if rules != last {
+            if (&rules.microphone, &rules.playback) != (&last.microphone, &last.playback) {
+                read(cx, |c| c.active.as_ref().and_then(|a| a.rec.as_ref()).map(|r| r.set_devices(&rules.microphone, &rules.playback)));
+            }
             last = rules.clone();
             read(cx, |c| c.monitor.as_ref().map(|m| m.update(&rules)));
         }
@@ -407,6 +417,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
 /// The devices are open: the call goes on with this recorder, and hears what the user has said to it meanwhile.
 fn take_over(cx: &mut App, dir: &std::path::Path, rec: Recording) {
     let mut rec = Some(rec);
+    let chosen = config(cx).recording;
     change(cx, |c| {
         let Some(a) = c.active.as_mut().filter(|a| a.dir == dir) else { return };
         if let Some(rec) = &rec
@@ -418,6 +429,12 @@ fn take_over(cx: &mut App, dir: &std::path::Path, rec: Recording) {
             && a.named
         {
             rec.set_title(&a.title);
+        }
+        if let Some(rec) = &rec {
+            rec.set_devices(&chosen.microphone, &chosen.playback);
+            if a.paused {
+                rec.pause();
+            }
         }
         a.rec = rec.take();
     });
@@ -482,7 +499,7 @@ pub fn unix_now() -> u64 {
 
 /// A moment in Unix seconds on this computer's clock.
 fn local_from_unix(secs: u64) -> PrimitiveDateTime {
-    note::local_now() - time::Duration::seconds(unix_now().saturating_sub(secs) as i64)
+    note::local_at(secs as i64)
 }
 
 // ---- while recording ----------------------------------------------------------------------------------
@@ -504,8 +521,8 @@ enum Follow {
     MaxLength,
     WriteFailed(String),
     DeviceSwitched(String),
-    /// Nobody has spoken for a long time.
-    Still,
+    /// Nobody has spoken for a long time, or the recording has been paused for as long.
+    Reminder(Warning),
     /// The recorder thread is gone without being asked to stop.
     Ended,
 }
@@ -539,10 +556,11 @@ fn tick(cx: &mut App) -> bool {
                     if !a.warnings.contains(&w) {
                         log::info!("recording problem: {w:?}");
                         // Whether it goes on at all comes before which side is silent.
-                        a.warnings.insert(if w == Warning::Still { 0 } else { a.warnings.len() }, w);
-                    }
-                    if w == Warning::Still {
-                        follow.push(Follow::Still);
+                        let first = matches!(w, Warning::Still | Warning::Paused);
+                        a.warnings.insert(if first { 0 } else { a.warnings.len() }, w);
+                        if first {
+                            follow.push(Follow::Reminder(w));
+                        }
                     }
                 }
                 Event::WarningEnded(w) => a.warnings.retain(|x| *x != w),
@@ -585,7 +603,10 @@ fn tick(cx: &mut App) -> bool {
                 })
                 .detach();
             }
-            Follow::Still => crate::notify::system(cx, "nf:live", t("Still recording", "Die Aufnahme läuft noch"), Warning::Still.text()),
+            Follow::Reminder(w) => {
+                let title = if w == Warning::Paused { t("Recording still paused", "Aufnahme noch pausiert") } else { t("Still recording", "Die Aufnahme läuft noch") };
+                crate::notify::system(cx, "nf:live", title, w.text());
+            }
             Follow::Ended => {
                 stop(cx);
                 alive = false;
@@ -614,16 +635,14 @@ fn tick(cx: &mut App) -> bool {
 
 pub fn pause_or_resume(cx: &mut App) {
     change(cx, |c| {
-        if let Some(a) = &mut c.active
-            && let Some(r) = &a.rec
-        {
-            if r.is_paused() {
-                r.resume();
-            } else {
-                r.pause();
-            }
-            a.paused = r.is_paused();
-            a.levels = (0.0, 0.0);
+        let Some(a) = &mut c.active else { return };
+        a.paused = !a.paused;
+        a.levels = (0.0, 0.0);
+        // While the devices open there is no recorder yet: `take_over` tells it.
+        match &a.rec {
+            Some(r) if a.paused => r.pause(),
+            Some(r) => r.resume(),
+            None => {}
         }
     });
 }
@@ -709,11 +728,34 @@ pub fn shrink_card(cx: &mut App) {
 
 /// Asks "Aufnahme verwerfen?" in the main window (it comes forward and takes the focus).
 pub fn request_discard(cx: &mut App) {
-    if read(cx, |c| c.active.is_none()) {
-        return;
-    }
-    change(cx, |c| c.discard_dialog = true);
+    let Some(dir) = read(cx, |c| c.active.as_ref().map(|a| a.dir.clone())) else { return };
+    change(cx, |c| c.discard_dialog = Some(dir));
     crate::open_main(cx);
+}
+
+/// "Verwerfen" in that question. The recording it was asked about goes, and never the one of the next call: when it is
+/// over by now, what is becoming its note goes.
+pub fn discard_asked(cx: &mut App, dir: &std::path::Path) {
+    if read(cx, |c| c.active.as_ref().is_some_and(|a| a.dir == dir)) {
+        return discard(cx, false);
+    }
+    let Some(id) = read(cx, |c| c.jobs.iter().find(|(_, job)| job.dir == dir).map(|(id, _)| *id)) else { return already_a_note(cx) };
+    let over = app::model(cx).read(cx).jobs.iter().any(|j| j.id == id && j.state.over());
+    change(cx, |c| {
+        if let Some(job) = c.jobs.get_mut(&id) {
+            job.unwanted = true;
+        }
+    });
+    if over {
+        app::model(cx).update(cx, |m, cx| m.discard_job(id, cx));
+    } else {
+        app::model(cx).update(cx, |m, cx| m.cancel_job(id, cx));
+    }
+}
+
+fn already_a_note(cx: &mut App) {
+    let text = t("The conversation has become a note by now. You can delete it in the list.", "Aus dem Gespräch ist inzwischen eine Notiz geworden. Löschen kannst du sie in der Liste.");
+    say(cx, app::Tone::Info, text.to_string());
 }
 
 /// Stops and deletes everything recorded so far.
@@ -722,7 +764,7 @@ pub fn discard(cx: &mut App, said: bool) {
         let rec = c.active.take().and_then(|mut a| a.rec.take());
         stop_live(c);
         c.live = LiveText::default();
-        c.discard_dialog = false;
+        c.discard_dialog = None;
         if let Some(m) = &c.monitor {
             m.recording_by_hand(false);
         }
@@ -821,7 +863,7 @@ fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
     let title = meta.title.clone();
     let recovered = meta.recovered;
     let id = app::model(cx).update(cx, |m, cx| {
-        let id = m.pipeline.enqueue(Source::Call { dir, meta });
+        let id = m.pipeline.enqueue(Source::Call { dir: dir.clone(), meta });
         // The line is in the history at once, before the worker starts.
         if !m.jobs.iter().any(|j| j.id == id) {
             m.jobs.insert(0, JobView::new(id, title.clone(), JobState::Waiting));
@@ -830,7 +872,7 @@ fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
         id
     });
     change(cx, |c| {
-        c.jobs.insert(id, JobInfo { recovered });
+        c.jobs.insert(id, JobInfo { recovered, dir, unwanted: false });
     });
     if !rescued {
         set_after(cx, After::Writing { job: id, title });
@@ -850,6 +892,9 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
                 return;
             };
             app::model(cx).update(cx, |m, cx| m.refresh_history(cx));
+            if info.unwanted {
+                already_a_note(cx);
+            }
             if info.recovered {
                 return;
             }
@@ -901,6 +946,9 @@ pub fn on_job(event: JobEvent, cx: &mut App) {
         JobEvent::Cancelled { id, .. } => {
             if read(cx, |c| matches!(&c.after, After::Writing { job, .. } if *job == id)) {
                 set_after(cx, After::None);
+            }
+            if read(cx, |c| c.jobs.get(&id).is_some_and(|job| job.unwanted)) {
+                app::model(cx).update(cx, |m, cx| m.discard_job(id, cx));
             }
         }
         JobEvent::Summarised { note, title, .. } => crate::notify::summary_ready(cx, &note, &title),
@@ -1018,7 +1066,7 @@ fn write_up(waiting: Vec<(recorder::Unfinished, recorder::Tracks)>, cx: &mut App
                 id
             });
             change(cx, |c| {
-                c.jobs.insert(id, JobInfo { recovered: crashed });
+                c.jobs.insert(id, JobInfo { recovered: crashed, dir: u.dir.clone(), unwanted: false });
             });
             continue;
         }

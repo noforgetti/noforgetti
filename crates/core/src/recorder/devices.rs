@@ -31,7 +31,7 @@ const REOPEN_AFTER: f64 = 0.3;
 const RETRY: f64 = 0.9;
 
 /// Which device a slot wants. Names match by "contains", ignoring case.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Want {
     /// A microphone; empty = the default (Windows: the communications default).
     Mic(String),
@@ -45,6 +45,9 @@ pub enum Want {
     /// With the name of the device the user chose, if they did: that one is recorded anyway.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     CallOutput(String),
+    /// Windows: no further device, because the user chose one.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    Nothing,
     /// macOS: whatever is played, on all devices.
     #[cfg(target_os = "macos")]
     Everything,
@@ -53,8 +56,8 @@ pub enum Want {
 /// Keeps each device open on a thread of its own: a driver that hangs while a headset connects holds up neither the
 /// other device nor the writing nor the end of the recording.
 pub struct Devices {
-    /// Dropped, they end the threads.
-    stop: Vec<Sender<()>>,
+    /// They tell a thread which device it is to have from now on. Dropped, they end the threads.
+    wanted: Vec<(Side, Sender<Want>)>,
     closed: Receiver<()>,
 }
 
@@ -62,32 +65,42 @@ impl Devices {
     /// Opens the devices. None when not a single one is there; one that shows up later is still taken.
     pub fn open(slots: Vec<Slot>, events: &Sender<Event>) -> Result<Option<Self>> {
         let ((ready_tx, ready), (closed_tx, closed)) = (channel(), channel());
-        let mut stop = Vec::new();
+        let mut wanted = Vec::new();
         for slot in slots {
-            let (stop_tx, stopped) = channel();
+            let (side, (want_tx, wants)) = (slot.side, channel());
             let (ready, closed, events) = (ready_tx.clone(), closed_tx.clone(), events.clone());
             std::thread::Builder::new().name("audio device".into()).spawn(move || {
-                slot.run(&stopped, &ready, &events);
+                slot.run(&wants, &ready, &events);
                 let _ = closed.send(());
             })?;
-            stop.push(stop_tx);
+            wanted.push((side, want_tx));
         }
         drop(ready_tx);
         // The slower one (a webcam takes seconds) joins the recording when it is there.
         let (began, mut any, mut answers) = (Instant::now(), false, 0);
-        while answers < stop.len() && began.elapsed() < if any { OPEN_WITH_ONE } else { OPEN_AT_ALL } {
+        while answers < wanted.len() && began.elapsed() < if any { OPEN_WITH_ONE } else { OPEN_AT_ALL } {
             match ready.recv_timeout(LOOK) {
                 Ok(open) => (any, answers) = (any | open, answers + 1),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
         }
-        Ok(any.then_some(Self { stop, closed }))
+        Ok(any.then_some(Self { wanted, closed }))
+    }
+
+    /// The user chose other devices while it records. Each goes on until the new one runs.
+    pub fn change(&self, mic: Want, playback: Vec<Want>) {
+        let (mut mic, mut playback) = (Some(mic), playback.into_iter());
+        for (side, tx) in &self.wanted {
+            if let Some(want) = if *side == Side::Mic { mic.take() } else { playback.next() } {
+                let _ = tx.send(want);
+            }
+        }
     }
 
     /// Closes them; one that hangs is left to itself after a moment.
     pub fn close(mut self) {
-        let (began, devices) = (Instant::now(), std::mem::take(&mut self.stop).len());
+        let (began, devices) = (Instant::now(), std::mem::take(&mut self.wanted).len());
         for _ in 0..devices {
             if self.closed.recv_timeout(CLOSE.saturating_sub(began.elapsed())).is_err() {
                 log::warn!("an audio device does not close");
@@ -197,8 +210,8 @@ impl Slot {
         Self { side, want, source, open: None, #[cfg(target_os = "macos")] tap: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
     }
 
-    /// Opens the device, says whether that worked, and looks after it until `stopped`.
-    fn run(mut self, stopped: &Receiver<()>, ready: &Sender<bool>, events: &Sender<Event>) {
+    /// Opens the device, says whether that worked, and looks after it until nobody can want another one any more.
+    fn run(mut self, wants: &Receiver<Want>, ready: &Sender<bool>, events: &Sender<Event>) {
         let host = cpal::default_host();
         let began = Instant::now();
         let mut looked = None::<Instant>;
@@ -213,11 +226,15 @@ impl Slot {
                     let _ = events.send(Event::DeviceSwitched { side: s.side, name: s.name });
                 }
                 if looked.replace(Instant::now()).is_none() {
+                    // Only the start of the recording waits for this; later nobody hears it.
                     let _ = ready.send(self.open.is_some());
                 }
             }
-            if !matches!(stopped.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {
-                break;
+            match wants.recv_timeout(LOOK) {
+                Ok(want) if want == self.want => {}
+                Ok(want) => (self.want, self.following, self.retry_at, looked) = (want, false, 0.0, None),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => break,
             }
         }
         // The glitches it reported and the silence put in where it delivered nothing, so the log of every call shows
@@ -284,7 +301,7 @@ impl Slot {
                 }
             }
             // The optional second and third device are the same as the default now: record it once only.
-            (Some(_), None) if matches!(self.want, Want::CommsOutput | Want::CallOutput(_)) => {
+            (Some(_), None) if matches!(self.want, Want::CommsOutput | Want::CallOutput(_) | Want::Nothing) => {
                 self.open = None;
                 None
             }
@@ -553,7 +570,7 @@ fn resolve_default(host: &cpal::Host, want: &Want) -> Option<(cpal::Device, Stri
             }
             find(host.output_devices().ok()?, &comms, true)
         }
-        Want::CallOutput(_) => None,
+        Want::CallOutput(_) | Want::Nothing => None,
         #[cfg(target_os = "macos")]
         Want::Everything => None, // see `refresh_tap`
     }

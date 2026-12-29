@@ -56,8 +56,8 @@ const FLUSH_EVERY: Duration = Duration::from_secs(5);
 const TICK: Duration = Duration::from_millis(100);
 
 /// Whoever opens the computer after this long is not in the recorded call any more: a recording started by hand and
-/// forgotten must not go on the next morning.
-const OVER_AFTER_SLEEP: f64 = 3.0 * 3600.0;
+/// forgotten must not go on the next morning. Nor must one that was paused this long: no other call is recorded beside it.
+const OVER_AFTER: f64 = 3.0 * 3600.0;
 
 /// Leaves the microphone alone, so that a test of what the computer plays records nobody in the room.
 const NO_MICROPHONE_VAR: &str = "NOFORGETTI_NO_MICROPHONE";
@@ -155,6 +155,8 @@ enum Cmd {
     Title(String),
     People(Vec<String>),
     Decision(Decision),
+    /// The microphone and the playback device by name, empty for the default.
+    Devices(String, String),
     Stop,
     Discard,
     Abort,
@@ -320,6 +322,11 @@ impl Recording {
         let _ = self.ctl.send(Cmd::People(people));
     }
 
+    /// The user chose other devices in the settings; it goes on without a gap.
+    pub fn set_devices(&self, microphone: &str, playback: &str) {
+        let _ = self.ctl.send(Cmd::Devices(microphone.to_owned(), playback.to_owned()));
+    }
+
     /// "Behalten" on the card.
     pub fn set_decision(&self, decision: Decision) {
         let _ = self.ctl.send(Cmd::Decision(decision));
@@ -389,6 +396,7 @@ struct Engine {
     fake: Option<Fake>,
     monitor: monitor::SilenceMonitor,
     stillness: monitor::Stillness,
+    pause_mentioned: bool,
     session: Session,
     max_seconds: f64,
     /// When writing failed last.
@@ -452,6 +460,7 @@ impl Engine {
             fake,
             monitor: Default::default(),
             stillness: Default::default(),
+            pause_mentioned: false,
             session,
             max_seconds: o.max_hours.clamp(0.0, 24.0) as f64 * 3600.0,
             write_failed: None,
@@ -484,13 +493,24 @@ impl Engine {
                     self.session.decision = d;
                     self.save_session();
                 }
+                Ok(Cmd::Devices(microphone, playback)) => {
+                    if let Some(devices) = &self.devices {
+                        devices.change(devices::Want::Mic(microphone), system::wants(&playback));
+                    }
+                }
                 Ok(Cmd::Stop) | Err(RecvTimeoutError::Disconnected) => return self.finish().map(Some),
                 Ok(Cmd::Discard) => return Ok(None),
                 Ok(Cmd::Abort) => return Ok(None),
                 Err(RecvTimeoutError::Timeout) => {
                     self.tick();
-                    if self.note_sleep() > OVER_AFTER_SLEEP {
+                    if self.note_sleep() > OVER_AFTER {
                         log::info!("recording ended: the computer slept for hours");
+                        return self.finish().map(Some);
+                    }
+                    if self.clock.paused_for() > OVER_AFTER {
+                        log::info!("recording ended: it was paused for hours");
+                        // Nobody came back to it: the call ended where the pause began.
+                        self.session.pauses.pop();
                         return self.finish().map(Some);
                     }
                     if self.clock.active() >= self.max_seconds {
@@ -532,6 +552,8 @@ impl Engine {
             let _ = self.events.send(Event::Receiving);
         }
 
+        let mut changes = Vec::new();
+        monitor::flip(&mut self.pause_mentioned, self.clock.paused_for() >= monitor::PAUSED_AFTER, Warning::Paused, &mut changes);
         if !self.clock.is_paused() {
             let (mic, system) = (self.mic.take_stats(), self.system.take_stats());
             let _ = self.events.send(Event::Levels { mic: mic.rms, system: system.rms });
@@ -540,14 +562,15 @@ impl Engine {
             }
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
-                let silent = self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked);
-                for change in silent.into_iter().chain(self.stillness.update(active, mic.rms, system.rms)) {
-                    let _ = self.events.send(match change {
-                        monitor::Change::Started(w) => Event::Warning(w),
-                        monitor::Change::Ended(w) => Event::WarningEnded(w),
-                    });
-                }
+                changes.extend(self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked));
+                changes.extend(self.stillness.update(active, mic.rms, system.rms));
             }
+        }
+        for change in changes {
+            let _ = self.events.send(match change {
+                monitor::Change::Started(w) => Event::Warning(w),
+                monitor::Change::Ended(w) => Event::WarningEnded(w),
+            });
         }
 
         if self.last_flush.elapsed() >= FLUSH_EVERY {

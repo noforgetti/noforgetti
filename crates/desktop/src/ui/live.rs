@@ -268,6 +268,7 @@ impl Render for LiveView {
                     Warning::MicBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_mic_settings as fn(&mut App)),
                     Warning::SystemBlocked => (id, t("Open settings", "Einstellungen öffnen"), rec::open_system_audio_settings as fn(&mut App)),
                     Warning::Still => (id, t("Stop recording", "Aufnahme beenden"), rec::stop as fn(&mut App)),
+                    Warning::Paused => (id, t("Resume", "Weiter"), rec::pause_or_resume as fn(&mut App)),
                     _ => (id, t("Choose device", "Gerät wählen"), rec::choose_device as fn(&mut App)),
                 };
                 notice(w.text().to_string(), Some(button), cx).into_any_element()

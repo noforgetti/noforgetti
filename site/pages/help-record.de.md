@@ -39,7 +39,7 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht dort, dass die Notiz geschrieben wird und wie weit sie ist, dann „Notiz fertig · Öffnen“. Solange geschrieben wird, blendest du die Anzeige mit dem Minus aus; die Notiz entsteht trotzdem. Wie lange es noch dauert, steht auf der Seite „Gespräche“.
 
-Hast du eine Aufnahme vergessen, merkt Noforgetti das: Spricht zehn Minuten lang niemand, fragt die kleine Anzeige nach. Beendet wird die Aufnahme nie von selbst, nur weil es still ist.
+Hast du eine Aufnahme vergessen, merkt Noforgetti das: Spricht zehn Minuten lang niemand, fragt die kleine Anzeige nach. Beendet wird die Aufnahme nie von selbst, nur weil es still ist. Ist sie seit zehn Minuten pausiert, erinnert dich eine Mitteilung daran. Nach drei Stunden Pause endet sie und wird zur Notiz.
 
 „Verwerfen“ steht nur auf der kleinen Anzeige, solange sie „Behalten?“ fragt. Danach findest du es im Menü am Symbol, in Live und unter `Strg + Alt + F10`, jeweils mit einer Rückfrage. Mit „Kleine Anzeige zeigen“ unter Einstellungen → Aufnahme schaltest du sie ab.
 

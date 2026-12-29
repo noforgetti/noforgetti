@@ -25,6 +25,8 @@ pub enum Warning {
     SystemBlocked,
     /// Nobody has spoken on either side for so long that the recording may have been forgotten.
     Still,
+    /// Paused for so long that going on may have been forgotten.
+    Paused,
 }
 
 impl Warning {
@@ -55,6 +57,10 @@ impl Warning {
                 "Nobody has spoken for ten minutes. If the conversation is over, you can stop the recording.",
                 "Seit zehn Minuten spricht niemand. Ist das Gespräch vorbei, kannst du die Aufnahme beenden.",
             ),
+            Warning::Paused => t(
+                "The recording has been paused for ten minutes. If the conversation goes on, resume it.",
+                "Die Aufnahme ist seit zehn Minuten pausiert. Geht das Gespräch weiter, dann setz sie fort.",
+            ),
         }
     }
 
@@ -65,6 +71,7 @@ impl Warning {
             Warning::MicSilent => t("Microphone muted?", "Mikrofon stumm?"),
             Warning::SystemSilent | Warning::SystemBlocked => t("No sound from the others", "Kein Ton von den anderen"),
             Warning::Still => t("Already over?", "Schon vorbei?"),
+            Warning::Paused => t("Still paused", "Noch pausiert"),
         }
     }
 }
@@ -138,6 +145,8 @@ pub struct Stillness {
 }
 
 const STILL_AFTER: f64 = 600.0;
+/// A pause this long (in seconds) is mentioned once.
+pub const PAUSED_AFTER: f64 = 600.0;
 /// Seconds between two looks at it.
 const LOOK: f64 = 10.0;
 
@@ -172,7 +181,7 @@ fn nobody_speaks(track: &VecDeque<f32>) -> bool {
     at(0.98) < 0.003f32.max(3.0 * at(0.1))
 }
 
-fn flip(warned: &mut bool, silent: bool, w: Warning, out: &mut Vec<Change>) {
+pub fn flip(warned: &mut bool, silent: bool, w: Warning, out: &mut Vec<Change>) {
     if silent != *warned {
         *warned = silent;
         out.push(if silent { Change::Started(w) } else { Change::Ended(w) });

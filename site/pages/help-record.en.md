@@ -39,7 +39,7 @@ Your IT can fix the mode. **Pause auto-record** in the menu at the icon offers "
 
 The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says that the note is being written and how far it is, then "Note ready · Open". While it writes, the minus hides the display; the note is made all the same. The Conversations page shows how long it will still take.
 
-If you forgot a recording, Noforgetti notices: when nobody has spoken for ten minutes, the small display asks. It never stops a recording by itself just because it is quiet.
+If you forgot a recording, Noforgetti notices: when nobody has spoken for ten minutes, the small display asks. It never stops a recording by itself just because it is quiet. After ten minutes of pause, a notification reminds you. After three hours of pause, the recording ends and becomes a note.
 
 "Discard" is on the small display only while it asks "Keep?". After that it is in the menu at the icon, in Live and on `Ctrl + Alt + F10`, each with a question first. "Show the small display" under Settings → Recording switches it off.
 

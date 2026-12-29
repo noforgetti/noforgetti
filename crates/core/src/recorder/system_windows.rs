@@ -17,13 +17,14 @@ use windows::Win32::{
     },
 };
 
-/// The devices behind "the others" for the setting `playback` (empty = the defaults).
+/// The devices behind "the others" for the setting `playback` (empty = the defaults). Always as many, so that the setting
+/// can change while it records.
 pub fn wants(playback: &str) -> Vec<Want> {
     if playback.trim().is_empty() {
         vec![Want::Output(String::new()), Want::CommsOutput, Want::CallOutput(String::new())]
     } else {
         // The call app may be set to another device than the one chosen here: without it the other side would be missing.
-        vec![Want::Output(playback.trim().to_owned()), Want::CallOutput(playback.trim().to_owned())]
+        vec![Want::Output(playback.trim().to_owned()), Want::Nothing, Want::CallOutput(playback.trim().to_owned())]
     }
 }
 

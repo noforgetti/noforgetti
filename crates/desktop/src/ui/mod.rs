@@ -508,8 +508,8 @@ pub fn segmented<T: PartialEq + Clone + 'static>(
 /// The questions that something outside this window wants asked.
 fn ask_what_waits(window: &mut Window, cx: &mut App) {
     let (discard, quit) = rec::state(cx).update(cx, |c, _| (std::mem::take(&mut c.discard_dialog), std::mem::take(&mut c.quit_dialog)));
-    if discard {
-        confirm_discard(window, cx);
+    if let Some(dir) = discard {
+        confirm_discard(dir, window, cx);
     }
     if quit {
         confirm_quit(window, cx);
@@ -517,8 +517,14 @@ fn ask_what_waits(window: &mut Window, cx: &mut App) {
 }
 
 /// "Aufnahme verwerfen?": the answer that is easy to give by accident is the safe one.
-fn confirm_discard(window: &mut Window, cx: &mut App) {
-    window.open_alert_dialog(cx, |dialog, _, _| {
+fn confirm_discard(dir: std::path::PathBuf, window: &mut Window, cx: &mut App) {
+    // The shortcut twice asks once.
+    if window.has_active_dialog(cx) && rec::read(cx, |c| c.asked_about.as_ref() == Some(&dir)) {
+        return;
+    }
+    rec::state(cx).update(cx, |c, _| c.asked_about = Some(dir.clone()));
+    window.open_alert_dialog(cx, move |dialog, _, _| {
+        let dir = dir.clone();
         dialog
             .title(t("Discard the recording?", "Aufnahme verwerfen?"))
             .description(t(
@@ -529,10 +535,11 @@ fn confirm_discard(window: &mut Window, cx: &mut App) {
             .cancel_text(t("Keep recording", "Weiter aufnehmen"))
             .ok_text(t("Discard", "Verwerfen"))
             .ok_variant(ButtonVariant::Danger)
-            .on_ok(|_, _, cx| {
-                rec::discard(cx, false);
+            .on_ok(move |_, _, cx| {
+                rec::discard_asked(cx, &dir);
                 true
             })
+            .on_close(|_, _, cx| rec::state(cx).update(cx, |c, _| c.asked_about = None))
     });
 }
 
