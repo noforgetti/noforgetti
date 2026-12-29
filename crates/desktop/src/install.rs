@@ -199,7 +199,10 @@ mod imp {
             return Some(0);
         }
         let (result, kind) = if has("--install") {
-            (install(scope, !has("--no-launch")).map(|done| if scope == Scope::Everyone && has("--with-models") { with_models(done) } else { done }), "Installation")
+            (install(scope, !has("--no-launch")).and_then(|done| {
+                let done = if scope == Scope::Everyone && (has("--with-models") || beside().is_some()) { with_models(done) } else { done };
+                if scope == Scope::Everyone && has("--offline") { fix_offline(done) } else { Ok(done) }
+            }), "Installation")
         } else {
             // A double-click on "Uninstall" asks first; scripts say what they want with flags.
             let remove_data = if silent { has("--remove-data") } else { confirm_uninstall(scope).unwrap_or(false) };
@@ -234,6 +237,18 @@ mod imp {
         done.0 as usize > 32
     }
 
+    /// The models packed with this program for a computer without internet.
+    fn beside() -> Option<PathBuf> {
+        noforgetti_core::carry::beside(&current())
+    }
+
+    /// `--offline`: the rule that nobody on this computer goes online with Noforgetti, beside the rules there are.
+    fn fix_offline(done: String) -> Result<String> {
+        let file = paths::machine_dir().join("policy.json");
+        noforgetti_core::policy::add(&file, "privacy.offline", true.into()).with_context(|| format!("write {}", file.display()))?;
+        Ok(format!("{done} {}", t("Offline mode is fixed for everyone.", "Der Offline-Modus ist für alle festgelegt.")))
+    }
+
     /// `--with-models`: loads the models into the computer's folder, once for all users, so that nobody waits for them at
     /// their first start. If that fails, the program is installed all the same and each user's loads its own.
     fn with_models(done: String) -> String {
@@ -258,10 +273,15 @@ mod imp {
         }
         // Safety: at the start of the program, which has no second thread yet.
         unsafe { std::env::set_var("NOFORGETTI_MODELS_DIR", &folder) };
+        let go = std::sync::atomic::AtomicBool::new(false);
+        if let Some(beside) = beside() {
+            // A computer without internet gets what was packed, and nothing is looked for elsewhere.
+            noforgetti_core::carry::look(&beside).bring(&folder, |_| {}, &go)?;
+            return models::place_runtime(&install_dir(Scope::Everyone));
+        }
         // Asked for by an administrator, also where a rule keeps the app itself offline.
         noforgetti_core::http::set_offline(false);
         let config = noforgetti_core::config::Config::load();
-        let go = std::sync::atomic::AtomicBool::new(false);
         pipeline::ensure_models(&config, &go, &mut |_, _| {})?;
         if config.summary.provider == "local" {
             local::install(local::model(&config.summary.local_model), |_| {}, &go)?;
@@ -380,6 +400,10 @@ mod imp {
             return Ok(t("Noforgetti {v} is installed for everyone on this computer.", "Noforgetti {v} ist auf diesem Rechner für alle installiert.").replace("{v}", env!("CARGO_PKG_VERSION")));
         }
 
+        // The installed program no longer stands beside them.
+        if let Some(folder) = beside() {
+            noforgetti_core::carry::remember(&folder);
+        }
         if !stop_running(Duration::from_secs(60)) {
             // A call is being recorded. Interrupting it would split the recording: leave the update next to it,
             // the running app installs it as soon as it is idle.

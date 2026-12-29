@@ -5,7 +5,7 @@ use crate::shell::{OpenSettings, ToggleRecord, TranscribeFile};
 use gpui_kit::component::input;
 use gpui_kit::*;
 use noforgetti_core::i18n::t;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 actions!(noforgetti_menu, [About, Hide, HideOthers, ShowAll, Quit, CloseWindow, Minimize, Zoom, Help]);
 
@@ -13,6 +13,21 @@ actions!(noforgetti_menu, [About, Hide, HideOthers, ShowAll, Quit, CloseWindow, 
 pub fn bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")).map(PathBuf::from)
+}
+
+/// Where the user opened `app`, when macOS runs it from a copy: it does that with an app that was only just downloaded,
+/// and what lies beside the app is not beside the copy.
+pub fn where_opened(app: &Path) -> Option<PathBuf> {
+    if !app.to_string_lossy().contains("/AppTranslocation/") {
+        return None;
+    }
+    let said = std::process::Command::new("/usr/bin/security").arg("translocate-original-path").arg(app).output().ok()?;
+    original_path(&String::from_utf8_lossy(&said.stdout)).filter(|path| path.is_dir())
+}
+
+/// The path in what `security translocate-original-path` says: the first line that is one.
+fn original_path(said: &str) -> Option<PathBuf> {
+    said.lines().map(str::trim).find(|line| line.starts_with('/')).map(|line| PathBuf::from(line.trim_end_matches('/')))
 }
 
 /// Whether the app lies where programs belong: in /Applications or the user's own folder of that name.
@@ -114,6 +129,14 @@ pub fn files(urls: &[String]) -> Vec<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_app_run_from_a_copy_is_found_where_it_was_opened() {
+        let said = "Original Path: (note if this is what you passed in then that path is not translocated)\n\t/Volumes/Stick/Noforgetti offline/Noforgetti.app/\n";
+        assert_eq!(super::original_path(said), Some("/Volumes/Stick/Noforgetti offline/Noforgetti.app".into()));
+        assert_eq!(super::original_path("security: error\n"), None);
+        assert_eq!(super::where_opened("/Applications/Noforgetti.app".as_ref()), None);
+    }
+
     #[test]
     fn addresses_from_the_finder_become_files() {
         let files = super::files(&["file:///Volumes/Daten/Meine%20Lizenz%20f%C3%BCr%20100%25.nflicense".into(), "https://noforgetti.com".into()]);

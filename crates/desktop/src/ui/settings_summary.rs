@@ -238,7 +238,7 @@ fn local_group(m: &Model, cx: &App) -> Div {
             // One button stands out, and only while there is no model yet.
             let first = id == recommended && !local::MODELS.iter().any(local::is_installed);
             Button::new(SharedString::from(format!("llm-load-{id}"))).label(t("Download", "Herunterladen")).small().map(|b| if first { b.primary() } else { b.outline() }).disabled(s.llm.is_some())
-                .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.install_llm(id, cx))).into_any_element()
+                .on_click(move |_, window, cx| crate::offline::load_once(window, cx, model.name, local::download_size(model), move |m, cx| m.install_llm(id, cx))).into_any_element()
         };
         rows.push(row(model.name, Some(facts.join(" · ").into()), control, cx));
         if let Some(job) = loading {

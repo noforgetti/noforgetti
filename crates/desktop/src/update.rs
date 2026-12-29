@@ -331,6 +331,9 @@ impl Model {
 /// The app's line under "Settings" in the sidebar: "v2.0.0 · Up to date", or the update that is waiting.
 pub fn version_line(m: &Model) -> String {
     let v = Version::current();
+    if m.config.privacy.offline && !matches!(m.updates.state, State::Ready(..)) {
+        return format!("v{v} · {}", t("Offline", "Offline"));
+    }
     if m.updates_managed() {
         return format!("v{v}");
     }

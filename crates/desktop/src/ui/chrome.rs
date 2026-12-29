@@ -328,6 +328,7 @@ fn app_menu_button(m: &Model, icon_only: bool, cx: &App) -> impl IntoElement {
                     .child(logo(20.))
                     .child(Label::new("Noforgetti").text_sm().font_semibold())
                     .when(super::dev_copy(), |d| d.child(super::badge("Dev", cx)))
+                    .when(m.config.privacy.offline, |d| d.child(super::badge(t("Offline", "Offline"), cx)))
                     .when(waiting, |d| d.child(dot(cx)))
                     .child(div().flex_1())
                     .child(Icon::new(IconName::ChevronsUpDown).small().text_color(cx.theme().muted_foreground)),

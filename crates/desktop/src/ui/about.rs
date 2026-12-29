@@ -224,9 +224,9 @@ fn status(m: &Model, cx: &App) -> Parts {
             .small()
             .outline()
             .disabled(m.policy.locked("privacy.offline"))
-            .on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.set(cx, |c| c.privacy.offline = false)))
+            .on_click(|_, window, cx| crate::offline::switch(false, window, cx))
             .into_any_element();
-        return (muted_line(t("Offline mode is on. Noforgetti is not looking for updates.", "Offline-Modus ist an. Noforgetti sucht nicht nach Updates.").into()), vec![off], None);
+        return (muted_line(t("Offline mode is on. A new version comes in an offline package: open it here, settings and notes stay.", "Offline-Modus ist an. Eine neue Version kommt mit einem Offline-Paket: Öffne es hier, Einstellungen und Notizen bleiben.").into()), vec![off], None);
     }
     match &u.state {
         State::Unchecked => (muted_line(t("Not yet checked for updates", "Noch nicht nach Updates gesucht").into()), vec![check("check", t("Check now", "Jetzt prüfen"), false)], None),

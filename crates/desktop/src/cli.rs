@@ -122,7 +122,7 @@ pub fn version_line() -> String {
 }
 
 /// Lines of the help that mean nothing elsewhere.
-const WINDOWS_ONLY: [&str; 4] = ["--install", "--policy-templates", "for everyone on this computer", "--with-models also"];
+const WINDOWS_ONLY: [&str; 5] = ["--install", "--policy-templates", "for everyone on this computer", "--with-models also", "--offline also"];
 
 fn usage() -> String {
     [
@@ -143,10 +143,13 @@ fn usage() -> String {
         #[cfg(target_os = "macos")]
         "  Noforgetti.exe --audio-programs      Programs that use sound or keep the Mac awake, as call detection sees them.",
         "  Noforgetti.exe --install [--silent] [--no-launch]       Install or update for this user.",
-        "  Noforgetti.exe --install --all-users [--with-models] [--silent]",
+        "  Noforgetti.exe --install --all-users [--with-models] [--offline] [--silent]",
         "                                       Install or update for everyone on this computer, as administrator or SYSTEM.",
         "                                       --with-models also puts the models there, once for all of them.",
+        "                                       --offline also fixes offline mode, so that nobody can go online with it.",
         "  Noforgetti.exe --uninstall [--silent] [--remove-data]   Remove Noforgetti (the notes stay).",
+        "  Noforgetti.exe --offline-package <folder> [--model <id>] [--with-summaries [id]]",
+        "                                       Pack this program and its models for a computer without internet.",
         "  Noforgetti.exe --update [--silent] [--beta]             Look for an update and install it.",
         "  Noforgetti.exe --policy              Show the rules of the organisation on this computer and whether each one counts.",
         "  Noforgetti.exe --policy-templates <folder>  Write the templates for Group Policy and Intune (ADMX) there.",
@@ -168,7 +171,7 @@ fn usage() -> String {
     .join("\n")
 }
 
-fn attach_console() {
+pub fn attach_console() {
     #[cfg(windows)]
     // SAFETY: attaches to the console of the process that started us; no memory is involved.
     unsafe {

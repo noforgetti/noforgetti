@@ -58,6 +58,10 @@ pub struct SettingsState {
     pub speech_failed: Option<(&'static str, String)>,
     pub llm: Option<Job>,
     pub llm_failed: Option<(&'static str, String)>,
+    /// Models come from a folder, or app and models go into one.
+    pub carrying: Option<crate::offline::Job>,
+    /// Whether the model for summaries goes along; until somebody says so, it does when it is here.
+    pub pack_summaries: Option<bool>,
     pub test: Test,
     pub chatgpt_user: Option<String>,
     /// Signing in: waits for the browser; the switch cancels it.
@@ -328,7 +332,8 @@ impl Model {
                 let mut before = 0;
                 for f in missing {
                     let at = before;
-                    mend::fetch(f, |p| report(Progress { done: at + p.done, total: Some(total), speed: p.speed }), &stop).map_err(|e| fail(&e))?;
+                    let report = |p: Progress| report(Progress { done: at + p.done, total: Some(total), speed: p.speed });
+                    crate::offline::on_request(|| mend::fetch(f, report, &stop)).map_err(|e| fail(&e))?;
                     before += f.size;
                 }
                 Ok(())
@@ -394,7 +399,7 @@ impl Model {
         let stop = cancel.clone();
         run_job(
             cx,
-            move |report: &dyn Fn(Progress)| local::install(model, |p| report(p), &stop).map_err(|e| fail(&e)),
+            move |report: &dyn Fn(Progress)| crate::offline::on_request(|| local::install(model, |p| report(p), &stop)).map_err(|e| fail(&e)),
             move |m, ev, cx| match ev {
                 Ev::Progress(p) => {
                     if let Some(j) = m.settings.llm.as_mut() {
@@ -449,7 +454,8 @@ impl Model {
     /// Every call is to be summarised by the built-in model and it is not there yet: fetches it, after the speech
     /// model and without asking again. Also continues a download that a restart cut short.
     pub fn fetch_llm_if_wanted(&mut self, cx: &mut Context<Self>) {
-        let wanted = self.config.onboarding.done && self.config.summary.auto && !self.config.privacy.offline;
+        // In offline mode only while the first start runs, whose click has allowed it.
+        let wanted = self.config.onboarding.done && self.config.summary.auto && (!self.config.privacy.offline || self.start.once);
         if wanted && local::supported() && summary::model_missing(&self.config) {
             self.install_llm(local::model(&self.config.summary.local_model).id, cx);
         }

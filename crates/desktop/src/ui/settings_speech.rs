@@ -145,7 +145,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
         let head = Radio::new(SharedString::from(format!("speech-{id}")))
             .checked(checked)
             .disabled(locked_model || (pending.is_some() && pending != Some(id) && loading.is_none()))
-            .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.pick_speech(id, cx)))
+            .on_click(move |_, window, cx| load_speech(model, window, cx))
             .child(
                 // The radio makes its text column as wide as itself and puts the 16 px dot and 8 px gap in front, so
                 // the column sticks out 24 px on the right: hold the text back by that much, or it runs to the edge.
@@ -180,7 +180,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 .child(h_flex().gap_3().items_center()
                     .child(Label::new(t("Download failed", "Download fehlgeschlagen")).text_sm().text_color(cx.theme().danger))
                     .child(Button::new(SharedString::from(format!("speech-retry-{id}"))).label(t("Try again", "Erneut versuchen")).small().outline()
-                        .on_click(move |_, _, cx| app::model(cx).update(cx, |m, cx| m.pick_speech(id, cx)))))
+                        .on_click(move |_, window, cx| load_speech(model, window, cx))))
                 .child(muted(why.clone(), cx))
                 .into_any_element()
         } else if installed {
@@ -307,6 +307,12 @@ pub fn render(m: &Model, cx: &App) -> Div {
                     }).into_any_element()
                 }, cx),
         ], cx))
+}
+
+/// A click on a model: one that has to be loaded first asks for that in offline mode.
+fn load_speech(model: &'static SpeechModel, window: &mut Window, cx: &mut App) {
+    let missing: u64 = models::missing(model, app::model(cx).read(cx).config.transcription.separate_speakers).iter().map(|f| f.size).sum();
+    crate::offline::load_once(window, cx, model.name, missing, |m, cx| m.pick_speech(model.id, cx));
 }
 
 fn model_name(id: &str) -> &'static str {

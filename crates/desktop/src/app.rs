@@ -473,6 +473,12 @@ impl Model {
     }
 
     pub fn transcribe_files(&mut self, files: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        // A folder with models, or one of their files: that is nothing to listen to.
+        if let Some(models) = files.iter().find_map(|f| if f.is_dir() { Some(f.clone()) } else { f.extension().filter(|e| ["onnx", "gguf", "bz2"].iter().any(|m| e.eq_ignore_ascii_case(m))).and_then(|_| f.parent()).map(Into::into) })
+            && !noforgetti_core::carry::look(&models).is_empty()
+        {
+            return self.take_models(models, cx);
+        }
         let files = noforgetti_core::audio_file::expand(files);
         if files.is_empty() {
             self.say(Tone::Info, noforgetti_core::i18n::t("There are no audio or video files in this folder.", "In diesem Ordner sind keine Audio- oder Videodateien."));

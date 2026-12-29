@@ -308,6 +308,10 @@ fn move_to(app: &Path, target: &Path) -> Result<()> {
     if !stop_running(Duration::from_secs(20)) {
         bail!("the installed one is busy");
     }
+    // In the Applications folder it no longer stands beside the models that came along.
+    if let Some(folder) = noforgetti_core::carry::beside(app) {
+        noforgetti_core::carry::remember(&folder);
+    }
     let work = target.with_file_name(format!(".Noforgetti-{}", std::process::id()));
     let done = (|| {
         run("/usr/bin/ditto", &[app.as_os_str(), work.join(APP).as_os_str()])?;

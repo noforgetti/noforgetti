@@ -19,9 +19,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::download::{self, Progress};
 use noforgetti_core::i18n::{self, t};
-use noforgetti_core::{mend, models};
+use noforgetti_core::{carry, mend, models};
 use noforgetti_core::summary::local;
 use noforgetti_core::recorder::{self, Recording};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -59,6 +60,12 @@ pub struct Start {
     to_load: u64,
     /// "Zusammenfassung zu jedem Gespräch" on the last step: on where the built-in model fits and may simply be fetched.
     summarise: bool,
+    /// The folder the models come from instead of the internet: they came along with the program, or the user chose it.
+    from: Option<PathBuf>,
+    /// The models are being copied from there.
+    taking: bool,
+    /// Offline mode is on, and the user has agreed to load the models once.
+    pub once: bool,
 }
 
 /// Called once at start: continues the model downloads a restart cut short. Nothing is downloaded before
@@ -77,8 +84,13 @@ pub fn init(cx: &mut App) {
             if !noforgetti_core::summary::model_missing(&m.config) {
                 m.summarise_waiting();
             }
+            // A new version from a stick: it may need other files than the one before.
+            if let Some(folder) = carry::remembered().filter(|_| m.config.privacy.offline) {
+                m.bring_models(folder, cx);
+            }
         } else {
-            m.start.summarise = m.offers_summary() && local::easy_to_fetch();
+            m.start.from = crate::offline::came_along();
+            m.start.summarise = m.offers_summary() && !m.config.privacy.offline && local::easy_to_fetch();
             m.start.to_load = m.first_download();
             m.start.needs_access = needs_access();
             m.watch_access(cx);
@@ -100,7 +112,8 @@ impl Model {
     /// organisation, an earlier setup) has decided otherwise.
     fn offers_summary(&self) -> bool {
         let free = |key| !self.policy.locked(key);
-        self.config.summary.provider.is_empty() && !self.config.privacy.offline && free("summary.provider") && free("summary.auto") && local::fits()
+        let reachable = !self.config.privacy.offline || self.start.once || local::MODELS.iter().any(local::is_installed);
+        self.config.summary.provider.is_empty() && reachable && free("summary.provider") && free("summary.auto") && local::fits()
     }
 
     /// The steps that apply to this computer, in order.
@@ -116,6 +129,15 @@ impl Model {
 
     /// The speech model for this user and computer, as long as nobody has chosen one.
     fn speech_to_choose(&self) -> Option<(&'static models::SpeechModel, String)> {
+        // Of the models in a folder the recommended one, else whichever is there.
+        if let Some(folder) = self.start.from.as_ref().filter(|_| !self.policy.locked("transcription.model")) {
+            let (found, here) = (carry::look(folder), noforgetti_core::paths::models_dir());
+            let there: Vec<_> = found.speech(&here).map(|m| m.id).collect();
+            let machine = noforgetti_core::hardware::machine();
+            if let Some(best) = models::recommended_among(&i18n::system_languages(), machine.ram_gb, &|m| there.contains(&m.id)) {
+                return Some(best);
+            }
+        }
         // On Windows whoever has set the app to German speaks a language the default model knows.
         let settled = cfg!(windows) && self.config.general.language == "de";
         (!settled && !self.policy.locked("transcription.model") && self.config.transcription == Default::default()).then(models::recommended_here)
@@ -124,7 +146,7 @@ impl Model {
     /// What "Let's go" downloads, in bytes.
     fn first_download(&self) -> u64 {
         let model = self.speech_to_choose().map_or_else(|| models::selected(&self.config.transcription.model), |(model, _)| model);
-        if self.config.privacy.offline { 0 } else { models::missing(model, self.config.transcription.separate_speakers).iter().map(|f| f.size).sum() }
+        if self.start.from.is_some() { 0 } else { models::missing(model, self.config.transcription.separate_speakers).iter().map(|f| f.size).sum() }
     }
 
     fn onboarding_step(&self) -> u8 {
@@ -143,6 +165,10 @@ impl Model {
         self.start.needs_access = current == ACCESS || needs_access();
         // The speech model that knows the user's language and fits this computer, before the first download starts.
         let speech = (current == WELCOME).then(|| self.speech_to_choose()).flatten();
+        if current == WELCOME {
+            // The page says that this click loads the models once, and nothing after that.
+            self.start.once = self.may_load_once();
+        }
         let summaries = current == DONE && self.start.summarise && self.offers_summary();
         self.set(cx, |c| {
             c.onboarding.step = current;
@@ -153,7 +179,7 @@ impl Model {
             }
             if summaries {
                 c.summary.provider = "local".into();
-                c.summary.local_model = local::recommended().id.into();
+                c.summary.local_model = local::model("").id.into();
                 c.summary.auto = true;
             }
         });
@@ -196,43 +222,84 @@ impl Model {
         }
     }
 
-    /// Downloads what transcribing needs (model, speech detector, speaker models) on a thread of its own.
-    /// A download that was interrupted earlier continues where it stopped.
+    /// Whether offline mode is on and the user may open it for the models.
+    fn may_load_once(&self) -> bool {
+        self.config.privacy.offline && self.start.from.is_none() && !self.policy.locked("privacy.offline")
+    }
+
+    /// "Load once" where offline mode has stopped the download, after a restart in the middle of it for example.
+    fn load_once(&mut self, cx: &mut Context<Self>) {
+        self.start.once = self.may_load_once();
+        self.start_download(cx);
+        cx.notify();
+    }
+
+    /// The models come from `folder`: at once when the first page is behind, else with the click on "Let's go".
+    pub fn start_from(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        self.start.from = Some(folder);
+        self.start.to_load = 0;
+        if self.config.onboarding.step >= WELCOME {
+            if let Some((model, language)) = self.speech_to_choose() {
+                self.set(cx, |c| (c.transcription.model, c.transcription.language) = (model.id.into(), language));
+            }
+            self.start.cancel.store(true, Ordering::Relaxed);
+            self.start.download = Download::Idle;
+            self.start_download(cx);
+        }
+        cx.notify();
+    }
+
+    /// Fetches what transcribing needs (model, speech detector, speaker models) on a thread of its own: from the folder
+    /// that came along or was chosen, else from the internet. A download that was interrupted continues where it stopped.
     pub fn start_download(&mut self, cx: &mut Context<Self>) {
         if matches!(self.start.download, Download::Running { .. }) {
             return;
         }
-        let files = models::missing(models::selected(&self.config.transcription.model), self.config.transcription.separate_speakers);
-        if files.is_empty() {
+        let from = self.start.from.clone();
+        let (speech, speakers) = (models::selected(&self.config.transcription.model), self.config.transcription.separate_speakers);
+        if from.is_none() && models::missing(speech, speakers).is_empty() {
             self.start.download = Download::Ready;
             return;
         }
-        if self.config.privacy.offline {
+        let may_download = !self.config.privacy.offline || self.start.once;
+        if from.is_none() && !may_download {
             self.start.download = Download::Offline;
             return;
         }
+        self.start.taking = from.is_some();
         self.start.download = Download::Running { percent: 0, text: String::new() };
         self.start.cancel = Arc::new(AtomicBool::new(false));
-        let cancel = self.start.cancel.clone();
+        let (cancel, current) = (self.start.cancel.clone(), self.start.cancel.clone());
         let (tx, rx) = async_channel::unbounded();
         std::thread::spawn(move || {
-            let total: u64 = files.iter().map(|f| f.size).sum();
-            let mut before = 0;
-            for file in files {
-                let result = mend::fetch(file, |p| {
-                    let _ = tx.send_blocking(Msg::Progress(Progress { done: before + p.done.min(file.size), total: Some(total), speed: p.speed }));
-                }, &cancel);
-                if let Err(e) = result {
-                    let _ = tx.send_blocking(if cancel.load(Ordering::Relaxed) { Msg::Done } else { Msg::Failed(format!("{e:#}")) });
-                    return;
+            let report = |p: Progress| drop(tx.send_blocking(Msg::Progress(p)));
+            let fetch = || -> anyhow::Result<()> {
+                if let Some(folder) = &from {
+                    carry::look(folder).bring(&noforgetti_core::paths::models_dir(), report, &cancel)?;
                 }
-                before += file.size;
-            }
-            let _ = tx.send_blocking(Msg::Done);
+                let files = models::missing(speech, speakers);
+                anyhow::ensure!(files.is_empty() || may_download, "{}", t("Something is missing in the folder. Take one that Noforgetti has packed, or all files of a model.", "In dem Ordner fehlt etwas. Nimm einen, den Noforgetti gepackt hat, oder alle Dateien eines Modells."));
+                let total: u64 = files.iter().map(|f| f.size).sum();
+                let mut before = 0;
+                for file in files {
+                    crate::offline::on_request(|| mend::fetch(file, |p| report(Progress { done: before + p.done.min(file.size), total: Some(total), speed: p.speed }), &cancel))?;
+                    before += file.size;
+                }
+                Ok(())
+            };
+            let done = match fetch() {
+                Err(e) if !cancel.load(Ordering::Relaxed) => Msg::Failed(format!("{e:#}")),
+                _ => Msg::Done,
+            };
+            let _ = tx.send_blocking(done);
         });
         cx.spawn(async move |this, cx| {
             while let Ok(msg) = rx.recv().await {
                 let _ = this.update(cx, |m, cx| {
+                    // Another one has taken its place: the user chose a folder meanwhile.
+                    if !Arc::ptr_eq(&m.start.cancel, &current) {
+                        return;
+                    }
                     m.start.download = match msg {
                         Msg::Progress(p) => Download::Running { percent: p.percent().unwrap_or(0), text: p.text() },
                         Msg::Done if models::missing(models::selected(&m.config.transcription.model), m.config.transcription.separate_speakers).is_empty() => Download::Ready,
@@ -240,6 +307,11 @@ impl Model {
                         Msg::Failed(e) => Download::Failed(e),
                     };
                     if m.start.download == Download::Ready {
+                        if m.start.from.take().is_some() {
+                            carry::forget();
+                            // The model for summaries came along, too.
+                            m.start.summarise |= m.offers_summary() && local::MODELS.iter().any(local::is_installed);
+                        }
                         m.fetch_llm_if_wanted(cx);
                     }
                     cx.notify();
@@ -357,7 +429,8 @@ pub fn render(m: &Model, height: Pixels, cx: &App) -> AnyElement {
         .items_center()
         .justify_center()
         // On the welcome: the daily update check as a pill, then "Let's go" beside it.
-        .when(step == WELCOME, |el| el.children(updates_pill(m, cx)))
+        .flex_wrap()
+        .when(step == WELCOME, |el| el.children(updates_pill(m, cx)).child(offline_pill(m, cx)))
         .when(!first, |el| {
             el.child(Button::new("onboarding-back").ghost().rounded_full().h(scaled(40.)).px(px(20.)).label(t("Back", "Zurück")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.onboarding_back(cx))
@@ -466,10 +539,28 @@ fn footer(m: &Model, steps: &[u8], step: u8, cx: &App) -> impl IntoElement {
                 )
                 .when(step != WELCOME, |el| el.child(download_line(m, cx)))
                 // Before the click that starts it: on a slow or a costly connection one wants to know.
-                .when(step == WELCOME && m.start.to_load > 0, |el| {
-                    el.child(muted(t("Then downloads the speech model once, {}.", "Lädt danach einmal das Sprachmodell, {}.").replace("{}", &i18n::size(m.start.to_load)), cx))
-                }),
+                .when(step == WELCOME, |el| el.children(before_the_first_click(m, cx))),
         )
+}
+
+/// What the click on "Let's go" loads, and from where: on a slow or a costly connection, and even more on a computer that is
+/// to stay offline, one wants to know.
+fn before_the_first_click(m: &Model, cx: &App) -> Option<AnyElement> {
+    let (offline, size) = (m.config.privacy.offline, m.start.to_load);
+    let line = match (&m.start.from, offline) {
+        (Some(_), true) => t("The models are here. Nothing goes online.", "Die Modelle liegen bei. Nichts geht ins Internet.").to_string(),
+        (Some(_), false) => t("The models come from the folder.", "Die Modelle kommen aus dem Ordner.").to_string(),
+        (None, _) if size == 0 => return None,
+        (None, true) if m.policy.locked("privacy.offline") => t("The speech model is missing, and offline mode is fixed.", "Das Sprachmodell fehlt, und der Offline-Modus ist festgelegt.").to_string(),
+        (None, true) => t("Loads the speech model once, {}, then nothing more.", "Lädt einmal das Sprachmodell, {}, danach nichts mehr.").replace("{}", &i18n::size(size)),
+        (None, false) => t("Then downloads the speech model once, {}.", "Lädt danach einmal das Sprachmodell, {}.").replace("{}", &i18n::size(size)),
+    };
+    Some(h_flex().gap_2().items_center().child(muted(line, cx)).when(offline && m.start.from.is_none(), |el| el.child(from_folder("onboarding-from-first"))).into_any_element())
+}
+
+/// Opens the choice of a folder with the models.
+fn from_folder(id: &'static str) -> Button {
+    Button::new(id).ghost().small().label(t("From a stick or folder…", "Von Stick oder Ordner…")).on_click(|_, _, cx| crate::offline::pick_models(cx))
 }
 
 /// On the welcome, in the window's top left corner: the two languages. Windows' own language is a guess that is wrong for
@@ -494,7 +585,7 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
         Download::Running { percent, text } => h_flex()
             .gap_2()
             .items_center()
-            .child(muted(format!("{} · {}", t("Downloading the speech model", "Sprachmodell wird geladen"), if text.is_empty() { format!("{percent} %") } else { text.clone() }), cx))
+            .child(muted(format!("{} · {}", if m.start.taking { t("Copying the models", "Modelle werden übernommen") } else { t("Downloading the speech model", "Sprachmodell wird geladen") }, if text.is_empty() { format!("{percent} %") } else { text.clone() }), cx))
             .child(Bar::new("onboarding-download").value(f32::from(*percent)).w_16().h_1())
             .into_any_element(),
         Download::Ready => h_flex()
@@ -512,10 +603,17 @@ fn download_line(m: &Model, cx: &App) -> AnyElement {
             .child(Label::new(t("The speech model could not be downloaded", "Das Sprachmodell ließ sich nicht laden")).text_sm().text_color(cx.theme().danger))
             .child(Button::new("onboarding-retry").ghost().small().label(t("Try again", "Erneut versuchen")).on_click(|_, _, cx| {
                 app::model(cx).update(cx, |m, cx| m.start_download(cx))
-            })))
+            }))
+            .child(from_folder("onboarding-from-failed")))
             .child(div().max_w(px(560.)).text_center().child(muted(why.clone(), cx).text_xs().line_clamp(3)))
             .into_any_element(),
-        Download::Offline => muted(t("Offline mode is on: the speech model is not downloaded.", "Der Offline-Modus ist an: Das Sprachmodell wird nicht geladen."), cx).into_any_element(),
+        Download::Offline => h_flex()
+            .gap_2()
+            .items_center()
+            .child(muted(t("The speech model is still missing.", "Das Sprachmodell fehlt noch."), cx))
+            .when(m.may_load_once(), |el| el.child(Button::new("onboarding-once").ghost().small().label(t("Load once", "Einmal laden")).on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.load_once(cx)))))
+            .child(from_folder("onboarding-from-offline"))
+            .into_any_element(),
     }
 }
 
@@ -565,21 +663,29 @@ fn welcome(height: Pixels, cx: &App) -> AnyElement {
 /// The welcome's own step before "Let's go": the one thing the app does online by itself, as a pill of the same height
 /// and rounding beside the button, so the two read as the last two steps of the page.
 fn updates_pill(m: &Model, cx: &App) -> Option<AnyElement> {
-    (!m.updates_managed() && !m.config.privacy.offline).then(|| {
-        h_flex()
-            .h(scaled(40.))
-            .pl(px(20.))
-            .pr(px(12.))
-            .gap(px(14.))
-            .items_center()
-            .rounded_full()
-            .border_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().group_box)
-            .child(Label::new(t("Check for updates daily", "Täglich nach Updates suchen")).text_sm().font_medium())
-            .child(super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).label(t("Check for updates daily", "Täglich nach Updates suchen")))
-            .into_any_element()
-    })
+    (!m.updates_managed() && !m.config.privacy.offline)
+        .then(|| pill(t("Check for updates daily", "Täglich nach Updates suchen"), super::settings::switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v), cx))
+}
+
+/// Beside it: nothing online at all, for whoever talks about what must not leave the house.
+fn offline_pill(m: &Model, cx: &App) -> AnyElement {
+    pill(t("Completely offline", "Komplett offline"), super::settings::switch(m, "privacy.offline", m.config.privacy.offline, |c, v| c.privacy.offline = v), cx)
+}
+
+fn pill(label: &'static str, switch: super::settings::Calm, cx: &App) -> AnyElement {
+    h_flex()
+        .h(scaled(40.))
+        .pl(px(20.))
+        .pr(px(12.))
+        .gap(px(14.))
+        .items_center()
+        .rounded_full()
+        .border_1()
+        .border_color(cx.theme().border)
+        .bg(cx.theme().group_box)
+        .child(Label::new(label).text_sm().font_medium())
+        .child(switch.label(label))
+        .into_any_element()
 }
 
 /// What makes the notes personal: the user's name and calendar. Both can stay empty.
@@ -590,7 +696,10 @@ fn you(m: &Model, cx: &App) -> AnyElement {
         div().w(scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).field(cx).aria_label(t("Your name", "Dein Name"))),
         cx,
     )];
-    rows.extend(crate::calendar::rows(m, cx));
+    // A calendar is read online.
+    if !m.config.privacy.offline {
+        rows.extend(crate::calendar::rows(m, cx));
+    }
     v_flex()
         .w_full()
         .max_w(px(600.))

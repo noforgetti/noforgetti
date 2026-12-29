@@ -220,7 +220,7 @@ pub(super) fn opener(id: &'static str, label: String, open: bool) -> impl IntoEl
 }
 
 /// A confirmation in the window's own dialog: "Abbrechen" closes it and changes nothing.
-pub(super) fn confirm(window: &mut Window, cx: &mut App, title: String, text: String, ok: &str, danger: bool, on_ok: impl Fn(&mut Window, &mut App) + 'static) {
+pub(crate) fn confirm(window: &mut Window, cx: &mut App, title: String, text: String, ok: &str, danger: bool, on_ok: impl Fn(&mut Window, &mut App) + 'static) {
     let on_ok: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(on_ok);
     let (title, text, ok): (SharedString, SharedString, SharedString) = (title.into(), text.into(), ok.to_string().into());
     window.open_alert_dialog(cx, move |dialog, _, _| {
@@ -577,6 +577,41 @@ fn when(at: &str) -> String {
     parts().unwrap_or_else(|| at.to_string())
 }
 
+/// Models brought in on a stick, and a folder with app and models for a computer that never goes online.
+fn without_internet(m: &Model, cx: &App) -> Vec<AnyElement> {
+    use crate::offline::{self, Kind};
+    let job = m.settings.carrying.as_ref();
+    let control = |kind: Kind, id: &'static str, label: &'static str, start: fn(&mut App)| match job {
+        Some(job) if job.kind == kind => h_flex().gap_3().items_center()
+            .child(muted(job.progress.text(), cx))
+            .child(Button::new((id, 1usize)).label(t("Cancel", "Abbrechen")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.stop_carrying(cx))))
+            .into_any_element(),
+        _ => Button::new(id).label(label).small().outline().disabled(job.is_some()).on_click(move |_, _, cx| start(cx)).into_any_element(),
+    };
+    let load = m.load_to_pack();
+    let mut rows = vec![
+        row_i(Lucide::FolderInput, t("Bring in models", "Modelle einlesen"),
+            Some(t("From a stick or a folder, also just as downloaded elsewhere. Every file is checked.", "Von einem Stick oder aus einem Ordner, auch so, wie sie woanders heruntergeladen wurden. Jede Datei wird geprüft.").into()),
+            control(Kind::Bring, "bring-models", t("Choose…", "Auswählen…"), offline::pick_models), cx),
+        row_i(Lucide::HardDrive, t("Offline package", "Offline-Paket"),
+            Some(t("App and models in one folder, {}. Take it to the other computer and open Noforgetti in it: nothing goes online there.", "App und Modelle in einem Ordner, {}. Bring ihn auf den anderen Rechner und öffne darin Noforgetti: Dort geht nichts ins Internet.")
+                .replace("{}", &noforgetti_core::i18n::size(load.size())).into()),
+            control(Kind::Pack, "pack-offline", t("Create…", "Erstellen…"), offline::pick_pack_folder), cx),
+    ];
+    if noforgetti_core::summary::local::supported() {
+        rows.push(row(t("With summaries", "Mit Zusammenfassungen"),
+            Some(t("Adds the built-in model that writes them.", "Legt das eingebaute Modell dazu, das sie schreibt.").into()),
+            Calm::new("pack-summaries").label(t("With summaries", "Mit Zusammenfassungen")).checked(load.summaries.is_some()).disabled(job.is_some()).on_click(|on: &bool, _, cx| {
+                let on = *on;
+                app::model(cx).update(cx, |m, cx| {
+                    m.settings.pack_summaries = Some(on);
+                    cx.notify();
+                })
+            }), cx));
+    }
+    rows
+}
+
 // ---- Privacy -----------------------------------------------------------------------------------------------------------
 
 fn privacy(m: &Model, cx: &App) -> Div {
@@ -592,8 +627,8 @@ fn privacy(m: &Model, cx: &App) -> Div {
     };
     let mut rows: Vec<AnyElement> = vec![
         switch_row(Lucide::WifiOff, t("Offline mode", "Offline-Modus"),
-            Some(t("Noforgetti then opens no connection at all.", "Noforgetti öffnet dann keine einzige Verbindung.").into()),
-            switch(m, "privacy.offline", offline, |c, v| c.privacy.offline = v), cx),
+            Some(t("Noforgetti then opens no connection at all. Only a model you click on is still loaded, after a question.", "Noforgetti öffnet dann keine einzige Verbindung. Nur ein Modell, das du anklickst, wird nach einer Rückfrage noch geladen.").into()),
+            Calm::new("privacy.offline").checked(offline).disabled(m.policy.locked("privacy.offline")).on_click(|on: &bool, window, cx| crate::offline::switch(*on, window, cx)), cx),
         row_i(Lucide::ArrowDown, t("Download speech models", "Sprachmodelle laden"),
             Some(t("Once, from Hugging Face and GitHub.", "Einmalig, von Hugging Face und GitHub.").into()),
             if speech_done { state(t("Done", "Erledigt")) } else if offline { off() } else { state(t("On", "An")) }, cx),
@@ -667,6 +702,7 @@ fn privacy(m: &Model, cx: &App) -> Div {
         Some(t("Recording, transcript and note are made on this computer and stay here.",
                "Aufnahme, Transkript und Notiz entstehen auf diesem Rechner und bleiben hier.")), cx)
         .child(group(Some(t("What goes online", "Was ins Internet geht")), false, rows, cx))
+        .child(group(Some(t("Computers without internet", "Rechner ohne Internet")), false, without_internet(m, cx), cx))
         .child(group(Some(t("Latest connections", "Letzte Verbindungen")), false, connections, cx))
         .child(group(Some(t("Consent", "Einverständnis")), false, vec![
             switch_row(Lucide::BellRing, t("Remind me when a recording starts", "Beim Start einer Aufnahme erinnern"),

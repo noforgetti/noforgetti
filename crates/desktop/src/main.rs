@@ -13,6 +13,7 @@ mod instance;
 #[cfg(target_os = "macos")]
 mod mac;
 mod notify;
+mod offline;
 mod overlay;
 mod clipboard;
 mod player;
@@ -32,7 +33,7 @@ use std::time::Duration;
 fn main() {
     noforgetti_core::logging::init();
     noforgetti_core::feedback::install_panic_hook();
-    let config = Config::load();
+    let mut config = Config::load();
     noforgetti_core::i18n::set_language(&config.general.language);
     noforgetti_core::transcript::set_my_name(&config.general.name);
     // Before anything that could go online, command-line runs (`--update`, `--mcp`) included.
@@ -48,12 +49,14 @@ fn main() {
         return;
     }
     // Install, uninstall and update from the command line, and the offer when a downloaded exe is started.
-    if let Some(code) = install::handle_args(&args).or_else(|| update::run_cli(&args)).or_else(|| cli::run(&args)) {
+    if let Some(code) = install::handle_args(&args).or_else(|| update::run_cli(&args)).or_else(|| offline::package_from_command_line(&args)).or_else(|| cli::run(&args)) {
         std::process::exit(code);
     }
     if install::hand_over(&args) || install::offer_install(&args) {
         return;
     }
+    offline::first_start(&mut config);
+    noforgetti_core::http::set_offline(config.privacy.offline);
     let tray_only = args.iter().any(|a| a == "--tray");
     if args.iter().any(|a| a == "--take-over") {
         if !install::take_over() {
