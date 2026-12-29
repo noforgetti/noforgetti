@@ -43,7 +43,7 @@ Audio never leaves your computer. Neither do transcripts or notes, apart from th
 
 Settings → Privacy → "Offline mode" makes Noforgetti open no connection at all. That stops the update check, model downloads, the licence renewal, the calendar, feedback and crash reports, and every summary, answer and translation through an online provider. The rows under "What goes online" then all show "off". Recording, transcription, the built-in model and Ollama on your own computer keep working. Your IT can fix Offline mode by rule.
 
-Download the models you need before you switch it on, because Offline mode also stops the downloads.
+There is one exception, and only you can set it off: click on a model that is still missing, and Noforgetti asks whether it may go online once for it. If IT has fixed offline mode, even that is closed. Models then come from a stick or a folder, see [Use it completely offline](@help-offline).
 
 ## On your own computer only
 

@@ -4,19 +4,22 @@ slug: transkription-offline-windows
 title: Sprache in Text umwandeln, offline unter Windows
 description: Gespräche und Audiodateien unter Windows offline transkribieren: keine Cloud, kein Konto, ein Schalter sperrt jede Verbindung. Kostenlos für dich.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti wandelt Sprache auf deinem Windows-Rechner in Text um, ohne Internet. Das gilt für Gespräche in Teams, Zoom, Google Meet und anderen Apps genauso wie für Audio- und Videodateien. Nach dem einmaligen Laden des Sprachmodells läuft die Spracherkennung vollständig auf dem Rechner, und der Offline-Modus sorgt dafür, dass Noforgetti keine einzige Verbindung mehr öffnet. Ein Konto brauchst du nicht. Für dich ist es kostenlos.
 
 ## So richtest du es für den Betrieb ohne Internet ein
 
-1. Installiere Noforgetti, solange du noch Internet hast. Beim ersten Start lädt es das Sprachmodell Parakeet, etwa 670 MB.
-2. Willst du Zusammenfassungen ohne Internet, lade unter *Einstellungen → Zusammenfassung* das eingebaute Modell. Qwen 3.5 gibt es in zwei Größen: 4B mit etwa 3 GB, braucht 8 GB Arbeitsspeicher, und 9B mit etwa 5,7 GB, braucht 16 GB und erfindet weniger.
-3. Schalte unter *Einstellungen → Datenschutz* den **Offline-Modus** ein. Er stoppt Updates, Modell-Downloads, Lizenzverlängerung, Feedback und Absturzberichte und schaltet ChatGPT und API-Schlüssel ab.
-4. Ab jetzt transkribiert Noforgetti Gespräche und Dateien, fasst zusammen und beantwortet Fragen zu deinen Notizen, alles auf dem Rechner.
+**Für einen Rechner, der nie online sein soll:** Nimm das Offline-Paket, einen Ordner mit App und Sprachmodell. Bring ihn auf einem USB-Stick mit, öffne darin Noforgetti und klick auf „Los geht’s“. Der Rechner geht dabei kein einziges Mal ins Internet. Die Modelle kannst du auch mit einem Browser woanders herunterladen und in Noforgetti einlesen. Beides steht Schritt für Schritt unter [Komplett offline nutzen](@help-offline).
 
-Lade alle Modelle, bevor du den Offline-Modus einschaltest, denn er stoppt auch die Downloads.
+**Für einen Rechner, der einmal online gehen darf:**
+
+1. Installiere Noforgetti und schalte auf der ersten Seite **Komplett offline** ein. Es lädt einmal das Sprachmodell Parakeet, etwa 670 MB, und danach nichts mehr.
+2. Willst du auch Zusammenfassungen, lade unter *Einstellungen → Zusammenfassung* das eingebaute Modell. Noforgetti fragt, ob es dafür einmal ins Internet darf. Qwen 3.5 gibt es in zwei Größen: 4B mit etwa 3 GB, braucht 8 GB Arbeitsspeicher, und 9B mit etwa 5,7 GB, braucht 16 GB und erfindet weniger.
+3. Ab jetzt transkribiert Noforgetti Gespräche und Dateien, fasst zusammen und beantwortet Fragen zu deinen Notizen, alles auf dem Rechner.
+
+Im Offline-Modus gibt es keine Updates, keine Lizenzverlängerung, kein Feedback und keine Absturzberichte, und ChatGPT und API-Schlüssel sind abgeschaltet. Unten links im Fenster steht „Offline“.
 
 ## Wie du prüfst, dass nichts rausgeht
 

@@ -39,6 +39,7 @@
 - **Zusammenfassungen auf Wunsch** mit Entscheidungen, Aufgaben und offenen Fragen: mit einem eingebauten Modell auf deinem Rechner, mit Ollama, deinem ChatGPT-Tarif oder einem API-Schlüssel. Du kannst alle Gespräche befragen, Notizen übersetzen und einen KI-Assistenten über den eingebauten MCP-Server mitlesen lassen.
 - **Schwer, ein Gespräch zu verlieren:** absturzsichere Aufnahme, eine Warnung bei stummem Mikrofon, Updates, die warten, bis das Gespräch vorbei ist, und per Signatur geprüft werden.
 - **Für die IT:** Einstellungen lassen sich per Regel festlegen (Registry oder Datei), stille Installation, ein Offline-Modus und eine [Anleitung zum Verteilen](https://noforgetti.com/de/verteilen/).
+- **Komplett offline, wenn es sein muss:** ein Paket mit App und Modellen für Rechner, die nie ins Internet gehen, oder die Modelle woanders laden und einlesen ([so geht es](https://noforgetti.com/de/hilfe/offline/)).
 
 ## Funktioniert mit
 

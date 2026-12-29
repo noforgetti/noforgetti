@@ -39,6 +39,7 @@
 - **Optional summaries** with decisions, action items and open questions: by a built-in model on your computer, Ollama, your ChatGPT plan or an API key. Ask questions across all your calls, translate notes, and let an AI assistant read them through the built-in MCP server.
 - **Hard to lose a call:** crash-safe recording, a warning when your microphone is muted, updates that wait until the call is over and are checked against a signature.
 - **For IT:** on Windows one command installs it for everyone on a computer (Intune, RMM, Group Policy) and ADMX templates fix any setting; on the Mac a rules file does. An offline mode, a [deployment guide](https://noforgetti.com/deploy/).
+- **Completely offline if it has to be:** a package with app and models for computers that never go online, or models downloaded elsewhere and brought in ([how it works](https://noforgetti.com/help/offline/)).
 
 ## Works with
 

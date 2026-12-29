@@ -62,7 +62,7 @@ macOS asks before Noforgetti may use the microphone and before it may record the
 
 There is no other connection, no telemetry and no analytics. Every connection shows your IP address to the server it reaches and carries the user agent `Noforgetti/<version>` (for an Outlook calendar followed by the name of a browser, because Microsoft turns away others). Noforgetti uses the proxy and the certificates of the system. Three things listen on `127.0.0.1` only: the browser answer of a ChatGPT sign-in for up to five minutes, and the built-in summary model and the speech model Cohere Transcribe on a random port each with a key made at each start. An Ollama or own server on another computer counts as online, and so do the models that Ollama itself runs in its cloud (their names end in “cloud”).
 
-**Offline mode** (Settings, Privacy, also fixable by rule) stops all connections except to this computer. Download the models you need first, because it stops the downloads too.
+**Offline mode** (Settings, Privacy, also fixable by rule) stops all connections except to this computer. If you click on a model that is still missing, Noforgetti asks whether it may go online once for it; with a rule even that is closed. Models can also come from a stick or a folder, and there is a package with app and models for computers that never go online ([guide](https://noforgetti.com/help/offline/)).
 
 ### Summaries and online services
 
@@ -149,7 +149,7 @@ macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programm
 
 Weitere Verbindungen gibt es nicht, auch keine Telemetrie und keine Analyse. Jede Verbindung zeigt dem Server deine IP-Adresse und trägt den User-Agent `Noforgetti/<Version>` (bei einem Outlook-Kalender steht der Name eines Browsers dahinter, weil Microsoft andere abweist). Noforgetti nutzt den Proxy und die Zertifikate des Systems. Drei Dinge hören nur auf `127.0.0.1`: die Antwort des Browsers bei einer ChatGPT-Anmeldung, bis zu fünf Minuten, und das eingebaute Zusammenfassungsmodell und das Sprachmodell Cohere Transcribe auf je einem zufälligen Port mit einem bei jedem Start neu erzeugten Schlüssel. Ein Ollama- oder eigener Server auf einem anderen Rechner gilt als online, ebenso die Modelle, die Ollama selbst in seiner Cloud ausführt (ihr Name endet auf „cloud“).
 
-Der **Offline-Modus** (Einstellungen, Datenschutz, auch per Regel festlegbar) stoppt alle Verbindungen außer zu diesem Rechner. Lade die Modelle, die du brauchst, vorher, denn er stoppt auch die Downloads.
+Der **Offline-Modus** (Einstellungen, Datenschutz, auch per Regel festlegbar) stoppt alle Verbindungen außer zu diesem Rechner. Klickst du auf ein Modell, das noch fehlt, fragt Noforgetti, ob es dafür einmal ins Internet darf; mit einer Regel entfällt auch das. Modelle können auch von einem Stick oder aus einem Ordner kommen, und es gibt ein Paket mit App und Modellen für Rechner, die nie online gehen ([Anleitung](https://noforgetti.com/de/hilfe/offline/)).
 
 ### Zusammenfassungen und Online-Dienste
 

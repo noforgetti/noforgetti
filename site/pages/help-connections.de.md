@@ -43,7 +43,7 @@ Audio verlässt deinen Rechner nie. Transkripte und Notizen auch nicht, abgesehe
 
 Einstellungen → Datenschutz → „Offline-Modus“ sorgt dafür, dass Noforgetti keine einzige Verbindung öffnet. Das stoppt die Suche nach Updates, die Modell-Downloads, die Lizenzverlängerung, den Kalender, Feedback und Absturzberichte sowie jede Zusammenfassung, Antwort und Übersetzung über einen Online-Anbieter. Die Zeilen unter „Was ins Internet geht“ zeigen dann alle „aus“. Aufnahme, Transkription, das eingebaute Modell und Ollama auf deinem eigenen Rechner laufen weiter. Deine IT kann den Offline-Modus per Regel festlegen.
 
-Lade die Modelle, die du brauchst, bevor du ihn einschaltest, denn der Offline-Modus stoppt auch die Downloads.
+Eine Ausnahme gibt es, und die löst nur du aus: Klickst du auf ein Modell, das noch fehlt, fragt Noforgetti, ob es dafür einmal ins Internet darf. Hat die IT den Offline-Modus festgelegt, entfällt auch das. Modelle kommen dann von einem Stick oder aus einem Ordner, siehe [Komplett offline nutzen](@help-offline).
 
 ## Nur auf deinem eigenen Rechner
 

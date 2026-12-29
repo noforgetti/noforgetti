@@ -119,7 +119,7 @@ When you install it for everyone, a user's own copy hands over to the shared one
 
 `--with-models` loads the speech model and the model that tells speakers apart. Rules that are already set count: another speech model from `transcription.model`, and with `summary.provider` on `local` also the built-in AI model for summaries (a few gigabytes). If the download fails, Noforgetti is installed all the same, and each user loads their model at the first start.
 
-Without internet on the target computers: run the command on a computer with internet and copy `C:\ProgramData\Noforgetti\models` from there to the same place on the others, as administrator or SYSTEM. Noforgetti only uses files that belong to the administrators or the system, so that no user can swap anything there.
+If a folder `models` lies beside the exe, as in the [offline package](@help-offline), the installation for everyone takes the models from there and downloads nothing. You can also install on a computer with internet and copy `C:\ProgramData\Noforgetti\models` from there to the same place on the others, as administrator or SYSTEM. Noforgetti only uses files that belong to the administrators or the system, so that no user can swap anything there.
 
 ## Licence for every user of a computer
 
@@ -275,7 +275,15 @@ Some filters such as Zscaler block large downloads by unknown programs. Noforget
 
 ### Fully offline
 
-Switch on Offline mode (`privacy.offline`, under **Settings → Privacy**, also by rule), and provide the models first, because Offline mode also stops the model downloads. Installing with `--with-models` loads them even if the rule is already set. Recording and transcription need no internet anyway. Summaries then work with the built-in model or with Ollama on the same computer, or stay off. A server in your network does not work in Offline mode. If you need one, leave Offline mode off and fix the rules instead: `updates.auto` to `0`, `privacy.crash_reports` to `0` and `summary.provider` to the server you allow.
+With the [offline package](@help-offline) no computer goes online even once. Unpack it onto a share or a stick and run this from it, as administrator or SYSTEM:
+
+```powershell
+.\Noforgetti-<version>-x64.exe --install --all-users --offline --silent
+```
+
+This installs Noforgetti for everyone, takes the models from the folder and fixes Offline mode (`privacy.offline` in `C:\ProgramData\Noforgetti\policy.json`; other rules in it stay). Users cannot switch it off or load another model. You roll out a new version the same way.
+
+Without the package, switch on Offline mode under **Settings → Privacy** or by rule, and provide the models first. Installing with `--with-models` loads them even if the rule is already set. On the Mac, put `policy.json` and the folder `models` into the computer's folder. Recording and transcription need no internet anyway. Summaries then work with the built-in model or with Ollama on the same computer, or stay off. A server in your network does not work in Offline mode. If you need one, leave Offline mode off and fix the rules instead: `updates.auto` to `0`, `privacy.crash_reports` to `0` and `summary.provider` to the server you allow.
 
 ## Code signing, SmartScreen and application control
 

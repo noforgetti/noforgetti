@@ -4,19 +4,22 @@ slug: offline-transcription-windows
 title: Offline transcription software for Windows
 description: Transcribe calls and audio files offline on Windows: no cloud, no account, one switch blocks every connection. Free for you.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti turns speech into text on your Windows computer without the internet. That goes for calls in Teams, Zoom, Google Meet and other apps as much as for audio and video files. After the one-time download of the speech model, recognition runs entirely on your computer, and Offline mode makes sure Noforgetti opens no connection at all. You need no account. It is free for you.
 
 ## Set it up to work without the internet
 
-1. Install Noforgetti while you still have the internet. On first start it downloads the Parakeet speech model, about 670 MB.
-2. If you want summaries offline, download the built-in model under *Settings → Summary*. Qwen 3.5 comes in two sizes: 4B, about 3 GB, needs 8 GB of RAM; and 9B, about 5.7 GB, needs 16 GB and makes fewer things up.
-3. Turn on **Offline mode** under *Settings → Privacy*. It stops updates, model downloads, licence renewal, feedback and crash reports, and switches off ChatGPT and API keys.
-4. From now on Noforgetti transcribes calls and files, summarises and answers questions about your notes, all on the computer.
+**For a computer that is never to be online:** take the offline package, a folder with the app and the speech model. Bring it on a USB stick, open Noforgetti in it and click "Let's go". The computer does not go online even once. You can also download the models elsewhere with a browser and bring them into Noforgetti. Both are described step by step under [Use it completely offline](@help-offline).
 
-Download every model you need before turning on Offline mode, because it stops downloads too.
+**For a computer that may go online once:**
+
+1. Install Noforgetti and switch on **Completely offline** on the first page. It downloads the Parakeet speech model once, about 670 MB, and nothing after that.
+2. If you want summaries, too, download the built-in model under *Settings → Summary*. Noforgetti asks whether it may go online once for that. Qwen 3.5 comes in two sizes: 4B, about 3 GB, needs 8 GB of RAM; and 9B, about 5.7 GB, needs 16 GB and makes fewer things up.
+3. From now on Noforgetti transcribes calls and files, summarises and answers questions about your notes, all on the computer.
+
+In Offline mode there are no updates, no licence renewal, no feedback and no crash reports, and ChatGPT and API keys are switched off. The window says "Offline" at the bottom left.
 
 ## How to check that nothing goes out
 
