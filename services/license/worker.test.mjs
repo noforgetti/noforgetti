@@ -81,7 +81,7 @@ test("a paid checkout yields a signed licence with the company name, in either e
     }
     const file = await get(env, "/license/file?session_id=cs_live_abc");
     assert.equal(file.status, 200);
-    assert.match(file.headers.get("content-disposition"), /noforgetti-license\.json/);
+    assert.match(file.headers.get("content-disposition"), /noforgetti\.nflicense/);
     const { ok, payload } = await verifyFile(await file.text(), publicKey);
     assert.ok(ok, "signature verifies");
     assert.equal(payload.name, "Kanzlei Müller", `order ${order}`);
@@ -184,6 +184,18 @@ test("a paid support package invoice issues a licence for the whole company", as
   assert.equal(JSON.parse(env.LICENSES.map.get("sub:sub_offer")).package, true);
 });
 
+test("a package cancelled before its first invoice is paid is not announced as renewing", async () => {
+  const { pem } = await keypair();
+  const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem, EMAIL: { send: async () => {} } };
+  const sub = (cancel_at_period_end) => send(env, "customer.subscription.updated", { id: "sub_123", collection_method: "send_invoice", cancel_at_period_end, items: { data: [{ quantity: 1, current_period_end: periodEnd }] } });
+  const cancelled = () => JSON.parse(env.LICENSES.map.get("sub:sub_123")).cancelled;
+  await sub(true);
+  await send(env, "invoice.paid", { ...invoice, collection_method: "send_invoice" });
+  assert.equal(cancelled(), true);
+  await sub(false); // they changed their mind
+  assert.equal(cancelled(), false);
+});
+
 test("the success page waits for the webhook, then shows the download in the buyer's language", async () => {
   const { pem } = await keypair();
   const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem };
@@ -195,6 +207,8 @@ test("the success page waits for the webhook, then shows the download in the buy
   html = await (await get(env, "/license?session_id=cs_live_abc", "de-DE")).text();
   assert.match(html, /Lizenzdatei herunterladen/);
   assert.match(html, /Kanzlei Müller/);
+  // The page says "double-click": only this ending belongs to Noforgetti.
+  assert.match((await get(env, "/license/file?session_id=cs_live_abc")).headers.get("content-disposition"), /\.nflicense"$/);
   html = await (await get(env, "/license?session_id=cs_live_abc", "en-US")).text();
   assert.match(html, /Download licence file/);
 });

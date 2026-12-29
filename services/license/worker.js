@@ -7,7 +7,8 @@
 // and invoices.
 //
 // KV keys: session:<checkout session> -> subscription id, sub:<subscription> -> licence record,
-//          info:<subscription> -> name from checkout, email:<address> -> subscription ids (support).
+//          info:<subscription> -> name from checkout,
+//          cancelled:<subscription> -> "1" when a package was cancelled before it was paid, email:<address> -> subscription ids (support).
 
 import { licenceMail, orderConfirm, orderForm, orderPlace, orderSend, remind } from "./order.js";
 
@@ -217,9 +218,10 @@ async function onInvoicePaid(inv, env) {
   // Everything sold by invoice is a support package. One we set up by hand in Stripe, such as an accepted offer, carries no
   // metadata: the language then follows from the country, and the size, which nothing depends on, is a generous one.
   const pack = inv.collection_method === "send_invoice";
+  const cancelled = pack && (known ? !!known.cancelled : (await env.LICENSES.get(`cancelled:${sub}`)) === "1");
   const german = ["DE", "AT", "CH"].includes(inv.customer_address && inv.customer_address.country);
   await issue(env, {
-    ...(pack ? { package: true, lang: meta.lang || (german ? "de" : "en") } : {}),
+    ...(pack ? { package: true, cancelled, lang: meta.lang || (german ? "de" : "en") } : {}),
     plan: meta.plan === "supporter" ? "supporter" : (known && known.plan) || "professional",
     subscription: sub,
     name,
@@ -235,7 +237,11 @@ async function onInvoicePaid(inv, env) {
 
 async function onSubscriptionUpdated(s, env) {
   const rec = await getJson(env, `sub:${s.id}`);
-  if (!rec) return;
+  if (!rec) {
+    // Cancelled before the first invoice was paid: there is no licence yet, but the reminder must know once there is one.
+    if (s.collection_method === "send_invoice") await env.LICENSES.put(`cancelled:${s.id}`, s.cancel_at_period_end || s.cancel_at ? "1" : "0");
+    return;
+  }
   const item = (s.items && s.items.data || [])[0] || {};
   const seats = people(s.metadata) || item.quantity || rec.seats;
   const periodEnd = item.current_period_end || s.current_period_end || rec.periodEnd;
@@ -314,7 +320,7 @@ async function licenseFile(url, env) {
   return new Response(rec.file, {
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "content-disposition": 'attachment; filename="noforgetti-license.json"',
+      "content-disposition": 'attachment; filename="noforgetti.nflicense"',
       "cache-control": "no-store",
     },
   });

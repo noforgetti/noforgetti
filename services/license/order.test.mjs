@@ -23,6 +23,8 @@ beforeEach(() => {
     if (answers.refuse === path) return json({ error: { message: "no" } }, 400);
     if (path === "customers") return json({ id: "cus_1" });
     if (path === "subscriptions") return json({ id: "sub_1", latest_invoice: { id: "in_1", status: "draft", total: answers.total } });
+    if (answers.lost && path === "invoices/in_1/finalize") throw new Error("timeout");
+    if (path === "invoices/in_1") return json({ id: "in_1", status: answers.lost ? "open" : "draft", number: "NF-1", hosted_invoice_url: "https://invoice.stripe.com/i/1" });
     if (path === "invoices/in_1/finalize") return json({ id: "in_1", status: "open", number: "NF-1", hosted_invoice_url: "https://invoice.stripe.com/i/1" });
     return json({});
   };
@@ -144,6 +146,28 @@ test("whatever does not work automatically arrives as an email, and the order is
   const t = tokenIn(env);
   assert.equal((await at(env, "/order/place", { t })).status, 500);
   assert.equal(JSON.parse(env.map.get(`order:${t}`)).done, undefined);
+});
+
+test("a thousand people are a thousand, however the thousand is written", async () => {
+  for (const people of ["1000", "1.000", "1,000", "1 000", "1'000"]) {
+    const env = world(READY);
+    assert.match(await (await send(env, { people })).text(), /Paket Groß/, people);
+    answers.total = 345100;
+    await send(env, { people, package: "large" });
+    await at(env, "/order/place", { t: tokenIn(env) });
+    assert.equal(calls.find((c) => c.path === "subscriptions").body["metadata[people]"], "1000", people);
+    calls = [];
+  }
+  assert.equal((await send(world(READY), { people: "3.5" })).status, 422);
+});
+
+test("an invoice that went out although Stripe's answer got lost is not sent a second time", async () => {
+  const env = world(READY);
+  await send(env);
+  answers.lost = true;
+  assert.match(await (await at(env, "/order/place", { t: tokenIn(env) })).text(), /invoice\.stripe\.com\/i\/1/);
+  assert.ok(!calls.some((c) => c.method === "DELETE"));
+  assert.match(env.mails.at(-1).subject, /^Bestellt: Klein/);
 });
 
 test("a second press while the first still runs waits for the same invoice", async () => {

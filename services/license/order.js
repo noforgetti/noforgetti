@@ -53,7 +53,7 @@ function form(env, lang, v, error = "") {
     .join("");
   const res = page(
     T("Order by invoice", "Auf Rechnung bestellen"),
-    `<p class="lead">${T("A support package for your company. You pay by bank transfer within 14 days.", "Ein Support-Paket für eure Firma. Ihr überweist in 14 Tagen.")}</p>
+    `<p class="lead">${T("Support by email for your company. The package also pays for the further development of Noforgetti. You pay by bank transfer within 14 days.", "Support per E-Mail für eure Firma. Das Paket bezahlt auch die Weiterentwicklung von Noforgetti. Ihr überweist in 14 Tagen.")}</p>
      ${error ? `<p class="error" role="alert">${error}</p>` : ""}
      <form class="order" method="post" action="/order/send">
      <input type="hidden" name="lang" value="${lang}">
@@ -87,7 +87,9 @@ const line = (s, max = 120) => String(s || "").replace(/[\u0000-\u001f\u007f\u20
 export function readOrder(f) {
   const lang = f.get("lang") === "de" ? "de" : "en";
   const T = say(lang);
-  const o = { lang, package: line(f.get("package")), country: line(f.get("country")), people: Number(f.get("people")) };
+  // "1.000", "1,000" and "1 000" all mean a thousand people: a browser sends "1.000" as it was typed, and Number() reads one.
+  const people = line(f.get("people")).replace(/^\d{1,3}(?:[.,\s'’]\d{3})+$/, (n) => n.replace(/\D/g, ""));
+  const o = { lang, package: line(f.get("package")), country: line(f.get("country")), people: Number(people) };
   for (const k of ["company", "street", "extra", "zip", "city", "email", "reference"]) o[k] = line(f.get(k));
   o.vat = line(f.get("vat"), 40).replace(/[\s.\-/]/g, "").toUpperCase();
   let error = "";
@@ -102,7 +104,7 @@ export function readOrder(f) {
   else if (EU.includes(o.country)) {
     const prefix = o.country === "GR" ? "EL" : o.country;
     if (o.vat && !(o.country === "DE" ? /^DE\d{9}$/ : new RegExp(`^${prefix}[A-Z0-9+*]{2,12}$`)).test(o.vat)) error = T(`The VAT number should start with ${prefix}. Please check it.`, `Die USt-IdNr. sollte mit ${prefix} beginnen. Bitte prüf sie.`);
-    else if (!o.vat && o.country !== "DE") error = T("We need your VAT number for the invoice.", "Für die Rechnung brauchen wir eure USt-IdNr.");
+    else if (!o.vat && o.country !== "DE") error = T(`We need your VAT number for the invoice. You have none? Write to ${US}.`, `Für die Rechnung brauchen wir eure USt-IdNr. Ihr habt keine? Schreibt an ${US}.`);
   } else o.vat = ""; // numbers of other countries change nothing on a German invoice
   if (!error && f.get("terms") !== "1") error = T("Please accept the terms.", "Bitte stimm den Bedingungen zu.");
   return { order: o, error };
@@ -361,7 +363,14 @@ export async function invoice(o, env, token) {
   let inv = sub.latest_invoice;
   try {
     if (inv.total !== totalCents(o)) throw new Error(`the invoice says ${inv.total} cents, the page said ${totalCents(o)}`);
-    if (inv.status === "draft") inv = await stripe(env, "POST", `invoices/${inv.id}/finalize`, null, step("finalize"));
+    if (inv.status === "draft") {
+      inv = await stripe(env, "POST", `invoices/${inv.id}/finalize`, null, step("finalize")).catch(async (e) => {
+        // No answer does not mean no invoice: an open one is on its way to the customer, and a second must not follow.
+        const now = await stripe(env, "GET", `invoices/${inv.id}`, null, step("look")).catch(() => ({}));
+        if (now.status !== "open") throw e;
+        return now;
+      });
+    }
   } catch (e) {
     // Otherwise Stripe would send the draft by itself an hour later.
     await stripe(env, "DELETE", `subscriptions/${sub.id}`, null, step("cancel")).catch((x) => console.error("order: not cancelled", x.message));
