@@ -189,13 +189,13 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` records only when the user starts it. `Always` records every detected conversation without asking |
 | `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `SkypeBusiness`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord`, on the Mac also `FaceTime` and `Browser` |
 | `recording.keep_audio_days` | `0`, number of days, `-1` | `30` | How long the audio stays after the note is written. `0` deletes it at once, `-1` keeps it for ever |
-| `recording.minimum_seconds` | seconds | `20` | Shorter recordings are discarded without a note. `0` keeps every recording |
+| `recording.minimum_seconds` | seconds | `20` | Shorter detected calls are discarded without a note. `0` keeps them all. Recordings started by hand are kept from 3 seconds |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |
 | `recording.read_call_window` | `0`, `1` | `1` | Reads in the Teams window who is there, who is speaking and whether the user is muted |
 | `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper`, on the Mac only `cohere-nano` | `parakeet` | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |
-| `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people |
+| `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people, and for 90 days those of speakers without a name |
 | `transcription.verbatim` | `0`, `1` | `0` | Also writes "um" and words said twice (`cohere` only) |
 | `summary.provider` | `local`, `chatgpt`, `api`, `ollama` | not set | Who writes summaries, answers *Ask* and translates. `local` is the built-in model |
 | `summary.local_model` | `qwen3.5-4b`, `qwen3.5-9b` | the larger one that fits the computer's memory | The built-in model for summaries |
@@ -255,12 +255,12 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 
 | Host | When | What is sent | To avoid it |
 |---|---|---|---|
-| `huggingface.co` and the download servers it redirects to | When a speech model is needed for the first time, after switching the speech model, for the model that recognises voices, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | `--with-models`, or copy the models folder (below) |
-| `github.com` and GitHub's download servers | The model that tells speakers apart, and the runtime of the built-in AI model and of the speech model `cohere` along with them | Download requests | As above |
+| `huggingface.co` and the download servers it redirects to (`*.hf.co`) | When a speech model is needed for the first time, after switching the speech model, for the model that recognises voices, and for the built-in AI model once a user switches on summaries with it | Download requests for model files | `--with-models`, or copy the models folder (below) |
+| `github.com` and GitHub's download servers (`release-assets.githubusercontent.com`) | The model that tells speakers apart, and the runtime of the built-in AI model and of the speech model `cohere` along with them | Download requests | As above |
 | `github.com` and GitHub's download servers, with `updates.beta` also `api.github.com` | Update check once a day and **Check now**; download when an update is installed | The user agent only | `updates.auto` set to `0`, or Offline mode |
 | `license.noforgetti.com` | Only with a licence that has an end date, from 45 days before until 60 days after the end date: a few minutes after start and then daily (`GET /license/latest?id=<licence ID>`) | The licence ID | Offline mode, or block it and place renewed files yourself |
 | `ingest.de.sentry.io` (Sentry, EU) | When a user clicks **Send** in the feedback window. A crash report goes at the next start, only if `privacy.crash_reports` is on | The message, then version, system (Windows version and build), architecture, speech model and app language. For a problem, optionally the last 300 log lines, cleaned. A crash report: the cleaned error, the same facts and the cleaned last 300 log lines | Offline mode, or block it; crash reports are off by default |
-| `api.openai.com`, `auth.openai.com` | Only if a user picks ChatGPT for summaries: summarising, *Ask*, translating, sign-in, loading models | The note's text when summarising: title, date, times, the user's own notes and the transcript, plus the word list | Fix `summary.provider`, or block at the proxy |
+| `api.openai.com`, `auth.openai.com` | Only if a user picks ChatGPT for summaries: summarising, *Ask*, translating, sign-in, loading models | The note's text when summarising: title, date, times, the user's own notes and the transcript, plus the word list, the user's name, the names of the people the calendar says were invited and the user's own template if one is used | Fix `summary.provider`, or block at the proxy |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if a user picks that provider with an API key | As above, plus the user's API key | Fix `summary.provider`, or block at the proxy |
 | The Ollama address, `http://localhost:11434` by default, or your own server's address | Only with these providers | As above, to that address | |
 | The server in a user's calendar link, for example `calendar.google.com` or `outlook.office365.com` | Only if a user connects their calendar: at the start, every 15 minutes and when a recording starts | The request for the link | Block it at the proxy, or offline mode |

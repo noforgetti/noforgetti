@@ -4,7 +4,7 @@ slug: jamie-alternative
 title: Jamie alternative: no bot and no cloud
 description: Jamie and Noforgetti both work without a bot. The difference: Noforgetti transcribes on your computer, with no account. Compared, with sources.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Jamie and Noforgetti have one thing in common: both record calls without a bot, right on your computer. The difference is what happens next. Jamie streams the audio in real time to a speech recognition service and keeps transcripts and summaries in its cloud in Europe. Noforgetti transcribes on your own computer, puts text files in your folder and needs no account. In return Jamie has mobile apps, team features and integrations with CRM and task tools.
@@ -15,7 +15,7 @@ Every statement about Jamie comes from Jamie's own pages, listed under Sources w
 
 | | Noforgetti | Jamie |
 |---|---|---|
-| Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | In the cloud. The audio goes in real time to a speech recognition provider; Jamie names Soniox (EU). According to Jamie no audio recording is kept, only a few seconds per speaker with the optional Speaker Clips. Transcripts and summaries sit in an EU database until you delete them [3]. According to Jamie, customer data is stored and processed only in Europe (EEA and Switzerland) [8]. |
+| Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | In the cloud. The audio goes in real time to a speech recognition provider; Jamie names the US company Soniox, which processes it in the EU. According to Jamie no audio recording is kept, only a few seconds per speaker with the optional Speaker Clips. Transcripts and summaries sit in an EU database until you delete them [3]. According to Jamie, customer data is stored and processed only in Europe (EEA and Switzerland) [8]. |
 | Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | None. The desktop app records the computer's sound on macOS and Windows [2][7]. |
 | Account | None. | Required, a Jamie account [1]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Teams, Google Meet, other platforms and in-person meetings [2]. Mac, Windows, iOS, Android and web [2][6]. |

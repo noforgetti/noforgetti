@@ -4,7 +4,7 @@ slug: granola-alternative
 title: "Granola alternative: recordings stay on your computer"
 description: Noforgetti transcribes on your own computer, no bot, no account; by default only downloads and the update check go online. Compared with Granola, with sources.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for the phones, shared notes and integrations that Noforgetti does not have.
@@ -21,7 +21,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Says it works with any meeting app. Apps for macOS 14.2 or later, Windows 10 or later, iOS, Android and Apple Watch [1][8]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic costs $0 per user per month and shows the last 30 days of history. Business costs $14 per user per month, billed monthly. Enterprise starts at $35 per user per month. Annual billing exists only on Enterprise contracts. The page names no separate trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | On Basic and Business, Granola may use anonymized data to improve its services unless you switch it off in Settings. Enterprise is off by default. Third-party AI providers may not train on your data [1][5]. |
-| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 31 languages on desktop and 17 on mobile, German on both [7]. |
+| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 32 languages on desktop and 17 on mobile, German on both [7]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | The help page for exporting notes describes a CSV export under Settings, Profile, which is sent to you by email [9]. |
 
 ## Where Granola is better
@@ -29,7 +29,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 - **Apps on more devices.** Besides Windows and Mac, Granola has apps for iOS, Android and Apple Watch [1][8]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **Any meeting app.** Granola says it works with any meeting app [1] and captures the combined sound of your computer [6]. Noforgetti starts by itself only for the apps it knows. For other apps you start a recording by hand.
 - **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads your calendar only if you give it the private link, and then names calls after the appointment.
-- **Names in the transcript.** In Google Meet, Zoom and Microsoft Teams, Granola can label speakers with the participants' display names [6]. Noforgetti labels the other side Participant 1, Participant 2 and so on, and you type the real names.
+- **Names in the transcript.** In Google Meet, Zoom and Microsoft Teams, Granola can label speakers with the participants' display names [6]. Noforgetti takes the names from the window in Teams only. Elsewhere the others are Participant 1, Participant 2 and so on, and you type the real names.
 - **Sharing and workspaces.** Granola's help has pages on sharing notes, Spaces and Folders, and User Groups [10]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Granola lists connections to Slack, Notion, Salesforce, HubSpot, Attio, Affinity, Pipedrive and Zapier, plus an API, webhooks and an MCP connector [10]. Noforgetti has no ready-made connections to these tools.
 - **Certification.** Granola states that it is SOC 2 Type II certified [2].

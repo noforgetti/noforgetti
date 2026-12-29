@@ -11,7 +11,7 @@ Yogurt and Noforgetti are both free and open source, transcribe on your computer
 
 ## Noforgetti and Yogurt compared
 
-Every statement about Yogurt comes from its own pages and its public source code, read on 2026-12-22 (version 0.3.124). Yogurt often releases several times a week, so check there when in doubt.
+Every statement about Yogurt comes from its own pages and its public source code, read on 2026-12-22 (version 0.3.124), the size on 2026-12-29. Yogurt often releases several times a week, so check there when in doubt.
 
 | | Noforgetti | Yogurt |
 |---|---|---|
@@ -19,7 +19,7 @@ Every statement about Yogurt comes from its own pages and its public source code
 | Who said what | Tells the voices on the other side apart by their sound, in every app and on the phone: "Participant 1", "Participant 2". You click the number and type the name. How well it works depends on the sound. In a meeting around one table it tells the voices at the microphone apart. | Takes names from Zoom, Teams and Meet when the app shows who is speaking. Otherwise everyone else is "Them". In a meeting around one table it tells the voices at the microphone apart [3][4]. |
 | Noticing calls | On Windows in 24 apps, from Teams and Zoom to 3CX, Phone Link, WhatsApp and Signal. Records from the first second and asks whether to keep the recording; without asking if you like. | Offers to record when a call starts: in Zoom, Teams and Meet according to the maker, and in its source code also in Webex, Slack, Discord, WhatsApp, FaceTime on the Mac, and in a browser around a calendar entry with a call link [2][3][14]. Recording starts after your click. Other programs, such as the 3CX app, you record by hand. |
 | Where notes are kept | Every note is a text file (Markdown) in your folder. Word, PDF and subtitles too. | In a library in the app's data folder. If you like, it writes a Markdown copy of every call to a folder [2][5]. |
-| Size | One program of about 68 MB. The speech model adds 0.7 GB. The model for summaries (3 or 5.7 GB, depending on memory) is selected during setup if your computer can run it, and you can untick it. | A 434 MB installer on Windows, 198 MB on the Mac [6], plus about 5 to 12 GB of models during setup, by the maker's own figure [7]. |
+| Size | One program of about 68 MB. The speech model adds 0.7 GB. The model for summaries (3 or 5.7 GB, depending on memory) is selected during setup if your computer can run it, and you can untick it. | A 444 MB installer on Windows, 204 MB on the Mac [6], plus the models it downloads during setup. |
 | Languages | The default model recognises 25 European languages by itself, Whisper knows 99. The interface is in English and German. | 99 languages. English is the default; for others you pick "Auto" or the language [2][3]. The interface is in 32 languages [2]. |
 | Devices | {{os}}, ARM processors included. | Windows x64, Macs with Apple silicon, Linux x64 [1]. iPhone and Apple Watch as a public beta [8]. |
 | What goes to the internet | A log shows every connection with time and address, and offline mode blocks them all. No telemetry. | No telemetry, says the maker. It goes online to download models, about once a day to look for updates (you can turn that off), and for what you set up, such as a share link or an online AI [9][15]. |
@@ -62,7 +62,7 @@ All pages opened and read on 2026-12-22.
 3. Yogurt, FAQ. <https://yogurt.so/faq>.
 4. Yogurt, "calls are never numbered". <https://github.com/FrigadeHQ/yogurt/pull/323>.
 5. Yogurt, Security. <https://yogurt.so/security>.
-6. Yogurt, release 0.3.124. <https://github.com/FrigadeHQ/yogurt/releases/tag/v0.3.124>.
+6. Yogurt, release 0.3.128. <https://github.com/FrigadeHQ/yogurt/releases/tag/v0.3.128>. Checked 2026-12-29.
 7. Yogurt in the Microsoft Store. <https://apps.microsoft.com/detail/XPFMT61QN6ZWRF>.
 8. Yogurt for iPhone. <https://yogurt.so/iphone>.
 9. Yogurt, Privacy. <https://yogurt.so/privacy>.

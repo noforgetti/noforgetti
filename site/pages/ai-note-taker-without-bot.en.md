@@ -17,7 +17,7 @@ Some people would rather not have an extra participant in the call who takes not
 
 ## No bot doesn't mean nobody needs to know
 
-A visible bot tells everyone that notes are being taken. Without a bot, nobody tells them except you. In Germany, recording private speech without consent is a criminal offence (§ 201 StGB), and the data protection association GDD holds that even buffering audio for transcription counts as recording. Other countries have their own consent rules. So say that you are taking notes before you start, and wait for a yes. Noforgetti gives you a ready-made sentence for the chat. More under [Is recording calls legal?](@recording-calls-legal)
+A visible bot tells everyone that notes are being taken. Without a bot, the call app shows nobody anything. Some programs send a notice themselves; with Noforgetti you say it. In Germany, recording private speech without consent is a criminal offence (§ 201 StGB), and the data protection association GDD holds that even buffering audio for transcription counts as recording. Other countries have their own consent rules. So say that you are taking notes before you start, and wait for a yes. Noforgetti gives you a ready-made sentence for the chat. More under [Is recording calls legal?](@recording-calls-legal)
 
 ## The tools at a glance
 
@@ -32,7 +32,7 @@ As of 2026-12-19, from the vendors' own pages. The sources are on the comparison
 | [Bluedot](@bluedot-alternative) | Yes, always | Cloud, Frankfurt by default | Yes | Yes |
 | [Fireflies](@fireflies-alternative) | Desktop app and Chrome extension | Cloud in the US | Yes | Yes |
 | [tl;dv](@tldv-alternative) | Desktop app, audio only | Cloud, mostly EEA | Yes | Yes |
-| [Fathom](@fathom-alternative) | Desktop app | Cloud in the US | Yes | Yes; without a bot from Windows 11 |
+| [Fathom](@fathom-alternative) | Desktop app | Cloud in the US | Yes | For new users from Windows 11, otherwise early access |
 | [Read AI](@read-ai-alternative) | Desktop app, audio only | Cloud, US by default | Yes | Yes |
 | [Otter](@otter-alternative) | Desktop app | Cloud | Yes | Yes |
 | [Notta](@notta-alternative) | Desktop app (beta) | Cloud in Tokyo, local in Privacy Mode | Yes | Yes |

@@ -17,7 +17,7 @@ Manche möchten keinen zusätzlichen Teilnehmer im Gespräch, der als „Notetak
 
 ## Kein Bot heißt nicht: niemand muss es wissen
 
-Ein sichtbarer Bot sagt allen, dass mitgeschrieben wird. Ohne Bot sagt es niemand, außer dir. In Deutschland ist es strafbar, das nichtöffentlich gesprochene Wort ohne Einwilligung aufzunehmen (§ 201 StGB), und nach Ansicht der GDD zählt schon das Zwischenspeichern des Tons für die Transkription als Aufnahme. Sag deshalb vor dem Start, dass du mitschreibst, und warte auf ein Ja. Noforgetti gibt dir dafür einen fertigen Satz für den Chat. Mehr unter [Gespräche aufnehmen: Was ist erlaubt?](@recording-calls-legal)
+Ein sichtbarer Bot sagt allen, dass mitgeschrieben wird. Ohne Bot zeigt die Gesprächs-App niemandem etwas an. Manche Programme schicken selbst einen Hinweis, bei Noforgetti sagst du es. In Deutschland ist es strafbar, das nichtöffentlich gesprochene Wort ohne Einwilligung aufzunehmen (§ 201 StGB), und nach Ansicht der GDD zählt schon das Zwischenspeichern des Tons für die Transkription als Aufnahme. Sag deshalb vor dem Start, dass du mitschreibst, und warte auf ein Ja. Noforgetti gibt dir dafür einen fertigen Satz für den Chat. Mehr unter [Gespräche aufnehmen: Was ist erlaubt?](@recording-calls-legal)
 
 ## Die Werkzeuge im Überblick
 
@@ -32,7 +32,7 @@ Stand 2026-12-19, nach den Seiten der Anbieter. Die Quellen stehen auf den Vergl
 | [Bluedot](@bluedot-alternative) | Ja, immer | Cloud, standardmäßig Frankfurt | Ja | Ja |
 | [Fireflies](@fireflies-alternative) | Desktop-App und Chrome-Erweiterung | Cloud in den USA | Ja | Ja |
 | [tl;dv](@tldv-alternative) | Desktop-App, nur Ton | Cloud, überwiegend EWR | Ja | Ja |
-| [Fathom](@fathom-alternative) | Desktop-App | Cloud in den USA | Ja | Ja; ohne Bot ab Windows 11 |
+| [Fathom](@fathom-alternative) | Desktop-App | Cloud in den USA | Ja | Für neue Nutzer ab Windows 11, sonst Vorabzugang |
 | [Read AI](@read-ai-alternative) | Desktop-App, nur Ton | Cloud, standardmäßig USA | Ja | Ja |
 | [Otter](@otter-alternative) | Desktop-App | Cloud | Ja | Ja |
 | [Notta](@notta-alternative) | Desktop-App (Beta) | Cloud in Tokio, im Privacy Mode lokal | Ja | Ja |

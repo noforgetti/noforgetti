@@ -33,7 +33,8 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 
 | Data | Location | Retention |
 |---|---|---|
-| Recording in progress and kept audio: two sound files per call (`mic.wav`, `system.wav`; packed without loss as FLAC after the note) | Data folder, `recordings\<number>\` | After the note is written: for the number of days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Always*). *Discard* deletes at once, and so do recordings under 20 seconds |
+| Recording in progress and kept audio: two sound files per call (`mic.wav`, `system.wav`; packed without loss as FLAC after the note). Beside them the title and who was invited (`session.json`), the user's own notes during the call (`notes.txt`) and the words of the transcript with their times (`words.json`) | Data folder, `recordings\<number>\` | After the note is written: for the number of days set under *Keep audio* (default 30; *Never*, 7, 30, 90 days, *Always*). *Discard* deletes at once, and so do detected calls under 20 seconds. A recording without a note, after an error for example, stays until it gets one or the user discards it; it then lies in the recycle bin |
+| The words with their times of a transcribed file | `words\` in the data folder | Until its note is deleted |
 | Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\audio.wav` | Deleted after transcription. The original file stays where it is |
 | Word-list tokens during transcription, only with a word list | `%TEMP%\noforgetti-hotwords-*.txt` | Deleted right after use |
@@ -42,13 +43,15 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | API keys and the private links of connected calendars, encrypted for the user: on Windows with DPAPI, on a Mac with a key in the login keychain | `secrets.json` in the data folder | Until the user removes the key or disconnects the calendar |
 | From the Teams window, only with *Take names from Teams* (on by default): the names of the people shown, who is speaking, whether the user is muted | `window.jsonl` next to the recording | As long as the audio |
 | ChatGPT sign-in, only if someone uses it: tokens and account email, encrypted in the same way | `chatgpt.json` in the data folder | Until *Sign out* |
-| Voiceprints, only with *Recognise voices* (off by default) | `voices.json` in the data folder | Until *Forget*. Voiceprints of speakers not yet named: 90 days |
+| Voiceprints, only with *Recognise voices* (off by default): of named people, and of speakers in new notes who have no name yet | `voices.json` in the data folder | Until *Forget*. Voiceprints from new notes: 90 days at most |
 | The user's own summary templates | `templates.json` in the data folder | Until the user deletes them |
 | Licence file (support package or supporter): licence ID, name or company, number of people, end date | `license.json` in the data folder, or `C:\ProgramData\Noforgetti\license.json` | Until removed |
 | Rules of the organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
-| Log: app, device and error messages, no transcript text, keys or tokens. A call's title can appear in file names within error messages | `logs\noforgetti.log` | At 5 MB the file becomes `noforgetti.old.log`, and one older file is kept |
+| Log: app, device and error messages, and when a call was noticed in which app and how long a recording ran. No transcript text, keys or tokens. A call's title can appear in file names within error messages | `logs\noforgetti.log` | At 5 MB the file becomes `noforgetti.old.log`, and one older file is kept |
 | Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
 | Crash note after a crash, cleaned | `error-report.json` in the data folder | Removed at the next start, after it was sent (only if the user allowed crash reports) or dropped |
+| Notes waiting for their summary (path and title); files of a watched folder that are done (names); typed text that could not be saved | `summaries-waiting.json`, `watched.json`, `unsaved\` in the data folder | Until the summary is written; until the data folder is deleted; until the user deletes it |
+| The sound of *Check sound*, and a converted copy while somebody plays a call | `sound-check\` and `playing\` in the data folder | Deleted right after use, after a crash at the next start |
 | Speech models and the built-in AI model, no personal data | `models\` in the data folder | Until the data folder is deleted |
 
 If the *Documents* folder is redirected to OneDrive, the default notes folder is in OneDrive too. On a Mac Noforgetti uses `~/Library/Application Support/Noforgetti` as the data folder and `~/Documents/Noforgetti` as the notes folder.
@@ -64,14 +67,14 @@ If the *Documents* folder is redirected to OneDrive, the default notes folder is
 | Only with a licence that has an end date: a few minutes after start and then daily, from 45 days before to 60 days after the end date | `license.noforgetti.com` | The licence ID |
 | Only after clicking **Send** in the feedback window | Sentry, `ingest.de.sentry.io` (EU) | The message, the version of the app, Windows version and build, the architecture, the speech model and the app language. For a problem, the last 300 log lines only if the user ticks the box; they are cleaned first |
 | Only if the user switched on *Send crash reports* (off by default): at the next start after a crash | Sentry, `ingest.de.sentry.io` (EU) | The cleaned error with its place in the program, the same facts as above and the cleaned last 300 log lines |
-| Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list, the user's name and the names of the people the calendar says were invited. *Ask* sends the title, date, people (as in the calendar, sometimes an email address), summary and excerpts of the matching notes, for a question about a single conversation its whole text. *Translate* sends the text to translate. Both use the same provider |
+| Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list, the user's name, the names of the people the calendar says were invited and the user's own template if one is used. *Ask* sends the title, date, people (as in the calendar, sometimes an email address), summary and excerpts of the matching notes, for a question about a single conversation its whole text. *Translate* sends the text to translate. Both use the same provider |
 | Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link the user entered, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
 Like any web server, GitHub, Hugging Face, the licence server and a cloud provider see the IP address of these requests. In Offline mode (**Settings → Privacy**) none of these requests is made. Ollama and your own server are reached at the address set, Ollama on this computer by default. An Ollama or own server on another computer counts as a recipient like a cloud provider, and the app says so. A list of every address for proxies and firewalls is in [Deploying Noforgetti](/deploy/).
 
 ### What never leaves the computer
 
-Audio never leaves the computer, not even with cloud summaries, which only get text. Noforgetti sends voiceprints, settings and logs nowhere. The exceptions are log lines a user explicitly attaches to feedback, and the cleaned last log lines of a crash report if the user allowed those. Transcripts stay on the computer as long as nobody picks a cloud provider for summaries.
+Audio never leaves the computer, not even with cloud summaries, which only get text. Noforgetti sends voiceprints nowhere. Log lines go out only if a user attaches them to feedback or has allowed crash reports, and they are cleaned first. Of the settings, only the name, the word list and the user's own template go along when somebody uses a cloud provider for summaries. Transcripts stay on the computer as long as nobody picks a cloud provider for summaries.
 
 These paths lie outside Noforgetti and belong in your own rules:
 
@@ -90,10 +93,10 @@ These paths lie outside Noforgetti and belong in your own rules:
 - The licence file is signed with ECDSA (P-256) as well and checked on the computer. No feature is locked without a licence.
 - Feedback goes out only on a click. Crash reports go out only if the user switched them on, which is off by default. Before sending, Noforgetti removes the user folder, user and computer name, email addresses, everything in quotes and the file names in paths. A report carries a fixed local address instead of the sender's, and Sentry's project is set not to store IP addresses. There are no usage statistics.
 - Noforgetti encrypts API keys and the ChatGPT sign-in tokens for the signed-in user, on Windows with DPAPI, on a Mac with a key in the login keychain. A copied data folder or backup does not reveal them, and they never appear in the log.
-- Audio is kept for a limited time and then deleted: by default 30 days after the note is written. With *Never* it is deleted as soon as the note is written. You can set the number of days by rule. Recordings under 20 seconds are deleted without a note (a setting too), and a recording stops by itself after six hours.
+- Audio is kept for a limited time and then deleted: by default 30 days after the note is written. With *Never* it is deleted as soon as the note is written. You can set the number of days by rule. Detected calls under 20 seconds are deleted without a note (a setting too), and a recording stops by itself after six hours.
 - In the default mode a card with *Keep* and *Discard* asks when a call starts. While recording, a small display shows the time, with *Pause* and *Stop*. *Discard* deletes the whole call, even late in it, from the menu at the icon, in the Live view and with the shortcut Ctrl+Alt+F10, each time after a confirmation. The menu at the icon has *Pause auto-record*. Recurring meetings can be set to "never record", and single apps switched off entirely.
 - The consent notice for the chat is one click away, on the card and in the menu at the icon under *Copy the notice for the chat*. If you like, the card also shows "Does everyone know?" when recording starts (off by default; policy `privacy.consent_reminder` = `1` switches it on for everyone). You can reword the notice under *Privacy*.
-- *Recognise voices* is off by default. Saved voices can be deleted one by one with *Forget*.
+- *Recognise voices* is off by default. Saved voices can be deleted one by one with *Forget*, those of speakers without a name all at once.
 - Logs contain no transcript text, no keys and no tokens. Call titles are not logged on purpose; one can still appear inside a file name in an error message.
 - Every model file is pinned: Hugging Face files to a fixed commit, all files to a fixed SHA-256 hash and size. A changed upload is rejected.
 - Any setting can be fixed by rule, from the registry or from `policy.json`. A fixed setting shows a lock in the app, and users cannot change it (see [Deploying Noforgetti](/deploy/)).
@@ -256,13 +259,13 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | History | List of recorded calls with date, time and duration | Reads only the notes in the user's own folder and goes with them |
 | Speaking time | Each voice's share of the words spoken, above the summary of a note | Calculated from the note's text when it is opened, stored nowhere and never added up across notes. Cannot be switched off, so exclude it from any evaluation in the agreement |
 | Tell speakers apart | Separates the voices on the participants track by voice features, for that call only | Switch *Tell speakers apart* (`transcription.separate_speakers`). When off, there is only "Me" and "Participants" |
-| Recognise voices | Voiceprint of named people, whose name then appears in later calls | Off by default (`transcription.remember_voices`) |
+| Recognise voices | Voiceprint of named people, whose name then appears in later calls, and for 90 days of speakers without a name | Off by default (`transcription.remember_voices`) |
 | Summaries and templates | Short summary, decisions, tasks. Built in are also the templates *Interview* and *One-on-one*, which apply to titles such as "interview" or "1:1". The interview template only reports what was said and is told not to rate the person | Chosen at the first start, preselected on strong computers; can be fixed by rule (`summary.auto`). The agreement sets for which conversations they are allowed. Automatic summaries with an online provider need the user's consent in a dialog first |
 | Ask | Answers from all of the user's own notes | Uses only the user's notes and the same provider as summaries |
 | Translate | Translates a note's summary or whole text into another language | Uses the same provider as summaries; the result is shown, not saved into the note |
 | MCP server | An AI assistant reads notes | Runs only if the user sets up an assistant for it. Only reads |
 | Start mode *Always record* | Every detected call is recorded | The default is *Ask first*. *Only by hand* records only on a click (`recording.start_mode`) |
-| Logs | App, device and error messages, no transcript text | Only on the computer, rotated at 5 MB |
+| Logs | App, device and error messages, and the time and app of every call noticed and the length of the recording; no transcript text | Only on the computer, rotated at 5 MB |
 | Live view | Preview of the text of the running call | Only while a recording runs |
 
 IT can fix these settings by rule, except the MCP server, which is not a setting of the app (see [Deploying Noforgetti](/deploy/)). A fixed setting shows a lock in the app, and users cannot change it. What applies for the settings you leave open belongs in the agreement.
@@ -271,12 +274,26 @@ IT can fix these settings by rule, except the MCP server, which is not a setting
 
 Among other things, the GDD concept calls for consent of external participants, an "emergency stop", no-go areas such as works council meetings, HR and reintegration (BEM) meetings, speaker separation only by channel or metadata without voice profiles, and keeping audio for at most 72 hours. This is how Noforgetti fits:
 
-- The separate tracks for the user's microphone and the other side are a separation by channel. *Tell speakers apart* additionally separates the other side by voice features. To follow the concept strictly, switch it off.
+- The separate tracks for the user's microphone and the other side are a separation by channel. *Tell speakers apart* additionally separates the other side by voice features. To follow the concept strictly, switch it off. In Teams many lines still carry names, because *Take names from Teams* reads from the window who is speaking.
 - *Recognise voices* is off by default. Voice profiles exist only if someone switches it on.
-- The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written.
+- The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written. `3` leaves the 72 hours for checking the transcript against the audio.
 - *Discard*, the shortcut Ctrl+Alt+F10 and *Pause auto-record* are the emergency stop.
 - For no-go areas, use the start mode *Only by hand*, or for recurring meetings the tick "Don't ask again for this title" on the card together with *Discard*.
 - The notices above ask external participants for consent.
+
+### What two supervisory authorities say
+
+The Bavarian data protection authority for the private sector (BayLDA) covers the transcription of video conferences in its [activity report for 2025](https://www.lda.bayern.de/media/baylda_report_15.pdf) (section 13.1, in German):
+
+- Telling voices apart for a transcript is, as a rule, not processing of special categories of data under Art. 9 GDPR, even if the program compares voice features to do it. It is not meant to identify anyone.
+- Besides consent, a legitimate interest can be the legal basis if you can show how you weighed it up. You still need the consent that § 201 of the German Criminal Code asks for.
+- Switching transcription on across the board or permanently is, as a rule, not called for. So fix the start mode to *Only by hand* or *Ask first* (`recording.start_mode`) and not to *Always record*.
+- An objection has to take effect during the call. *Pause* holds the recording, *Discard* deletes it. Single contributions can be removed from the note afterwards.
+
+In June 2026 the data protection commissioner of the German state of Baden-Württemberg published a [guide to AI transcription of municipal council meetings](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2026/06/Leitfaden-Ki-Transkription-Gemeinderat-260611.pdf) (in German). It is written for municipalities, but two of its yardsticks help companies too:
+
+- On technology, it prefers systems on the organisation's own premises or a sealed-off instance. Noforgetti runs on the user's computer.
+- It does not regard telling speakers apart as processing biometric data if it happens temporarily and within the session, no profiles are created and nobody is identified by their voice. This is how Noforgetti works out of the box: it assigns numbers for a single call and stores no voiceprints. Names come from the Teams window, the calendar or the user. With *Recognise voices* this no longer holds, and you will usually need explicit consent.
 
 ## EU AI Act
 

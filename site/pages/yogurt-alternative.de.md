@@ -11,7 +11,7 @@ Yogurt und Noforgetti sind beide kostenlos und Open Source, transkribieren auf d
 
 ## Noforgetti und Yogurt im Vergleich
 
-Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Quellcode von Yogurt, gelesen am 2026-12-22 (Version 0.3.124). Yogurt veröffentlicht oft mehrmals pro Woche eine neue Version, schau deshalb im Zweifel dort nach.
+Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Quellcode von Yogurt, gelesen am 2026-12-22 (Version 0.3.124), die Größe am 2026-12-29. Yogurt veröffentlicht oft mehrmals pro Woche eine neue Version, schau deshalb im Zweifel dort nach.
 
 | | Noforgetti | Yogurt |
 |---|---|---|
@@ -19,7 +19,7 @@ Jede Angabe zu Yogurt stammt von den eigenen Seiten und aus dem öffentlichen Qu
 | Wer hat was gesagt | Trennt die Stimmen der Gegenseite an ihrem Klang, in jeder App und am Telefon: „Teilnehmer 1“, „Teilnehmer 2“. Du klickst auf die Nummer und trägst den Namen ein. Wie gut die Trennung klappt, hängt vom Ton ab. Bei einem Treffen im Raum trennt es die Stimmen am Mikrofon. | Übernimmt Namen aus Zoom, Teams und Meet, wenn die App anzeigt, wer spricht. Sonst stehen alle anderen zusammen unter „Them“. Bei einem Treffen im Raum trennt es die Stimmen am Mikrofon [3][4]. |
 | Gespräche erkennen | Unter Windows in 24 Programmen, von Teams und Zoom bis 3CX, Phone Link, WhatsApp und Signal. Nimmt ab der ersten Sekunde auf und fragt, ob die Aufnahme bleiben soll; auf Wunsch ohne Frage. | Bietet an aufzunehmen, wenn ein Gespräch beginnt: laut Hersteller bei Zoom, Teams und Meet, im Quellcode auch bei Webex, Slack, Discord, WhatsApp, auf dem Mac bei FaceTime und im Browser rund um einen Kalendertermin mit Gesprächslink [2][3][14]. Die Aufnahme beginnt nach deinem Klick. Andere Programme, etwa die 3CX-App, nimmst du von Hand auf. |
 | Wo die Notizen liegen | Jede Notiz ist eine Textdatei (Markdown) in deinem Ordner. Dazu Word, PDF und Untertitel. | In einer Bibliothek im Datenordner des Programms. Auf Wunsch legt es zu jedem Gespräch eine Markdown-Kopie in einen Ordner [2][5]. |
-| Größe | Ein Programm von rund 68 MB. Das Sprachmodell kommt mit 0,7 GB dazu. Das Modell für Kurzfassungen (je nach Arbeitsspeicher 3 oder 5,7 GB) ist beim Einrichten ausgewählt, wenn dein Rechner dafür reicht, und lässt sich abwählen. | Installationsprogramm unter Windows 434 MB, am Mac 198 MB [6], dazu beim Einrichten laut Hersteller etwa 5 bis 12 GB Modelle [7]. |
+| Größe | Ein Programm von rund 68 MB. Das Sprachmodell kommt mit 0,7 GB dazu. Das Modell für Kurzfassungen (je nach Arbeitsspeicher 3 oder 5,7 GB) ist beim Einrichten ausgewählt, wenn dein Rechner dafür reicht, und lässt sich abwählen. | Installationsprogramm unter Windows 444 MB, am Mac 204 MB [6], dazu die Modelle, die es beim Einrichten lädt. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, Whisper kennt 99. Die Oberfläche gibt es auf Deutsch und Englisch. | 99 Sprachen. Voreingestellt ist Englisch, für andere wählst du „Auto“ oder die Sprache [2][3]. Die Oberfläche gibt es in 32 Sprachen [2]. |
 | Geräte | {{os}}, auch mit ARM-Prozessor. | Windows x64, Mac mit Apple-Chip, Linux x64 [1]. iPhone und Apple Watch als öffentliche Beta [8]. |
 | Was ins Internet geht | Ein Protokoll zeigt jede Verbindung mit Zeit und Adresse, und der Offline-Modus sperrt alle. Keine Telemetrie. | Laut Hersteller keine Telemetrie. Online geht es zum Laden der Modelle, etwa einmal am Tag für die Suche nach Updates (abschaltbar) und für das, was du einrichtest, etwa einen geteilten Link oder eine Online-KI [9][15]. |
@@ -62,7 +62,7 @@ Alle Seiten am 2026-12-22 geöffnet und gelesen.
 3. Yogurt, FAQ. <https://yogurt.so/faq>.
 4. Yogurt, „calls are never numbered“. <https://github.com/FrigadeHQ/yogurt/pull/323>.
 5. Yogurt, Security. <https://yogurt.so/security>.
-6. Yogurt, Release 0.3.124. <https://github.com/FrigadeHQ/yogurt/releases/tag/v0.3.124>.
+6. Yogurt, Release 0.3.128. <https://github.com/FrigadeHQ/yogurt/releases/tag/v0.3.128>. Geprüft am 2026-12-29.
 7. Yogurt im Microsoft Store. <https://apps.microsoft.com/detail/XPFMT61QN6ZWRF>.
 8. Yogurt für iPhone. <https://yogurt.so/iphone>.
 9. Yogurt, Privacy. <https://yogurt.so/privacy>.

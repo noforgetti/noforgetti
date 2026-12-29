@@ -4,14 +4,14 @@ slug: teams-besprechung-protokollieren
 title: Teams-Meeting transkribieren ohne Copilot
 description: Noforgetti schreibt Teams-Besprechungen auf deinem Rechner mit: ohne Bot, ohne Teams-Aufzeichnung, ohne Premium- oder Copilot-Lizenz. Kostenlos für dich.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti schreibt deine Besprechungen und Anrufe in Microsoft Teams auf deinem eigenen Rechner ({{os}}) mit. Es merkt, wenn Teams dein Mikrofon nutzt, nimmt deine Seite und die Gegenseite als zwei getrennte Spuren auf und schreibt nach dem Gespräch eine Notiz mit Uhrzeiten und der Angabe, wer was gesagt hat. Kein Bot tritt der Besprechung bei. Noforgetti nutzt weder die Aufzeichnung noch die Transkription von Teams und auch nicht Copilot, braucht also keine dieser Lizenzen und keine Einstellung in Teams. Weil Teams davon nichts weiß, zeigt Teams den anderen auch nichts an: Sag deshalb Bescheid, dass du aufnimmst. Einen fertigen Satz für den Chat liefert Noforgetti mit.
 
 ## Warum nicht die Transkription von Teams
 
-Die eingebaute Transkription von Teams hängt an den Lizenzen und Richtlinien deiner Organisation und daran, dass sie in der Besprechung eingeschaltet wird. Das Transkript liegt dann in der Cloud von Microsoft. Noforgetti funktioniert in jedem Teams-Gespräch, das du an deinem Rechner führst, auch als Gast in der Besprechung einer anderen Firma, und die Notiz ist eine Datei auf deinem Rechner. Eine Zusammenfassung ist freiwillig und kann ebenfalls auf dem Rechner entstehen.
+Die eingebaute Transkription von Teams hängt an den Lizenzen und Richtlinien deiner Organisation und daran, dass sie in der Besprechung oder vorab in deren Einstellungen eingeschaltet wird. Ein gespeichertes Transkript liegt in der Cloud von Microsoft. Noforgetti funktioniert in jedem Teams-Gespräch, das du an deinem Rechner führst, auch als Gast in der Besprechung einer anderen Firma, und die Notiz ist eine Datei auf deinem Rechner. Eine Zusammenfassung ist freiwillig und kann ebenfalls auf dem Rechner entstehen.
 
 ## So erkennt Noforgetti ein Teams-Gespräch
 

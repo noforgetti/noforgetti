@@ -10,7 +10,7 @@ updated: 2026-12-29
 
 Audio, transcripts and notes stay on your computer. The one exception is the text of a note, which goes to the summary provider you choose yourself, if you choose an online one. This page lists every connection Noforgetti makes. There are no others, no telemetry and no analytics, and nobody counts your users. The same list, shorter, is under Settings → Privacy → "What goes online".
 
-Every connection shows your IP address to the server it reaches, as any connection does, and carries the user agent `Noforgetti/<version>`. Noforgetti uses the proxy settings and the certificates of the system.
+Every connection shows your IP address to the server it reaches, as any connection does, and carries the user agent `Noforgetti/<version>` (for an Outlook calendar followed by the name of a browser, because Microsoft turns away others). Noforgetti uses the proxy settings and the certificates of the system.
 
 ## Every connection
 
@@ -31,7 +31,7 @@ Every connection shows your IP address to the server it reaches, as any connecti
 | The Ollama address, by default `http://localhost:11434` | Only with Ollama | The text of the note | Same |
 | The server in your calendar link, for example `calendar.google.com` | Only if you connected a calendar: at the start, every 15 minutes and when a recording starts | The request for the link, nothing else | "Disconnect" under Settings → General, or Offline mode |
 
-The text of the note is the title, date, times, your own notes, the transcript, your word list, your name and the names of the people your calendar says were invited, in a summary or a translation. For "Ask", the notes that match your question send their title, date, people (as in the calendar, sometimes an email address), summary and excerpts. If you ask about a single conversation, its whole text goes along, as far as it fits. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
+The text of the note is the title, date, times, your own notes, the transcript, your word list, your name, the names of the people your calendar says were invited and your own template if you use one, in a summary or a translation. For "Ask", the notes that match your question send their title, date, people (as in the calendar, sometimes an email address), summary and excerpts. If you ask about a single conversation, its whole text goes along, as far as it fits. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
 
 An Ollama or own server on another computer counts as online. So does an Ollama model whose name ends in "cloud": it runs at ollama.com. A server on this computer does not.
 

@@ -15,11 +15,11 @@ Noforgetti records and transcribes calls on the user's own computer ({{os}}). On
 |---|---|---|
 | Audio of a recording | Two audio tracks in `%APPDATA%\Noforgetti\recordings`. Kept for 30 days after the note is written by default, adjustable to never, 7, 30, 90 days or forever. With *Never*, deleted as soon as the note is written | No, never on its own |
 | Transcripts and notes | A notes folder the user chooses, by default `Documents\Noforgetti` | Only if that folder is synced (a synced Documents folder counts too), or the user picks a cloud summary provider |
-| Settings | `%APPDATA%\Noforgetti\settings.json` | Never |
-| API keys, the ChatGPT sign-in and the links of connected calendars | In the data folder `%APPDATA%\Noforgetti`, encrypted for the Windows user | A key or link goes only to its own provider |
+| Settings | `%APPDATA%\Noforgetti\settings.json` | No. Only the name, the word list and the user's own template go to the cloud provider with a summary, if one is chosen |
+| API keys, the ChatGPT sign-in and the links of connected calendars | In the data folder `%APPDATA%\Noforgetti`, encrypted for the signed-in user | A key or link goes only to its own provider |
 | Who was shown in the Teams window, who spoke and whether the user was muted (can be switched off) | `window.jsonl` next to the recording, as long as the audio | Never |
 | Saved voices (off by default) | `%APPDATA%\Noforgetti\voices.json` | Never |
-| Log | `%APPDATA%\Noforgetti\logs`. It holds no transcript text but may hold call titles. Rotated at 5 MB, one older file is kept | Only if the user attaches it to feedback |
+| Log | `%APPDATA%\Noforgetti\logs`. It holds no transcript text but may hold call titles. Rotated at 5 MB, one older file is kept | Only cleaned, and only if the user attaches it to feedback or has allowed crash reports (off by default) |
 
 Noforgetti's window is part of the program, not a web page. It loads nothing from the internet. Noforgetti reads the title of the meeting window to name the note. In Teams it also sees in the window who is speaking and whether you are muted; you can switch that off. It reads your calendar only if you connect it. It does not read chats.
 
@@ -49,7 +49,7 @@ Your data protection officer will still ask a few questions, and the facts behin
 
 - The publisher has no access to recordings, transcripts or the computer. There is no server that call data passes through and no remote access, and the app sends no telemetry. This is the basis for the question whether a data processing agreement (AVV) is needed.
 - Updates are checked against a SHA-256 hash and a signature before they are installed.
-- API keys and the ChatGPT sign-in are stored encrypted for the Windows user.
+- API keys and the ChatGPT sign-in are stored encrypted for the signed-in user.
 - If summaries with a cloud provider are allowed, that provider receives the transcript under its own terms. IT can fix the provider by rule or force offline mode. Without such a rule, the requirement belongs in a written instruction.
 
 For the record of processing activities this means: Noforgetti adds no recipients of call content, apart from the provider chosen for summaries, if any.
@@ -66,6 +66,8 @@ Noforgetti helps with the practical part:
 - **Recognise voices** stores a voiceprint, which is biometric data under Art. 9 GDPR and generally needs the person's explicit consent. It is off by default. When it is on, Noforgetti also keeps the voiceprints of a new note's unnamed speakers for 90 days, so they can be saved when you name them. Telling speakers apart within one call stores nothing beyond the note, and it can be switched off as well, leaving only the two tracks *Me* and *Participants*.
 
 The GDD, a German association for data protection, published a [concept for AI meeting minutes](https://www.gdd.de/wp-content/uploads/2026/06/KI-Protokoll_Version_1_2_2026-06-09.pdf) in June 2026 (version 1.2). Among other things, it recommends opt-in for external participants, an emergency stop, no-go zones such as works council meetings and personnel or BEM talks, separating speakers only by channel or metadata, no voice profiles and keeping audio for at most 72 hours. This is how Noforgetti fits: the two tracks are a separation by channel. Noforgetti deletes the audio as soon as the note is written when *Keep audio* is set to *Never*; the default is 30 days. **Discard**, *Discard recording…* and *Pause auto-record* in the icon's menu are the emergency stop. For no-go zones, use **Only by hand**, or for recurring meetings **Don't ask again for "…"** with the answer **Discard**.
+
+In its [guide to AI transcription](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2026/06/Leitfaden-Ki-Transkription-Gemeinderat-260611.pdf) from June 2026 (in German), the data protection commissioner of Baden-Württemberg prefers systems on the organisation's own premises or a sealed-off instance. The guide is written for municipal council meetings. By its reading, telling speakers apart does not count as biometric processing as long as it happens only within the session, no profiles are created and nobody is identified by their voice. That is Noforgetti's default setting.
 
 ## Data protection impact assessment
 

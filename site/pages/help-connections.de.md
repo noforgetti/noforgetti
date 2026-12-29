@@ -10,7 +10,7 @@ updated: 2026-12-29
 
 Audio, Transkripte und Notizen bleiben auf deinem Rechner. Die einzige Ausnahme ist der Text einer Notiz, der an den Anbieter für Zusammenfassungen geht, wenn du selbst einen Online-Anbieter wählst. Diese Seite nennt jede Verbindung, die Noforgetti öffnet. Andere gibt es nicht, auch keine Telemetrie und keine Analyse, und niemand zählt deine Nutzer. Dieselbe Liste in Kurzform steht unter Einstellungen → Datenschutz → „Was ins Internet geht“.
 
-Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede Verbindung es tut, und trägt den User-Agent `Noforgetti/<Version>`. Noforgetti nutzt die Proxy-Einstellungen und die Zertifikate des Systems.
+Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede Verbindung es tut, und trägt den User-Agent `Noforgetti/<Version>` (bei einem Outlook-Kalender steht der Name eines Browsers dahinter, weil Microsoft andere abweist). Noforgetti nutzt die Proxy-Einstellungen und die Zertifikate des Systems.
 
 ## Jede Verbindung
 
@@ -31,7 +31,7 @@ Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede V
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434` | Nur mit Ollama | Der Text der Notiz | Genauso |
 | Der Server in deinem Kalender-Link, zum Beispiel `calendar.google.com` | Nur, wenn du einen Kalender verbunden hast: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Abruf des Links, sonst nichts | „Trennen“ unter Einstellungen → Allgemein, oder Offline-Modus |
 
-Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript, deiner Wortliste, deinem Namen und den Namen der Eingeladenen aus dem Kalender. Bei „Fragen“ gehen von den Notizen, die zu deiner Frage passen, Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), die Zusammenfassung und Auszüge. Fragst du ein einzelnes Gespräch, geht dessen Text ganz mit, soweit er passt. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
+Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript, deiner Wortliste, deinem Namen, den Namen der Eingeladenen aus dem Kalender und deiner eigenen Vorlage, wenn du eine benutzt. Bei „Fragen“ gehen von den Notizen, die zu deiner Frage passen, Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), die Zusammenfassung und Auszüge. Fragst du ein einzelnes Gespräch, geht dessen Text ganz mit, soweit er passt. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
 
 Ein Ollama oder eigener Server auf einem anderen Rechner zählt als online. Ein Ollama-Modell, dessen Name auf „cloud“ endet, auch: Es rechnet bei ollama.com. Einer auf diesem Rechner nicht.
 

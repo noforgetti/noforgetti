@@ -4,7 +4,7 @@ slug: jamie-alternative
 title: Jamie-Alternative: ohne Bot und ohne Cloud
 description: Jamie und Noforgetti kommen beide ohne Bot aus. Der Unterschied: Noforgetti transkribiert auf deinem Rechner, ohne Konto. Der Vergleich mit Quellen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Jamie und Noforgetti haben etwas gemeinsam: Beide nehmen Gespräche ohne Bot auf, direkt am Rechner. Der Unterschied liegt dahinter. Jamie schickt den Ton in Echtzeit an einen Dienst für die Spracherkennung und speichert Transkripte und Zusammenfassungen in seiner Cloud in Europa. Noforgetti transkribiert auf deinem eigenen Rechner, legt Textdateien in deinen Ordner und braucht kein Konto. Dafür hat Jamie Apps fürs Handy, Teamfunktionen und Anbindungen an CRM und Aufgabenwerkzeuge.
@@ -15,7 +15,7 @@ Jede Angabe zu Jamie stammt von den eigenen Seiten von Jamie. Sie stehen unter �
 
 | | Noforgetti | Jamie |
 |---|---|---|
-| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | In der Cloud. Der Ton geht in Echtzeit an einen Dienstleister für Spracherkennung, Jamie nennt Soniox (EU). Eine Tonaufnahme wird laut Jamie nicht gespeichert, nur mit der Zusatzfunktion Speaker Clips wenige Sekunden je Person. Transkripte und Zusammenfassungen liegen in einer Datenbank in der EU, bis du sie löschst [3]. Laut Jamie werden Kundendaten nur in Europa (EWR und Schweiz) gespeichert und verarbeitet [8]. |
+| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | In der Cloud. Der Ton geht in Echtzeit an einen Dienstleister für Spracherkennung, Jamie nennt die US-Firma Soniox, die ihn in der EU verarbeitet. Eine Tonaufnahme wird laut Jamie nicht gespeichert, nur mit der Zusatzfunktion Speaker Clips wenige Sekunden je Person. Transkripte und Zusammenfassungen liegen in einer Datenbank in der EU, bis du sie löschst [3]. Laut Jamie werden Kundendaten nur in Europa (EWR und Schweiz) gespeichert und verarbeitet [8]. |
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Die Desktop-App nimmt den Ton des Rechners auf, unter macOS und Windows [2][7]. |
 | Konto | Keins. | Nötig, ein eigenes Konto bei Jamie [1]. |
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Zoom, Teams, Google Meet, andere Plattformen und Gespräche vor Ort [2]. Mac, Windows, iOS, Android und Web [2][6]. |

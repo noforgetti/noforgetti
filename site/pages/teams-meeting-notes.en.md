@@ -11,7 +11,7 @@ Noforgetti writes notes of your Microsoft Teams meetings and calls on your own c
 
 ## Why not use Teams' own transcript
 
-Teams' built-in transcription depends on your organisation's licences and policies and on someone switching it on in the meeting, and the transcript is kept in Microsoft's cloud. Noforgetti works in every Teams call you take on your computer, also as a guest in another company's meeting, and the note is a file on your computer. Summaries are optional and can be written on your computer too.
+Teams' built-in transcription depends on your organisation's licences and policies and on someone switching it on, in the meeting or beforehand in its settings. A saved transcript is kept in Microsoft's cloud. Noforgetti works in every Teams call you take on your computer, also as a guest in another company's meeting, and the note is a file on your computer. Summaries are optional and can be written on your computer too.
 
 ## How Noforgetti notices a Teams call
 

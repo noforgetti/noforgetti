@@ -33,7 +33,8 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 
 | Daten | Ort | Aufbewahrung |
 |---|---|---|
-| Laufende Aufnahme und behaltenes Audio: zwei Tondateien pro Gespräch (`mic.wav`, `system.wav`; nach der Notiz verlustfrei gepackt als FLAC) | Datenordner, `recordings\<Nummer>\` | Nach dem Schreiben der Notiz so viele Tage, wie unter *Audio aufbewahren* steht (Standard 30; *Nie*, 7, 30, 90 Tage, *Immer*). *Verwerfen* löscht sofort, ebenso Aufnahmen unter 20 Sekunden |
+| Laufende Aufnahme und behaltenes Audio: zwei Tondateien pro Gespräch (`mic.wav`, `system.wav`; nach der Notiz verlustfrei gepackt als FLAC). Daneben Titel und Eingeladene (`session.json`), eigene Notizen während des Gesprächs (`notes.txt`) und die Wörter des Transkripts mit ihren Zeiten (`words.json`) | Datenordner, `recordings\<Nummer>\` | Nach dem Schreiben der Notiz so viele Tage, wie unter *Audio aufbewahren* steht (Standard 30; *Nie*, 7, 30, 90 Tage, *Immer*). *Verwerfen* löscht sofort, ebenso werden erkannte Gespräche unter 20 Sekunden gelöscht. Eine Aufnahme ohne Notiz, etwa nach einem Fehler, bleibt, bis sie eine bekommt oder der Benutzer sie verwirft; dann liegt sie im Papierkorb |
+| Die Wörter mit ihren Zeiten aus einer transkribierten Datei | `words\` im Datenordner | Bis ihre Notiz gelöscht wird |
 | Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\audio.wav` | Gelöscht nach der Transkription. Die Originaldatei bleibt, wo sie ist |
 | Wortlisten-Zeichen beim Transkribieren, nur mit Wortliste | `%TEMP%\noforgetti-hotwords-*.txt` | Gelöscht gleich nach der Nutzung |
@@ -42,13 +43,15 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | API-Schlüssel und die privaten Links verbundener Kalender, verschlüsselt für den Benutzer: unter Windows mit DPAPI, auf dem Mac mit einem Schlüssel im Anmelde-Schlüsselbund | `secrets.json` im Datenordner | Bis der Benutzer den Schlüssel entfernt oder den Kalender trennt |
 | Aus dem Teams-Fenster, nur mit *Namen aus Teams übernehmen* (standardmäßig an): Namen der gezeigten Personen, wer gerade spricht, ob der Benutzer stumm ist | `window.jsonl` neben der Aufnahme | So lange wie das Audio |
 | ChatGPT-Anmeldung, nur wenn jemand sie nutzt: Tokens und Konto-E-Mail, ebenso verschlüsselt | `chatgpt.json` im Datenordner | Bis *Abmelden* |
-| Stimmabdrücke, nur mit *Stimmen wiedererkennen* (standardmäßig aus) | `voices.json` im Datenordner | Bis *Vergessen*. Abdrücke noch unbenannter Sprecher 90 Tage |
+| Stimmabdrücke, nur mit *Stimmen wiedererkennen* (standardmäßig aus): von benannten Personen und von Sprechern neuer Notizen, die noch keinen Namen haben | `voices.json` im Datenordner | Bis *Vergessen*. Abdrücke aus neuen Notizen höchstens 90 Tage |
 | Eigene Vorlagen für Zusammenfassungen | `templates.json` im Datenordner | Bis der Benutzer sie löscht |
 | Lizenzdatei (Support-Paket oder Unterstützer): Lizenz-ID, Name oder Firma, Zahl der Personen, Enddatum | `license.json` im Datenordner oder `C:\ProgramData\Noforgetti\license.json` | Bis zum Entfernen |
 | Regeln der Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json` | Von der IT festgelegt |
-| Protokoll: App-, Geräte- und Fehlermeldungen, kein Transkripttext, keine Schlüssel oder Tokens. Der Titel eines Gesprächs kann in Dateinamen innerhalb von Fehlermeldungen vorkommen | `logs\noforgetti.log` | Ab 5 MB wird die Datei zu `noforgetti.old.log`, eine ältere Datei bleibt erhalten |
+| Protokoll: App-, Geräte- und Fehlermeldungen, dazu wann in welcher App ein Gespräch bemerkt wurde und wie lange eine Aufnahme lief. Kein Transkripttext, keine Schlüssel oder Tokens. Der Titel eines Gesprächs kann in Dateinamen innerhalb von Fehlermeldungen vorkommen | `logs\noforgetti.log` | Ab 5 MB wird die Datei zu `noforgetti.old.log`, eine ältere Datei bleibt erhalten |
 | Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |
 | Absturznotiz nach einem Absturz, bereinigt | `error-report.json` im Datenordner | Beim nächsten Start entfernt, nachdem sie gesendet wurde (nur wenn der Benutzer Absturzberichte erlaubt hat) oder verworfen |
+| Notizen, die auf ihre Zusammenfassung warten (Pfad und Titel); erledigte Dateien eines beobachteten Ordners (Namen); getippter Text, der sich nicht speichern ließ | `summaries-waiting.json`, `watched.json`, `unsaved\` im Datenordner | Bis die Zusammenfassung geschrieben ist; bis der Datenordner gelöscht wird; bis der Benutzer ihn löscht |
+| Der Ton von *Ton prüfen* und eine umgewandelte Kopie, während jemand ein Gespräch anhört | `sound-check\` und `playing\` im Datenordner | Gleich nach der Nutzung gelöscht, nach einem Absturz beim nächsten Start |
 | Sprachmodelle und das eingebaute KI-Modell, keine personenbezogenen Daten | `models\` im Datenordner | Bis der Datenordner gelöscht wird |
 
 Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Notizen-Ordner in OneDrive. Auf einem Mac nutzt Noforgetti `~/Library/Application Support/Noforgetti` als Datenordner und `~/Documents/Noforgetti` als Notizen-Ordner.
@@ -64,14 +67,14 @@ Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Noti
 | Nur mit einer Lizenz mit Enddatum: einige Minuten nach dem Start und dann täglich, von 45 Tagen vor bis 60 Tage nach dem Enddatum | `license.noforgetti.com` | Die Lizenz-ID |
 | Nur nach Klick auf **Senden** im Feedback | Sentry, `ingest.de.sentry.io` (EU) | Die Nachricht, die Version der App, Windows-Version und Build, die Architektur, das Sprachmodell und die App-Sprache. Bei einem Problem die letzten 300 Protokollzeilen nur, wenn der Benutzer das Häkchen setzt; sie werden vorher bereinigt |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus): beim nächsten Start nach einem Absturz | Sentry, `ingest.de.sentry.io` (EU) | Der bereinigte Fehler mit seiner Stelle im Programm, dieselben Angaben wie oben und die bereinigten letzten 300 Protokollzeilen |
-| Nur wenn der Benutzer für Zusammenfassungen ChatGPT oder einen Anbieter per API-Schlüssel wählt | Dieser Anbieter, etwa OpenAI, Google, Mistral oder OpenRouter | Für jede zusammengefasste Notiz der Text der Notiz (Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript), dazu die Wortliste, der Name des Benutzers und die Namen der Eingeladenen aus dem Kalender. *Fragen* sendet Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), Zusammenfassung und Auszüge der passenden Notizen, bei einer Frage zu einem einzelnen Gespräch dessen ganzen Text. *Übersetzen* sendet den zu übersetzenden Text. Beide nutzen denselben Anbieter |
+| Nur wenn der Benutzer für Zusammenfassungen ChatGPT oder einen Anbieter per API-Schlüssel wählt | Dieser Anbieter, etwa OpenAI, Google, Mistral oder OpenRouter | Für jede zusammengefasste Notiz der Text der Notiz (Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript), dazu die Wortliste, der Name des Benutzers, die Namen der Eingeladenen aus dem Kalender und die eigene Vorlage, falls eine benutzt wird. *Fragen* sendet Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), Zusammenfassung und Auszüge der passenden Notizen, bei einer Frage zu einem einzelnen Gespräch dessen ganzen Text. *Übersetzen* sendet den zu übersetzenden Text. Beide nutzen denselben Anbieter |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den der Benutzer eingetragen hat, etwa `calendar.google.com` | Der Abruf des Links, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
 Wie jeder Webserver sehen GitHub, Hugging Face, der Lizenz-Server und ein Cloud-Anbieter bei diesen Abrufen die IP-Adresse. Im Offline-Modus (**Einstellungen → Datenschutz**) findet keine dieser Anfragen statt. Ollama und ein eigener Server werden unter der eingestellten Adresse erreicht, Ollama standardmäßig auf diesem Rechner. Ein Ollama oder eigener Server auf einem anderen Rechner gilt als Empfänger wie ein Cloud-Anbieter, und die App sagt das auch. Eine Liste aller Adressen für Proxy und Firewall steht unter [Noforgetti im Unternehmen verteilen](/de/verteilen/).
 
 ### Was den Rechner nie verlässt
 
-Audio verlässt den Rechner nie, auch nicht bei Zusammenfassungen in der Cloud, denn dorthin geht nur Text. Stimmabdrücke, Einstellungen und Protokolle schickt Noforgetti nirgendwohin. Ausnahmen sind Protokollzeilen, die ein Benutzer einem Feedback ausdrücklich beifügt, und die bereinigten letzten Protokollzeilen eines Absturzberichts, wenn der Benutzer ihn erlaubt hat. Transkripte bleiben auf dem Rechner, solange niemand einen Cloud-Anbieter für Zusammenfassungen wählt.
+Audio verlässt den Rechner nie, auch nicht bei Zusammenfassungen in der Cloud, denn dorthin geht nur Text. Stimmabdrücke schickt Noforgetti nirgendwohin. Protokollzeilen gehen nur raus, wenn ein Benutzer sie einem Feedback beifügt oder Absturzberichte erlaubt hat, und vorher werden sie bereinigt. Aus den Einstellungen gehen nur Name, Wortliste und eigene Vorlage mit, wenn jemand einen Cloud-Anbieter für Zusammenfassungen nutzt. Transkripte bleiben auf dem Rechner, solange niemand einen Cloud-Anbieter für Zusammenfassungen wählt.
 
 Außerhalb von Noforgetti liegen diese Wege, die deshalb in eure Regeln gehören:
 
@@ -90,10 +93,10 @@ Außerhalb von Noforgetti liegen diese Wege, die deshalb in eure Regeln gehören
 - Die Lizenzdatei ist ebenfalls mit ECDSA (P-256) signiert und wird auf dem Rechner geprüft. Ohne Lizenz wird keine Funktion gesperrt.
 - Feedback geht nur auf Klick raus. Absturzberichte gehen nur raus, wenn der Benutzer sie eingeschaltet hat; standardmäßig sind sie aus. Vor dem Senden entfernt Noforgetti Benutzerordner, Benutzer- und Rechnernamen, E-Mail-Adressen, alles in Anführungszeichen und die Dateinamen in Pfaden. Ein Bericht trägt eine feste lokale Adresse statt der des Absenders, und das Sentry-Projekt ist so eingestellt, dass es keine IP-Adressen speichert. Eine Nutzungsstatistik gibt es nicht.
 - Noforgetti verschlüsselt API-Schlüssel und die Tokens der ChatGPT-Anmeldung für den angemeldeten Benutzer, unter Windows mit DPAPI, auf dem Mac mit einem Schlüssel im Anmelde-Schlüsselbund. Ein kopierter Datenordner oder ein Backup verrät sie nicht, und ins Protokoll kommen sie nie.
-- Audio bleibt nur begrenzt und wird dann gelöscht: standardmäßig 30 Tage nach dem Schreiben der Notiz. Bei *Nie* wird es gelöscht, sobald die Notiz geschrieben ist. Die Zahl der Tage lässt sich per Regel festlegen. Aufnahmen unter 20 Sekunden werden ohne Notiz gelöscht (auch das ist eine Einstellung), und eine Aufnahme endet nach sechs Stunden von selbst.
+- Audio bleibt nur begrenzt und wird dann gelöscht: standardmäßig 30 Tage nach dem Schreiben der Notiz. Bei *Nie* wird es gelöscht, sobald die Notiz geschrieben ist. Die Zahl der Tage lässt sich per Regel festlegen. Erkannte Gespräche unter 20 Sekunden werden ohne Notiz gelöscht (auch das ist eine Einstellung), und eine Aufnahme endet nach sechs Stunden von selbst.
 - Im Standardmodus fragt beim Beginn eines Gesprächs eine Karte mit *Behalten* und *Verwerfen*. Während der Aufnahme zeigt eine kleine Anzeige die laufende Zeit, mit *Pause* und *Stopp*. *Verwerfen* löscht das ganze Gespräch, auch spät im Gespräch, im Menü am Symbol, in der Live-Ansicht und mit dem Kürzel Strg+Alt+F10, jeweils nach einer Rückfrage. Im Menü am Symbol gibt es *Automatik pausieren*. Wiederkehrende Termine lassen sich auf „nie aufnehmen“ setzen und einzelne Apps ganz abschalten.
 - Der Hinweistext für den Chat ist einen Klick entfernt, auf der Karte und im Menü am Symbol unter *Hinweis für den Chat kopieren*. Auf Wunsch zeigt die Karte beim Aufnahmestart außerdem „Wissen alle Bescheid?“ (ab Werk aus, per Richtlinie `privacy.consent_reminder` = `1` für alle einschaltbar). Den Text passt ihr unter *Datenschutz* an.
-- *Stimmen wiedererkennen* ist standardmäßig aus. Gespeicherte Stimmen lassen sich einzeln mit *Vergessen* löschen.
+- *Stimmen wiedererkennen* ist standardmäßig aus. Gespeicherte Stimmen lassen sich einzeln mit *Vergessen* löschen, die von Sprechern ohne Namen alle auf einmal.
 - Protokolle enthalten keinen Transkripttext, keine Schlüssel und keine Tokens. Titel von Gesprächen werden mit Absicht nicht protokolliert; einer kann trotzdem in einem Dateinamen innerhalb einer Fehlermeldung stehen.
 - Jede Modelldatei ist festgelegt: Dateien von Hugging Face auf einen festen Commit, alle Dateien auf einen festen SHA-256-Wert und eine feste Größe. Ein veränderter Upload wird abgelehnt.
 - Jede Einstellung lässt sich per Regel festlegen, aus der Registry oder aus `policy.json`. Eine festgelegte Einstellung zeigt in der App ein Schloss, und Benutzer können sie nicht ändern (siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/)).
@@ -256,13 +259,13 @@ Als Grundlage empfehlen wir das [Gesamtkonzept „KI-Protokoll“ der GDD](https
 | Verlauf | Liste der aufgenommenen Gespräche mit Datum, Uhrzeit und Dauer | Liest nur die Notizen im eigenen Ordner und verschwindet mit ihnen |
 | Redeanteile | Anteil der gesprochenen Wörter je Stimme, über der Zusammenfassung einer Notiz | Wird beim Öffnen einer Notiz aus deren Text berechnet, nirgends gespeichert und nicht über mehrere Notizen zusammengezählt. Nicht abschaltbar, deshalb in der Vereinbarung von der Auswertung ausnehmen |
 | Sprecher unterscheiden | Trennt die Stimmen auf der Teilnehmerspur anhand von Stimmmerkmalen, nur für dieses Gespräch | Schalter *Sprecher unterscheiden* (`transcription.separate_speakers`). Aus: Es gibt nur „Ich“ und „Teilnehmer“ |
-| Stimmen wiedererkennen | Stimmabdruck benannter Personen, deren Name in späteren Gesprächen erscheint | Standardmäßig aus (`transcription.remember_voices`) |
+| Stimmen wiedererkennen | Stimmabdruck benannter Personen, deren Name in späteren Gesprächen erscheint, und 90 Tage lang der Sprecher ohne Namen | Standardmäßig aus (`transcription.remember_voices`) |
 | Zusammenfassungen und Vorlagen | Kurzfassung, Entscheidungen, Aufgaben. Eingebaut sind auch die Vorlagen *Bewerbungsgespräch* und *Einzelgespräch*, die bei Titeln wie „Vorstellungsgespräch“ oder „Mitarbeitergespräch“ greifen. Die Vorlage für Bewerbungsgespräche gibt nur wieder, was gesagt wurde, und ist angewiesen, die Person nicht zu bewerten | Beim ersten Start wählbar, auf starken Rechnern vorausgewählt; per Regel festlegbar (`summary.auto`). Die Vereinbarung legt fest, für welche Gespräche sie erlaubt sind. Automatische Zusammenfassungen bei einem Online-Anbieter brauchen vorher die Zustimmung des Benutzers in einem Dialog |
 | Fragen | Antworten aus allen eigenen Notizen | Nutzt nur die Notizen der nutzenden Person und denselben Anbieter wie Zusammenfassungen |
 | Übersetzen | Übersetzt die Zusammenfassung oder den ganzen Text einer Notiz in eine andere Sprache | Nutzt denselben Anbieter wie Zusammenfassungen; das Ergebnis wird angezeigt, nicht in die Notiz geschrieben |
 | MCP-Server | Ein KI-Assistent liest Notizen | Läuft nur, wenn die nutzende Person einen Assistenten dafür einrichtet. Liest nur |
 | Startmodus *Immer aufnehmen* | Jedes erkannte Gespräch wird aufgenommen | Standard ist *Erst fragen*. *Nur von Hand* nimmt nur auf Klick auf (`recording.start_mode`) |
-| Protokolle | App-, Geräte- und Fehlermeldungen, kein Transkripttext | Nur auf dem Rechner, ab 5 MB rotiert |
+| Protokolle | App-, Geräte- und Fehlermeldungen, dazu Uhrzeit und App jedes bemerkten Gesprächs und die Länge der Aufnahme; kein Transkripttext | Nur auf dem Rechner, ab 5 MB rotiert |
 | Live-Ansicht | Vorschau auf den Text des laufenden Gesprächs | Nur solange eine Aufnahme läuft |
 
 Die IT kann diese Einstellungen per Regel festlegen, außer dem MCP-Server, der keine Einstellung der App ist (siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/)). Eine festgelegte Einstellung zeigt in der App ein Schloss, und Benutzer können sie nicht ändern. Was für die Einstellungen gilt, die ihr offen lasst, gehört in die Vereinbarung.
@@ -271,12 +274,26 @@ Die IT kann diese Einstellungen per Regel festlegen, außer dem MCP-Server, der 
 
 Das GDD-Konzept sieht unter anderem eine Zustimmung externer Teilnehmer vor, einen „Not-Aus“, Tabuzonen wie Betriebsratssitzungen, Personal- und BEM-Gespräche, eine Sprechertrennung nur über Kanal oder Metadaten ohne Stimmprofile und eine Aufbewahrung von Audio von höchstens 72 Stunden. So passt Noforgetti dazu:
 
-- Die getrennten Spuren für das eigene Mikrofon und die Gegenseite sind eine Trennung über den Kanal. *Sprecher unterscheiden* trennt die Gegenseite zusätzlich nach Stimmmerkmalen. Wer dem Konzept genau folgen will, schaltet es aus.
+- Die getrennten Spuren für das eigene Mikrofon und die Gegenseite sind eine Trennung über den Kanal. *Sprecher unterscheiden* trennt die Gegenseite zusätzlich nach Stimmmerkmalen. Wer dem Konzept genau folgen will, schaltet es aus. In Teams stehen dann trotzdem Namen an vielen Zeilen, denn *Namen aus Teams übernehmen* liest aus dem Fenster, wer gerade spricht.
 - *Stimmen wiedererkennen* ist standardmäßig aus. Stimmprofile entstehen nur, wenn jemand es einschaltet.
-- Der Standard behält Audio 30 Tage. Wer dem Konzept folgen will, setzt `recording.keep_audio_days` auf `0`: Dann wird Audio gelöscht, sobald die Notiz geschrieben ist.
+- Der Standard behält Audio 30 Tage. Wer dem Konzept folgen will, setzt `recording.keep_audio_days` auf `0`: Dann wird Audio gelöscht, sobald die Notiz geschrieben ist. Mit `3` bleiben die 72 Stunden, um das Transkript am Ton zu prüfen.
 - *Verwerfen*, das Kürzel Strg+Alt+F10 und *Automatik pausieren* sind der Not-Aus.
 - Für Tabuzonen eignen sich der Startmodus *Nur von Hand* oder bei wiederkehrenden Terminen das Häkchen „Bei diesem Titel nicht mehr fragen“ auf der Karte zusammen mit *Verwerfen*.
 - Die Hinweistexte oben holen die Zustimmung externer Teilnehmer ein.
+
+### Was zwei Aufsichtsbehörden dazu sagen
+
+Das Bayerische Landesamt für Datenschutzaufsicht, zuständig für Unternehmen in Bayern, behandelt in seinem [Tätigkeitsbericht 2025](https://www.lda.bayern.de/media/baylda_report_15.pdf) (Abschnitt 13.1) die Transkription von Videokonferenzen:
+
+- Stimmen für ein Transkript zu trennen ist im Regelfall keine Verarbeitung besonderer Daten nach Art. 9 DSGVO, auch wenn das Programm dafür Stimmmerkmale vergleicht. Es soll niemanden identifizieren.
+- Neben der Einwilligung kann ein berechtigtes Interesse die Rechtsgrundlage sein, wenn ihr die Abwägung nachvollziehbar macht. Die Zustimmung nach § 201 StGB braucht ihr trotzdem.
+- Transkription pauschal oder dauerhaft einzuschalten ist regelmäßig nicht geboten. Legt den Startmodus deshalb auf *Nur von Hand* oder *Erst fragen* fest (`recording.start_mode`), nicht auf *Immer aufnehmen*.
+- Ein Widerspruch muss schon während des Gesprächs wirken. *Pause* hält die Aufnahme an, *Verwerfen* löscht sie. Einzelne Beiträge entfernt ihr danach in der Notiz.
+
+Der Landesbeauftragte für den Datenschutz Baden-Württemberg hat im Juni 2026 einen [Leitfaden zur KI-Transkription von Gemeinderatssitzungen](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2026/06/Leitfaden-Ki-Transkription-Gemeinderat-260611.pdf) veröffentlicht. Er richtet sich an Gemeinden. Zwei seiner Maßstäbe helfen auch Unternehmen bei der Einordnung:
+
+- Bei der Technik bevorzugt er Systeme im eigenen Haus oder eine abgeschottete Instanz. Noforgetti läuft auf dem Rechner der nutzenden Person.
+- Sprecher zu unterscheiden wertet er nicht als Verarbeitung biometrischer Daten, wenn es nur vorübergehend und innerhalb der Sitzung geschieht, keine Profile entstehen und niemand an der Stimme erkannt wird. So arbeitet Noforgetti ab Werk: Es vergibt Nummern für ein einzelnes Gespräch und speichert keine Stimmabdrücke. Namen kommen aus dem Teams-Fenster, dem Kalender oder von der nutzenden Person. Mit *Stimmen wiedererkennen* gilt das nicht mehr, dann braucht ihr in der Regel eine ausdrückliche Einwilligung.
 
 ## KI-Verordnung
 

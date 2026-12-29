@@ -23,7 +23,8 @@ So our advice is simple: involve the works council from the start. That nothing 
 | Does the vendor receive anything? | No. We receive no recordings, transcripts or notes. What the app exchanges with the internet is listed under [What goes online](@help-connections). |
 | Is there any central analysis? | No. There is no server, no account, no statistics across conversations and no rating of people. A single note shows how much each voice spoke. |
 | Can a manager read along? | Only if the person passes the note on or their folder is shared with others. You handle that as with any other file. |
-| What the app does not have | A central admin console and a log of who recorded when. IT sets the settings by rule, see below. |
+| What the app does not have | A central admin console and any central record of who recorded when. IT sets the settings by rule, see below. |
+| What the log on the computer holds | Errors and technical details, and when a call was noticed in which app and how long a recording ran. No content of calls. Whoever has access to the computer can read it, so rule out any evaluation in the agreement. |
 
 ## Checklist for the works agreement
 

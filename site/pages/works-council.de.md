@@ -23,7 +23,8 @@ Unsere Empfehlung ist deshalb schlicht: Bezieht den Betriebsrat von Anfang an ei
 | Bekommt der Hersteller etwas? | Nein. Wir erhalten keine Aufnahmen, Transkripte oder Notizen. Was die App mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). |
 | Gibt es eine zentrale Auswertung? | Nein. Es gibt keinen Server, kein Konto, keine Statistik über mehrere Gespräche und keine Bewertung von Personen. Eine einzelne Notiz zeigt, wie viel jede Stimme gesprochen hat. |
 | Kann die Führungskraft mitlesen? | Nur, wenn die Person ihre Notiz weitergibt oder ihr Ordner für andere freigegeben ist. Das regelt ihr wie bei jeder anderen Datei. |
-| Was die App nicht hat | Eine zentrale Verwaltungskonsole und ein Protokoll, wer wann aufgenommen hat. Einstellungen legt die IT per Regel fest, siehe unten. |
+| Was die App nicht hat | Eine zentrale Verwaltungskonsole und eine zentrale Erfassung, wer wann aufgenommen hat. Einstellungen legt die IT per Regel fest, siehe unten. |
+| Was im Protokoll auf dem Rechner steht | Fehlermeldungen und technische Angaben, dazu wann in welcher App ein Gespräch bemerkt wurde und wie lange eine Aufnahme lief. Kein Gesprächsinhalt. Wer Zugriff auf den Rechner hat, kann es lesen; schließt eine Auswertung deshalb in der Vereinbarung aus. |
 
 ## Checkliste für die Betriebsvereinbarung
 

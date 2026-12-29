@@ -4,7 +4,7 @@ slug: granola-alternative
 title: "Granola-Alternative: Aufnahmen bleiben auf deinem Rechner"
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot und Konto; standardmäßig gehen nur Downloads und Update-Prüfung ins Netz. Der Vergleich mit Granola.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien, und standardmäßig verlässt nichts außer den Modell-Downloads und der täglichen Update-Prüfung deinen Rechner, kein Bot tritt bei, und du brauchst kein Konto. Granola kommt auch ohne Bot aus, schickt den Ton aber an Transkriptionsanbieter und läuft mit einem Google- oder Microsoft-Konto, und es hat Apps fürs Handy, geteilte Notizen und Anbindungen, die Noforgetti nicht hat.
@@ -21,7 +21,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, 3CX, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Nach eigener Angabe läuft es mit jeder Meeting-App. Apps für macOS 14.2 oder neuer, Windows 10 oder neuer, iOS, Android und Apple Watch [1][8]. |
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic kostet 0 $ pro Nutzer und Monat und zeigt den Verlauf der letzten 30 Tage. Business kostet 14 $ pro Nutzer und Monat, monatlich abgerechnet. Enterprise beginnt bei 35 $ pro Nutzer und Monat. Jährliche Abrechnung gibt es nur bei Enterprise-Verträgen. Einen eigenen Test nennt die Seite nicht [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Bei Basic und Business darf Granola anonymisierte Daten nutzen, um seine Dienste zu verbessern, es sei denn, du schaltest das in den Einstellungen ab. Bei Enterprise ist es von Anfang an aus. KI-Anbieter von Dritten dürfen nicht mit deinen Daten trainieren [1][5]. |
-| Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 31 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
+| Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | 32 Sprachen am Desktop und 17 auf dem Handy, Deutsch bei beiden [7]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Die Hilfeseite zum Exportieren beschreibt einen CSV-Export unter Einstellungen, Profil. Die Datei kommt per E-Mail [9]. |
 
 ## Wo Granola besser ist
@@ -29,7 +29,7 @@ Jede Angabe zu Granola stammt von Granolas eigenen Seiten. Sie stehen unter „Q
 - **Apps auf mehr Geräten.** Granola hat neben Windows und Mac auch Apps für iOS, Android und Apple Watch [1][8]. Noforgetti läuft unter {{os}} und kann auf dem Handy nicht aufnehmen.
 - **Jede Meeting-App.** Granola sagt, dass es mit jeder Meeting-App läuft [1], und nimmt den gesamten Ton deines Rechners auf [6]. Noforgetti startet von selbst nur bei Apps, die es kennt. Bei anderen Apps startest du die Aufnahme von Hand.
 - **Kalender.** Granola verbindet sich mit deinem Kalender und erkennt kommende Meetings von selbst [2]. Noforgetti liest deinen Kalender nur, wenn du ihm den privaten Link gibst, und benennt Gespräche dann nach dem Termin.
-- **Namen im Transkript.** In Google Meet, Zoom und Microsoft Teams kann Granola die Sprechenden mit den Anzeigenamen der Teilnehmer beschriften [6]. Noforgetti nennt die Gegenseite Teilnehmer 1, Teilnehmer 2 und so weiter, und die echten Namen trägst du selbst ein.
+- **Namen im Transkript.** In Google Meet, Zoom und Microsoft Teams kann Granola die Sprechenden mit den Anzeigenamen der Teilnehmer beschriften [6]. Noforgetti übernimmt die Namen nur in Teams aus dem Fenster. Sonst heißen die anderen Teilnehmer 1, Teilnehmer 2 und so weiter, und die echten Namen trägst du selbst ein.
 - **Teilen und Arbeitsbereiche.** Die Hilfe von Granola hat Seiten zu Notizen teilen, Spaces und Ordnern und Benutzergruppen [10]. Noforgetti legt Notizen auf einem Rechner ab. Eine Notiz teilst du, indem du die Datei weitergibst.
 - **Anbindungen.** Granola listet Verbindungen zu Slack, Notion, Salesforce, HubSpot, Attio, Affinity, Pipedrive und Zapier, dazu eine API, Webhooks und eine MCP-Anbindung [10]. Noforgetti hat keine fertigen Anbindungen zu diesen Werkzeugen.
 - **Zertifizierung.** Granola gibt an, nach SOC 2 Type II zertifiziert zu sein [2].

@@ -15,11 +15,11 @@ Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribie
 |---|---|---|
 | Audio einer Aufnahme | Zwei Tonspuren in `%APPDATA%\Noforgetti\recordings`. Nach dem Schreiben der Notiz standardmäßig 30 Tage aufbewahrt, einstellbar auf nie, 7, 30, 90 Tage oder immer. Bei *Nie* gelöscht, sobald die Notiz geschrieben ist | Nein, von sich aus nie |
 | Transkripte und Notizen | Notizen-Ordner nach Wahl, standardmäßig `Dokumente\Noforgetti` | Nur wenn der Ordner synchronisiert wird (auch ein synchronisiertes Dokumente-Verzeichnis zählt) oder ein Cloud-Anbieter für Zusammenfassungen gewählt ist |
-| Einstellungen | `%APPDATA%\Noforgetti\settings.json` | Nie |
-| API-Schlüssel, Anmeldung bei ChatGPT und Links verbundener Kalender | Im Datenordner `%APPDATA%\Noforgetti`, verschlüsselt für den Windows-Benutzer | Ein Schlüssel oder Link geht nur an seinen eigenen Anbieter |
+| Einstellungen | `%APPDATA%\Noforgetti\settings.json` | Nein. Nur Name, Wortliste und eigene Vorlage gehen mit einer Zusammenfassung an den Cloud-Anbieter, wenn einer gewählt ist |
+| API-Schlüssel, Anmeldung bei ChatGPT und Links verbundener Kalender | Im Datenordner `%APPDATA%\Noforgetti`, verschlüsselt für den angemeldeten Benutzer | Ein Schlüssel oder Link geht nur an seinen eigenen Anbieter |
 | Wer im Teams-Fenster zu sehen war, wer sprach und ob der Benutzer stumm war (abschaltbar) | `window.jsonl` neben der Aufnahme, so lange wie das Audio | Nie |
 | Gespeicherte Stimmen (standardmäßig aus) | `%APPDATA%\Noforgetti\voices.json` | Nie |
-| Protokoll | `%APPDATA%\Noforgetti\logs`. Enthält keinen Transkripttext, kann aber Titel von Gesprächen enthalten. Wird bei 5 MB abgelöst, eine ältere Datei bleibt | Nur wenn der Benutzer es im Feedback-Fenster selbst anhängt |
+| Protokoll | `%APPDATA%\Noforgetti\logs`. Enthält keinen Transkripttext, kann aber Titel von Gesprächen enthalten. Wird bei 5 MB abgelöst, eine ältere Datei bleibt | Nur bereinigt und nur, wenn der Benutzer es an Feedback anhängt oder Absturzberichte erlaubt hat (ab Werk aus) |
 
 Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt nichts aus dem Internet. Noforgetti liest den Titel des Besprechungsfensters, um die Notiz zu benennen. Bei Teams sieht es im Fenster auch, wer gerade spricht und ob du stumm bist; das lässt sich abschalten. Den Kalender liest es nur, wenn du ihn verbindest. Chats liest es nicht.
 
@@ -49,7 +49,7 @@ Die oder der Datenschutzbeauftragte wird trotzdem ein paar Fragen stellen. Die F
 
 - Der Herausgeber hat keinen Zugriff auf Aufnahmen, Transkripte oder den Rechner. Es gibt keinen Server, über den Gesprächsdaten laufen, und keine Fernwartung. Telemetrie sendet die App nicht. Das ist die Grundlage für die Frage, ob ein Vertrag zur Auftragsverarbeitung (AVV) nötig ist.
 - Updates werden vor der Installation gegen einen SHA-256-Hash und eine Signatur geprüft.
-- API-Schlüssel und die ChatGPT-Anmeldung liegen verschlüsselt für den Windows-Benutzer.
+- API-Schlüssel und die ChatGPT-Anmeldung liegen verschlüsselt für den angemeldeten Benutzer.
 - Sind Zusammenfassungen mit einem Cloud-Anbieter erlaubt, bekommt dieser Anbieter das Transkript nach seinen eigenen Bedingungen. Die IT kann den Anbieter per Regel festlegen oder den Offline-Modus erzwingen. Ohne eine Regel der IT gehört die Vorgabe in eine schriftliche Anweisung.
 
 Für das Verarbeitungsverzeichnis heißt das: Über Noforgetti gibt es keine Empfänger der Gesprächsinhalte, außer gegebenenfalls dem gewählten Anbieter für Zusammenfassungen.
@@ -66,6 +66,8 @@ Beim praktischen Teil hilft Noforgetti:
 - **Stimmen wiedererkennen** speichert einen Stimmabdruck. Das ist ein biometrisches Datum nach Art. 9 DSGVO, für das es in der Regel die ausdrückliche Einwilligung der Person braucht. Die Funktion ist standardmäßig aus. Ist sie an, behält Noforgetti außerdem die Stimmabdrücke der unbenannten Sprecher einer neuen Notiz 90 Tage, damit man sie beim Benennen speichern kann. Sprecher innerhalb eines Gesprächs zu unterscheiden speichert nichts außer der Notiz. Auch das lässt sich abschalten, dann trennt Noforgetti nur über die zwei Spuren *Ich* und *Teilnehmer*.
 
 Die GDD hat im Juni 2026 ein [Gesamtkonzept „KI-Protokoll“](https://www.gdd.de/wp-content/uploads/2026/06/KI-Protokoll_Version_1_2_2026-06-09.pdf) veröffentlicht (Version 1.2), das viele Datenschutzbeauftragte kennen werden. Es empfiehlt unter anderem ein Opt-in für Externe, einen „Not-Aus“, Tabuzonen wie Betriebsratssitzungen, Personal- und BEM-Gespräche, Sprechertrennung nur über Kanal oder Metadaten, keine Stimmprofile und Audio höchstens 72 Stunden. Zu Noforgetti passt das so: Die zwei Spuren sind eine Trennung über den Kanal. Das Audio löscht Noforgetti, sobald die Notiz geschrieben ist, wenn *Audio aufbewahren* auf *Nie* steht. Die Voreinstellung ist 30 Tage. **Verwerfen**, *Aufnahme verwerfen…* und *Automatik pausieren* im Menü am Symbol sind der Not-Aus. Für Tabuzonen eignet sich **Nur von Hand** oder bei Serienterminen **Bei „…“ nicht mehr fragen** mit der Antwort **Verwerfen**.
+
+Der Landesbeauftragte für den Datenschutz Baden-Württemberg bevorzugt in seinem [Leitfaden zur KI-Transkription](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2026/06/Leitfaden-Ki-Transkription-Gemeinderat-260611.pdf) vom Juni 2026 Systeme im eigenen Haus oder eine abgeschottete Instanz. Er ist für Gemeinderatssitzungen geschrieben. Sprecher zu unterscheiden gilt danach nicht als biometrische Verarbeitung, solange es nur innerhalb der Sitzung geschieht, keine Profile entstehen und niemand an der Stimme erkannt wird. Das ist die Voreinstellung von Noforgetti.
 
 ## Datenschutz-Folgenabschätzung
 
