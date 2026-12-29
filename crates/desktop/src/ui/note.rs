@@ -773,7 +773,7 @@ impl NoteView {
                 let _ = VoiceLibrary::update(|lib| lib.move_note(&self.path, &path));
                 let before = std::mem::replace(&mut self.path, path.clone());
                 app::model(cx).update(cx, |m, cx| {
-                    m.pipeline.note_moved(&before, &path);
+                    m.note_moved(&before, &path, &new);
                     m.refresh_history(cx);
                     if let Route::Note { back, .. } = &m.route {
                         m.route = Route::Note { path, back: back.clone() };

@@ -398,6 +398,21 @@ impl Model {
         cx.notify();
     }
 
+    /// A note has another name, and its file with it: what is still written into it follows, and so does the page for
+    /// questions with its sources.
+    pub fn note_moved(&mut self, from: &std::path::Path, to: &std::path::Path, title: &str) {
+        self.pipeline.note_moved(from, to);
+        self.note_work.iter_mut().filter(|(note, _)| note == from).for_each(|(note, _)| *note = to.to_path_buf());
+        if let Some((note, known)) = self.ask.about.as_mut().filter(|(note, _)| note == from) {
+            (*note, *known) = (to.to_path_buf(), title.to_string());
+        }
+        if let crate::ui::ask::Phase::Answer { reply, .. } = &mut self.ask.phase {
+            for source in reply.sources.iter_mut().filter(|source| source.path == from) {
+                (source.path, source.title) = (to.to_path_buf(), title.to_string());
+            }
+        }
+    }
+
     /// The X on a job line: the job stops. Its recording is kept, and the line offers „Erneut versuchen“.
     pub fn cancel_job(&mut self, id: JobId, cx: &mut Context<Self>) {
         match self.pipeline.cancel(id) {
