@@ -50,7 +50,7 @@ fn blocks(body: &str) -> Vec<Block> {
             blocks.push(Block { kind: Kind::Quote, text: CALLOUT.replace(line.trim_start_matches(['>', ' ']), "").into_owned() });
         } else if let Some(c) = ITEM.captures(line) {
             let checked = c.get(2).map(|m| m.as_str().trim() != "[ ]");
-            blocks.push(Block { kind: Kind::Item { indent: c[1].len() / 2, checked }, text: c[3].to_string() });
+            blocks.push(Block { kind: Kind::Item { indent: c[1].replace('\t', "  ").len() / 2, checked }, text: c[3].to_string() });
         } else if let Some(row) = line.strip_prefix('|').and_then(|row| row.strip_suffix('|')) {
             // A table keeps its rows; the line under its head only draws.
             if row.chars().any(|c| !"|-: ".contains(c)) {
@@ -344,7 +344,7 @@ fn turns(body: &str, part_lengths: &[f64]) -> Result<Vec<(f64, String, String)>>
     let mut turns = Vec::new();
     let (mut part, mut offset) = (None::<usize>, 0.0);
     for raw in crate::note::whole_turns(body).lines() {
-        if raw.starts_with("> [!info]") {
+        if crate::history::begins_part(raw) {
             if let Some(p) = part {
                 offset += part_lengths.get(p).copied().unwrap_or(0.0);
             }
@@ -826,6 +826,7 @@ mod tests {
     #[test]
     fn html_for_a_mail_keeps_headings_lists_and_bold() {
         let md = "### Aufgaben\n\n- [ ] **Mia:** 5 < 6 & mehr\n  - `jetzt`\n- [x] fertig\n\n**[00:00:12] Ich:** Hallo\n";
+        assert_eq!(html(&md.replace("  - `", "\t- `")), html(md), "Obsidian indents with a tab");
         assert_eq!(
             html(md),
             "<h3>Aufgaben</h3><ul><li>☐ <b>Mia:</b> 5 &lt; 6 &amp; mehr</li><ul><li><code>jetzt</code></li></ul><li>☑ fertig</li></ul><p><b>[00:00:12] Ich:</b> Hallo</p>"
@@ -899,6 +900,11 @@ mod tests {
         let heard = [spoken::Turn { text: "Hello, see the plan.".into(), words: vec![1.4, 2.0, 2.2, 3.1] }];
         let srt = subtitles(NOTE, &[60.0], &heard, false).unwrap();
         assert!(srt.starts_with("1\n00:00:01,400 --> 00:00:03,925\nMia: Hello, see the plan.\n\n"), "{srt}");
+
+        // A box of the user's own above the transcript begins no part.
+        let boxed = NOTE.replacen("> [!info]", "> [!info] Deadline Friday\n\n> [!info]", 1);
+        assert_ne!(boxed, NOTE);
+        assert!(subtitles(&boxed, &[60.0], &[], false).unwrap().starts_with("1\n00:00:01,000 --> 00:00:02,600\n"));
 
         assert!(subtitles("# Nothing said\n", &[], &[], false).is_err());
     }

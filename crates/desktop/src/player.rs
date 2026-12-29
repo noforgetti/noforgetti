@@ -313,7 +313,11 @@ fn as_wav(path: &Path) -> Result<PathBuf> {
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     let out = dir.join(format!("{key}-{size}.wav"));
     if !out.is_file() {
-        noforgetti_core::audio_file::convert(path, &out)?;
+        // Under another name until it is whole: somebody may press play again, or quit, while it is being written.
+        static COPY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let part = dir.join(format!("{key}-{size}.{}-{}.part", std::process::id(), COPY.fetch_add(1, Relaxed)));
+        noforgetti_core::audio_file::convert(path, &part)?;
+        std::fs::rename(&part, &out)?;
     }
     Ok(out)
 }

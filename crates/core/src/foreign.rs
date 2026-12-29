@@ -112,6 +112,10 @@ fn lines(pieces: &[Piece], html: bool) -> Vec<Line> {
     for label in pieces.iter().filter(|p| p.opens).filter_map(|p| LABEL.captures(&said(p)).map(|c| c[1].to_string())) {
         *often.entry(label).or_default() += 1;
     }
+    // Where nearly every paragraph opens with a name, somebody who speaks once has one too.
+    let opens = pieces.iter().filter(|p| p.opens).count();
+    let by_name = often.values().sum::<usize>() * 5 >= opens * 4 && often.values().filter(|n| **n > 1).count() > 1;
+    let a_name = |label: &str| label.split_whitespace().count() <= 3 && label.split_whitespace().all(|w| w.chars().next().is_some_and(char::is_uppercase));
     let mut names: HashMap<String, String> = HashMap::new();
     let mut unnamed: Vec<String> = Vec::new();
     let mut paragraph = String::new();
@@ -120,7 +124,7 @@ fn lines(pieces: &[Piece], html: bool) -> Vec<Line> {
         let voice = piece.voice.trim_matches(['/', ' ']).to_string();
         let mut text = said(piece);
         let label = LABEL.captures(&text).map(|c| (c[1].to_string(), c[0].len()));
-        let label = label.filter(|(label, _)| UNNAMED.is_match(label) || often.get(label).is_some_and(|n| *n > 1) || html && piece.opens && !voice.is_empty());
+        let label = label.filter(|(label, _)| UNNAMED.is_match(label) || often.get(label).is_some_and(|n| *n > 1) || by_name && piece.opens && a_name(label) || html && piece.opens && !voice.is_empty());
         let who = if let Some((label, len)) = label {
             text.drain(..len);
             names.insert(voice, label.clone());
@@ -223,5 +227,10 @@ mod tests {
         // Many write the name only when the speaker changes.
         let srt = "1\n00:00:01,000 --> 00:00:02,000\nMia: Eins.\n\n2\n00:00:02,000 --> 00:00:03,000\nMia: Zwei.\n\n3\n00:00:03,000 --> 00:00:04,000\nAlso: wir gehen.\n";
         assert_eq!(said(&lines(&cues(srt), false)), [(1.0, "Mia", "Eins."), (2.0, "Mia", "Zwei."), (3.0, "Mia", "Also: wir gehen.")]);
+        // Where every line has a name, so has the one of somebody who speaks once.
+        let cue = |i: usize, text: &str| format!("{i}\n00:00:0{i},000 --> 00:00:0{i},900\n{text}\n\n");
+        let round: String = ["Mia: Eins.", "Tom: Zwei.", "Mia: Drei.", "Ben Vogt: Ja.", "Tom: Gut.", "also: los."].iter().enumerate().map(|(i, text)| cue(i + 1, text)).collect();
+        let who: Vec<String> = lines(&cues(&round), false).into_iter().map(|l| l.speaker).collect();
+        assert_eq!(who, ["Mia", "Tom", "Mia", "Ben Vogt", "Tom", "Tom"]);
     }
 }

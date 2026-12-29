@@ -197,7 +197,7 @@ impl Model {
 }
 
 fn local(unix: i64) -> time::PrimitiveDateTime {
-    note::local_now() + time::Duration::seconds(unix - now())
+    note::local_at(unix)
 }
 
 fn days_until(unix: i64) -> i64 {

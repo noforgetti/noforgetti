@@ -242,7 +242,13 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     let day = front_value(text, "date").and_then(|d| Date::parse(&d, time::macros::format_description!("[year]-[month]-[day]")).ok())?;
     let clock = |h: &str, m: &str| Some(day.with_hms(h.parse().ok()?, m.parse().ok()?, 0).ok()?);
     let start = front_value(text, "start").and_then(|s| s.split_once(':').and_then(|(h, m)| clock(h, m)))?;
-    let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(|c| Some((clock(&c[1], &c[2])?, clock(&c[3], &c[4])?))).collect();
+    // A clock time before the one it follows is past midnight.
+    let next = |time: PrimitiveDateTime, before: PrimitiveDateTime| if time < before { time + time::Duration::DAY } else { time };
+    let pause = |c: regex::Captures| {
+        let from = next(clock(&c[1], &c[2])?, start);
+        Some((from, next(next(clock(&c[3], &c[4])?, start), from)))
+    };
+    let pauses = PAUSE.captures_iter(&text[heading.end()..]).filter_map(pause).collect();
     // The file is as incomplete as before.
     static REMARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*_\(((?:This file is|Diese Datei ist) .+)\)_").unwrap());
     let remark = REMARK.captures(&text[heading.end()..]).map(|c| c[1].to_string()).unwrap_or_default();
@@ -320,6 +326,13 @@ pub(crate) fn date(d: Date) -> String {
 
 pub(crate) fn hm(t: PrimitiveDateTime) -> String {
     format!("{:02}:{:02}", t.hour(), t.minute())
+}
+
+/// A moment (Unix seconds) as this computer's clock shows it then: before or after the clocks change it is another hour.
+pub fn local_at(unix: i64) -> PrimitiveDateTime {
+    let at = time::OffsetDateTime::from_unix_timestamp(unix).unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let at = at.to_offset(time::UtcOffset::local_offset_at(at).unwrap_or(time::UtcOffset::UTC));
+    PrimitiveDateTime::new(at.date(), at.time())
 }
 
 /// Now on this computer's clock: notes and the history use local wall-clock time, like the user does.
@@ -490,6 +503,11 @@ static FRONTMATTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)\A---\r?
 /// The frontmatter block with its closing line, or "" when the note has none.
 pub fn frontmatter(text: &str) -> &str {
     FRONTMATTER.find(text).map_or("", |m| m.as_str())
+}
+
+/// From the heading of the transcript on; a note without one is all transcript.
+pub fn from_transcript(text: &str) -> &str {
+    TRANSCRIPT_HEADING.find(text).map_or(text, |heading| &text[heading.end()..])
 }
 
 /// The note without its frontmatter.
@@ -752,6 +770,11 @@ pub fn set_line_text(text: &str, clock: &str, who: &str, old: &str, new: &[(Stri
     let Some(found) = line.find(text) else { return text.to_string() };
     let gap = &found.as_str()[found.as_str().trim_end().len()..];
     let nl = newline(text);
+    let rest = &text[found.end()..];
+    // What follows in a paragraph of its own is still theirs, and not of whoever spoke before.
+    if new.iter().all(|(_, words)| words.trim().is_empty()) && rest.lines().next().is_some_and(|line| !line.trim().is_empty() && goes_on(line)) {
+        return refresh_speakers(&format!("{}**[{clock}] {who}:** {rest}", &text[..found.start()]));
+    }
     let pieces: Vec<String> = new.iter().map(|(clock, words)| format!("**[{clock}] {who}:** {}", one_line(words))).collect();
     let put = if pieces.is_empty() { String::new() } else { pieces.join(&format!("{nl}{nl}")) + gap };
     refresh_speakers(&format!("{}{put}{}", &text[..found.start()], &text[found.end()..]))
@@ -1137,6 +1160,37 @@ mod tests {
         assert!(text.contains("\n\n_(This file is incomplete.)_\n\n**[00:00:00]"), "{text}");
         let new = retranscribed(&text.replace('\n', "\r\n"), &[line(Speaker::Others, 0.0, "New words.")], "Cohere").unwrap();
         assert!(new.contains("\r\n\r\n_(This file is incomplete.)_\r\n\r\n**[00:00:00]") && new.contains("New words."), "{new}");
+    }
+
+    #[test]
+    fn a_second_paragraph_stays_with_who_said_it() {
+        let note = "## Transcript\n\n**[00:00:01] Me:** Fine.\n\n**[00:00:05] Mia:** Hello.\n\nOne more thing.\n\n**[00:00:09] Me:** Bye.\n";
+        let without = set_line_text(note, "00:00:05", "Mia", "Hello.", &[]);
+        assert_eq!(without, note.replace("Hello.\n\nOne more thing.", "One more thing."));
+        assert_eq!(set_line_text(&without, "00:00:05", "Mia", "One more thing.", &[]), note.replace("**[00:00:05] Mia:** Hello.\n\nOne more thing.\n\n", ""));
+    }
+
+    #[test]
+    fn a_moment_is_shown_with_the_clock_of_its_day() {
+        let now = time::OffsetDateTime::now_utc().unix_timestamp();
+        assert!((local_at(now) - local_now()).abs() < time::Duration::seconds(5));
+        // Half a year apart it is the same hour in UTC, and here one more or less where the clocks change.
+        let (winter, summer) = (datetime!(2027-01-15 12:00 UTC), datetime!(2027-07-15 12:00 UTC));
+        let shift = |at: time::OffsetDateTime| time::UtcOffset::local_offset_at(at).unwrap_or(time::UtcOffset::UTC).whole_hours();
+        assert_eq!(local_at(summer.unix_timestamp()).hour() as i8 - local_at(winter.unix_timestamp()).hour() as i8, shift(summer) - shift(winter));
+    }
+
+    #[test]
+    fn pauses_past_midnight_stay_where_they_were() {
+        let _german = crate::i18n::test_language(true);
+        let (mut m, dir) = (meeting("Nachtschicht"), tempfile::tempdir().unwrap());
+        (m.call_start, m.start, m.end) = (datetime!(2026-12-28 23:30), datetime!(2026-12-28 23:30), datetime!(2026-12-29 00:40));
+        m.pauses = vec![(datetime!(2026-12-28 23:50), datetime!(2026-12-29 00:05)), (datetime!(2026-12-29 00:20), datetime!(2026-12-29 00:25))];
+        let lines = [line(Speaker::Me, 60.0, "Vorher."), line(Speaker::Me, 1500.0, "Dazwischen."), line(Speaker::Me, 2700.0, "Nachher.")];
+        let first = fs::read_to_string(write(dir.path(), &m, &lines).unwrap()).unwrap();
+        let order = ["Vorher", "23:50–00:05", "Dazwischen", "00:20–00:25", "Nachher"].map(|part| first.find(part).unwrap());
+        assert!(order.is_sorted(), "{first}");
+        assert_eq!(retranscribed(&first, &lines, "Parakeet").unwrap(), first);
     }
 
     #[test]

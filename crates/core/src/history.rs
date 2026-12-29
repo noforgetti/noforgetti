@@ -335,6 +335,12 @@ static INFO: LazyLock<Regex> = LazyLock::new(|| {
 });
 static SPEAKER_LINE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?Rm)^\*\*(?:\[[^\]]*\] )?([^:*]+):\*\*\s*(.+)$").unwrap());
 
+/// Whether this line begins a recorded part, and is no box of the user's own.
+pub(crate) fn begins_part(line: &str) -> bool {
+    static PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^> \[!info\] (?:Recorded|Aufgenommen) \d{4}-\d{2}-\d{2}").unwrap());
+    PART.is_match(line)
+}
+
 /// "2026-12-14 10:00", the info line's and frontmatter's form.
 fn parse_stamp(text: &str) -> Option<PrimitiveDateTime> {
     PrimitiveDateTime::parse(text, time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]")).ok()
@@ -420,7 +426,7 @@ fn find_audio(loose: &[PathBuf], start: PrimitiveDateTime, title: &str) -> Vec<P
 
 fn excerpt(text: &str) -> String {
     let mut s = String::new();
-    for line in SPEAKER_LINE.captures_iter(text) {
+    for line in SPEAKER_LINE.captures_iter(note::from_transcript(text)) {
         if !s.is_empty() {
             s.push_str("  ");
         }
@@ -438,7 +444,7 @@ fn shorten(s: String, max: usize) -> String {
 
 /// What was said, speaker by speaker ("Mia: text" per line), for copying the transcript.
 pub fn transcript_text(text: &str) -> String {
-    SPEAKER_LINE.captures_iter(&note::whole_turns(text)).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
+    SPEAKER_LINE.captures_iter(&note::whole_turns(note::from_transcript(text))).map(|c| format!("{}: {}\n", c[1].trim(), c[2].trim())).collect()
 }
 
 /// The words of a search; what stands in quotation marks is one.
@@ -747,6 +753,9 @@ mod tests {
         assert_eq!(entry.parts[1].duration, Duration::minutes(20)); // past midnight
         assert_eq!(entry.duration, Duration::minutes(50));
         assert_eq!(transcript_text(&renamed), "Ich: Hallo.\nIch: Weiter.\n");
+        // Bold words with a colon in the summary are nobody's words.
+        let summary = "# T\n\n## Summary\n\n**Key points:** the budget\n\n_AI summary by x_\n\n## Transcript\n\n**[00:00:01] Mia:** Hello.\n\nAnd welcome.\n";
+        assert_eq!((transcript_text(summary).as_str(), excerpt(summary).as_str()), ("Mia: Hello. And welcome.\n", "Mia: Hello."));
     }
 
     #[cfg(windows)]

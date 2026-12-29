@@ -406,7 +406,7 @@ fn row_menu(menu: PopupMenu, path: &std::path::Path, summary: bool, cx: &mut App
     })));
     let menu = if summary {
         menu.item(entry(IconName::Copy, t("Copy summary", "Zusammenfassung kopieren")).on_click(to(|path, _, cx| {
-            match std::fs::read_to_string(path).map(|text| noforgetti_core::note::summary_text(&text)) {
+            match noforgetti_core::note::read(path).map(|text| noforgetti_core::note::summary_text(&text)) {
                 Ok(Some(text)) => crate::clipboard::copy_formatted(&text, cx),
                 Ok(None) => {}
                 Err(e) => app::model(cx).update(cx, |m, _| m.say(app::Tone::Error, e.to_string())),
