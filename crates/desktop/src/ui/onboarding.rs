@@ -19,7 +19,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use noforgetti_core::download::{self, Progress};
 use noforgetti_core::i18n::{self, t};
-use noforgetti_core::{carry, mend, models};
+use noforgetti_core::{carry, mend, models, paths};
 use noforgetti_core::summary::local;
 use noforgetti_core::recorder::{self, Recording};
 use std::path::PathBuf;
@@ -84,9 +84,11 @@ pub fn init(cx: &mut App) {
             if !noforgetti_core::summary::model_missing(&m.config) {
                 m.summarise_waiting();
             }
-            // A new version from a stick: it may need other files than the one before.
+            // A new version from a stick may need other files than the one before. Mostly it does not, and then nothing is said.
             if let Some(folder) = carry::remembered().filter(|_| m.config.privacy.offline) {
-                m.bring_models(folder, cx);
+                let lacks = !models::missing(models::selected(&m.config.transcription.model), m.config.transcription.separate_speakers).is_empty()
+                    || noforgetti_core::summary::model_missing(&m.config);
+                if lacks && carry::look(&folder).size(&paths::models_dir()) > 0 { m.bring_models(folder, cx) } else { carry::forget() }
             }
         } else {
             m.start.from = crate::offline::came_along();
