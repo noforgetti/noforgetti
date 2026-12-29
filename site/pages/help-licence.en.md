@@ -5,7 +5,7 @@ title: Licence, chipping in and support package
 description: Free and open source (GPL 3.0). Chip in from €3, support packages for companies from €490 a year, licence file and renewal.
 kind: help
 order: 5
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti is open source under the [GNU GPL 3.0](https://github.com/noforgetti/noforgetti/blob/main/LICENSE) and free for everyone: privately, at work and in organisations of any size. The app is the same for everyone, and nothing is ever locked. You may use, study, change and share Noforgetti. The name and logo stay protected ([notices](https://github.com/noforgetti/noforgetti/blob/main/NOTICE.md)).
@@ -24,7 +24,7 @@ You get a supporter licence file. Loaded in the app, it says thank you, and Nofo
 
 ## Support packages for companies
 
-Noforgetti is free for companies too. If you want somebody who answers, take a support package: help by email straight from the developer, at a fixed price a year for the whole company. Small costs €490 (up to 50 people), Medium €990 (up to 250), Large €2,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
+Noforgetti is free for companies too. With a support package you get help by email straight from the developer and pay for further development, at a fixed price a year for the whole company. Small costs €490 (up to 50 people), Medium €990 (up to 250), Large €2,900 (more than 250), plus VAT where it applies. What is included is on [Noforgetti for companies](/business/#packages); the details are in the [terms](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
 In the app, Settings → Licence → "See the support packages" leads there. You order with a short form. You confirm the order with a link we email you, get an invoice and pay by bank transfer.
 

@@ -120,7 +120,10 @@ img { max-width: 100%; height: auto; display: block; }
 .closing .dl-other .dl-pop > a.all, .cta-band .dl-other .dl-pop > a.all { color: var(--mute); }
 .closing .dl-other:hover .dl-pop, .closing .dl-other:focus-within .dl-pop { transform: translate(-50%, 0); }
 /* Halfway between, the list opens to the left: to the right it would make the page wider than the window. */
-@media (max-width: 1000px) { .dl-pop { left: auto; right: 0; } }
+@media (max-width: 1100px) {
+  .dl-pop, .closing .dl-pop { left: auto; right: 0; transform: translateY(-4px); }
+  .closing .dl-other:hover .dl-pop, .closing .dl-other:focus-within .dl-pop { transform: none; }
+}
 /* Narrower rows (smaller windows, the price cards, phones) keep the buttons side by side: first "Other versions"
    shrinks to its arrow, then the buttons share the row with short names, at last they drop their logos. */
 @container (max-width: 599px) {
@@ -912,6 +915,7 @@ footer .wrap { container-type: inline-size; }
   .side-m ol { list-style: none; margin: 0; padding: 0 8px 10px; }
   .side-m a { display: block; padding: 10px 10px; border-radius: 10px; text-decoration: none; color: var(--mute); font-size: 15px; }
   .side-m a[aria-current] { color: var(--ink); font-weight: 600; background: var(--card); }
+  .prose table { display: block; overflow-x: auto; }
 }
 @media (max-width: 720px) {
   h1, h2, h3, .tile h3, .quote p { overflow-wrap: break-word; hyphens: auto; }
@@ -936,7 +940,7 @@ footer .wrap { container-type: inline-size; }
   .lines li { font-size: 17px; padding: 20px 0; }
   .facts > div { grid-template-columns: 1fr; gap: 8px; }
   .sec-head { margin-bottom: 32px; }
-  .bento, .bento.b4 { grid-template-columns: 1fr; }
+  .bento, .bento.b4 { grid-template-columns: minmax(0, 1fr); }
   .bx, .bx.w3, .bx.w4, .tile, .tile.w2, .tile.w3, .tile.w4 { grid-column: auto; }
   .bx { min-height: 0; padding: 26px; }
   .tile { min-height: 0; padding: 26px; }
@@ -951,7 +955,6 @@ footer .wrap { container-type: inline-size; }
   .page-hero { padding-top: 48px; }
   .doc { padding-top: 40px; }
   .who td.free { white-space: normal; }
-  .prose table { display: block; overflow-x: auto; }
   .prose th, .prose td { min-width: 13em; }
   .prose td:first-child, .prose th:first-child { min-width: 9em; }
   .btn { height: 50px; }

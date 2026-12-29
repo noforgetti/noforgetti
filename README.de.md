@@ -60,7 +60,7 @@ Die Windows-Datei hat noch kein bezahltes Code-Signing-Zertifikat, deshalb kann 
 
 **Kostenlos für alle**, privat und im Job, in Organisationen jeder Größe. Open Source unter der [GNU GPL 3.0](LICENSE). Nichts wird je gesperrt.
 
-**Support-Pakete für Firmen**, ab 490 € im Jahr für die ganze Firma: Hilfe per E-Mail direkt vom Entwickler, bezahlt auf Rechnung. Das Programm ist auch für Firmen kostenlos. [Pakete](https://noforgetti.com/de/firmen/#packages) · [Bedingungen](SUPPORT-PACKAGE.md)
+**Support-Pakete für Firmen**, ab 490 € im Jahr für die ganze Firma: Hilfe per E-Mail direkt vom Entwickler, bezahlt auf Rechnung. Die Pakete bezahlen auch die Weiterentwicklung. Das Programm ist auch für Firmen kostenlos. [Pakete](https://noforgetti.com/de/firmen/#packages) · [Bedingungen](SUPPORT-PACKAGE.md)
 
 Ich baue Noforgetti allein und ohne Investoren. Wenn es dir hilft, [hilf mit, monatlich ab 3 € oder einmalig, den Betrag wählst du](https://license.noforgetti.com/support): Davon zahle ich den Server, das Zertifikat für Windows, das Apple-Entwicklerkonto und die Werkzeuge, mit denen ich baue. [Hinweise](NOTICE.md)
 

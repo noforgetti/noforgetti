@@ -377,10 +377,10 @@ impl Status {
             kicker: t("Support packages", "Support-Pakete").into(),
             title: t("Help for your company", "Hilfe für deine Firma").into(),
             body: t(
-                "By email straight from the developer, with rollout, rules and bugs. One flat price a year for the whole \
-                 company, not per person, paid by invoice.",
-                "Per E-Mail direkt vom Entwickler, beim Verteilen, bei Regeln und bei Fehlern. Ein fester Preis im Jahr für \
-                 die ganze Firma, nicht pro Person, bezahlt auf Rechnung.",
+                "Support by email straight from the developer, with rollout, rules and bugs. The package also pays for the further \
+                 development of Noforgetti. One flat price a year for the whole company, paid by invoice.",
+                "Support per E-Mail direkt vom Entwickler, beim Verteilen, bei Regeln und bei Fehlern. Das Paket bezahlt auch die \
+                 Weiterentwicklung von Noforgetti. Ein fester Preis im Jahr für die ganze Firma, auf Rechnung.",
             )
             .into(),
             actions: vec![Action::ForOrganisations],

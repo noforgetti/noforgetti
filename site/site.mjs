@@ -15,7 +15,7 @@ export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url
 // about the download says so. The release sets the version, and with it they all change by themselves.
 export const RELEASED = !APP_VERSION.includes("-");
 // Content date shown on every page and in its structured data. Bump when the texts change.
-export const UPDATED = "2026-12-28";
+export const UPDATED = "2026-12-29";
 
 export const T = (lang, en, de) => (lang === "de" ? de : en);
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -72,6 +72,8 @@ const TOKENS = {
     : T(l, "Version 1.0 is coming soon. Once it is out, download it here and follow the [help](/help/).", "Version 1.0 kommt bald. Sobald sie da ist, lädst du sie hier herunter und folgst der [Hilfe](/de/hilfe/).")),
   releases: (l) => (RELEASED ? T(l, `Every version is on [GitHub releases](${REPO}/releases/latest).`, `Jede Version liegt bei den [GitHub-Releases](${REPO}/releases/latest).`)
     : T(l, "From version 1.0 on, every version is on GitHub Releases.", "Ab Version 1.0 liegt jede Version bei den GitHub-Releases.")),
+  // Beside the packages: nobody should order help for a program without knowing that it is not out yet.
+  early: (l) => (RELEASED ? "" : T(l, "Version 1.0 is coming soon. You can order now; your year starts with the date of the invoice. ", "Version 1.0 kommt bald. Bestellen könnt ihr schon jetzt; euer Jahr beginnt mit dem Rechnungsdatum. ")),
   releasesLine: () => (RELEASED ? `- [Releases](${REPO}/releases/latest): download` : "- Download: version 1.0 is coming soon"),
   osApp: () => (MAC_READY ? "Windows, macOS" : "Windows"),
   osLd: () => (MAC_READY ? "Windows 10, Windows 11, macOS 14.6" : "Windows 10, Windows 11"),

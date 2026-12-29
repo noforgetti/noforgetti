@@ -5,7 +5,7 @@ title: Lizenz, Unterstützung und Support-Paket
 description: Kostenlos und Open Source (GPL 3.0). Unterstützen ab 3 €, Support-Pakete für Firmen ab 490 € im Jahr, Lizenzdatei und Verlängerung.
 kind: help
 order: 5
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti ist Open Source unter der [GNU GPL 3.0](https://github.com/noforgetti/noforgetti/blob/main/LICENSE) und für alle kostenlos: privat, im Job und in Organisationen jeder Größe. Die App ist für alle dieselbe, gesperrt wird nie etwas. Du darfst Noforgetti nutzen, prüfen, ändern und weitergeben. Name und Logo bleiben geschützt ([Hinweise](https://github.com/noforgetti/noforgetti/blob/main/NOTICE.md)).
@@ -24,7 +24,7 @@ Du bekommst eine Unterstützer-Lizenzdatei. In der App geladen, sagt sie Danke, 
 
 ## Support-Pakete für Firmen
 
-Noforgetti ist auch für Firmen kostenlos. Wer jemanden will, der antwortet, nimmt ein Support-Paket: Hilfe per E-Mail direkt vom Entwickler, zu einem festen Preis im Jahr für die ganze Firma. Klein kostet 490 € (bis 50 Personen), Mittel 990 € (bis 250), Groß 2.900 € (mehr als 250), zuzüglich Umsatzsteuer, wo sie anfällt. Was enthalten ist, steht auf [Noforgetti für Firmen](/de/firmen/#packages), das Genaue in den [Bedingungen](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
+Noforgetti ist auch für Firmen kostenlos. Mit einem Support-Paket bekommt ihr Hilfe per E-Mail direkt vom Entwickler und bezahlt die Weiterentwicklung, zu einem festen Preis im Jahr für die ganze Firma. Klein kostet 490 € (bis 50 Personen), Mittel 990 € (bis 250), Groß 2.900 € (mehr als 250), zuzüglich Umsatzsteuer, wo sie anfällt. Was enthalten ist, steht auf [Noforgetti für Firmen](/de/firmen/#packages), das Genaue in den [Bedingungen](https://github.com/noforgetti/noforgetti/blob/main/SUPPORT-PACKAGE.md).
 
 In der App führt Einstellungen → Lizenz → „Support-Pakete ansehen“ dorthin. Bestellt wird über ein kurzes Formular. Du bestätigst die Bestellung mit einem Link, den wir dir mailen, bekommst eine Rechnung und bezahlst per Überweisung.
 
