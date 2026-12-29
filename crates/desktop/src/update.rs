@@ -74,7 +74,11 @@ impl Model {
         if self.config.privacy.offline || self.updates_managed() || matches!(self.updates.state, State::Checking | State::Downloading(..)) {
             return;
         }
-        self.updates.state = State::Checking;
+        // One that waits for the end of a recording goes on waiting.
+        let known = self.updates.state.clone();
+        if !matches!(known, State::Ready(..)) {
+            self.updates.state = State::Checking;
+        }
         self.updates.last_check = Some(since_boot());
         self.updates.retry_at = None;
         cx.notify();
@@ -82,22 +86,37 @@ impl Model {
         let task = cx.background_executor().spawn(async move { update::check(&Feed::from_env(), &Version::current(), beta, update::platform()) });
         cx.spawn(async move |this, cx| {
             let result = task.await;
-            this.update(cx, |m, cx| m.checked(result, cx)).ok();
+            this.update(cx, |m, cx| m.checked(known, result, cx)).ok();
         })
         .detach();
     }
 
-    fn checked(&mut self, result: anyhow::Result<Option<Update>>, cx: &mut Context<Self>) {
+    fn checked(&mut self, known: State, result: anyhow::Result<Option<Update>>, cx: &mut Context<Self>) {
         self.updates.state = match result {
-            // A download that is already done or running for this version stays.
-            Ok(Some(found)) => match std::mem::replace(&mut self.updates.state, State::Unchecked) {
+            // A download that is already done for this version stays.
+            Ok(Some(found)) => match known {
                 State::Ready(u, file) if u.version >= found.version => State::Ready(u, file),
-                _ => State::Available(found),
+                _ => {
+                    self.updates.state = State::Available(found);
+                    // "Update" was clicked, and by the end of the recording there is a newer one.
+                    if self.updates.install_when_idle {
+                        self.download_update(cx);
+                    }
+                    return cx.notify();
+                }
             },
-            Ok(None) => State::UpToDate(Instant::now()),
+            Ok(None) => {
+                self.updates.install_when_idle = false;
+                State::UpToDate(Instant::now())
+            }
             Err(e) => {
                 log::warn!("update check failed: {e:#}");
                 self.updates.retry_at = Some(Instant::now() + Duration::from_secs(30 * 60));
+                // What is known to be there still is.
+                if matches!(known, State::Available(_) | State::Ready(..)) {
+                    self.updates.state = known;
+                    return cx.notify();
+                }
                 let why = format!("{e:#}");
                 // An answer from the server says what it was; everything else is "no connection".
                 let why = if why.contains("HTTP ") { why } else { t("no connection to GitHub", "keine Verbindung zu GitHub").into() };
@@ -253,6 +272,9 @@ impl Model {
                 self.policy = rules;
                 self.set(cx, |_| {});
             }
+        }
+        if self.changed_by_hand() {
+            self.set(cx, |_| {});
         }
         let due = |last: Option<f64>| last.is_none_or(|t| since_boot() - t >= DAY);
         // Nothing goes online before the first "Let's go", beside which this very switch is.

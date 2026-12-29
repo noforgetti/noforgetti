@@ -190,6 +190,10 @@ pub fn bare(answer: &str) -> String {
     if let Some(close) = text.find("</think>") {
         text.replace_range(..close + "</think>".len(), "");
     }
+    // Cut off in the middle of a thought. A "<think>" that somebody talks about stands inside a sentence.
+    if text.trim_start().starts_with("<think>") {
+        text.clear();
+    }
     let text = text.trim();
     let fenced = text.strip_prefix("```").and_then(|t| t.strip_suffix("```")).and_then(|t| t.split_once('\n'));
     match fenced {

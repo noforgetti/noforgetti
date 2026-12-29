@@ -58,16 +58,15 @@ pub fn init(cx: &mut App) {
         cx.background_executor().timer(Duration::from_secs(180)).await;
         loop {
             let config = cx.update(|cx| app::model(cx).read(cx).config.clone());
-            let renewed = cx
+            // Also without a newer file: the app runs for weeks, and what the page says about the date moves on.
+            let _ = cx
                 .background_executor()
                 .spawn(async move { license::renew(&config, license::today(), |url| noforgetti_core::http::get(url, &[])?.check()?.bytes()) })
                 .await;
-            if renewed.is_some() {
-                cx.update(|cx| app::model(cx).update(cx, |m, cx| {
-                    m.refresh_license();
-                    cx.notify();
-                }));
-            }
+            cx.update(|cx| app::model(cx).update(cx, |m, cx| {
+                m.refresh_license();
+                cx.notify();
+            }));
             cx.background_executor().timer(Duration::from_secs(24 * 3600)).await;
         }
     })

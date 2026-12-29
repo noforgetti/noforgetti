@@ -13,7 +13,7 @@
 use crate::download::{self, Progress};
 use crate::i18n::t;
 use crate::{http, paths};
-use anyhow::{Result, bail};
+use anyhow::{Result, bail, ensure};
 use p256::ecdsa::{Signature, VerifyingKey, signature::Verifier};
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -193,7 +193,11 @@ pub fn check(feed: &Feed, current: &Version, beta: bool, platform: &str) -> Resu
     let response = http::get(&feed.stable, &[("Accept", "application/json")])?;
     // No release has been published yet.
     if response.status != 404 {
-        consider(parse_manifest(&response.check()?.text()?, platform, &feed.allowed_prefix));
+        let text = response.check()?.text()?;
+        // The sign-in page of a hotel, or half a file: that says nothing about being up to date.
+        let said = serde_json::from_str::<Value>(&text).ok().and_then(|v| Version::parse(v["version"].as_str()?));
+        ensure!(said.is_some(), t("the answer could not be read", "die Antwort war nicht lesbar"));
+        consider(parse_manifest(&text, platform, &feed.allowed_prefix));
     }
     if beta {
         // The beta feed is optional: when it fails, the stable result still counts.
@@ -410,6 +414,11 @@ mod tests {
         assert_eq!(check(&feed, &v("1.2.0"), true, "win-x64").unwrap().unwrap().version, v("1.3.0-beta.1"));
         // Having left the beta channel, nobody is moved back: 1.3.0 is newer than every beta feed entry.
         assert!(check(&feed, &v("1.3.0"), true, "win-x64").unwrap().is_none());
+        // The sign-in page of a hotel, or half a file, is no "up to date".
+        for page in ["<html>Sign in</html>", "{\"version\":\"1.2", "{}"] {
+            let base = serve(|_| vec![("/latest.json", page.as_bytes().to_vec())]);
+            assert!(check(&super::tests::feed(&base), &v("1.1.0"), false, "win-x64").is_err(), "{page}");
+        }
         // Beta off: only the stable feed counts.
         assert!(check(&feed, &v("1.2.0"), false, "win-x64").unwrap().is_none());
     }

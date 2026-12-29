@@ -39,6 +39,10 @@ pub fn set_offline(on: bool) {
     OFFLINE.store(on, Ordering::Relaxed);
 }
 
+pub fn is_offline() -> bool {
+    OFFLINE.load(Ordering::Relaxed)
+}
+
 /// Returned instead of connecting while offline mode is on, so the UI can say why and offer the switch.
 #[derive(Debug)]
 pub struct Offline;
@@ -203,7 +207,7 @@ fn send_once(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idl
         // it listens, so its failures are no news either.
         return backend::send(method, &target, headers, body, idle);
     }
-    if OFFLINE.load(Ordering::Relaxed) {
+    if is_offline() {
         journal::record(method, target.host, path, "offline");
         return Err(Offline.into());
     }

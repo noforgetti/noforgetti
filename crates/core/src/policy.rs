@@ -85,8 +85,11 @@ impl Policy {
                 Err(why) => log::warn!("organisation rule {key} ignored: {why}"),
             }
         }
-        if let Ok(fixed) = serde_json::from_value(tree) {
+        if let Ok(fixed) = serde_json::from_value::<Config>(tree) {
+            // What the file never holds is not in the tree either.
+            let (damaged, people) = (config.damaged, config.transcription.people);
             *config = fixed;
+            (config.damaged, config.transcription.people) = (damaged, people);
         }
     }
 }
@@ -244,7 +247,12 @@ fn set(tree: &mut Value, key: &str, value: &Value) -> bool {
         if parts.peek().is_none() {
             let coerced = match (&*child, value) {
                 (Value::Bool(_), Value::Number(n)) => Value::Bool(n.as_i64().unwrap_or(0) != 0),
-                (Value::Bool(_), Value::String(s)) => Value::Bool(matches!(s.to_ascii_lowercase().as_str(), "1" | "true" | "yes")),
+                // A word nobody knows is no "off": a rule that forbids something would allow it.
+                (Value::Bool(_), Value::String(s)) => match s.trim().to_lowercase().as_str() {
+                    "1" | "true" | "yes" | "on" | "enabled" | "ja" | "an" => Value::Bool(true),
+                    "0" | "false" | "no" | "off" | "disabled" | "nein" | "aus" => Value::Bool(false),
+                    _ => return false,
+                },
                 // Whole numbers stay whole: a float 45.0 would not fit an integer setting and sink every rule.
                 (Value::Number(_), Value::String(s)) => match s.trim().parse::<i64>() {
                     Ok(i) => Value::from(i),
@@ -324,7 +332,9 @@ mod tests {
             ("no.such".to_string(), Value::from(1)),
         ]));
         let mut c = Config::default();
+        c.damaged = true;
         policy.apply(&mut c);
+        assert!(c.damaged, "the app still says that the settings file is damaged");
         assert_eq!(c.recording.start_mode, "Manual");
         assert!(c.privacy.offline);
         assert_eq!(c.recording.minimum_seconds, 45);
@@ -345,6 +355,12 @@ mod tests {
         assert_eq!(rules("recording.keep_audio_days", "-1".into()).recording.keep_audio_days, -1);
         assert_eq!(rules("recording.disabled_apps", vec!["Zoom", "3CX"].into()).recording.disabled_apps, ["Zoom", "3CX"]);
         assert_eq!(rules("general.name", Value::Null).general.name, "");
+        // "on" is no "off", and a word nobody knows is neither: the rule does not count, and `--policy` says so.
+        for (word, on) in [("on", true), ("true ", true), ("Ja", true), ("off", false), ("nein", false)] {
+            assert_eq!(rules("privacy.offline", word.into()).privacy.offline, on, "{word}");
+            assert_eq!(rules("updates.auto", word.into()).updates.auto, on, "{word}");
+        }
+        assert!(lay(&serde_json::to_value(Config::default()).unwrap(), "privacy.offline", &"perhaps".into()).is_err());
         let home = std::env::var("PATH").unwrap();
         assert_eq!(rules("general.notes_folder", r"%PATH%\Notes".into()).general.notes_folder, format!(r"{home}\Notes"));
         assert_eq!(rules("general.notes_folder", "%no such%".into()).general.notes_folder, "%no such%");

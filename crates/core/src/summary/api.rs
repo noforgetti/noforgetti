@@ -235,7 +235,11 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
 
     if !response.header("Content-Type").is_some_and(|c| c.contains("event-stream")) {
         let v: Value = response.json().map_err(|_| not_understood())?;
-        let choice = &v["choices"][0];
+        // LM Studio answers an address it does not know (without the "/v1") with an error and "200 OK".
+        if v.get("error").is_some_and(|e| !e.is_null()) {
+            bail!("{}", error_text(&v));
+        }
+        let choice = v["choices"].get(0).ok_or_else(not_understood)?;
         out.text = choice["message"]["content"].as_str().unwrap_or("").into();
         out.finish = choice["finish_reason"].as_str().unwrap_or("stop").into();
         out.model = v["model"].as_str().map(Into::into);
@@ -254,7 +258,7 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
                 break;
             }
             let v: Value = serde_json::from_str(&event.data).map_err(|_| not_understood())?;
-            if v.get("error").is_some() {
+            if v.get("error").is_some_and(|e| !e.is_null()) {
                 bail!("{}", error_text(&v));
             }
             if let Some(m) = v["model"].as_str() {
@@ -276,10 +280,19 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
 
     match out.finish.as_str() {
         "content_filter" => bail!(t("{} declined to answer. The note was not changed.", "{} hat die Anfrage abgelehnt. Die Notiz wurde nicht verändert.").replace("{}", name)),
-        "length" => out.text.push_str("\n\n_(…)_"),
+        "length" => cut_off(&mut out.text),
         _ => {}
     }
     Ok(out)
+}
+
+/// Marks an answer that was longer than it may be. One that is over before its first word (the model thought too long) stays
+/// empty, or the mark alone would replace a good summary.
+fn cut_off(text: &mut String) {
+    *text = super::note_text::bare(text);
+    if !text.is_empty() {
+        text.push_str("\n\n_(…)_");
+    }
 }
 
 fn anthropic_chat(conn: &Conn, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<(String, String)> {
@@ -325,7 +338,7 @@ fn anthropic_chat(conn: &Conn, system: &str, user: &str, cancel: &AtomicBool, on
     }
     match stop.as_str() {
         "refusal" => bail!(t("Claude declined to answer. The note was not changed.", "Claude hat die Anfrage abgelehnt. Die Notiz wurde nicht verändert.")),
-        "max_tokens" => text.push_str("\n\n_(…)_"),
+        "max_tokens" => cut_off(&mut text),
         _ => {}
     }
     Ok((text, model))
@@ -369,6 +382,12 @@ pub fn list_models(config: &Config, provider: &Provider) -> Result<Vec<String>> 
 fn list_with(conn: &Conn) -> Result<Vec<String>> {
     let path = if conn.kind == Kind::Anthropic { "/models?limit=1000" } else { "/models" };
     let v = conn.get(path)?;
+    if v.get("error").is_some_and(|e| !e.is_null()) {
+        bail!("{}: {}", conn.no_json(), error_text(&v));
+    }
+    if !v["data"].is_array() {
+        return Err(conn.no_json());
+    }
     const NOT_CHAT: [&str; 18] =
         ["embed", "tts", "whisper", "transcri", "dall-e", "imagen", "image", "moderation", "audio", "realtime", "search", "davinci", "babbage", "aqa", "veo", "sora", "guard", "rerank"];
     let mut ids: Vec<String> = v["data"]
@@ -456,6 +475,28 @@ mod tests {
         let conn = Conn::openai("Own", &url, None, "m");
         let (text, _) = chat_with(&conn, "s", "u", &NEVER, &mut |_| {}).unwrap();
         assert_eq!(text, "Teil\n\n_(…)_");
+    }
+
+    #[test]
+    fn an_answer_that_ended_before_its_first_word_is_empty() {
+        // A model that thinks used up the whole answer: the mark alone would replace a good summary.
+        for said in ["", "<think>The user wants a summary. First", "  "] {
+            let body = json!({"choices": [{"message": {"content": said}, "finish_reason": "length"}]}).to_string();
+            let url = serve(move |_| respond("200 OK", "Content-Type: application/json\r\n", body.as_bytes()));
+            let (text, _) = chat_with(&Conn::openai("X", &url, None, "m"), "", "", &NEVER, &mut |_| {}).unwrap();
+            assert_eq!(text, "", "{said:?}");
+        }
+    }
+
+    #[test]
+    fn an_address_without_its_end_is_told_and_not_taken_for_silence() {
+        let url = serve(|_| respond("200 OK", "Content-Type: application/json\r\n", br#"{"error":"Unexpected endpoint or method. (POST /chat/completions)"}"#));
+        let conn = Conn::openai("My server", &url, None, "m");
+        assert!(chat_with(&conn, "", "", &NEVER, &mut |_| {}).unwrap_err().to_string().contains("Unexpected endpoint"));
+        assert!(test_with(&conn).unwrap_err().to_string().contains("Unexpected endpoint"));
+        // Some send "error": null along with a good answer.
+        let url = serve(|_| respond("200 OK", "Content-Type: application/json\r\n", br#"{"error":null,"choices":[{"message":{"content":"Da"},"finish_reason":"stop"}]}"#));
+        assert_eq!(chat_with(&Conn::openai("X", &url, None, "m"), "", "", &NEVER, &mut |_| {}).unwrap().0, "Da");
     }
 
     #[test]

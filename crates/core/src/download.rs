@@ -335,6 +335,10 @@ fn fetch(url: &str, part: &Path, expected_size: Option<u64>, progress: &mut impl
         if cancel.load(Ordering::Relaxed) {
             return Err(cancelled());
         }
+        // Switched on meanwhile: what is there already stays for later.
+        if http::is_offline() {
+            return Err(http::Offline.into());
+        }
         let n = response.read(&mut buf)?;
         if n == 0 {
             break;

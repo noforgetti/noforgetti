@@ -117,7 +117,8 @@ pub fn fits() -> bool {
 /// Whether the recommended model may come by itself: the disk has room and the connection is not a phone's or another
 /// one that costs by the gigabyte.
 pub fn easy_to_fetch() -> bool {
-    let needed = download_size(recommended()) + download::SPARE;
+    let there = std::fs::metadata(download::part_path(&path_of(recommended()))).map_or(0, |m| m.len());
+    let needed = download_size(recommended()).saturating_sub(there) + download::SPARE;
     download::free_space(&paths::models_dir()).is_none_or(|free| free > needed) && !download::metered()
 }
 
@@ -130,8 +131,10 @@ pub fn model(id: &str) -> &'static Model {
     })
 }
 
+/// Whether the model lies here. The program that runs it is small beside it and comes with its first question if it is
+/// missing: a newer version of the app brings a newer one, and that must not cost anybody the gigabytes again.
 pub fn is_installed(model: &Model) -> bool {
-    llama::installed() && path_of(model).exists()
+    supported() && path_of(model).exists()
 }
 
 /// What is still missing for this model, in bytes, for the settings page.
@@ -145,9 +148,8 @@ pub fn install(model: &Model, mut progress: impl FnMut(Progress), cancel: &Atomi
         bail!(t("The built-in model is not available on this system yet.", "Das eingebaute Modell gibt es auf diesem System noch nicht."));
     }
     std::fs::create_dir_all(dir())?;
+    // Each download looks for its own room: what an earlier try left there counts as done.
     let total = download_size(model).max(1);
-    download::check_room(&dir(), total)?;
-
     let mut before = 0;
     if let Some(zip) = llama::missing() {
         download::download(zip.url, &zip.local(), Some(zip.sha256), Some(zip.size), |p| progress(Progress { done: before + p.done, total: Some(total), speed: p.speed }), cancel)?;
@@ -210,6 +212,9 @@ fn ensure_started(model: &'static Model, cancel: &AtomicBool) -> Result<(String,
     if !is_installed(model) {
         bail!(t("Download the built-in model on the Summary page first.", "Lade zuerst das eingebaute Modell auf der Seite Zusammenfassung herunter."));
     }
+    if let Some(zip) = llama::missing() {
+        download::download(zip.url, &zip.local(), Some(zip.sha256), Some(zip.size), |_| {}, cancel).map_err(|e| if cancel.load(Ordering::Relaxed) { Cancelled.into() } else { e })?;
+    }
     let mut args: Vec<OsString> = vec!["-m".into(), path_of(model).into()];
     // Summaries need no thinking out loud. A few checkpoints of 50 MB are enough for the next question about the same call
     // to be answered at once.
@@ -234,7 +239,9 @@ impl std::error::Error for TooLong {}
 /// One chat request; starts the server first if needed.
 pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let answer = chat_somehow(model, system, user, cancel, on_text);
-    if answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>()) && remove_if_damaged(model) {
+    // Stopped to make room for a call it fails as well, and then nobody has the time to read gigabytes.
+    let failed = answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>() && !e.is::<http::Offline>());
+    if failed && !cancel.load(Ordering::Relaxed) && remove_if_damaged(model) {
         bail!(t(
             "The file of the built-in model was damaged and has been removed. Download it again on the Summary page.",
             "Die Datei des eingebauten Modells war beschädigt und wurde entfernt. Lade es auf der Seite Zusammenfassung noch einmal herunter."
