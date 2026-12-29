@@ -1,7 +1,7 @@
 // node --test services/license: drives the Worker with signed fake Stripe events, no network.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { verifyStripeSignature } from "./worker.js";
+import worker, { forget, verifyStripeSignature } from "./worker.js";
 
 const ENC = new TextEncoder();
 const SECRET = "whsec_test_secret";
@@ -17,7 +17,13 @@ async function keypair() {
 
 function kv() {
   const m = new Map();
-  return { get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v), map: m };
+  return {
+    get: async (k) => m.get(k) ?? null,
+    put: async (k, v) => void m.set(k, v),
+    delete: async (k) => void m.delete(k),
+    list: async ({ prefix }) => ({ keys: [...m.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })), list_complete: true }),
+    map: m,
+  };
 }
 
 async function sign(body, t = Math.floor(Date.now() / 1000), secret = SECRET) {
@@ -327,4 +333,29 @@ test("errors reveal nothing: no stack, key names or internals", async () => {
   const t = await r.text();
   assert.doesNotMatch(t, /KV|secret|internals|KEY|at /);
   assert.equal((await call("/license/latest?id=" + "A".repeat(3000))).status, 414);
+});
+
+test("four months after its end nothing is left of a licence, and others stay", async () => {
+  const { pem } = await keypair();
+  const env = { LICENSES: kv(), STRIPE_WEBHOOK_SECRET: SECRET, LICENSE_PRIVATE_KEY: pem };
+  await send(env, "checkout.session.completed", session);
+  await send(env, "invoice.paid", invoice);
+  await send(env, "checkout.session.completed", { ...session, id: "cs_live_other", subscription: "sub_456" });
+  await send(env, "invoice.paid", { ...invoice, id: "in_2", parent: { subscription_details: { subscription: "sub_456" } } });
+  const about = (sub) => [...env.LICENSES.map].filter(([k, v]) => k.includes(sub) || v.includes(sub)).map(([k]) => k);
+  const day = 86400;
+
+  await forget(env, periodEnd + 500 * day);
+  assert.ok(about("sub_123").length >= 5, "a licence that has not ended is kept, however old: " + about("sub_123"));
+  await send(env, "customer.subscription.deleted", { id: "sub_123" });
+  await forget(env, periodEnd + 119 * day);
+  assert.ok(env.LICENSES.map.has("sub:sub_123"), "the app may still ask for it");
+  await forget(env, periodEnd + 121 * day);
+  assert.deepEqual(about("sub_123"), []);
+  assert.deepEqual(JSON.parse(env.LICENSES.map.get("email:anna@example.com")), ["sub_456"]);
+  assert.ok(env.LICENSES.map.has("sub:sub_456") && env.LICENSES.map.has("session:cs_live_other"));
+
+  await send(env, "customer.subscription.deleted", { id: "sub_456" });
+  await forget(env, periodEnd + 121 * day);
+  assert.deepEqual([...env.LICENSES.map.keys()], []);
 });

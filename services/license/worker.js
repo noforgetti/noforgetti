@@ -14,6 +14,7 @@ import { licenceMail, orderConfirm, orderForm, orderPlace, orderSend, remind } f
 
 const ENC = new TextEncoder();
 const GRACE_DAYS = 30; // The app keeps showing "licensed" this long after the paid period ends.
+const FORGET_DAYS = 120; // An ended licence is deleted this long after it: the app asks for a renewed file until day 90.
 
 const MAX_URL = 2000; // no real request here has a longer address
 const MAX_WEBHOOK = 256 * 1024; // Stripe events are a few KB; anything bigger is not Stripe
@@ -50,6 +51,7 @@ export default {
   },
   async scheduled(event, env) {
     await remind(env);
+    await forget(env);
   },
 };
 
@@ -256,6 +258,42 @@ async function onSubscriptionUpdated(s, env) {
 async function onSubscriptionDeleted(s, env) {
   const rec = await getJson(env, `sub:${s.id}`);
   if (rec) await env.LICENSES.put(`sub:${s.id}`, JSON.stringify({ ...rec, ended: true }));
+}
+
+// Runs every day. The privacy notice promises it: once a subscription is over and the app has stopped asking, its name,
+// email address and licence file go. The invoices stay with Stripe for as long as tax law wants them.
+export async function forget(env, now = Date.now() / 1000) {
+  const gone = new Set();
+  for (const name of await names(env, "sub:")) {
+    const rec = await getJson(env, name);
+    if (!rec || !rec.ended || now < rec.periodEnd + FORGET_DAYS * 86400) continue;
+    const sub = name.slice("sub:".length);
+    if (rec.email) {
+      const key = `email:${rec.email.toLowerCase()}`;
+      const rest = ((await getJson(env, key)) || []).filter((s) => s !== sub);
+      if (rest.length) await env.LICENSES.put(key, JSON.stringify(rest));
+      else await env.LICENSES.delete(key);
+    }
+    for (const key of [`id:${await licenceId(sub)}`, `info:${sub}`, `cancelled:${sub}`]) await env.LICENSES.delete(key);
+    // Last, so that a failure on the way is made up for tomorrow.
+    await env.LICENSES.delete(name);
+    gone.add(sub);
+  }
+  if (!gone.size) return;
+  for (const name of await names(env, "session:")) {
+    if (gone.has(await env.LICENSES.get(name))) await env.LICENSES.delete(name);
+  }
+}
+
+async function names(env, prefix) {
+  const found = [];
+  let cursor;
+  do {
+    const list = await env.LICENSES.list({ prefix, cursor });
+    found.push(...list.keys.map((k) => k.name));
+    cursor = list.list_complete ? undefined : list.cursor;
+  } while (cursor);
+  return found;
 }
 
 // A support package is one flat price (quantity 1) for a whole company; its size stands in the metadata.
