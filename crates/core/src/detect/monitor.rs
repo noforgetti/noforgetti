@@ -468,18 +468,16 @@ fn listed(list: &[String], title: &str) -> bool {
 }
 
 /// Whether a detected call is recorded: `None` leaves it alone, `Some(ask)` records it, asking or not.
-/// The never list wins over everything, the always list over the mode.
+/// "Only by hand" promises that nothing starts by itself (IT may have fixed it for that), so a title remembered as "always"
+/// answers the question of the card and nothing more. The never list wins over everything.
 fn decide(rules: &Recording, title: &str) -> Option<bool> {
     if listed(&rules.never_titles, title) {
         return None;
     }
-    if listed(&rules.always_titles, title) {
-        return Some(false);
-    }
     match rules.start_mode.to_ascii_lowercase().as_str() {
         "manual" => None,
         "always" => Some(false),
-        _ => Some(true),
+        _ => Some(!listed(&rules.always_titles, title)),
     }
 }
 
@@ -700,7 +698,8 @@ mod tests {
         assert_eq!(ask_of(&rules("Ask", &[], &[])), Some(true));
         assert_eq!(ask_of(&rules("Always", &[], &[])), Some(false));
         assert_eq!(ask_of(&rules("Manual", &[], &[])), None);
-        assert_eq!(ask_of(&rules("Manual", &["weekly SYNC"], &[])), Some(false), "the always list wins over the mode");
+        assert_eq!(ask_of(&rules("Ask", &["weekly SYNC"], &[])), Some(false), "remembered: no question any more");
+        assert_eq!(ask_of(&rules("Manual", &["Weekly sync"], &[])), None, "by hand means by hand");
         assert_eq!(ask_of(&rules("Always", &[], &["Weekly sync"])), None);
         assert_eq!(ask_of(&rules("Ask", &["Weekly sync"], &["Weekly sync"])), None, "never wins");
 

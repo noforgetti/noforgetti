@@ -5,7 +5,7 @@ title: Recording calls with Noforgetti
 description: What the card does when a call starts, the three modes, the small display, recording by hand, detected apps, devices and what is kept.
 kind: help
 order: 2
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Auto-record → When a call starts decides what happens next.
@@ -20,7 +20,7 @@ In the default mode **Ask first**, the recording runs from the first second. A s
 
 *The card shows the app, the running time, **Keep** and **Discard**.*
 
-- **Keep** turns the card into the small display. With the tick "Don't ask again for this title", the call is remembered as "always record".
+- **Keep** turns the card into the small display. With the tick "Don't ask again for this title", the call is remembered as "always record" and Noforgetti no longer asks about it. In the mode "Only by hand" it does not start by itself either.
 - **Discard** stops the recording and deletes everything. The card says "Discarded. Nothing was saved." With the tick, the call is remembered as "never record" and not even started next time.
 - Without an answer after 20 seconds, the card shrinks to the small display with "Keep?". The recording keeps running. While the mouse rests on the card, it stays.
 - If the call ends unanswered, the note is written. Deleting it later takes one click.
