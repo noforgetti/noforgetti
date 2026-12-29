@@ -35,7 +35,15 @@ fn file() -> PathBuf {
 }
 
 pub fn load_custom() -> Vec<Custom> {
-    let Ok(text) = paths::read_text(&file()) else { return Vec::new() };
+    let text = match paths::read_text(&file()) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        // In another encoding it cannot be used, and is kept like a broken one (an empty text is no list).
+        Err(e) => {
+            log::warn!("templates.json cannot be read: {e}");
+            String::new()
+        }
+    };
     serde_json::from_str(&text).unwrap_or_else(|e| {
         // The next change writes the file anew: what somebody typed into it by hand stays beside it.
         log::warn!("templates.json unreadable: {e}");
@@ -46,6 +54,12 @@ pub fn load_custom() -> Vec<Custom> {
 
 pub fn save_custom(templates: &[Custom]) -> Result<()> {
     std::fs::create_dir_all(paths::data_dir())?;
+    // Held by another program right now, it holds templates that are not in this list.
+    if let Err(e) = paths::read_text(&file())
+        && !matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData)
+    {
+        return Err(e.into());
+    }
     let tmp = file().with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_string_pretty(templates)?)?;
     std::fs::rename(&tmp, file())?;

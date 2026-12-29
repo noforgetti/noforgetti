@@ -159,8 +159,12 @@ impl Render for FeedbackForm {
                                 .label(t("Post publicly on GitHub instead", "Lieber öffentlich auf GitHub"))
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     let message = this.text.read(cx).value().trim().to_string();
-                                    cx.open_url(&feedback::idea_url(&message));
-                                    window.close_dialog(cx);
+                                    let (url, whole) = feedback::idea_url(&message);
+                                    cx.open_url(&url);
+                                    // What did not fit stays here, to be copied.
+                                    if whole {
+                                        window.close_dialog(cx);
+                                    }
                                 })),
                         )
                     })

@@ -548,11 +548,12 @@ fn assistants(m: &Model, cx: &App) -> Div {
     let snippet = format!("{{\n  \"mcpServers\": {{\n    \"noforgetti\": {{\n      \"command\": {},\n      \"args\": [\"--mcp\"]\n    }}\n  }}\n}}", serde_json_string(&exe));
     let copy = snippet.clone();
     page(t("AI assistants", "KI-Assistenten"), Some(t(
-        "Let Claude Desktop, VS Code and others look things up in your notes. They can read, but not change anything.",
-        "Lass Claude Desktop, VS Code und andere in deinen Notizen nachschlagen. Sie können lesen, aber nichts ändern.")), cx)
+        "Let Claude Desktop, Cursor and others look things up in your notes. They can read, but not change anything.",
+        "Lass Claude Desktop, Cursor und andere in deinen Notizen nachschlagen. Sie können lesen, aber nichts ändern.")), cx)
         .child(group(Some(t("Connect an assistant (MCP)", "Assistenten verbinden (MCP)")), false, vec![
             wide_row(v_flex().gap_3()
                 .child(muted(t("Add this to the settings of your assistant:", "Trag das in die Einstellungen deines Assistenten ein:"), cx))
+                .child(muted(t("In VS Code the first word is “servers” instead of “mcpServers”.", "In VS Code heißt das erste Wort „servers“ statt „mcpServers“."), cx))
                 .child(div().p_3().rounded(px(8.)).bg(cx.theme().muted).font_family(cx.theme().mono_font_family.clone()).child(Label::new(snippet).text_sm()))
                 .child(h_flex().child(Button::new("mcp-copy").label(t("Copy", "Kopieren")).small().outline().on_click(move |_, _, cx| crate::clipboard::copy_text(copy.clone(), cx))))),
             wide_row(muted(t("What the assistant reads goes to its own provider. Noforgetti itself sends nothing.", "Was der Assistent liest, geht an seinen eigenen Anbieter. Noforgetti selbst sendet nichts."), cx)),
@@ -585,7 +586,10 @@ fn privacy(m: &Model, cx: &App) -> Div {
     let off = || state(t("Off", "Aus"));
     let speech = noforgetti_core::models::selected(&m.config.transcription.model);
     let speech_done = noforgetti_core::models::missing(speech, m.config.transcription.separate_speakers).is_empty();
-    let online = matches!(m.config.summary.provider.as_str(), "chatgpt" | "api") && noforgetti_core::summary::destination(&m.config) != noforgetti_core::summary::Destination::Computer;
+    let online = match noforgetti_core::summary::destination(&m.config) {
+        noforgetti_core::summary::Destination::Online(who) => Some(who),
+        _ => None,
+    };
     let mut rows: Vec<AnyElement> = vec![
         switch_row(Lucide::WifiOff, t("Offline mode", "Offline-Modus"),
             Some(t("Noforgetti then opens no connection at all.", "Noforgetti öffnet dann keine einzige Verbindung.").into()),
@@ -597,13 +601,13 @@ fn privacy(m: &Model, cx: &App) -> Div {
             Some(t("At the start and once a day at GitHub, without personal data.", "Beim Start und einmal am Tag bei GitHub, ohne persönliche Daten.").into()),
             if offline { off() } else { switch(m, "updates.auto", m.config.updates.auto, |c, v| c.updates.auto = v).label(t("Check for updates", "Nach Updates suchen")).into_any_element() }, cx),
         row_i(Lucide::Cloud, t("Summary through an online service", "Zusammenfassung über einen Online-Dienst"),
-            Some(match (m.config.summary.provider.as_str(), online) {
-                ("chatgpt", _) => t("The transcript goes to OpenAI.", "Das Transkript geht an OpenAI.").into(),
-                ("api", true) => t("The transcript goes to the chosen provider.", "Das Transkript geht an den gewählten Anbieter.").into(),
-                _ => t("Not set up.", "Nicht eingerichtet.").into(),
+            Some(match (m.config.summary.provider.as_str(), &online) {
+                (_, None) => t("Not set up.", "Nicht eingerichtet.").into(),
+                ("api", _) => t("The transcript goes to the chosen provider.", "Das Transkript geht an den gewählten Anbieter.").into(),
+                (_, Some(who)) => t("The transcript goes to {}.", "Das Transkript geht an {}.").replace("{}", who).into(),
             }),
             h_flex().gap_3().items_center()
-                .child(if online && !offline { state(t("On", "An")) } else { off() })
+                .child(if online.is_some() && !offline { state(t("On", "An")) } else { off() })
                 .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
         row_i(Lucide::CalendarDays, t("Read your calendar", "Deinen Kalender lesen"),
             Some(if m.calendar.links.is_empty() {

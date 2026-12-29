@@ -77,6 +77,9 @@ pub enum Kind {
     Praise,
 }
 
+/// Sentry drops a longer message without a word; the whole of it goes along as a file.
+const LONGEST: usize = 4000;
+
 /// Sends a problem, an idea or praise as Sentry user feedback, optionally with the cleaned last 300 log lines.
 pub fn send_feedback(kind: Kind, message: &str, facts: &[Fact], with_log: bool) -> Result<()> {
     let kind = match kind {
@@ -84,25 +87,40 @@ pub fn send_feedback(kind: Kind, message: &str, facts: &[Fact], with_log: bool) 
         Kind::Idea => "idea",
         Kind::Praise => "praise",
     };
+    let message = message.trim();
     let event = json!({
-        "contexts": { "feedback": { "message": message.trim() } },
+        "contexts": { "feedback": { "message": message.chars().take(LONGEST).collect::<String>() } },
         "tags": tags(facts, kind),
     });
-    let log = with_log.then(|| scrub(&log_tail(300)));
-    deliver("feedback", event, facts, log.as_deref())?;
+    let mut files = Vec::new();
+    if with_log {
+        files.push(("log.txt", scrub(&log_tail(300))));
+    }
+    if message.chars().count() > LONGEST {
+        files.push(("message.txt", message.to_string()));
+    }
+    deliver("feedback", event, facts, &files)?;
     log::info!("feedback sent ({kind}{})", if with_log { ", with log excerpt" } else { "" });
     Ok(())
 }
 
-/// A new idea in GitHub Discussions (category "Ideas"), title filled in.
-pub fn idea_url(title: &str) -> String {
-    let title: String = title.trim().chars().take(200).collect();
+/// A new idea in GitHub Discussions (category "Ideas"), filled in: its first line as the title, and all of it as the text if
+/// there is more. False when it was too long for an address and only its beginning is in there.
+pub fn idea_url(idea: &str) -> (String, bool) {
+    const TITLE: usize = 200;
+    const TEXT: usize = 1500;
+    let (idea, start) = (idea.trim(), |text: &str, most: usize| text.chars().take(most).collect::<String>());
+    let title = start(idea.lines().next().unwrap_or_default(), TITLE);
     let mut url = format!("{REPOSITORY}/discussions/new?category=ideas");
     if !title.is_empty() {
         url.push_str("&title=");
         url.push_str(&crate::http::percent_encode(&title));
     }
-    url
+    if title != idea {
+        url.push_str("&body=");
+        url.push_str(&crate::http::percent_encode(&start(idea, TEXT)));
+    }
+    (url, idea.chars().count() <= TEXT)
 }
 
 // ---- Crash reports ------------------------------------------------------------------------------
@@ -174,7 +192,7 @@ fn send_crash(report: &CrashReport, facts: &[Fact]) -> Result<()> {
         "contexts": { "error": { "thread": report.thread, "location": report.location, "stack": report.stack, "time": report.time } },
         "tags": tags(facts, "error"),
     });
-    deliver("event", event, facts, Some(&scrub(&log_tail(300))))
+    deliver("event", event, facts, &[("log.txt", scrub(&log_tail(300)))])
 }
 
 // ---- Sending -------------------------------------------------------------------------------------
@@ -203,9 +221,9 @@ fn dsn() -> Result<Dsn> {
     Ok(Dsn { key: key.into(), url: format!("{scheme}://{host}/api/{project}/envelope/"), raw })
 }
 
-/// One envelope: header, the item, an optional log attachment. Sentry answers 200 with the event id, which is
+/// One envelope: header, the item, and files with it. Sentry answers 200 with the event id, which is
 /// the receipt (offline or blocked, the error goes back to the UI instead of a false "thank you").
-fn deliver(item_type: &str, mut event: serde_json::Value, facts: &[Fact], log: Option<&str>) -> Result<()> {
+fn deliver(item_type: &str, mut event: serde_json::Value, facts: &[Fact], files: &[(&str, String)]) -> Result<()> {
     let dsn = dsn()?;
     check_limit(item_type)?;
     let id = event_id();
@@ -232,9 +250,9 @@ fn deliver(item_type: &str, mut event: serde_json::Value, facts: &[Fact], log: O
     line(&mut body, json!({ "type": item_type, "length": item.len() }));
     body.extend_from_slice(item.as_bytes());
     body.push(b'\n');
-    if let Some(log) = log.filter(|l| !l.is_empty()) {
-        line(&mut body, json!({ "type": "attachment", "length": log.len(), "filename": "log.txt", "content_type": "text/plain" }));
-        body.extend_from_slice(log.as_bytes());
+    for (name, text) in files.iter().filter(|(_, text)| !text.is_empty()) {
+        line(&mut body, json!({ "type": "attachment", "length": text.len(), "filename": name, "content_type": "text/plain" }));
+        body.extend_from_slice(text.as_bytes());
         body.push(b'\n');
     }
     let auth = format!("Sentry sentry_version=7, sentry_key={}, sentry_client=noforgetti/{version}", dsn.key);
@@ -338,9 +356,10 @@ fn log_tail(lines: usize) -> String {
 
 // Rust itself quotes the text it stumbled over in backticks, several lines of it and cut off at some point.
 static QUOTED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r#"'[^'\r\n]{1,300}'|"[^"\r\n]{1,300}"|`[^`]{1,600}(?:`|$)"#).unwrap());
-// A path: a file up to its extension (spaces allowed, as in note names), or else a folder up to the next space.
+// A path: a file up to its extension (spaces allowed, as in note names), or else a folder up to the next space. Files of ours
+// and what people bring first: in "Release 2.0 Mia Schulz.md" the name does not end at ".0".
 static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"(%USERPROFILE%|~|[A-Za-z]:|\\|/(?:Volumes|Users|home|private|mnt|media))[\\/](?:[^\r\n'"<>|]*?\.[A-Za-z0-9]{1,6}($|[\s,;:)'"\]])|[^\s'"<>|]*)"#).unwrap()
+    regex::Regex::new(r#"(%USERPROFILE%|~|[A-Za-z]:|\\|/(?:Volumes|Users|home|private|mnt|media))[\\/](?:[^\r\n'"<>|]*?\.(?:(?i:md|wav|flac|json|jsonl|txt|docx|pdf|srt|vtt|html?|mp3|m4a|mp4|mov|ogg|opus|log|tmp|part|exe|zip|dmg|app|onnx|gguf|rs)|[A-Za-z][A-Za-z0-9]{0,5})($|[\s,;:)'"\]])|[^\s'"<>|]*)"#).unwrap()
 });
 static EMAIL: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").unwrap());
 
@@ -421,6 +440,10 @@ mod tests {
         assert!(!out.contains("Mia") && !out.contains("nas") && out.ends_with(".md failed"), "{out}");
         let out = scrub("create /Volumes/Kanzlei-NAS/Meetings/2026-12-28 1400 Mia Schulz.md: No such file");
         assert!(!out.contains("Mia") && !out.contains("Kanzlei") && out.ends_with(".md: No such file"), "{out}");
+        for name in ["Release 2.0 Mia Schulz.md", "v1.5 Mia Schulz.docx", "Nr. 12 Mia Schulz.wav"] {
+            let out = scrub(&format!("write /Volumes/Daten/notes/2026-12-28 1400 {name}: denied"));
+            assert!(!out.contains("Schulz") && out.ends_with(": denied"), "{out}");
+        }
         let out = scrub("byte index 7 is not a char boundary; it is inside 'ü' (bytes 6..8) of `Herr Müller\nkündigt morgen`");
         assert!(!out.contains("Herr") && !out.contains("morgen"), "{out}");
         let stack = scrub_stack(&format!("at {home}\\dev\\crates\\core\\src\\note.rs:12"));
@@ -455,7 +478,12 @@ mod tests {
     }
 
     #[test]
-    fn idea_url_encodes_the_title() {
-        assert_eq!(idea_url(" Export nach Notion "), format!("{REPOSITORY}/discussions/new?category=ideas&title=Export%20nach%20Notion"));
+    fn an_idea_goes_to_github_whole() {
+        let base = format!("{REPOSITORY}/discussions/new?category=ideas");
+        assert_eq!(idea_url(" Export nach Notion "), (format!("{base}&title=Export%20nach%20Notion"), true));
+        assert_eq!(idea_url(""), (base.clone(), true));
+        assert_eq!(idea_url("Export\nund zwar so"), (format!("{base}&title=Export&body=Export%0Aund%20zwar%20so"), true));
+        let (url, whole) = idea_url(&"ü".repeat(5000));
+        assert!(!whole && url.len() < 12_000, "{}", url.len());
     }
 }

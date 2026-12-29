@@ -446,6 +446,25 @@ fn capture_key(ks: &Keystroke, cx: &mut App) {
     }
 }
 
+/// A shortcut of this app was pressed: whether the settings page took it for the combination it waits for. The same one again
+/// ends the wait, the other one is taken.
+pub fn captured(pressed: Which, cx: &mut App) -> bool {
+    let model = app::model(cx);
+    let Some(which) = model.read(cx).shell.capture else { return false };
+    if !crate::main_window(cx).is_some_and(|h| cx.active_window() == Some(h)) {
+        return false;
+    }
+    model.update(cx, |m, cx| {
+        if pressed == which {
+            m.end_capture(cx);
+        } else {
+            m.shell.capture_error = Some((which, hotkeys::taken_by_other().into()));
+            cx.notify();
+        }
+    });
+    true
+}
+
 /// A short readout for the screen reader line of the whole window: what is going on with the recording.
 pub fn announcement(cx: &App) -> String {
     use crate::recording::{After, read};

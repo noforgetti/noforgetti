@@ -108,6 +108,11 @@ pub fn setup(record: &str, discard: &str, cx: &mut App) {
         while let Ok(id) = rx.recv().await {
             let [rec_id, dis_id] = *listen.lock().unwrap();
             cx.update(|cx| {
+                // The settings wait for a combination, and this is one the app has: the system keeps it from the window.
+                let which = if Some(id) == rec_id { Some(Which::Record) } else if Some(id) == dis_id { Some(Which::Discard) } else { None };
+                if which.is_some_and(|which| crate::shell::captured(which, cx)) {
+                    return;
+                }
                 if Some(id) == rec_id {
                     crate::recording::toggle(cx);
                 } else if Some(id) == dis_id {
@@ -154,6 +159,10 @@ pub fn change(which: Which, combo: &str, other: &str, cx: &mut App) -> Result<()
     Ok(())
 }
 
+pub fn taken_by_other() -> &'static str {
+    t("The other shortcut already uses this combination.", "Das andere Kürzel nutzt diese Kombination schon.")
+}
+
 /// A combination is allowed when it can be understood, has a modifier (a bare letter would be taken from every
 /// text field on the computer) and is not the other shortcut.
 pub fn validate(combo: &str, other: &str) -> Result<HotKey, String> {
@@ -168,7 +177,7 @@ pub fn validate(combo: &str, other: &str) -> Result<HotKey, String> {
     }
     let key = parse(combo).ok_or_else(|| t("This combination is not possible.", "Diese Kombination geht nicht.").to_string())?;
     if parse(other).is_some_and(|o| o.id() == key.id()) {
-        return Err(t("The other shortcut already uses this combination.", "Das andere Kürzel nutzt diese Kombination schon.").into());
+        return Err(taken_by_other().into());
     }
     Ok(key)
 }
