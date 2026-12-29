@@ -4,10 +4,10 @@ slug: noscribe-alternative
 title: noScribe-Alternative, die auch Gespräche aufnimmt
 description: noScribe und Noforgetti transkribieren beide auf deinem Rechner. Noforgetti nimmt Gespräche auch selbst auf. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
-noScribe und Noforgetti haben das Wichtigste gemeinsam: Beide transkribieren auf deinem eigenen Rechner, nichts geht in eine Cloud. noScribe ist ein freies Programm für Interviews in der Forschung und verarbeitet Audio- und Videodateien, die du schon hast. Noforgetti nimmt deine Gespräche am Rechner selbst auf, erkennt Teams, Zoom und andere Apps und schreibt daraus Notizen mit Aufgaben und Zusammenfassung.
+noScribe und Noforgetti haben das Wichtigste gemeinsam: Beide transkribieren auf deinem eigenen Rechner, nichts geht in eine Cloud. noScribe ist ein freies Programm für Interviews, entstanden in der Sozialforschung, und verarbeitet Audio- und Videodateien, die du schon hast. Noforgetti nimmt deine Gespräche am Rechner selbst auf, erkennt Teams, Zoom und andere Apps und schreibt daraus Notizen mit Aufgaben und Zusammenfassung.
 
 ## Noforgetti und noScribe im Vergleich
 

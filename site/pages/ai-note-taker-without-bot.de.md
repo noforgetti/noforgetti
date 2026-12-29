@@ -4,7 +4,7 @@ slug: notetaker-ohne-bot
 title: KI-Notetaker ohne Bot: was es gibt und wohin dein Ton geht
 description: Bot, Browser-Erweiterung oder App am Rechner: Wie KI-Notetaker ohne Bot arbeiten, wohin der Ton geht und was du den anderen sagen musst. Mit Vergleichen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Manche möchten keinen zusätzlichen Teilnehmer im Gespräch, der als „Notetaker“ mitschreibt. Deshalb gibt es immer mehr Werkzeuge, die ohne Bot mitschreiben: Sie nehmen den Ton direkt auf deinem Rechner auf. Was danach mit dem Ton passiert, unterscheidet sich aber stark. Diese Seite erklärt die drei Arten, wie Notetaker arbeiten, und vergleicht die bekannten Werkzeuge. Jede Angabe zu einem anderen Anbieter steht mit Quelle auf der jeweiligen Vergleichsseite.
@@ -32,7 +32,7 @@ Stand 2026-12-19, nach den Seiten der Anbieter. Die Quellen stehen auf den Vergl
 | [Bluedot](@bluedot-alternative) | Ja, immer | Cloud, standardmäßig Frankfurt | Ja | Ja |
 | [Fireflies](@fireflies-alternative) | Desktop-App und Chrome-Erweiterung | Cloud in den USA | Ja | Ja |
 | [tl;dv](@tldv-alternative) | Desktop-App, nur Ton | Cloud, überwiegend EWR | Ja | Ja |
-| [Fathom](@fathom-alternative) | Desktop-App | Cloud in den USA | Ja | Ja, ab Windows 11 |
+| [Fathom](@fathom-alternative) | Desktop-App | Cloud in den USA | Ja | Ja; ohne Bot ab Windows 11 |
 | [Read AI](@read-ai-alternative) | Desktop-App, nur Ton | Cloud, standardmäßig USA | Ja | Ja |
 | [Otter](@otter-alternative) | Desktop-App | Cloud | Ja | Ja |
 | [Notta](@notta-alternative) | Desktop-App (Beta) | Cloud in Tokio, im Privacy Mode lokal | Ja | Ja |

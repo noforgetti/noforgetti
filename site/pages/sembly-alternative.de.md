@@ -4,7 +4,7 @@ slug: sembly-alternative
 title: Sembly-Alternative: Gesprächsnotizen ohne Bot
 description: Sembly schickt einen Bot in deine Termine, Noforgetti nimmt ohne Bot auf und transkribiert auf deinem Rechner. Der Vergleich, mit Quellen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Sembly arbeitet mit einem Bot, der Zoom, Google Meet, Teams und Webex aus deinem Kalender betritt; ohne Bot nehmen die Handy-App und die Web-App über das Mikrofon auf. Die Daten liegen bei Microsoft Azure in den USA oder auf Wunsch in der EU. Dafür hat Sembly Team-Funktionen und erzeugt Dokumente aus den Gesprächen.
@@ -20,7 +20,7 @@ Jede Angabe zu Sembly stammt von den eigenen Seiten von Sembly. Sie stehen unter
 | Konto | Keins. | Nötig [1][6]. |
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Zoom, Google Meet, Teams und Webex (Beta) über den Bot; Apps für iOS und Android [1][3]. |
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit 5 Stunden. Basic 10 $ bei jährlicher, 14 $ bei monatlicher Zahlung; Pro 20 $ oder 29 $; MAX 30 $ oder 39 $; Enterprise auf Anfrage [6]. |
-| Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Datenschutzerklärung nutzt Sembly Inhalte von Enterprise-Kunden nicht zum Training, in den anderen Tarifen kann man widersprechen [2]. Laut Nutzungsbedingungen gehören Aufnahmen und Transkripte dir; Sembly erhält daran ein unwiderrufliches Nutzungsrecht, auch für Entwicklung und Training von KI [8]. |
+| Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Datenschutzerklärung nutzt Sembly Inhalte von Enterprise-Kunden nicht zum Training, in den anderen Tarifen kann man widersprechen; was Sembly nutzt, wird nach eigener Angabe vorher anonymisiert [2]. Laut Nutzungsbedingungen gehören Aufnahmen und Transkripte dir; Sembly erhält daran ein unwiderrufliches Nutzungsrecht, auch für Entwicklung und Training von KI [8]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 45 Sprachen, darunter Deutsch [3]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Transkript als PDF, HTML, DOCX oder Markdown, Ton als MP3, Video als MP4; im kostenlosen Tarif keine Downloads [7]. |
 

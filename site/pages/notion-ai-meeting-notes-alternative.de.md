@@ -4,7 +4,7 @@ slug: notion-ki-besprechungsnotizen-alternative
 title: Alternative zu Notion Notetaker: Notizen ohne Cloud
 description: Notion Notetaker schickt den Ton zur Transkription an Dienstleister, Noforgetti bleibt auf deinem Rechner. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Notion Notetaker, früher AI Meeting Notes, nimmt ebenfalls ohne Bot auf: Die Desktop-App hört Mikrofon und Ton des Rechners. Der Ton geht dabei in Echtzeit an Dienstleister zur Transkription, die Notizen landen als Seiten in deinem Notion-Arbeitsbereich. Wenn dein Team ohnehin in Notion arbeitet, ist das bequem.
@@ -15,7 +15,7 @@ Jede Angabe zu Notion stammt von den eigenen Seiten von Notion. Sie stehen unter
 
 | | Noforgetti | Notion |
 |---|---|---|
-| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | Der Ton geht zur Transkription direkt an Dienstleister, Notion nennt OpenAI, Anthropic, Baseten, X.AI und AssemblyAI [4]. Notizen liegen in Notion, standardmäßig in den USA; einen anderen Speicherort gibt es bei Enterprise [3]. |
+| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | Der Ton geht zur Transkription direkt an Dienstleister, Notion nennt OpenAI, Anthropic, Baseten, X.AI und AssemblyAI. Laut Notion speichern sie ihn nicht [4]. Notizen liegen in Notion, standardmäßig in den USA; einen anderen Speicherort gibt es bei Enterprise [3]. |
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Keiner. Die Desktop-App nimmt Mikrofon und Ton des Rechners auf, im Browser nur das Mikrofon [2]. |
 | Konto | Keins. | Nötig, ein Notion-Arbeitsbereich im Tarif Business oder Enterprise; auf dem Handy reichen auch manche Abos mit Notion AI [6]. |
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Desktop-App für Mac und Windows, Browser, iOS und Android. Jedes Gespräch, dessen Ton am Rechner läuft; höchstens 10 Stunden pro Tag. Ohne Internet geht es nicht [2][6]. |

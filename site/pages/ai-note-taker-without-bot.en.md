@@ -4,7 +4,7 @@ slug: ai-note-taker-without-bot
 title: "AI note taker without a bot: where your audio goes"
 description: Bot, browser extension or app on your computer: how bot-free AI note takers work, where the audio goes and what you must tell people. With comparisons.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Some people would rather not have an extra participant in the call who takes notes. So more and more tools take notes without a bot: they record the sound right on your computer. What happens to that sound afterwards differs a lot, though. This page explains the three ways note takers work and compares the well-known tools. Every statement about another vendor comes with its source on the comparison page for that vendor.
@@ -32,7 +32,7 @@ As of 2026-12-19, from the vendors' own pages. The sources are on the comparison
 | [Bluedot](@bluedot-alternative) | Yes, always | Cloud, Frankfurt by default | Yes | Yes |
 | [Fireflies](@fireflies-alternative) | Desktop app and Chrome extension | Cloud in the US | Yes | Yes |
 | [tl;dv](@tldv-alternative) | Desktop app, audio only | Cloud, mostly EEA | Yes | Yes |
-| [Fathom](@fathom-alternative) | Desktop app | Cloud in the US | Yes | Yes, Windows 11 and later |
+| [Fathom](@fathom-alternative) | Desktop app | Cloud in the US | Yes | Yes; without a bot from Windows 11 |
 | [Read AI](@read-ai-alternative) | Desktop app, audio only | Cloud, US by default | Yes | Yes |
 | [Otter](@otter-alternative) | Desktop app | Cloud | Yes | Yes |
 | [Notta](@notta-alternative) | Desktop app (beta) | Cloud in Tokyo, local in Privacy Mode | Yes | Yes |

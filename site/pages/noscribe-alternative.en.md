@@ -4,10 +4,10 @@ slug: noscribe-alternative
 title: noScribe alternative that also records calls
 description: noScribe and Noforgetti both transcribe on your computer. Noforgetti also records your calls. Compared, every statement with its source.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
-noScribe and Noforgetti share what matters most: both transcribe on your own computer and nothing goes to a cloud. noScribe is a free program for research interviews that works on audio and video files you already have. Noforgetti records your calls itself, notices Teams, Zoom and other apps, and turns them into notes with tasks and a summary.
+noScribe and Noforgetti share what matters most: both transcribe on your own computer and nothing goes to a cloud. noScribe is a free program for interviews, first built for social research, that works on audio and video files you already have. Noforgetti records your calls itself, notices Teams, Zoom and other apps, and turns them into notes with tasks and a summary.
 
 ## Noforgetti vs noScribe
 

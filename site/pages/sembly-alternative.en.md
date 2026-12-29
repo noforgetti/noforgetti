@@ -4,7 +4,7 @@ slug: sembly-alternative
 title: Sembly alternative: call notes without a bot
 description: Sembly sends a bot into your meetings; Noforgetti records without one and transcribes on your computer. Compared, with sources.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Sembly works with a bot that joins Zoom, Google Meet, Teams and Webex from your calendar; without a bot, the mobile app and the web app record through the microphone. The data lives on Microsoft Azure in the United States or, if you choose, in the EU. In return Sembly has team features and turns calls into documents.
@@ -20,7 +20,7 @@ Every statement about Sembly comes from Sembly's own pages, listed under Sources
 | Account | None. | Required [1][6]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Google Meet, Teams and Webex (beta) through the bot; apps for iOS and Android [1][3]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with 5 hours. Basic $10 billed annually, $14 monthly; Pro $20 or $29; MAX $30 or $39; Enterprise on request [6]. |
-| Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to its privacy policy, Sembly does not train on Enterprise customers' content, and other plans can opt out [2]. Under its terms you own your recordings and transcripts; Sembly gets an irrevocable licence to use them, including for AI development and training [8]. |
+| Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to its privacy policy, Sembly does not train on Enterprise customers' content, and other plans can opt out; Sembly says content it uses is anonymised first [2]. Under its terms you own your recordings and transcripts; Sembly gets an irrevocable licence to use them, including for AI development and training [8]. |
 | Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 45 languages, German included [3]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Transcript as PDF, HTML, DOCX or Markdown, audio as MP3, video as MP4; no downloads on the free plan [7]. |
 

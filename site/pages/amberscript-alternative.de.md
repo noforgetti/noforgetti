@@ -4,7 +4,7 @@ slug: amberscript-alternative
 title: Amberscript-Alternative: Transkription ohne Upload
 description: Amberscript transkribiert in der Cloud, Noforgetti auf deinem Rechner, ohne Konto und Upload. Der Vergleich, jede Angabe mit Quelle.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Amberscript ist ein Transkriptionsdienst im Browser: Du lädst Dateien hoch, eine Maschine oder auf Wunsch ein Mensch schreibt mit, die Daten bleiben laut Amberscript in Europa. Für Besprechungen gibt es das eigene Produkt Amber Notes mit Bot oder Desktop-App.
@@ -19,7 +19,7 @@ Jede Angabe zu Amberscript stammt von den eigenen Seiten von Amberscript. Sie st
 | Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Der Transkriptionsdienst nimmt nur Dateien. Amber Notes tritt Teams und Google Meet als Bot bei oder nimmt mit der Desktop-App ohne Bot auf [6]. |
 | Konto | Keins. | Nötig [3]. |
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Web-App und API. Amber Notes als Desktop-App für macOS und Windows und als App für iOS und Android [3][6]. |
-| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Starter 19 € im Monat für 5 Stunden, Pro 29 € für 10, Power 49 € für 25; einmalig 10 € pro Stunde. Von Menschen geschrieben ab 1,85 € pro Minute [1]. Amber Notes ist für 10 Gespräche im Monat (je 30 Minuten) kostenlos, Pro kostet 20 € oder 16 € bei jährlicher Zahlung pro Person und Monat, zzgl. MwSt. [6]. |
+| Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Starter 19 € im Monat für 5 Stunden, Pro 29 € für 10, Power 49 € für 25; bei jährlicher Zahlung günstiger; einmalig 10 € pro Stunde, ab 5 Stunden mit Rabatt. Von Menschen geschrieben ab 1,85 € pro Minute [1]. Amber Notes ist für 10 Gespräche im Monat (je 30 Minuten) kostenlos, Pro kostet 20 € oder 16 € bei jährlicher Zahlung pro Person und Monat, zzgl. MwSt. [6]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Amberscript werden Dateien nie zum Training der Sprachmodelle genutzt [2]; bei Amber Notes werden Ton, Transkripte und Zusammenfassungen nicht zum Training genutzt [6]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Maschinell über 90 Sprachen laut Preisseite, von Menschen über 18, jeweils mit Deutsch [1]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word, TXT, JSON, VTT, SRT und EBU-STL [1][5]. |

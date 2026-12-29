@@ -4,7 +4,7 @@ slug: read-ai-alternative
 title: "Read-AI-Alternative: Notizen bleiben auf deinem Rechner"
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot, Konto und Upload. Der Vergleich mit Read AI, jede Angabe mit Quelle und Datum.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. Read AI speichert standardmäßig in den USA und arbeitet mit einem Assistenten, der Meetings beitritt, oder einer Desktop-App. Dafür misst Read AI Stimmung und Beteiligung im Meeting, durchsucht auch E-Mails und Nachrichten und hat Apps fürs Handy.
@@ -40,7 +40,7 @@ Nimm Read AI, wenn du Kennzahlen zu Meetings und Beteiligung willst, wenn deine 
 
 ## Wechseln von Read AI
 
-Read AI gibt Aufnahmen als MP4 aus, bei Enterprise und Enterprise+ [8]. Zieh sie ins Noforgetti-Fenster, und es schreibt aus dem Ton eine Notiz mit Transkript. Mehr dazu unter [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
+Zusammenfassung und Transkript lädst du bei Read AI als Text herunter, Aufnahmen als MP4 bei Enterprise und Enterprise+ [8]. Zieh die Aufnahmen ins Noforgetti-Fenster, und es schreibt aus dem Ton eine Notiz mit Transkript. Mehr dazu unter [Audiodatei transkribieren](@transcribe-audio-files). Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
 
 ## Quellen
 

@@ -4,7 +4,7 @@ slug: webex-transkribieren
 title: Webex-Besprechung transkribieren, auch als Teilnehmer
 description: Webex-Besprechungen auf deinem Rechner mitschreiben, ohne dass Gastgeber oder Admin die KI freischalten müssen. Kein Bot, kein Upload, kostenlos für dich.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 In Webex entscheidest du als Teilnehmer nicht, ob mitgeschrieben wird. Den KI-Assistenten von Cisco kann die Administration abschalten, und in der Besprechung starten Zusammenfassung und Transkript standardmäßig nur Gastgeber und Co-Gastgeber [2][3]. Noforgetti schreibt Webex-Besprechungen auf deinem eigenen Rechner mit ({{os}}), ganz gleich, wer die Besprechung leitet. Kein Bot tritt bei, der Ton verlässt den Rechner nicht, und es ist kostenlos und Open Source.
@@ -32,7 +32,7 @@ Noforgetti läuft pro Benutzer und braucht keine Adminrechte. Soll die IT es ver
 
 ## Sag den anderen Bescheid
 
-In Webex erscheint kein zusätzlicher Teilnehmer, und Webex zeigt nichts an, weil Noforgetti nichts mit Webex zu tun hat. Dass du mitschreibst, erfahren die anderen also nur von dir. Wer in Deutschland ohne Einwilligung aller Beteiligten aufnimmt, macht sich strafbar (§ 201 StGB). Die Karte zu Beginn hat den Link **Hinweis für den Chat kopieren** mit einem fertigen Satz für den Webex-Chat. Mehr dazu unter [Gespräche aufnehmen: Was ist erlaubt?](@recording-calls-legal)
+In Webex erscheint kein zusätzlicher Teilnehmer, und Webex zeigt nichts an, weil Noforgetti nichts mit Webex zu tun hat. Dass du mitschreibst, erfahren die anderen also nur von dir. Wer in Deutschland ohne Einwilligung aller Beteiligten aufnimmt, macht sich strafbar (§ 201 StGB), und auch viele andere Länder verlangen eine Einwilligung. Die Karte zu Beginn hat den Link **Hinweis für den Chat kopieren** mit einem fertigen Satz für den Webex-Chat. Mehr dazu unter [Gespräche aufnehmen: Was ist erlaubt?](@recording-calls-legal)
 
 ## Häufige Fragen
 

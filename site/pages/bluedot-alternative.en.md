@@ -4,7 +4,7 @@ slug: bluedot-alternative
 title: Bluedot alternative: no bot, no account, no cloud
 description: Bot-free like Bluedot, but without an account or uploads: Noforgetti transcribes on your computer. Compared with Bluedot, with sources.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. Bluedot also records without a bot, through a Chrome extension or a desktop app, and offers a bot if you want one. Recordings, transcripts and notes then live in Bluedot's cloud, by default on AWS in Frankfurt. In return Bluedot has mobile apps, video recording and CRM integrations.
@@ -39,7 +39,7 @@ Pick Bluedot if you also want to record on your phone, need video, or want notes
 
 ## Switching from Bluedot
 
-Download your transcripts from Bluedot as TXT [9] and put them into your Noforgetti folder. Drop any recordings you still have into the window and Noforgetti transcribes them again, see [Transcribe audio files](@transcribe-audio-files). According to Bluedot, cancelling ends access to your recordings; you have one month to restore the subscription before they are deleted [6]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+Download your transcripts from Bluedot as TXT [9] and put them into your Noforgetti folder. Drop any recordings you still have into the window and Noforgetti transcribes them again, see [Transcribe audio files](@transcribe-audio-files). According to Bluedot, cancelling ends access to your recordings; you have one month to restore the subscription before they are deleted [6]. The security page states three months for the data [3]. Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

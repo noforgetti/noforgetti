@@ -4,7 +4,7 @@ slug: read-ai-alternative
 title: Read AI alternative: call notes that stay on your computer
 description: Noforgetti transcribes on your own computer, with no bot, no account and no upload. Compared with Read AI, every statement with its source and date.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. No bot joins the call, no audio is uploaded and you need no account. Read AI stores data in the United States by default and works with an assistant that joins meetings, or a desktop app. In return Read AI measures sentiment and engagement in meetings, also searches email and messages, and has mobile apps.
@@ -40,7 +40,7 @@ Pick Read AI if you want meeting and engagement metrics, if your search should c
 
 ## Switching from Read AI
 
-Read AI exports recordings as MP4 on Enterprise and Enterprise+ [8]. Drop them into the Noforgetti window and it writes a note with a transcript from the audio. More under [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
+From Read AI you download the recap and transcript as text, and recordings as MP4 on Enterprise and Enterprise+ [8]. Drop the recordings into the Noforgetti window and it writes a note with a transcript from the audio. More under [Transcribe audio files](@transcribe-audio-files). Everything Noforgetti itself exchanges with the internet is listed under [What goes online](@help-connections). More comparisons are under [AI note taker without a bot](@ai-note-taker-without-bot).
 
 ## Sources
 

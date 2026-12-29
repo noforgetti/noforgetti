@@ -4,7 +4,7 @@ slug: tldv-alternative
 title: tl;dv-Alternative: Gesprächsnotizen ohne Bot und ohne Cloud
 description: Noforgetti transkribiert auf deinem Rechner, ohne Bot, Konto und Upload. Der Vergleich mit tl;dv, jede Angabe mit Quelle und Datum.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Kein Bot tritt dem Gespräch bei, kein Ton wird hochgeladen, und du brauchst kein Konto. tl;dv speichert Aufnahmen in seiner Cloud, überwiegend im Europäischen Wirtschaftsraum, und arbeitet mit einem Bot oder einer Desktop-App, die nur den Ton aufnimmt. Dafür hat tl;dv Videoaufnahmen, Clips, eine App fürs Handy und Tausende Anbindungen.
@@ -22,7 +22,7 @@ Jede Angabe zu tl;dv stammt von den eigenen Seiten von tl;dv. Sie stehen unter �
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzten Aufnahmen, die 3 Monate aufbewahrt werden, und 10 Gesprächen mit KI-Notizen. Pro 29 € oder 18 € bei jährlicher Zahlung, Business 39 € oder 29 €, Enterprise auf Anfrage [1]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | tl;dv schreibt, es nutze Inhalte seiner Kunden, auch Aufnahmen und Transkripte, nicht zum Training von KI-Modellen [2][3]. |
 | Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Über 100 Sprachen laut Preisseite, die Hilfe listet 42 Einträge, darunter Deutsch [1][7]. |
-| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich in bezahlten Tarifen als Text kopieren, einen Download dafür gibt es nicht [8]. Aufnahmen als MP4 ab Pro [9][11]. |
+| Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Das Transkript lässt sich in bezahlten Tarifen als Text kopieren oder über Anbindungen, API und MCP weitergeben; eine Datei zum Herunterladen gibt es nicht [8]. Aufnahmen als MP4 ab Pro [9][11]. |
 
 ## Wo tl;dv besser ist
 

@@ -4,10 +4,10 @@ slug: meetgeek-alternative
 title: MeetGeek alternative: no bot and no cloud
 description: MeetGeek sends a bot or uploads; Noforgetti transcribes on your computer, with no account. Compared with MeetGeek, with sources.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
-Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. By default MeetGeek sends a bot into the meetings in your calendar, and it also has a desktop app without a bot. Recordings, transcripts and summaries live in MeetGeek's cloud, in the EU or the United States. In return MeetGeek has many integrations and team features.
+Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files. With your calendar connected, MeetGeek sends a bot into your meetings, and it also has a desktop app without a bot. Recordings, transcripts and summaries live in MeetGeek's cloud, in the EU or the United States. In return MeetGeek has many integrations and team features.
 
 ## Noforgetti vs MeetGeek
 
@@ -15,8 +15,8 @@ Every statement about MeetGeek comes from MeetGeek's own pages, listed under Sou
 
 | | Noforgetti | MeetGeek |
 |---|---|---|
-| Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | In MeetGeek's cloud on AWS, per workspace in the EU or the United States, chosen at sign-up. AI features run through OpenAI in the same region [3]. |
-| Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | By default a bot joins the meetings in your calendar. The desktop app, the browser extension and the mobile app record without a bot [1][4]. |
+| Where audio is processed and notes are stored | On your computer. After the one-time download of the speech model, transcription needs no internet, and Offline mode blocks every connection. | In MeetGeek's cloud on AWS, per workspace in the EU or the United States, chosen at sign-up. AI features run through OpenAI in the same region [3]. For Enterprise, MeetGeek also lists storage on your own infrastructure [7]. |
+| Bot in the call | None. Noforgetti records your microphone and the sound your computer plays, on two separate tracks. | With your calendar connected, a bot joins the meetings by itself. The desktop app, the browser extension and the mobile app record without a bot [1][4]. |
 | Account | None. | Required; sign in with Google, Outlook, Apple ID or SSO [4]. |
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Bot in Zoom, Google Meet and Teams. Desktop app for Mac and Windows for Zoom, Meet, Teams, Webex, Slack huddles, WhatsApp and in-person meetings; mobile app [1][4]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Basic free with 3 hours a month. Pro $9.99 billed annually, $15.99 monthly; Business $17 or $27; Enterprise on request [7]. |

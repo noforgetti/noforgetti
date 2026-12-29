@@ -4,10 +4,10 @@ slug: meetgeek-alternative
 title: MeetGeek-Alternative: ohne Bot und ohne Cloud
 description: MeetGeek schickt einen Bot oder lädt hoch, Noforgetti transkribiert auf deinem Rechner, ohne Konto. Der Vergleich mit MeetGeek, mit Quellen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
-Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. MeetGeek schickt standardmäßig einen Bot in die Termine aus deinem Kalender und hat zusätzlich eine Desktop-App ohne Bot. Aufnahmen, Transkripte und Zusammenfassungen liegen in der Cloud von MeetGeek, wahlweise in der EU oder in den USA. Dafür hat MeetGeek viele Anbindungen und Funktionen für Teams.
+Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Mit verbundenem Kalender schickt MeetGeek einen Bot in deine Termine, und es hat zusätzlich eine Desktop-App ohne Bot. Aufnahmen, Transkripte und Zusammenfassungen liegen in der Cloud von MeetGeek, wahlweise in der EU oder in den USA. Dafür hat MeetGeek viele Anbindungen und Funktionen für Teams.
 
 ## Noforgetti und MeetGeek im Vergleich
 
@@ -15,8 +15,8 @@ Jede Angabe zu MeetGeek stammt von den eigenen Seiten von MeetGeek. Sie stehen u
 
 | | Noforgetti | MeetGeek |
 |---|---|---|
-| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | In der Cloud von MeetGeek bei AWS, je Arbeitsbereich in der EU oder in den USA, bei der Anmeldung gewählt. KI-Funktionen laufen über OpenAI in derselben Region [3]. |
-| Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Standardmäßig tritt ein Bot den Terminen aus dem Kalender bei. Die Desktop-App, die Browser-Erweiterung und die Handy-App nehmen ohne Bot auf [1][4]. |
+| Wo der Ton verarbeitet wird und wo die Notizen liegen | Auf deinem Rechner. Nach dem einmaligen Laden des Sprachmodells braucht die Transkription kein Internet, und der Offline-Modus sperrt jede Verbindung. | In der Cloud von MeetGeek bei AWS, je Arbeitsbereich in der EU oder in den USA, bei der Anmeldung gewählt. KI-Funktionen laufen über OpenAI in derselben Region [3]. Für Enterprise nennt MeetGeek auch Speicherung auf eigenen Servern der Firma [7]. |
+| Bot im Gespräch | Keiner. Noforgetti nimmt dein Mikrofon und den Ton auf, den dein Rechner abspielt, auf zwei getrennten Spuren. | Mit verbundenem Kalender tritt ein Bot den Terminen von selbst bei. Die Desktop-App, die Browser-Erweiterung und die Handy-App nehmen ohne Bot auf [1][4]. |
 | Konto | Keins. | Nötig, Anmeldung mit Google, Outlook, Apple-ID oder SSO [4]. |
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Bot in Zoom, Google Meet und Teams. Desktop-App für Mac und Windows für Zoom, Meet, Teams, Webex, Slack-Huddles, WhatsApp und Gespräche vor Ort; Handy-App [1][4]. |
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Basic kostenlos mit 3 Stunden im Monat. Pro 9,99 $ bei jährlicher, 15,99 $ bei monatlicher Zahlung; Business 17 $ oder 27 $; Enterprise auf Anfrage [7]. |

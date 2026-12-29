@@ -4,7 +4,7 @@ slug: bluedot-alternative
 title: Bluedot-Alternative: ohne Bot, ohne Konto, ohne Cloud
 description: Wie Bluedot ohne Bot, aber ohne Konto und ohne Upload: Noforgetti transkribiert auf deinem Rechner. Der Vergleich mit Bluedot, mit Quellen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti nimmt deine Gespräche auf, transkribiert sie auf deinem eigenen Rechner und schreibt Notizen als einfache Textdateien. Bluedot nimmt ebenfalls ohne Bot auf, über eine Chrome-Erweiterung oder eine Desktop-App, auf Wunsch auch mit Bot. Aufnahmen, Transkripte und Notizen liegen dann in der Cloud von Bluedot, standardmäßig bei AWS in Frankfurt. Dafür hat Bluedot Apps fürs Handy, Videoaufnahmen und Anbindungen an CRM-Systeme.
@@ -39,7 +39,7 @@ Nimm Bluedot, wenn du auch unterwegs mit dem Handy aufnehmen willst, Videoaufnah
 
 ## Wechseln von Bluedot
 
-Lade deine Transkripte bei Bluedot als TXT herunter [9] und leg sie in deinen Noforgetti-Ordner. Aufnahmen, die du noch hast, ziehst du ins Fenster, dann transkribiert Noforgetti sie neu, siehe [Audiodatei transkribieren](@transcribe-audio-files). Wer kündigt, verliert laut Bluedot den Zugang zu den Aufnahmen; innerhalb eines Monats lässt sich das Abo wiederherstellen, danach werden sie gelöscht [6]. Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
+Lade deine Transkripte bei Bluedot als TXT herunter [9] und leg sie in deinen Noforgetti-Ordner. Aufnahmen, die du noch hast, ziehst du ins Fenster, dann transkribiert Noforgetti sie neu, siehe [Audiodatei transkribieren](@transcribe-audio-files). Wer kündigt, verliert laut Bluedot den Zugang zu den Aufnahmen; innerhalb eines Monats lässt sich das Abo wiederherstellen, danach werden sie gelöscht [6]. Die Sicherheitsseite nennt für die Daten drei Monate [3]. Was Noforgetti selbst mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). Weitere Vergleiche findest du unter [KI-Notetaker ohne Bot](@ai-note-taker-without-bot).
 
 ## Quellen
 
