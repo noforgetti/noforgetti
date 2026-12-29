@@ -1,8 +1,8 @@
 # Noforgetti Support-Paket
 
-Stand 28. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
+Stand 29. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
 
-Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kostenlos, auch in Firmen jeder Größe. Nichts wird gesperrt. Ein Support-Paket ist für Firmen und Organisationen, die jemanden wollen, der antwortet, und dafür eine Rechnung brauchen. Kaufen muss es niemand.
+Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kostenlos, auch in Firmen jeder Größe. Nichts wird gesperrt. Mit einem Support-Paket bekommen Firmen und Organisationen Support per E-Mail und eine Rechnung, und sie bezahlen die Weiterentwicklung von Noforgetti. Kaufen muss es niemand.
 
 | | Klein | Mittel | Groß |
 |---|---|---|---|
@@ -31,11 +31,13 @@ Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu,
 
 (3) Fehler, die du meldest, bearbeiten wir vor anderen Dingen. Die Korrektur erscheint in der freien Version für alle. Ob und bis wann sich ein Fehler beheben lässt, können wir nicht zusagen.
 
-(4) Werktage sind Montag bis Freitag ohne die gesetzlichen Feiertage in Berlin. Urlaub kündigen wir mindestens zwei Wochen vorher an, zusammen höchstens sechs Wochen im Jahr. In dieser Zeit ruhen die Antwortzeiten.
+(4) Wir entwickeln Noforgetti während der Laufzeit weiter: Wir arbeiten an Fehlern und passen es an neue Versionen von Windows und macOS an. Neue Versionen sind frei für alle. Bestimmte Funktionen und Termine sagen wir nicht zu.
 
-(5) Nach dem Bezahlen eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
+(5) Werktage sind Montag bis Freitag ohne die gesetzlichen Feiertage in Berlin. Urlaub kündigen wir mindestens zwei Wochen vorher an, zusammen höchstens sechs Wochen im Jahr. In dieser Zeit ruhen die Antwortzeiten.
 
-(6) Die Software selbst bleibt unter der GPL 3.0, mit oder ohne Paket.
+(6) Nach dem Bezahlen eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
+
+(7) Die Software selbst bleibt unter der GPL 3.0, mit oder ohne Paket.
 
 ## 3. Was nicht dazugehört
 
@@ -85,9 +87,9 @@ Während einer Laufzeit ändern wir diese Bedingungen nicht zu deinem Nachteil. 
 
 # Noforgetti support package (English translation)
 
-As of 28 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
+As of 29 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
 
-Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone, in companies of any size too. Nothing is locked. A support package is for companies and organisations that want somebody who answers, and an invoice for it. Nobody has to buy it.
+Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone, in companies of any size too. Nothing is locked. With a support package, companies and organisations get support by email and an invoice, and they pay for the further development of Noforgetti. Nobody has to buy it.
 
 | | Small | Medium | Large |
 |---|---|---|---|
@@ -116,11 +118,13 @@ The price covers the whole company, not each person. VAT is added where it appli
 
 (3) Bugs you report are worked on before other things. The fix is published in the free version for everyone. We cannot promise whether or by when a bug can be fixed.
 
-(4) Working days are Monday to Friday except public holidays in Berlin. We announce holidays at least two weeks ahead, six weeks a year at most. The answer times pause during that time.
+(4) We keep developing Noforgetti during the term: we work on bugs and adapt it to new versions of Windows and macOS. New versions are free for everyone. We do not promise particular features or dates.
 
-(5) Once you have paid, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
+(5) Working days are Monday to Friday except public holidays in Berlin. We announce holidays at least two weeks ahead, six weeks a year at most. The answer times pause during that time.
 
-(6) The software itself stays under the GPL 3.0, with or without a package.
+(6) Once you have paid, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
+
+(7) The software itself stays under the GPL 3.0, with or without a package.
 
 ## 3. What is not included
 
