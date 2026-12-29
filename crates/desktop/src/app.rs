@@ -203,6 +203,8 @@ pub struct Model {
     /// The same settings for the pipeline thread, which reads them at the start of every job.
     pub shared: Arc<Mutex<Config>>,
     pub policy: Policy,
+    /// The settings file as this app read or wrote it last.
+    settings_stamp: Option<(std::time::SystemTime, u64)>,
     pub route: Route,
     pub pipeline: Pipeline,
     pub jobs: Vec<JobView>,
@@ -256,7 +258,7 @@ pub const ROWS: usize = 100;
 impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let history = Arc::new(Mutex::new(History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
-        Self { config, shared, policy: Policy::load(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), settings_stamp: Config::stamp(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Asks the notes something beside the window: there can be years of them, or the folder lies on a slow network drive.
@@ -325,6 +327,16 @@ impl Model {
             }
             job.pace.note(Instant::now(), *fraction);
         }
+        // A file of the watched folder that is not there now is no failure to tell: it comes back with its folder.
+        if let Event::Failed { id, .. } = &event
+            && let Some((_, file)) = self.watched_jobs.iter().find(|(job, _)| job == id).cloned()
+            && self.watched.as_mut().is_some_and(|w| !w.failed(&file))
+        {
+            self.watched_jobs.retain(|(job, _)| job != id);
+            self.pipeline.discard(*id);
+            self.jobs.retain(|j| j.id != *id);
+            return cx.notify();
+        }
         // The call's story goes on (Live page, pill, notification); after this update, so it may read the model.
         let for_call = event.clone();
         cx.defer(move |cx| crate::recording::on_job(for_call, cx));
@@ -346,10 +358,7 @@ impl Model {
                 self.jobs.retain(|j| j.id != id);
                 self.refresh_history(cx);
             }
-            Event::Failed { id, error } => {
-                self.watched_job_ended(id);
-                self.set_job(id, JobState::Failed(error))
-            }
+            Event::Failed { id, error } => self.set_job(id, JobState::Failed(error)),
             Event::Cancelled { id, kept } => self.job_cancelled(id, kept),
             Event::SummaryFailed { id, error } => {
                 self.jobs.retain(|j| j.id != id);
@@ -407,6 +416,7 @@ impl Model {
             self.say(Tone::Success, crate::ui::in_bin("Moved to the {}", "In den Papierkorb gelegt"));
         }
         self.pipeline.discard(id);
+        self.watched_job_ended(id);
         self.jobs.retain(|j| j.id != id);
         cx.notify();
     }
@@ -414,6 +424,8 @@ impl Model {
     /// „Erneut versuchen“ on a failed line: the same recording or file goes through the queue again.
     pub fn retry_job(&mut self, id: JobId, cx: &mut Context<Self>) {
         if let Some(new) = self.pipeline.retry(id) {
+            // Tried again by hand, a file of the watched folder counts as before.
+            self.watched_jobs.iter_mut().filter(|(job, _)| *job == id).for_each(|(job, _)| *job = new);
             if let Some(j) = self.jobs.iter_mut().find(|j| j.id == id) {
                 *j = JobView::new(new, std::mem::take(&mut j.title), JobState::Waiting);
             }
@@ -451,7 +463,7 @@ impl Model {
             self.jobs.insert(0, JobView::new(id, title, JobState::Waiting));
         }
         if !matches!(self.route, Route::History) {
-            self.route = Route::History;
+            self.go(Route::History, cx);
         }
         cx.notify();
     }
@@ -464,8 +476,12 @@ impl Model {
         if std::mem::replace(&mut self.shell.watch_missing, missing) != missing {
             cx.notify();
         }
-        if folder.is_empty() || missing {
+        if folder.is_empty() {
             self.watched = None;
+            return;
+        }
+        // Away for a moment (a network drive, a stick): what it handed out is remembered, or it would come a second time.
+        if missing {
             return;
         }
         if self.watched.as_ref().is_none_or(|w| w.folder() != std::path::Path::new(&folder)) {
@@ -505,6 +521,8 @@ impl Model {
     /// there is no "Save" button anywhere.
     pub fn set(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Config)) {
         let before = self.config.clone();
+        self.read_by_hand();
+        let read = self.config.clone();
         change(&mut self.config);
         self.policy.apply(&mut self.config);
         if self.config != before {
@@ -515,7 +533,10 @@ impl Model {
                 (self.entries, self.history_read) = (Vec::new(), false);
                 self.open_history(cx);
             }
-            if let Err(e) = self.config.save() {
+            // What was only read stays as somebody wrote it.
+            let saved = if self.config == read { Ok(()) } else { self.config.save() };
+            self.settings_stamp = Config::stamp();
+            if let Err(e) = saved {
                 log::warn!("settings not saved: {e:#}");
                 // Said once, not at every click; otherwise everything is gone after the next start without a word.
                 if !std::mem::replace(&mut self.shell.save_failed, true) {
@@ -537,6 +558,29 @@ impl Model {
             }
         }
         cx.notify();
+    }
+
+    /// Whether the settings file is another one than this app read or wrote last.
+    pub fn changed_by_hand(&self) -> bool {
+        Config::stamp().is_some_and(|stamp| Some(stamp) != self.settings_stamp)
+    }
+
+    /// Takes over what somebody changed in the settings file while the app runs, instead of writing over it.
+    fn read_by_hand(&mut self) {
+        if !self.changed_by_hand() {
+            return;
+        }
+        self.settings_stamp = Config::stamp();
+        let found = Config::load();
+        if found.damaged {
+            self.say(Tone::Warning, noforgetti_core::i18n::t(
+                "There is a mistake in the settings file, so nothing of it was taken over. It is kept as settings.json.broken.",
+                "In der Einstellungsdatei steckt ein Fehler, deshalb wurde nichts daraus übernommen. Sie liegt noch als settings.json.broken da.",
+            ));
+            return;
+        }
+        log::info!("the settings file was changed by hand");
+        self.config = found;
     }
 
     /// A short message in the window (top right, a few seconds). The same text again replaces the one shown.

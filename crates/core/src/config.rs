@@ -273,6 +273,12 @@ impl Config {
         config
     }
 
+    /// When the settings file was written last, and its size: tells a change by hand from the app's own.
+    pub fn stamp() -> Option<(std::time::SystemTime, u64)> {
+        let meta = std::fs::metadata(paths::settings_file()).ok()?;
+        Some((meta.modified().ok()?, meta.len()))
+    }
+
     fn read(file: &Path) -> Self {
         // A virus scanner or a sync client can hold the file for a moment: a failed read is tried again before the
         // file counts as broken, because the defaults would be saved over the user's settings.

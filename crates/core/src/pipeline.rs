@@ -182,17 +182,19 @@ impl Pipeline {
         Stopped::AtOnce { kept: self.0.set_aside_cancelled(id, &job.source) }
     }
 
-    /// The user gave a note another name, and its file with it: what still waits to work on it follows.
+    /// The user gave a note another name, and its file with it: whatever works on it, waits to or may be tried again follows.
     pub fn note_moved(&self, from: &Path, to: &Path) {
         summary::moved(from, to);
         self.0.summaries.lock().unwrap().iter_mut().filter(|n| *n == from).for_each(|n| *n = to.to_path_buf());
-        for job in self.0.listed.lock().unwrap().iter_mut().filter(|j| !j.begun) {
-            if let Source::Summary { note, .. } | Source::Redo { note, .. } = &mut job.source
+        let follow = |source: &mut Source| {
+            if let Source::Summary { note, .. } | Source::Redo { note, .. } = source
                 && note == from
             {
                 *note = to.to_path_buf();
             }
-        }
+        };
+        self.0.listed.lock().unwrap().iter_mut().for_each(|job| follow(&mut job.source));
+        self.0.failed.lock().unwrap().values_mut().for_each(follow);
     }
 
     /// Whether "Verwerfen" on this line would throw a recording away, and not only the line.
@@ -227,12 +229,13 @@ impl Pipeline {
 /// How long to wait before looking at an unreachable notes folder again.
 const FOLDER_RETRY: Duration = Duration::from_secs(30);
 
-/// The next job: a note comes before the summary of an earlier call. One that `waits` stays where it is, and what
-/// arrives meanwhile is looked at first.
+/// The next job: the note of a call comes before a folder full of files, and both before the summary of an earlier call. One
+/// that `waits` stays where it is, and what arrives meanwhile is looked at first.
 fn next_job(rx: &Receiver<Job>, waiting: &mut VecDeque<Job>, waits: impl Fn(&Job) -> bool, look: Duration) -> Option<Job> {
     loop {
         waiting.extend(rx.try_iter());
-        let next = waiting.iter().position(|j| !matches!(j.source, Source::Summary { .. })).unwrap_or(0);
+        let first = |wanted: fn(&Source) -> bool| waiting.iter().position(|j| wanted(&j.source));
+        let next = first(|s| matches!(s, Source::Call { .. })).or_else(|| first(|s| !matches!(s, Source::Summary { .. }))).unwrap_or(0);
         let came = match waiting.get(next) {
             None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
             Some(job) if waits(job) => rx.recv_timeout(look),
@@ -297,7 +300,13 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             waiting.push_front(job);
             continue;
         }
-        inner.listed.lock().unwrap().retain(|j| j.id != job.id);
+        {
+            let mut listed = inner.listed.lock().unwrap();
+            // Its note may have another name by now.
+            if let Some(i) = listed.iter().position(|j| j.id == job.id) {
+                job.source = listed.remove(i).source;
+            }
+        }
         let summary_job = matches!(job.source, Source::Summary { .. });
         // Done, failed or cancelled. One that the end of the app cut off is still on the list at the next start.
         if let Source::Summary { note, .. } = &job.source {
@@ -322,7 +331,10 @@ fn work(rx: Receiver<Job>, config: Arc<Mutex<Config>>, events: impl Fn(Event), i
             }
             Ok(Outcome::Later) => unreachable!("back in the queue above"),
             Ok(Outcome::Discarded) => events(Event::Discarded { id: job.id }),
-            Ok(Outcome::Summarised(note)) => events(Event::Summarised { id: job.id, note, title }),
+            Ok(Outcome::Summarised(old)) => {
+                let note = if let Source::Summary { note, .. } = &job.source { note.clone() } else { old };
+                events(Event::Summarised { id: job.id, note, title })
+            }
             // "Abbrechen" on the summary line is not a failure: the line just goes.
             Err(e) if summary_job && e.is::<summary::Cancelled>() => events(Event::Discarded { id: job.id }),
             Err(e) if summary_job => {
@@ -586,8 +598,8 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
                 config.transcription.people = *people;
                 config.transcription.separate_speakers = true;
             }
-            let (seconds, day) = redo(path, &paths::recordings_dir().join(format!("redo-{id}")), &config, &mut progress, &job.cancel)?;
-            Ok(Outcome::Note(Finished { note: path.clone(), title: title.clone(), seconds, day, redone: true }))
+            let (seconds, day, path) = redo(path, &paths::recordings_dir().join(format!("redo-{id}")), &config, &mut progress, &job.cancel)?;
+            Ok(Outcome::Note(Finished { note: path, title: title.clone(), seconds, day, redone: true }))
         }
         Source::Summary { .. } => unreachable!("handled above"),
     }
@@ -597,14 +609,14 @@ fn run(job: &Job, shared: &Mutex<Config>, events: &impl Fn(Event)) -> Result<Out
 /// from its audio. Returns the audio's length in seconds.
 pub fn retranscribe(path: &Path, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<f64> {
     let work = paths::recordings_dir().join(format!("redo-cli-{}", std::process::id()));
-    redo(path, &work, config, progress, cancel).map(|(seconds, _)| seconds)
+    redo(path, &work, config, progress, cancel).map(|(seconds, ..)| seconds)
 }
 
 /// Makes the transcript of the note at `path` again from the audio its frontmatter lists: a call's two tracks
 /// (`mic.*` and `system.*`, as the recording folder keeps them) or the one file that was transcribed. The same
-/// rules as for a new call apply, with the model and speaker separation chosen now. Returns the audio's length
-/// and the call's day. `work` is a scratch folder for the converted tracks, gone again afterwards.
-fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(f64, time::Date)> {
+/// rules as for a new call apply, with the model and speaker separation chosen now. Returns the audio's length,
+/// the call's day and where the note lies by then. `work` is a scratch folder for the converted tracks, gone again afterwards.
+fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32), cancel: &AtomicBool) -> Result<(f64, time::Date, PathBuf)> {
     use crate::i18n::t;
     let text = note::read(path)?;
     let model = models::selected(&config.transcription.model).name;
@@ -650,6 +662,8 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
 
     let lines = lines(&transcript);
     let mut kept = HashMap::new();
+    // That took a while, and meanwhile the note may have been given another name.
+    let path = &note::find_moved(path, &text).unwrap_or_else(|| path.to_path_buf());
     // The note may have changed meanwhile (a summary, the user's own notes): the transcript goes into it as it is now.
     note::update(path, |now| {
         kept = note::kept_names(now, &lines);
@@ -666,7 +680,7 @@ fn redo(path: &Path, work: &Path, config: &Config, progress: &mut dyn FnMut(f32)
     let day = note::front_value(&text, "date")
         .and_then(|d| time::Date::parse(&d, time::macros::format_description!("[year]-[month]-[day]")).ok())
         .unwrap_or_else(|| note::local_now().date());
-    Ok((seconds, day))
+    Ok((seconds, day, path.clone()))
 }
 
 /// Turns an audio or video file into what a note is made of, or takes over the transcript another program made of it (the
@@ -1018,12 +1032,20 @@ mod tests {
         tx.send(summary(2)).unwrap();
         tx.send(job(3, Source::File("b.wav".into()))).unwrap();
         let mut waiting = VecDeque::new();
-        let looks = std::cell::Cell::new(0);
+        let (looks, tx_count) = (std::cell::Cell::new(0), std::cell::Cell::new(0));
         let waits = |_: &Job| looks.replace(looks.get() + 1) < 3;
         assert_eq!(next_job(&rx, &mut waiting, waits, Duration::from_millis(1)).unwrap().id, 3);
         assert_eq!(looks.get(), 4, "looked again until there was room");
         let order: Vec<_> = (0..2).map(|_| next_job(&rx, &mut waiting, |_| false, Duration::ZERO).unwrap().id).collect();
         assert_eq!(order, [1, 2]);
+        // A folder full of files is waiting when a call ends: its note comes next.
+        let t = time::macros::datetime!(2026-12-19 10:00);
+        let meta = CallMeta { title: "Call".into(), app: None, call_start: t, start: t, end: t, recovered: false, pauses: Vec::new() };
+        for source in [Source::Summary { note: "a.md".into(), title: "A".into() }, Source::File("c.wav".into()), Source::File("d.wav".into()), Source::Call { dir: "1".into(), meta }] {
+            tx.send(job(4 + tx_count.replace(tx_count.get() + 1), source)).unwrap();
+        }
+        let order: Vec<_> = (0..4).map(|_| next_job(&rx, &mut waiting, |_| false, Duration::ZERO).unwrap().id).collect();
+        assert_eq!(order, [7, 5, 6, 4]);
         drop(tx);
         assert!(next_job(&rx, &mut waiting, |_| false, Duration::ZERO).is_none());
     }
@@ -1150,6 +1172,12 @@ mod tests {
         let again = pipeline.enqueue(Source::Redo { note: "old.md".into(), title: "A".into(), people: 0 });
         pipeline.note_moved(Path::new("old.md"), Path::new("new.md"));
         assert!(matches!(inner.begin(again), Some(Source::Redo { note, .. }) if note == Path::new("new.md")));
+        // And while it runs, or once it has failed: "try again" would look for a file that is gone.
+        inner.failed.lock().unwrap().insert(99, Source::Redo { note: "new.md".into(), title: "A".into(), people: 0 });
+        pipeline.note_moved(Path::new("new.md"), Path::new("newer.md"));
+        let is_newer = |source: Option<&Source>| matches!(source, Some(Source::Redo { note, .. }) if note == Path::new("newer.md"));
+        assert!(is_newer(inner.listed.lock().unwrap().iter().find(|j| j.id == again).map(|j| &j.source)));
+        assert!(is_newer(inner.failed.lock().unwrap().get(&99)));
         assert!(pipeline.retry(call).is_some() && pipeline.retry(file).is_none());
     }
 

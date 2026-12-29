@@ -76,6 +76,8 @@ pub struct Watched {
     folder: PathBuf,
     state: PathBuf,
     done: std::collections::HashSet<String>,
+    /// How often a file could not be transcribed.
+    failed: std::collections::HashMap<String, u8>,
     /// Handed out by `take_new`, waiting for `finished`.
     queued: std::collections::HashMap<PathBuf, String>,
 }
@@ -84,15 +86,17 @@ pub struct Watched {
 struct WatchedState {
     folder: String,
     done: Vec<String>,
+    #[serde(default)]
+    failed: std::collections::HashMap<String, u8>,
 }
 
 impl Watched {
     /// The watch over `folder`, its done list kept in the file `state`.
     pub fn open(folder: &Path, state: &Path) -> Self {
         let saved: WatchedState = std::fs::read_to_string(state).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-        let mut w = Self { folder: folder.to_owned(), state: state.to_owned(), done: Default::default(), queued: Default::default() };
+        let mut w = Self { folder: folder.to_owned(), state: state.to_owned(), done: Default::default(), failed: Default::default(), queued: Default::default() };
         if saved.folder == folder.to_string_lossy() {
-            w.done = saved.done.into_iter().collect();
+            (w.done, w.failed) = (saved.done.into_iter().collect(), saved.failed);
         } else {
             // A new folder: what is in it already is not new.
             w.done = w.present(std::time::Duration::ZERO).into_iter().map(|(_, key)| key).collect();
@@ -114,12 +118,33 @@ impl Watched {
         new.into_iter().map(|(path, _)| path).collect()
     }
 
-    /// The job for `path` ended (note written, failed or cancelled): it is not taken up again.
+    /// The job for `path` ended (note written or cancelled): it is not taken up again.
     pub fn finished(&mut self, path: &Path) {
         if let Some(key) = self.queued.remove(path) {
+            self.failed.remove(&key);
             self.done.insert(key);
             self.save();
         }
+    }
+
+    /// The job for `path` failed. False when the file is not there now, as with a network drive that is away: then it is
+    /// taken up again once it is back. A file that is there gets another chance at the next start, for the speech model may
+    /// have been missing, and after three it is left alone.
+    pub fn failed(&mut self, path: &Path) -> bool {
+        if !path.is_file() {
+            self.queued.remove(path);
+            return false;
+        }
+        if let Some(key) = self.queued.get(path).cloned() {
+            let times = self.failed.entry(key).or_default();
+            *times += 1;
+            if *times >= 3 {
+                self.finished(path);
+            } else {
+                self.save();
+            }
+        }
+        true
     }
 
     /// The folder's audio files that have not changed for `settled`, each with a key of name, size and time.
@@ -140,7 +165,7 @@ impl Watched {
     }
 
     fn save(&self) {
-        let state = WatchedState { folder: self.folder.to_string_lossy().into_owned(), done: self.done.iter().cloned().collect() };
+        let state = WatchedState { folder: self.folder.to_string_lossy().into_owned(), done: self.done.iter().cloned().collect(), failed: self.failed.clone() };
         if let Ok(json) = serde_json::to_string(&state) {
             let _ = std::fs::write(&self.state, json);
         }
@@ -269,6 +294,12 @@ fn unreadable(path: &Path, cause: anyhow::Error) -> anyhow::Error {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     log::warn!("could not decode a .{ext} file: {cause:#}");
     let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    if cause.downcast_ref::<std::io::Error>().is_some_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        return anyhow!(t(&format!("“{file}” is no longer there. Was it moved or deleted?"), &format!("„{file}“ ist nicht mehr da. Wurde die Datei verschoben oder gelöscht?")).to_owned());
+    }
+    if format!("{cause:#}") == EMPTY {
+        return anyhow!(t(&format!("“{file}” is empty."), &format!("„{file}“ ist leer.")).to_owned());
+    }
     if format!("{cause:#}").contains("no audio track") {
         return anyhow!(t(&format!("“{file}” has no sound."), &format!("„{file}“ hat keinen Ton.")).to_owned());
     }
@@ -341,11 +372,13 @@ trait Source {
     fn duration(&self) -> Option<f64>;
 }
 
+const EMPTY: &str = "empty file";
+
 fn open(path: &Path) -> Result<Box<dyn Source>> {
     let mut head = [0u8; 16];
     let n = File::open(path)?.read(&mut head)?;
     if n == 0 {
-        bail!("empty file");
+        bail!(EMPTY);
     }
     if head.starts_with(b"#!AMR\n") {
         return Ok(Box::new(Amr::open(path)?));
@@ -736,6 +769,41 @@ mod tests {
         assert!(again.take_new(std::time::Duration::ZERO).is_empty());
         std::fs::write(folder.join("new.mp3"), b"a longer recording").unwrap();
         assert_eq!(again.take_new(std::time::Duration::ZERO), vec![folder.join("new.mp3")]);
+    }
+
+    #[test]
+    fn a_watched_file_waits_for_its_folder_and_gets_three_chances() {
+        let dir = tempfile::tempdir().unwrap();
+        let (folder, away, state) = (dir.path().join("in"), dir.path().join("away"), dir.path().join("watched.json"));
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut w = Watched::open(&folder, &state);
+        let file = folder.join("new.mp3");
+        std::fs::write(&file, b"new").unwrap();
+        let new = |w: &mut Watched| w.take_new(std::time::Duration::ZERO).len();
+        assert_eq!(new(&mut w), 1);
+        // The network drive goes while the file waits its turn, and comes back.
+        std::fs::rename(&folder, &away).unwrap();
+        assert!(!w.failed(&file) && new(&mut w) == 0);
+        std::fs::rename(&away, &folder).unwrap();
+        assert_eq!(new(&mut w), 1);
+        // It is there and still fails: not again before the next start, and not at every start for ever.
+        for start in 1..=3 {
+            assert!(w.failed(&file) && new(&mut w) == 0);
+            w = Watched::open(&folder, &state);
+            assert_eq!(new(&mut w), usize::from(start < 3), "start {start}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_gone_or_empty_is_not_called_damaged() {
+        let _english = crate::i18n::test_language(false);
+        let (file, wav) = (temp("gone.mp3"), temp("gone-out.wav"));
+        let _ = std::fs::remove_file(&file);
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(convert(&file, &wav).unwrap_err().to_string(), format!("“{name}” is no longer there. Was it moved or deleted?"));
+        std::fs::write(&file, b"").unwrap();
+        assert_eq!(convert(&file, &wav).unwrap_err().to_string(), format!("“{name}” is empty."));
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]
