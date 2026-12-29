@@ -4,7 +4,7 @@ slug: transcribe-lectures
 title: Record and transcribe lectures on your own laptop, free
 description: Let your laptop take notes in online lectures and seminars, with a summary and search before the exam. Local and free for students.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 For students Noforgetti is free. It takes notes in online lectures in Zoom, Teams, Webex or the browser on your laptop, turns them into a note with timestamps and, if you like, a summary. Before the exam you ask your notes, say "What did she say about the exam?", and get the answer with its source. Everything stays on your laptop.
@@ -17,7 +17,7 @@ A lecture is usually not public. Recording it without permission can be a crimin
 
 1. Install Noforgetti. On first start it downloads the speech model once (about 670 MB).
 2. Join the lecture. In Zoom, Teams and Webex Noforgetti notices it by itself. In the default mode recording starts at once, and a small card asks whether to keep it. As long as you have no permission yet, switch to **Only by hand**. In the browser, for example with BigBlueButton, start with `Ctrl + Alt + R`.
-3. If you are just listening, mute the microphone on your headset or in the system. Noforgetti does not notice a mute in Zoom or Webex.
+3. If you are just listening, click the microphone in the small display. Noforgetti then records only the others. It does not notice a mute in Zoom or Webex.
 4. When it ends, the note is in Conversations. **Summarise** writes the key points above it.
 
 ## In the lecture hall

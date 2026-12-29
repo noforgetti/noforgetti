@@ -34,7 +34,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use track::{Clock, Source, Track};
+use track::{Clock, Mute, Source, Track};
 
 pub use devices::{breaks_stream, list as list_devices};
 #[cfg(target_os = "macos")]
@@ -171,6 +171,7 @@ pub struct Recording {
     pub events: Receiver<Event>,
     ctl: Sender<Cmd>,
     clock: Arc<Clock>,
+    mute: Arc<Mute>,
     receiving: Arc<AtomicBool>,
     thread: Option<JoinHandle<Result<Option<Tracks>>>>,
     /// Gone with the recording: the reader of the call window ends by it.
@@ -225,15 +226,15 @@ impl Recording {
         let read_window = options.read_call_window && options.fake_audio.is_none() && options.app.as_ref().is_none_or(|a| a.contains("Teams"));
         // Muted in a Teams call that runs beside it says nothing about a voice memo or a talk in the room.
         let heed_mute = options.app.is_some();
-        let clock = Arc::new(Clock::real());
+        let (clock, mute) = (Arc::new(Clock::real()), Arc::new(Mute::default()));
         let receiving = Arc::new(AtomicBool::new(false));
         let (events_tx, events) = channel();
         let (ctl, ctl_rx) = channel();
         let (ready_tx, ready_rx) = channel();
         let thread = {
-            let (dir, clock, receiving) = (dir.to_owned(), clock.clone(), receiving.clone());
+            let (dir, clock, mute, receiving) = (dir.to_owned(), clock.clone(), mute.clone(), receiving.clone());
             std::thread::Builder::new().name("recorder".into()).spawn(move || {
-                let engine = match Engine::new(&dir, options, clock, events_tx, receiving) {
+                let engine = match Engine::new(&dir, options, clock, mute, events_tx, receiving) {
                     Ok(engine) => {
                         let _ = ready_tx.send(Ok(()));
                         engine
@@ -276,7 +277,7 @@ impl Recording {
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         let _ = (read_window, heed_mute);
-        Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, receiving, thread: Some(thread), _running: running })
+        Ok(Self { dir: dir.to_owned(), started: Instant::now(), events, ctl, clock, mute, receiving, thread: Some(thread), _running: running })
     }
 
     /// Recording seconds so far, without paused time. Show "Starte …" instead while `!is_receiving()`.
@@ -311,6 +312,12 @@ impl Recording {
             self.clock.resume();
             let _ = self.ctl.send(Cmd::Resume);
         }
+    }
+
+    /// Whether the microphone is recorded: without it, its track is silence and everything else goes on. It counts from
+    /// this moment. The others in the call hear the user all the same.
+    pub fn record_microphone(&self, on: bool) {
+        if on { self.mute.off(self.clock.active()) } else { self.mute.on() }
     }
 
     pub fn set_title(&self, title: &str) {
@@ -387,6 +394,7 @@ fn went_wrong() -> &'static str {
 struct Engine {
     dir: PathBuf,
     clock: Arc<Clock>,
+    mute: Arc<Mute>,
     events: Sender<Event>,
     receiving: Arc<AtomicBool>,
     announced: bool,
@@ -405,7 +413,7 @@ struct Engine {
 }
 
 impl Engine {
-    fn new(dir: &Path, o: Options, clock: Arc<Clock>, events: Sender<Event>, receiving: Arc<AtomicBool>) -> Result<Self> {
+    fn new(dir: &Path, o: Options, clock: Arc<Clock>, mute: Arc<Mute>, events: Sender<Event>, receiving: Arc<AtomicBool>) -> Result<Self> {
         let open = |name: &str| wav::WavWriter::create(&dir.join(name)).with_context(|| format!("create {name}"));
         let (mut mic, mut system) = (Track::new(open("mic.wav")?), Track::new(open("system.wav")?));
         let session = Session::new(&o.title, o.app.clone(), o.decision, session::unix_now());
@@ -413,16 +421,16 @@ impl Engine {
         let (mut devices, mut fake) = (None, None);
         if let Some(source) = &o.fake_audio {
             let mut inputs = Vec::new();
-            for (track, name) in [(&mut mic, "mic.wav"), (&mut system, "system.wav")] {
+            for (track, name, mute) in [(&mut mic, "mic.wav", mute.clone()), (&mut system, "system.wav", Arc::default())] {
                 // A missing side is silence, like a call where only one side speaks.
                 let (rate, samples) = read_any_wav(&source.join(name)).unwrap_or((RATE, Vec::new()));
-                let src = Source::new(clock.clone(), rate);
+                let src = Source::with_mute(clock.clone(), rate, mute);
                 track.sources.push(src.clone());
                 inputs.push((src, rate, samples));
             }
             fake = Some(Fake { pos: vec![0; inputs.len()], inputs });
         } else {
-            let mic_src = Source::new(clock.clone(), RATE);
+            let mic_src = Source::with_mute(clock.clone(), RATE, mute.clone());
             mic.sources.push(mic_src.clone());
             let mut slots = vec![devices::Slot::new(Side::Mic, devices::Want::Mic(o.microphone.clone()), mic_src)];
             if std::env::var_os(NO_MICROPHONE_VAR).is_some_and(|v| !v.is_empty()) {
@@ -451,6 +459,7 @@ impl Engine {
         Ok(Self {
             dir: dir.to_owned(),
             clock,
+            mute,
             events,
             receiving,
             announced: false,
@@ -562,6 +571,9 @@ impl Engine {
             }
             // Warnings start counting when audio really arrives, not when the devices are opened.
             if self.announced {
+                if self.mute.is_on() {
+                    self.monitor.microphone_off(active);
+                }
                 changes.extend(self.monitor.update(active, mic.peak, system.peak, crate::detect::microphone_blocked, crate::detect::system_audio_blocked));
                 changes.extend(self.stillness.update(active, mic.rms, system.rms));
             }

@@ -37,7 +37,7 @@ Deine IT kann den Modus festlegen. „Automatik pausieren“ im Menü am Symbol 
 
 ## Die kleine Anzeige
 
-Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht dort, dass die Notiz geschrieben wird und wie weit sie ist, dann „Notiz fertig · Öffnen“. Solange geschrieben wird, blendest du die Anzeige mit dem Minus aus; die Notiz entsteht trotzdem. Wie lange es noch dauert, steht auf der Seite „Gespräche“.
+Die kleine Anzeige ist eine Leiste, immer im Vordergrund. Du kannst sie verschieben, sie merkt sich ihre Ecke. Sie zeigt die laufende Zeit, den Titel, ein Notizblatt (öffnet Live), ein Mikrofon, „Pause“ und „Stopp“. Die Zeit läuft erst, wenn Ton ankommt, vorher steht dort „Starte …“. Nach „Stopp“ steht dort, dass die Notiz geschrieben wird und wie weit sie ist, dann „Notiz fertig · Öffnen“. Solange geschrieben wird, blendest du die Anzeige mit dem Minus aus; die Notiz entsteht trotzdem. Wie lange es noch dauert, steht auf der Seite „Gespräche“.
 
 Hast du eine Aufnahme vergessen, merkt Noforgetti das: Spricht zehn Minuten lang niemand, fragt die kleine Anzeige nach. Beendet wird die Aufnahme nie von selbst, nur weil es still ist. Ist sie seit zehn Minuten pausiert, erinnert dich eine Mitteilung daran. Nach drei Stunden Pause endet sie und wird zur Notiz.
 
@@ -68,7 +68,9 @@ Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) un
 
 **Es geht auch ohne Headset.** Hörst du die anderen über die Lautsprecher, landen sie auch in deinem Mikrofon. Noforgetti rechnet das wieder heraus, damit nichts doppelt dasteht. Redet ihr gleichzeitig, fehlen ohne Headset trotzdem eher ein paar deiner Wörter.
 
-**Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac erlaubst du das einmal: Schalte unter Einstellungen → Aufnahme „Namen aus Teams übernehmen“ ein, dann fragt macOS nach der Erlaubnis „Bedienungshilfen“. In Zoom und in anderen Apps erkennt Noforgetti es nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, schalte das Mikrofon am Headset oder im System stumm, oder halte die Aufnahme an.
+**Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac erlaubst du das einmal: Schalte unter Einstellungen → Aufnahme „Namen aus Teams übernehmen“ ein, dann fragt macOS nach der Erlaubnis „Bedienungshilfen“. In Zoom und in anderen Apps erkennt Noforgetti es nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, klick auf das Mikrofon in der kleinen Anzeige.
+
+**Mein Mikrofon nicht aufnehmen:** Ein Klick auf das Mikrofon in der kleinen Anzeige oder in Live lässt dich aus der Aufnahme weg, zum Beispiel wenn jemand ins Zimmer kommt. In der Anzeige steht dann „Nur die anderen“. Was du sagst, wird gar nicht erst gespeichert, auch nicht im Ton. Die anderen im Gespräch hören dich trotzdem: Dafür gibt es die Stummschaltung in deiner Gesprächs-App. Ein zweiter Klick nimmt dich wieder auf. Dasselbe steht im Menü am Symbol.
 
 - „In Bildschirmfreigaben verbergen“ (Windows, standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
 - „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.

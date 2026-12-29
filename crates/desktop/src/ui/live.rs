@@ -112,7 +112,7 @@ fn level_fraction(rms: f32) -> f32 {
 
 /// One side's level as a small waveform: thin rounded bars that move from right to left, calm when nobody speaks.
 /// Lime for the own voice, a quieter tone for the others; amber when that side stays silent.
-fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, mine: bool, warn: bool, cx: &App) -> impl IntoElement {
+fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, mine: bool, warn: bool, button: Option<Button>, cx: &App) -> impl IntoElement {
     let color = if warn { cx.theme().warning } else if mine { Brand::accent(cx) } else { cx.theme().muted_foreground };
     let pad = WAVE_BARS.saturating_sub(wave.len());
     h_flex()
@@ -136,9 +136,10 @@ fn meter(id: &'static str, label: &str, wave: &std::collections::VecDeque<f32>, 
                 }),
             ),
         )
+        .children(button)
 }
 
-fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App))>, cx: &App) -> impl IntoElement {
+fn notice(text: String, icon: Icon, button: Option<(&'static str, &'static str, fn(&mut App))>, cx: &App) -> impl IntoElement {
     h_flex()
         .id(SharedString::from(text.clone()))
         .w_full()
@@ -150,7 +151,7 @@ fn notice(text: String, button: Option<(&'static str, &'static str, fn(&mut App)
         .border_1()
         .border_color(cx.theme().warning)
         .bg(cx.theme().group_box)
-        .child(Icon::new(IconName::TriangleAlert).text_color(cx.theme().warning))
+        .child(icon.text_color(cx.theme().warning))
         // A long text wraps instead of pushing the button out of the box.
         .child(div().flex_1().min_w_0().child(Label::new(text)))
         .when_some(button, |el, (id, label, act)| el.child(Button::new(id).outline().small().flex_shrink_0().label(label).on_click(move |_, _, cx| act(cx))))
@@ -260,6 +261,7 @@ impl Render for LiveView {
         // ---- problems ----
         let mic_warn = a.warnings.iter().any(|w| matches!(w, Warning::MicSilent | Warning::MicBlocked));
         let sys_warn = a.warnings.iter().any(|w| matches!(w, Warning::SystemSilent | Warning::SystemBlocked));
+        let problem = || Icon::new(IconName::TriangleAlert);
         let warnings = v_flex()
             .gap_2()
             .children(a.warnings.iter().enumerate().map(|(i, w)| {
@@ -271,10 +273,14 @@ impl Render for LiveView {
                     Warning::Paused => (id, t("Resume", "Weiter"), rec::pause_or_resume as fn(&mut App)),
                     _ => (id, t("Choose device", "Gerät wählen"), rec::choose_device as fn(&mut App)),
                 };
-                notice(w.text().to_string(), Some(button), cx).into_any_element()
+                notice(w.text().to_string(), problem(), Some(button), cx).into_any_element()
             }))
+            .when(a.without_me, |el| {
+                let text = t("Your microphone is not being recorded. The others in the call still hear you.", "Dein Mikrofon wird gerade nicht aufgenommen. Die anderen im Gespräch hören dich trotzdem.");
+                el.child(notice(text.to_string(), Icon::new(gpui_kit::assets::IconName::MicOff), Some(("microphone-back", t("Record it again", "Wieder aufnehmen"), rec::microphone_off_or_on)), cx))
+            })
             .when_some(a.write_failed.clone(), |el, e| {
-                el.child(notice(format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz.")), None, cx))
+                el.child(notice(format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz.")), problem(), None, cx))
             });
         let device_notice = a.notice.clone().map(|text| {
             h_flex().gap_2().items_center().child(Icon::new(IconName::Info).small().text_color(Brand::accent(cx))).child(Label::new(text).text_sm()).into_any_element()
@@ -305,7 +311,7 @@ impl Render for LiveView {
             LiveStatus::Running => None,
         };
         // The two columns fill what the head and the warnings leave of the window, and stay usable in a low one.
-        let above = 330. + 69. * (a.warnings.len() + usize::from(a.write_failed.is_some())) as f32 + if a.notice.is_some() { 41. } else { 0. };
+        let above = 330. + 69. * (a.warnings.len() + usize::from(a.write_failed.is_some()) + usize::from(a.without_me)) as f32 + if a.notice.is_some() { 41. } else { 0. };
         let tall = px((f32::from(window.viewport_size().height) - above).clamp(260., 900.));
         let same = |i: usize| i > 0 && lines[i - 1].side == lines[i].side;
         let follows: Vec<bool> = (0..lines.len()).map(same).collect();
@@ -358,8 +364,23 @@ impl Render for LiveView {
             )
             .child(muted(t("The summary builds on them.", "Fließt in die Zusammenfassung ein."), cx));
 
+        let microphone = Button::new("live-microphone")
+            .ghost()
+            .small()
+            .rounded_full()
+            .mr(px(-8.))
+            .icon(if a.without_me { Icon::new(gpui_kit::assets::IconName::MicOff).text_color(cx.theme().warning) } else { Icon::new(gpui_kit::assets::IconName::Mic) })
+            .accessibility_label(rec::microphone_label(a.without_me))
+            .tooltip(rec::microphone_label(a.without_me))
+            .on_click(|_, _, cx| rec::microphone_off_or_on(cx));
         page.child(header)
-            .child(h_flex().w_full().gap(px(24.)).child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn, cx)).child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, cx)))
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap(px(24.))
+                    .child(meter("meter-me", t("Me", "Ich"), &self.wave[0], true, mic_warn || a.without_me, Some(microphone), cx))
+                    .child(meter("meter-others", t("Participants", "Teilnehmer"), &self.wave[1], false, sys_warn, None, cx)),
+            )
             .child(warnings)
             .children(device_notice)
             .child(h_flex().w_full().items_start().gap_6().child(said).child(notes))

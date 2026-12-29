@@ -123,6 +123,40 @@ impl Clock {
     }
 }
 
+/// "Don't record my microphone": what it hears becomes silence before anything is written, and the clock runs on. Shared
+/// between the app, which switches it, and the source that delivers the sound.
+pub struct Mute {
+    /// Nothing that was heard before this moment of the recording is kept; endless while it is on.
+    until: Mutex<f64>,
+}
+
+impl Default for Mute {
+    fn default() -> Self {
+        Self { until: Mutex::new(f64::NEG_INFINITY) }
+    }
+}
+
+impl Mute {
+    pub fn on(&self) {
+        *self.until.lock().unwrap() = f64::INFINITY;
+    }
+
+    /// `now` on the recording's clock. Sound arrives late: what was said before the click stays out all the same.
+    pub fn off(&self, now: f64) {
+        *self.until.lock().unwrap() = now;
+    }
+
+    pub fn is_on(&self) -> bool {
+        *self.until.lock().unwrap() == f64::INFINITY
+    }
+
+    /// How many of `count` samples at `rate`, the first of them heard at `from`, are not to be kept.
+    fn covers(&self, from: f64, count: usize, rate: f64) -> usize {
+        let until = *self.until.lock().unwrap();
+        (((until - from) * rate).ceil().max(0.0) as usize).min(count)
+    }
+}
+
 fn samples_at(seconds: f64) -> u64 {
     (seconds.max(0.0) * RATE as f64) as u64
 }
@@ -138,6 +172,7 @@ pub struct Stats {
 /// own thread.
 pub struct Source {
     clock: std::sync::Arc<Clock>,
+    mute: std::sync::Arc<Mute>,
     inner: Mutex<SourceInner>,
 }
 
@@ -158,8 +193,14 @@ struct SourceInner {
 
 impl Source {
     pub fn new(clock: std::sync::Arc<Clock>, in_rate: u32) -> std::sync::Arc<Self> {
+        Self::with_mute(clock, in_rate, Default::default())
+    }
+
+    /// One that `mute` can silence: the microphone.
+    pub fn with_mute(clock: std::sync::Arc<Clock>, in_rate: u32, mute: std::sync::Arc<Mute>) -> std::sync::Arc<Self> {
         std::sync::Arc::new(Self {
             clock,
+            mute,
             inner: Mutex::new(SourceInner {
                 resampler: Resampler::new(in_rate),
                 produced: 0,
@@ -197,8 +238,19 @@ impl Source {
         if mono.is_empty() || self.clock.is_paused() {
             return;
         }
-        let expected = samples_at(self.clock.active() - late);
+        let end = self.clock.active() - late;
+        let expected = samples_at(end);
         let mut s = self.inner.lock().unwrap();
+        let rate = s.resampler.ratio * RATE as f64;
+        let mut silenced = Vec::new();
+        let mono = match self.mute.covers(end - mono.len() as f64 / rate, mono.len(), rate) {
+            0 => mono,
+            n => {
+                silenced.resize(n, 0.0);
+                silenced.extend_from_slice(&mono[n..]);
+                &silenced
+            }
+        };
         let incoming = (mono.len() as f64 / s.resampler.ratio) as u64;
         let quiet = mono.iter().all(|x| x.abs() < QUIET);
         let behind = expected as i64 - (s.produced + incoming) as i64;
@@ -402,6 +454,34 @@ mod tests {
         assert_eq!(clock.active(), 12.0);
         assert_eq!(clock.take_sleep(), [(10.0, 3600.0)]);
         assert!(clock.take_sleep().is_empty());
+    }
+
+    #[test]
+    fn a_muted_microphone_leaves_silence_and_keeps_its_place() {
+        let (clock, mute) = (Arc::new(Clock::manual()), Arc::new(Mute::default()));
+        let source = Source::with_mute(clock.clone(), RATE, mute.clone());
+        // Half a second each; `late` as after a stall.
+        let mut half = |late: f64| {
+            clock.advance(0.5);
+            source.push_late(&[0.5; RATE as usize / 2], late);
+        };
+        half(0.0);
+        mute.on();
+        assert!(mute.is_on());
+        half(0.0);
+        half(0.0);
+        assert_eq!(source.take_stats().peak, 0.5, "what came before");
+        half(0.0);
+        assert_eq!(source.take_stats(), Stats::default(), "not even the level shows it");
+        // Off a quarter of a second into the next piece, at 2.25 s.
+        mute.off(2.25);
+        half(0.0);
+        half(0.0);
+        assert!(!mute.is_on());
+        let heard: Vec<f32> = std::mem::take(&mut source.inner.lock().unwrap().pending);
+        assert_eq!(heard.len(), 3 * RATE as usize, "no gap and nothing too much");
+        let loud = |from: f64, to: f64| heard[(from * RATE as f64) as usize..(to * RATE as f64) as usize].iter().filter(|x| x.abs() > 0.1).count() as f64 / ((to - from) * RATE as f64);
+        assert!(loud(0.0, 0.49) > 0.99 && loud(0.51, 2.24) == 0.0 && loud(2.26, 2.99) > 0.99, "{} {} {}", loud(0.0, 0.49), loud(0.51, 2.24), loud(2.26, 2.99));
     }
 
     #[test]

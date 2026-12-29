@@ -37,7 +37,7 @@ Your IT can fix the mode. **Pause auto-record** in the menu at the icon offers "
 
 ## The small display
 
-The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says that the note is being written and how far it is, then "Note ready · Open". While it writes, the minus hides the display; the note is made all the same. The Conversations page shows how long it will still take.
+The small display is a bar, always in front. Drag it where you like, it remembers its corner. It shows the running time, the title, a sheet of paper for notes (opens Live), a microphone, **Pause** and **Stop**. The time starts when sound arrives, before that it says "Starting …". After **Stop** it says that the note is being written and how far it is, then "Note ready · Open". While it writes, the minus hides the display; the note is made all the same. The Conversations page shows how long it will still take.
 
 If you forgot a recording, Noforgetti notices: when nobody has spoken for ten minutes, the small display asks. It never stops a recording by itself just because it is quiet. After ten minutes of pause, a notification reminds you. After three hours of pause, the recording ends and becomes a note.
 
@@ -68,7 +68,9 @@ Under Settings → Recording you pick the **Microphone** (your voice) and the **
 
 **It works without a headset too.** When you hear the others over the speakers, your microphone picks them up as well. Noforgetti takes that out again, so nothing appears twice. When you talk at the same time, a few of your words are still more likely to go missing than with a headset.
 
-**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** On the Mac you allow that once: switch on *Take names from Teams* under Settings → Recording, and macOS asks for the permission it calls Accessibility. In Zoom and in other apps Noforgetti does not notice: the others cannot hear you, but what you say is in your note. If it should not be, mute the microphone on the headset or in the system, or pause the recording.
+**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** On the Mac you allow that once: switch on *Take names from Teams* under Settings → Recording, and macOS asks for the permission it calls Accessibility. In Zoom and in other apps Noforgetti does not notice: the others cannot hear you, but what you say is in your note. If it should not be, click the microphone in the small display.
+
+**Don't record my microphone:** one click on the microphone in the small display or in Live leaves you out of the recording, for example when somebody comes into the room. The display then says "Only the others". What you say is never saved, not even in the audio. The others in the call still hear you; to change that, mute yourself in your call app. A second click records you again. The menu at the icon has the same entry.
 
 - **Hide in screen shares** (Windows, off by default) keeps card and small display out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.

@@ -153,6 +153,7 @@ pub fn act(id: &str, cx: &mut App) {
         "record" => rec::toggle(cx),
         "stop" => rec::stop(cx),
         "pause" => rec::pause_or_resume(cx),
+        "microphone" => rec::microphone_off_or_on(cx),
         "discard" => rec::request_discard(cx),
         "open" => crate::open_main(cx),
         "file" => {
@@ -352,9 +353,10 @@ pub fn lines(cx: &App) -> Vec<Line> {
         lines.push(entry("update", &t("Install update {}", "Update {} installieren").replace("{}", &version), Icon::new(Lucide::Download)));
     }
     lines.push(Line::Separator);
-    if let Some(paused) = rec::read(cx, |c| c.active.as_ref().map(|a| a.paused)) {
+    if let Some((paused, without_me)) = rec::read(cx, |c| c.active.as_ref().map(|a| (a.paused, a.without_me))) {
         lines.push(entry("stop", t("Stop recording", "Aufnahme beenden"), crate::filled("square").text_color(red)));
         lines.push(if paused { entry("pause", t("Resume", "Weiter"), crate::filled("play")) } else { entry("pause", t("Pause", "Pause"), crate::filled("pause")) });
+        lines.push(entry("microphone", rec::microphone_label(without_me), Icon::new(if without_me { Lucide::Mic } else { Lucide::MicOff })));
         lines.push(Line::Entry { id: "discard", text: t("Discard recording…", "Aufnahme verwerfen…").into(), icon: Icon::new(Lucide::Trash), keys: String::new(), danger: true });
     } else {
         // A combination another program holds is not advertised.

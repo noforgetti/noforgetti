@@ -46,6 +46,8 @@ pub struct Active {
     /// While asking: the card is open (else the question sits in the pill).
     pub card: bool,
     pub paused: bool,
+    /// "Don't record my microphone": only the others go into the recording.
+    pub without_me: bool,
     pub receiving: bool,
     /// RMS of the microphone and of the others, 0..1.
     pub levels: (f32, f32),
@@ -397,6 +399,7 @@ fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_ha
             kept: false,
             card,
             paused: false,
+            without_me: false,
             receiving: false,
             levels: (0.0, 0.0),
             warnings: Vec::new(),
@@ -442,6 +445,9 @@ fn take_over(cx: &mut App, dir: &std::path::Path, rec: Recording) {
             rec.set_devices(&chosen.microphone, &chosen.playback);
             if a.paused {
                 rec.pause();
+            }
+            if a.without_me {
+                rec.record_microphone(false);
             }
         }
         a.rec = rec.take();
@@ -653,6 +659,23 @@ pub fn pause_or_resume(cx: &mut App) {
             None => {}
         }
     });
+}
+
+/// Leaves the user's own microphone out of the recording, or takes it in again.
+pub fn microphone_off_or_on(cx: &mut App) {
+    change(cx, |c| {
+        let Some(a) = &mut c.active else { return };
+        a.without_me = !a.without_me;
+        a.levels.0 = 0.0;
+        if let Some(rec) = &a.rec {
+            rec.record_microphone(!a.without_me);
+        }
+    });
+}
+
+/// What switches it, as it is now.
+pub fn microphone_label(without_me: bool) -> &'static str {
+    if without_me { t("Record my microphone again", "Mein Mikrofon wieder aufnehmen") } else { t("Don't record my microphone", "Mein Mikrofon nicht aufnehmen") }
 }
 
 /// What the user typed as the title. Leaving the field untouched changes nothing; an emptied field keeps the last title.

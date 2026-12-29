@@ -7,6 +7,7 @@
 use crate::app;
 use crate::recording::{self as rec, After, Call};
 use crate::theme::Brand;
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::spinner::Spinner;
@@ -62,9 +63,9 @@ impl Mode {
         match self {
             Mode::Asking { hours } => holding(&[bold(widest(hours)), plain(keep_question())], buttons(2.)),
             Mode::Starting => if cfg!(target_os = "macos") { 200. } else { 210. },
-            Mode::Running => if cfg!(target_os = "macos") { 270. } else { 340. },
+            Mode::Running => if cfg!(target_os = "macos") { 296. } else { 370. },
             Mode::Paused { hours } => holding(&[plain(&paused(widest(hours)))], buttons(2.)),
-            Mode::Warning { text, hours } => holding(&[bold(widest(hours)), plain(text)], buttons(3.)),
+            Mode::Warning { text, hours } => holding(&[bold(widest(hours)), plain(text)], buttons(4.)),
             Mode::Writing { percent } => holding(&[plain(&writing(percent.then_some(100)))], buttons(1.)),
             Mode::Done => holding(&[plain(t("Note ready", "Notiz fertig"))], bold(t("Open", "Öffnen")) + 16.),
         }
@@ -676,7 +677,7 @@ impl Render for Pill {
                 .child(text(keep_question().into(), white))
                 .child(group(vec![
                     pill_button("keep", IconName::Check, t("Keep", "Behalten"), cx, |cx| rec::keep(cx, false)).into_any_element(),
-                    pill_button("discard", gpui_kit::assets::IconName::Trash, t("Discard", "Verwerfen"), cx, rec::discard_from_pill).into_any_element(),
+                    pill_button("discard", Lucide::Trash, t("Discard", "Verwerfen"), cx, rec::discard_from_pill).into_any_element(),
                 ]))
                 .into_any_element(),
             Mode::Starting => shell
@@ -686,17 +687,19 @@ impl Render for Pill {
                 .into_any_element(),
             Mode::Running | Mode::Warning { .. } => {
                 let warn = if let Mode::Warning { text, .. } = mode { Some(text) } else { None };
-                let label: SharedString = warn.map_or(title, Into::into);
+                let without_me = a.is_some_and(|a| a.without_me);
+                let label: SharedString = warn.or(without_me.then(|| t("Only the others", "Nur die anderen"))).map_or(title, Into::into);
                 shell
                     .child(dot(if warn.is_some() { amber } else { red }))
                     .child(time(secs))
-                    .child(text(label, if warn.is_some() { amber } else { dim }))
+                    .child(text(label, if warn.is_some() || without_me { amber } else { dim }))
                     .child(group(vec![
                         pill_button("notes", IconName::FileText, t("Take notes", "Notizen machen"), cx, |cx| {
                             app::model(cx).update(cx, |m, cx| m.go(app::Route::Live, cx));
                             crate::open_main(cx);
                         })
                         .into_any_element(),
+                        pill_button("microphone", if without_me { Icon::new(Lucide::MicOff).text_color(amber) } else { Icon::new(Lucide::Mic) }, rec::microphone_label(without_me), cx, rec::microphone_off_or_on).into_any_element(),
                         pill_button("pause", crate::filled("pause"), t("Pause", "Pause"), cx, rec::pause_or_resume).into_any_element(),
                         pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
                     ]))

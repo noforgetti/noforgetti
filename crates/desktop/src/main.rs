@@ -269,7 +269,7 @@ gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
     FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
     FolderInput, Pencil, Lock, CalendarDays, Quote, Captions, ShieldCheck, BadgeCheck, MessageCircleQuestionMark, Download, ClipboardCopy,
-    Trash, AppWindow, Circle
+    Trash, AppWindow, Circle, Mic, MicOff, ArrowUpToLine, ArrowDownToLine
 ]);
 
 struct AppAssets;
@@ -308,6 +308,50 @@ impl AssetSource for AppAssets {
         let mut all = gpui_kit::assets::Assets.list(path)?;
         all.extend(ExtraIcons.list(path)?);
         Ok(all)
+    }
+}
+
+#[cfg(test)]
+mod icons {
+    use super::AppAssets;
+    use gpui_kit::AssetSource as _;
+
+    /// A symbol that is used but not carried draws nothing: a button without a sign, and no error anywhere.
+    #[test]
+    fn every_icon_the_code_names_is_carried() {
+        fn sources(dir: &std::path::Path, out: &mut String) {
+            for path in std::fs::read_dir(dir).unwrap().flatten().map(|entry| entry.path()) {
+                if path.is_dir() {
+                    sources(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push_str(&std::fs::read_to_string(path).unwrap());
+                }
+            }
+        }
+        let mut code = String::new();
+        sources(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut code);
+        // "MicOff" is icons/mic-off.svg.
+        let file = |name: &str| {
+            let mut kebab = String::new();
+            for (i, c) in name.char_indices() {
+                if i > 0 && (c.is_uppercase() || c.is_ascii_digit()) {
+                    kebab.push('-');
+                }
+                kebab.extend(c.to_lowercase());
+            }
+            format!("icons/{kebab}.svg")
+        };
+        let mut named = std::collections::BTreeSet::new();
+        for mark in ["Lucide::", "IconName::"] {
+            for (at, _) in code.match_indices(mark) {
+                let name: String = code[at + mark.len()..].chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+                if name.starts_with(|c: char| c.is_ascii_uppercase()) {
+                    named.insert(name);
+                }
+            }
+        }
+        let missing: Vec<_> = named.iter().filter(|name| !matches!(AppAssets.load(&file(name)), Ok(Some(_)))).collect();
+        assert!(named.len() > 30 && missing.is_empty(), "not in the list of icons: {missing:?}");
     }
 }
 

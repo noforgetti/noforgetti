@@ -102,6 +102,12 @@ pub struct SilenceMonitor {
 }
 
 impl SilenceMonitor {
+    /// The user does not want the microphone recorded: its silence is no problem until `now`, and none that was reported goes on.
+    pub fn microphone_off(&mut self, now: f64) {
+        self.mic_heard = now;
+        self.blocked = false;
+    }
+
     /// `blocked` asks the system whether it keeps the microphone from apps, `system_blocked` whether it keeps what the
     /// others say from this one.
     pub fn update(&mut self, now: f64, mic_peak: f32, system_peak: f32, blocked: impl FnOnce() -> bool, system_blocked: impl FnOnce() -> bool) -> Vec<Change> {
@@ -215,6 +221,20 @@ mod tests {
         // Reported once, not on every tick.
         assert!(run(61.0, 100.0, &mut m, 0.0, 0.0).is_empty());
         assert_eq!(run(100.0, 100.2, &mut m, 0.05, 0.0)[0].1, Change::Ended(Warning::MicSilent));
+    }
+
+    #[test]
+    fn a_microphone_switched_off_on_purpose_is_no_problem() {
+        let mut m = SilenceMonitor::default();
+        assert_eq!(run(0.0, 61.0, &mut m, 0.0, 0.1).len(), 1);
+        m.microphone_off(61.0);
+        assert_eq!(run(61.0, 61.2, &mut m, 0.0, 0.1)[0].1, Change::Ended(Warning::MicSilent));
+        for second in 62..400 {
+            m.microphone_off(second.into());
+            assert!(run(second.into(), f64::from(second) + 1.0, &mut m, 0.0, 0.1).is_empty());
+        }
+        // On again, and it really is silent: reported as at the start.
+        assert_eq!(run(400.0, 470.0, &mut m, 0.0, 0.1).iter().map(|(_, c)| *c).collect::<Vec<_>>(), [Change::Started(Warning::MicSilent)]);
     }
 
     #[test]

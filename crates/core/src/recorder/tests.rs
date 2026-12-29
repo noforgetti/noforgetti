@@ -63,6 +63,31 @@ fn plays_test_files_into_two_aligned_tracks() {
 }
 
 #[test]
+fn without_the_microphone_the_recording_goes_on_and_holds_nothing_of_it() {
+    let (src, out) = (fake_source("src-mute"), folder("out-mute"));
+    std::fs::copy(src.join("mic.wav"), src.join("system.wav")).unwrap();
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
+    wait(700);
+    rec.record_microphone(false);
+    let off = rec.elapsed();
+    wait(900);
+    rec.record_microphone(true);
+    let on = rec.elapsed();
+    wait(700);
+    let tracks = rec.stop().unwrap();
+    let samples = |p: &Path| hound::WavReader::open(p).unwrap().samples::<i16>().map(|s| s.unwrap()).collect::<Vec<_>>();
+    let (mic, system) = (samples(&tracks.mic), samples(&tracks.system));
+    let loud = |track: &[i16], from: f64, to: f64| track[(from * RATE as f64) as usize..(to * RATE as f64) as usize].iter().any(|s| s.abs() > 300);
+    assert!((mic.len() as f64 - system.len() as f64).abs() < RATE as f64 / 20.0, "the tracks stay in step");
+    assert!(loud(&mic, 0.1, off - 0.15) && loud(&mic, on + 0.05, on + 0.4), "before and after");
+    // What was on its way when the click came is left out, too, so the silence may begin a moment earlier, never later.
+    assert!(!loud(&mic, off + 0.01, on - 0.01), "nothing in between");
+    assert!(loud(&system, off, on), "the others are recorded all the time");
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
 fn pause_keeps_its_times_and_leaves_the_gap_out_of_the_audio() {
     let (src, out) = (fake_source("src2"), folder("out2"));
     let rec = Recording::start_with(&out, fake(&src)).unwrap();
@@ -102,7 +127,7 @@ fn a_forgotten_pause_is_mentioned_and_ends_after_hours() {
     let clock = std::sync::Arc::new(Clock::manual());
     let (events_tx, events) = channel();
     let (ctl, ctl_rx) = channel();
-    let engine = Engine::new(&out, fake(&src), clock.clone(), events_tx, Default::default()).unwrap();
+    let engine = Engine::new(&out, fake(&src), clock.clone(), Default::default(), events_tx, Default::default()).unwrap();
     let recorder = std::thread::spawn(move || engine.run(ctl_rx));
     let told = |wanted: &str| {
         let end = Instant::now() + Duration::from_secs(5);
