@@ -236,6 +236,11 @@ fn uninstall(remove_data: bool) -> Result<()> {
     }
     crate::autostart::remove();
     if remove_data {
+        // Deleting the sign-in file alone would leave the grant standing at OpenAI.
+        let chatgpt = noforgetti_core::summary::chatgpt::Account::new();
+        if chatgpt.signed_in_as().is_some() && !chatgpt.sign_out() {
+            println!("{}", t("OpenAI did not answer: remove Noforgetti's access in the settings of your ChatGPT account.", "OpenAI hat nicht geantwortet: Entferne den Zugriff von Noforgetti in den Einstellungen deines ChatGPT-Kontos."));
+        }
         noforgetti_core::summary::secrets::forget_key();
         let data = paths::data_dir();
         // The notes of a test lie in its data folder.

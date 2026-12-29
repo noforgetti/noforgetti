@@ -297,13 +297,23 @@ impl Model {
     /// Deletes audio older than "Keep audio" says, in the background; then the history is read again.
     fn clean_up_audio(&mut self, cx: &mut Context<Self>) {
         let days = self.config.recording.keep_audio_days;
+        let remember = self.config.transcription.remember_voices;
         let entries = self.entries.clone();
         let task = cx.background_executor().spawn(async move {
             let recordings = noforgetti_core::paths::recordings_dir();
-            // Prints of unnamed speakers go after 90 days, also when no note is written any more.
-            let _ = noforgetti_core::speakers::VoiceLibrary::update(|_| {});
+            // Prints of unnamed speakers go after 90 days, also when no note is written any more, and all of them when a rule
+            // turned the recognising off while the app was closed.
+            let _ = noforgetti_core::speakers::VoiceLibrary::update(|lib| {
+                if !remember {
+                    lib.forget_recent();
+                }
+            });
             // What no note points at (finished folders without audio, old scratch folders) goes whatever the days say.
             noforgetti_core::retention::sweep(&recordings, days, noforgetti_core::recorder::unix_now());
+            // No notes at all more likely means that their folder is out of reach.
+            if !entries.is_empty() {
+                noforgetti_core::spoken::sweep(&entries.iter().flat_map(|e| &e.parts).flat_map(|p| p.audio.clone()).collect::<Vec<_>>());
+            }
             if days <= 0 { 0 } else { noforgetti_core::retention::delete_old_audio(&entries, &recordings, days, std::time::SystemTime::now()) }
         });
         cx.spawn(async move |this, cx| {

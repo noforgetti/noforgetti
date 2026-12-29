@@ -354,14 +354,18 @@ fn log_tail(lines: usize) -> String {
 
 // ---- Cleaning ------------------------------------------------------------------------------------
 
-// Rust itself quotes the text it stumbled over in backticks, several lines of it and cut off at some point.
-static QUOTED: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r#"'[^'\r\n]{1,300}'|"[^"\r\n]{1,300}"|`[^`]{1,600}(?:`|$)"#).unwrap());
-// A path: a file up to its extension (spaces allowed, as in note names), or else a folder up to the next space. Files of ours
-// and what people bring first: in "Release 2.0 Mia Schulz.md" the name does not end at ".0".
+// Rust itself quotes the text it stumbled over in backticks, several lines of it and cut off at some point. The app's own
+// messages put file names in typographic quotes.
+static QUOTED: LazyLock<regex::Regex> =
+    LazyLock::new(|| regex::Regex::new(r#"'[^'\r\n]{1,300}'|"[^"\r\n]{1,300}"|`[^`]{1,600}(?:`|$)|[“„‚«»‘][^\r\n]{1,300}?[”“’»«]"#).unwrap());
+// A path and everything behind it, up to the ": " in front of what went wrong: names have spaces, apostrophes and dots in
+// them, and nothing tells where one ends. A line may lose a word too many that way, but never keeps a name. The colon after
+// an extension counts first, for a name can have one, too. Of our own source files the name and the line stay.
 static PATH: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r#"(%USERPROFILE%|~|[A-Za-z]:|\\|/(?:Volumes|Users|home|private|mnt|media))[\\/](?:[^\r\n'"<>|]*?\.(?:(?i:md|wav|flac|json|jsonl|txt|docx|pdf|srt|vtt|html?|mp3|m4a|mp4|mov|ogg|opus|log|tmp|part|exe|zip|dmg|app|onnx|gguf|rs)|[A-Za-z][A-Za-z0-9]{0,5})($|[\s,;:)'"\]])|[^\s'"<>|]*)"#).unwrap()
+    const ROOT: &str = r"(%USERPROFILE%|~|\b[A-Za-z]:|\\|/(?:Volumes|Users|home|private|mnt|media|tmp|var|srv|opt|Library|Applications))[\\/]";
+    regex::Regex::new(&format!(r"(?mR){ROOT}(?:[^\r\n]*?([\w-]+\.rs(?::\d+)*)\b|[^\r\n]*?(\.[A-Za-z][A-Za-z0-9]{{0,5}})(: |$)|[^\r\n]*?(: |$))")).unwrap()
 });
-static EMAIL: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}").unwrap());
+static EMAIL: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}").unwrap());
 
 /// Removes what could identify a person from a message or log: the profile folder, user and computer name,
 /// email addresses, anything in quotes (Noforgetti logs titles that way) and file names in paths.
@@ -385,28 +389,19 @@ fn profile(text: &str) -> String {
 
 fn paths(text: &str) -> String {
     PATH.replace_all(text, |c: &regex::Captures| {
-        let whole = c.get(0).unwrap().as_str();
-        let end = c.get(2).map_or("", |m| m.as_str());
-        format!("{}{end}", short_path(&whole[..whole.len() - end.len()], &c[1]))
+        let part = |i: usize| c.get(i).map_or("", |m| m.as_str());
+        match (part(2), part(3)) {
+            ("", "") => format!("{}/…{}", part(1), part(5)),
+            ("", extension) => format!("{}/…/…{extension}{}", part(1), part(4)),
+            (source, _) => format!("{}/…/{source}", part(1)),
+        }
     })
     .into_owned()
 }
 
-/// Keeps the root and a source file's name; any other file name becomes "…" plus its extension.
-fn short_path(path: &str, root: &str) -> String {
-    let name = path.rsplit(['\\', '/']).next().unwrap_or(path);
-    if name.ends_with(".rs") {
-        return format!("{root}/…/{name}");
-    }
-    match name.rfind('.') {
-        Some(dot) if dot > 0 && name.len() - dot <= 6 => format!("{root}/…/…{}", &name[dot..]),
-        _ => format!("{root}/…"),
-    }
-}
-
 fn names(text: &str) -> String {
     let mut text = text.to_string();
-    for (name, placeholder) in [(whoami("USERNAME", "USER"), "<user>"), (whoami("COMPUTERNAME", "HOSTNAME"), "<pc>")] {
+    for (name, placeholder) in [(whoami("USERNAME", "USER"), "<user>"), (computer(), "<pc>")] {
         if let Some(name) = name.filter(|n| n.len() > 2) {
             text = replace_ci(&text, &name, placeholder);
         }
@@ -416,6 +411,20 @@ fn names(text: &str) -> String {
 
 fn whoami(windows: &str, unix: &str) -> Option<String> {
     std::env::var(windows).or_else(|_| std::env::var(unix)).ok()
+}
+
+/// What the computer is called: "Mias-MacBook-Pro" carries a name.
+fn computer() -> Option<String> {
+    #[cfg(unix)]
+    {
+        let mut name = [0u8; 256];
+        // SAFETY: the buffer is as long as said, and its last byte stays zero.
+        if unsafe { libc::gethostname(name.as_mut_ptr().cast(), name.len() - 1) } == 0 {
+            let name = std::ffi::CStr::from_bytes_until_nul(&name).ok()?.to_string_lossy();
+            return Some(name.split('.').next().unwrap_or_default().to_string());
+        }
+    }
+    whoami("COMPUTERNAME", "HOSTNAME")
 }
 
 fn replace_ci(text: &str, what: &str, with: &str) -> String {
@@ -435,19 +444,44 @@ mod tests {
         assert!(!out.contains("Mia"), "{out}");
         assert!(!out.contains("Müller"), "{out}");
         assert!(out.contains("<email>"), "{out}");
-        assert!(out.contains("C:/…/….docx, done"), "{out}");
+        assert!(out.contains("at C:/…"), "{out}");
         let out = scrub(r"open \\nas\Kunden\Gespräch mit Mia.md failed");
-        assert!(!out.contains("Mia") && !out.contains("nas") && out.ends_with(".md failed"), "{out}");
+        assert!(!out.contains("Mia") && !out.contains("nas") && out.starts_with("open "), "{out}");
         let out = scrub("create /Volumes/Kanzlei-NAS/Meetings/2026-12-28 1400 Mia Schulz.md: No such file");
         assert!(!out.contains("Mia") && !out.contains("Kanzlei") && out.ends_with(".md: No such file"), "{out}");
         for name in ["Release 2.0 Mia Schulz.md", "v1.5 Mia Schulz.docx", "Nr. 12 Mia Schulz.wav"] {
             let out = scrub(&format!("write /Volumes/Daten/notes/2026-12-28 1400 {name}: denied"));
             assert!(!out.contains("Schulz") && out.ends_with(": denied"), "{out}");
         }
+        // Names have apostrophes, dots, commas and spaces in them, and so have folders.
+        for path in [
+            "/Volumes/Daten/2026-12-28 1400 Mia Schulz's Zoom Meeting.md",
+            "/Volumes/Daten/2026-12-28 1400 Kündigung O'Brien Schulz.md",
+            "/Volumes/Daten/2026-12-28 1400 Angebot acme.de Frau Schulz.md",
+            "/Volumes/Daten/2026-12-28 1400 Dr.Mia Schulz, Teil 2.md",
+            "/Volumes/Daten/Ben : Mia Schulz.m4a",
+            "/Volumes/Kanzlei Schulz & Partner/Protokolle",
+            r"\\nas\Mandanten\Fall Schulz\Notizen",
+            r"D:\Praxis Dr Schulz\Notizen",
+            "/tmp/Mia Schulz.wav",
+        ] {
+            let out = scrub(&format!("create {path}: Permission denied (os error 13)"));
+            assert!(!out.contains("Schulz") && !out.contains("Mia") && out.ends_with(": Permission denied (os error 13)"), "{out}");
+            for end in ["\n", "\r\n"] {
+                let out = scrub(&format!("wrote {path}{end}next line"));
+                assert!(!out.contains("Schulz") && out.ends_with(&format!("{end}next line")), "{out}");
+            }
+        }
+        for said in ["„Mia Schulz.m4a“ ist leer.", "“Mia Schulz.m4a” is empty.", "mail jörg.schulz@firma.de, info@schulz-müller.de"] {
+            let out = scrub(said).to_lowercase();
+            assert!(!out.contains("schulz") && !out.contains("jörg"), "{out}");
+        }
         let out = scrub("byte index 7 is not a char boundary; it is inside 'ü' (bytes 6..8) of `Herr Müller\nkündigt morgen`");
         assert!(!out.contains("Herr") && !out.contains("morgen"), "{out}");
         let stack = scrub_stack(&format!("at {home}\\dev\\crates\\core\\src\\note.rs:12"));
         assert!(stack.contains("note.rs:12") && !stack.contains(&home), "{stack}");
+        let stack = scrub_stack("  12: noforgetti::note::write\n      at /Volumes/mia/dev/crates/core/src/note.rs:12:5\n  13: next");
+        assert!(stack.contains("note.rs:12:5\n  13: next") && !stack.contains("mia"), "{stack}");
     }
 
     #[test]

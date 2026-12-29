@@ -1,7 +1,7 @@
 //! Plays a note's audio: the call's tracks mixed, from any point, through the default output
 //! device. The recorder's files are 16 kHz mono 16-bit WAV with a 44-byte header, so they are read straight from
-//! disk and hardly anything is held in memory (a two-hour call stays at a few hundred kilobytes). Other files, a transcribed
-//! voice message for example, are converted to such a WAV in the temp folder first.
+//! disk and hardly anything is held in memory (a two-hour call stays at a few hundred kilobytes). Other files, a packed
+//! recording or a transcribed voice message, are converted to such a WAV first, which is gone when the playing ends.
 //!
 //! cpal streams must stay on the thread that made them, so the player is a thread that owns the stream; the window
 //! talks to it through a few atomics (`Shared`).
@@ -159,8 +159,7 @@ impl Mixer {
         for part in parts {
             let mut tracks = Vec::new();
             for path in &part.files {
-                let path = as_wav(path)?;
-                let file = File::open(&path).with_context(|| format!("open {}", path.display()))?;
+                let file = open_wav(path, &copies())?;
                 let frames = file.metadata()?.len().saturating_sub(HEADER) / 2;
                 tracks.push(Track { file, frames, muted: Vec::new() });
             }
@@ -302,24 +301,30 @@ impl Tempo {
     }
 }
 
-/// A WAV of the form the recorder writes: the file itself, or a converted copy for anything else.
-fn as_wav(path: &Path) -> Result<PathBuf> {
+fn copies() -> PathBuf {
+    noforgetti_core::paths::data_dir().join("playing")
+}
+
+/// Removes converted copies the app did not live to remove itself, also from the temp folder, where they lay before.
+pub fn clear_copies() {
+    for dir in [copies(), std::env::temp_dir().join("noforgetti-play")] {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A WAV of the form the recorder writes, open for reading: the file itself, or a converted copy of anything else. The
+/// copy loses its name at once and lives only as long as it is open: a call whose audio is deleted, by its age or with
+/// its note, must not go on lying somewhere else.
+fn open_wav(path: &Path, copies: &Path) -> Result<File> {
     if is_plain_wav(path) {
-        return Ok(path.to_path_buf());
+        return File::open(path).with_context(|| format!("open {}", path.display()));
     }
-    let dir = std::env::temp_dir().join("noforgetti-play");
-    std::fs::create_dir_all(&dir)?;
-    let key = format!("{:x}", path.to_string_lossy().bytes().fold(14695981039346656037u64, |h, b| (h ^ b as u64).wrapping_mul(1099511628211)));
-    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let out = dir.join(format!("{key}-{size}.wav"));
-    if !out.is_file() {
-        // Under another name until it is whole: somebody may press play again, or quit, while it is being written.
-        static COPY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let part = dir.join(format!("{key}-{size}.{}-{}.part", std::process::id(), COPY.fetch_add(1, Relaxed)));
-        noforgetti_core::audio_file::convert(path, &part)?;
-        std::fs::rename(&part, &out)?;
-    }
-    Ok(out)
+    static COPY: AtomicU32 = AtomicU32::new(0);
+    let copy = copies.join(format!("{}-{}.wav", std::process::id(), COPY.fetch_add(1, Relaxed)));
+    std::fs::create_dir_all(copies)?;
+    let opened = noforgetti_core::audio_file::convert(path, &copy).and_then(|_| File::open(&copy).with_context(|| format!("open {}", copy.display())));
+    let _ = std::fs::remove_file(&copy);
+    opened
 }
 
 fn is_plain_wav(path: &Path) -> bool {
@@ -461,6 +466,26 @@ mod tests {
             let middle = i32::from(heard[second * RATE as usize + RATE as usize / 2]);
             assert!((middle - level).abs() < 5, "second {second}: {middle}");
         }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_converted_copy_can_be_read_and_lies_nowhere() {
+        let dir = std::env::temp_dir().join(format!("nf-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (voice, copies) = (dir.join("voice.wav"), dir.join("playing"));
+        let spec = hound::WavSpec { channels: 2, sample_rate: 48_000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+        let mut wav = hound::WavWriter::create(&voice, spec).unwrap();
+        (0..2 * 48_000).for_each(|_| wav.write_sample(5000i16).unwrap());
+        wav.finalize().unwrap();
+
+        let mut file = open_wav(&voice, &copies).unwrap();
+        assert_eq!(std::fs::read_dir(&copies).unwrap().count(), 0);
+        let mut heard = Vec::new();
+        file.read_to_end(&mut heard).unwrap();
+        assert!((heard.len() as i64 - HEADER as i64 - 2 * i64::from(RATE)).abs() < 200, "{} bytes", heard.len());
+        assert!(open_wav(&dir.join("gone.flac"), &copies).is_err());
+        assert_eq!(std::fs::read_dir(&copies).unwrap().count(), 0);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

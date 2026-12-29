@@ -283,7 +283,9 @@ impl Server {
             .args(args)
             .args(["--host", "127.0.0.1", "--port", &port.to_string(), "-np", "1", "-t", &threads.to_string()])
             // Nothing may go online.
-            .args(["--no-webui", "--offline", "--api-key", &key])
+            .args(["--no-webui", "--offline"])
+            // Not as an argument: other users of this computer can read those.
+            .env("LLAMA_API_KEY", &key)
             // Its cache of earlier requests grew by 2 GB over one long call.
             .args(["--cache-ram", "0"])
             .stdin(if cfg!(windows) { Stdio::null() } else { Stdio::piped() })

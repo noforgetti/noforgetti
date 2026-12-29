@@ -220,11 +220,12 @@ pub fn render(m: &Model, cx: &App) -> Div {
     ];
     if c.separate_speakers {
         speaker_rows.push(switch_row(Lucide::AudioLines, t("Recognise voices", "Stimmen wiedererkennen"),
-            Some(t("Stores a voiceprint on this computer. Only for people who agree.", "Speichert einen Stimmabdruck auf diesem Rechner. Nur bei Menschen, die einverstanden sind.").into()),
+            Some(t("Stores voiceprints on this computer, also of speakers without a name yet, for 90 days. Only for people who agree.", "Speichert Stimmabdrücke auf diesem Rechner, 90 Tage lang auch von Sprechern, die noch keinen Namen haben. Nur bei Menschen, die einverstanden sind.").into()),
             switch(m, "transcription.remember_voices", c.remember_voices, |c, v| c.transcription.remember_voices = v), cx));
     }
     // Each person once; and saved voices can be seen and forgotten also while nothing is recognised.
-    let mut voices: Vec<String> = VoiceLibrary::load().voices().iter().map(|v| v.name.clone()).collect();
+    let library = VoiceLibrary::load();
+    let mut voices: Vec<String> = library.voices().iter().map(|v| v.name.clone()).collect();
     voices.sort();
     voices.dedup();
     if (c.separate_speakers && c.remember_voices) || !voices.is_empty() {
@@ -248,6 +249,21 @@ pub fn render(m: &Model, cx: &App) -> Div {
                 }), cx));
             }
         }
+    }
+    let recent = library.recent_prints();
+    if recent > 0 {
+        speaker_rows.push(row_i(Lucide::UserRound, t("Voices from recent conversations", "Stimmen aus letzten Gesprächen"),
+            Some(t("{}, so that you can save them when you name a speaker. Each goes after 90 days.", "{}, damit du sie beim Benennen merken kannst. Jede verschwindet nach 90 Tagen.")
+                .replace("{}", &i18n::count(recent as u64, "voiceprint", "voiceprints", "Stimmabdruck", "Stimmabdrücke")).into()),
+            Button::new("forget-recent-voices").label(t("Forget", "Vergessen")).small().outline().on_click(|_, window, cx| {
+                confirm(window, cx,
+                    t("Forget the voices from recent conversations?", "Stimmen aus letzten Gesprächen vergessen?").to_string(),
+                    t("Their voiceprints are deleted from this computer. Notes and saved voices stay.", "Ihre Stimmabdrücke werden von diesem Rechner gelöscht. Notizen und gespeicherte Stimmen bleiben.").to_string(),
+                    t("Forget", "Vergessen"), true,
+                    |_, _| {
+                        let _ = VoiceLibrary::update(|l| l.forget_recent());
+                    });
+            }), cx));
     }
 
     // Storage.

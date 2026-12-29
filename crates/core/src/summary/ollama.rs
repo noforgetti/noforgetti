@@ -60,7 +60,11 @@ pub fn chat(url: &str, model: &str, context_tokens: usize, system: &str, user: &
     let endpoint = endpoint(url)?;
     if is_cloud(model) {
         // This app only talks to Ollama, but the text goes on from there.
-        http::journal::record("POST", "ollama.com", "/api/chat", "Ollama");
+        let offline = http::is_offline();
+        http::journal::record("POST", "ollama.com", "/api/chat", if offline { "offline" } else { http::journal::THROUGH_OLLAMA });
+        if offline {
+            return Err(http::Offline.into());
+        }
     }
     let response = http::post_json(&format!("{endpoint}/api/chat"), &[], &chat_request(model, context_tokens, system, user)).map_err(|e| not_running(&endpoint, e))?;
     if !(200..300).contains(&response.status) {

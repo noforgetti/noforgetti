@@ -13,6 +13,8 @@ use std::sync::Mutex;
 /// daily update checks is a few hundred kilobytes.
 const MAX_BYTES: u64 = 512 * 1024;
 static WRITING: Mutex<()> = Mutex::new(());
+/// The outcome of a request that Ollama passes on to its own cloud: how it ended there, only Ollama knows.
+pub const THROUGH_OLLAMA: &str = "Ollama";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -36,6 +38,7 @@ impl Entry {
         match self.outcome.as_str() {
             "offline" => t("Blocked (offline mode)", "Blockiert (Offline-Modus)").into(),
             "error" => t("Failed", "Fehlgeschlagen").into(),
+            THROUGH_OLLAMA => t("Passed on by Ollama", "Von Ollama weitergeleitet").into(),
             s if s.starts_with('2') => t("Done", "Erledigt").into(),
             s if s.starts_with('3') => t("Passed on", "Weitergeleitet").into(),
             s => format!("{} {s}", t("Error", "Fehler")),
@@ -126,6 +129,8 @@ pub fn purpose(host: &str, path: &str) -> &'static str {
         .contains(&host.as_str())
     {
         t("Summary through the chosen provider", "Zusammenfassung über den gewählten Anbieter")
+    } else if host == "ollama.com" {
+        t("Summary in Ollama's cloud", "Zusammenfassung in der Cloud von Ollama")
     } else {
         t("An address you entered", "Eine Adresse, die du eingetragen hast")
     }
@@ -148,6 +153,8 @@ mod tests {
         assert_eq!((entries[0].host.as_str(), entries[0].result()), ("api.openai.com", "Failed".to_string()));
         assert_eq!((entries[1].purpose(), entries[1].result()), ("Download a speech or AI model", "Done".to_string()));
         assert_eq!(read(&log, 1).len(), 1);
+        append(&log, &format!("2026-12-19 10:01:30\tPOST\tollama.com\t/api/chat\t{THROUGH_OLLAMA}\n")).unwrap();
+        assert_eq!(read(&log, 1)[0].result(), "Passed on by Ollama");
 
         std::fs::write(&log, vec![b'x'; MAX_BYTES as usize + 1]).unwrap();
         append(&log, "2026-12-19 10:02:00\tGET\tgithub.com\t/x/latest.json\t404\n").unwrap();
@@ -170,6 +177,7 @@ mod tests {
             ("auth.openai.com", "/oauth/token", "ChatGPT sign-in"),
             ("chatgpt.com", "/backend-api/codex/responses", "Summary through OpenAI"),
             ("api.anthropic.com", "/v1/messages", "Summary through the chosen provider"),
+            ("ollama.com", "/api/chat", "Summary in Ollama's cloud"),
             ("llm.firma.local", "/v1/chat/completions", "An address you entered"),
             ("evilhuggingface.co", "/", "An address you entered"),
         ];

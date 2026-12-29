@@ -616,8 +616,11 @@ fn privacy(m: &Model, cx: &App) -> Div {
                 t("Fetched from your calendar at start, with each recording and every quarter of an hour. Nothing from your conversations is sent.", "Wird beim Start, bei jeder Aufnahme und jede Viertelstunde von deinem Kalender geholt. Aus deinen Gesprächen wird nichts gesendet.").into()
             }),
             if m.calendar.links.is_empty() || offline { off() } else { state(t("On", "An")) }, cx),
+        row_i(Lucide::MessageSquare, t("Send feedback", "Feedback senden"),
+            Some(t("Only when you click “Send”.", "Nur, wenn du auf „Senden“ klickst.").into()),
+            if offline { off() } else { state(t("On click", "Auf Klick")) }, cx),
         row_i(Lucide::Bug, t("Send crash reports", "Absturzberichte senden"),
-            Some(t("Without names, recordings or transcripts.", "Ohne Namen, Aufnahmen oder Transkripte.").into()),
+            Some(t("The error and the last lines of the log, cleaned of names. No recordings, no transcripts.", "Der Fehler und die letzten Zeilen des Protokolls, von Namen bereinigt. Keine Aufnahmen, keine Transkripte.").into()),
             if offline { off() } else { switch(m, "privacy.crash_reports", p.crash_reports, |c, v| c.privacy.crash_reports = v).label(t("Send crash reports", "Absturzberichte senden")).into_any_element() }, cx),
     ];
     if noforgetti_core::license::current(noforgetti_core::license::today()).is_some() {

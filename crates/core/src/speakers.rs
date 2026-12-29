@@ -801,6 +801,11 @@ impl VoiceLibrary {
     }
 
     /// "Recognise voices" switched off: no print of an unnamed speaker stays; named voices stay until forgotten.
+    /// How many prints of speakers from recent notes are kept beside the saved voices.
+    pub fn recent_prints(&self) -> usize {
+        self.recent.iter().map(|n| n.speakers.len()).sum()
+    }
+
     pub fn forget_recent(&mut self) {
         self.recent.clear();
     }
