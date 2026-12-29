@@ -108,6 +108,20 @@ fn choices(key: &str) -> Vec<&'static str> {
     }
 }
 
+/// Adds one rule to the file `policy.json`; the others in it stay. A file that cannot be read is left as it is.
+pub fn add(file: &std::path::Path, key: &str, value: Value) -> anyhow::Result<()> {
+    let mut rules: serde_json::Map<String, Value> = match paths::read_text(file) {
+        Ok(text) if !text.trim().is_empty() => serde_json::from_str(&text)?,
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => Default::default(),
+    };
+    rules.insert(key.into(), value);
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    Ok(std::fs::write(file, serde_json::to_string_pretty(&rules)?)?)
+}
+
 /// The settings with this one rule laid over them, or why it does not count.
 fn lay(tree: &Value, key: &str, value: &Value) -> Result<Value, String> {
     if !tree.pointer(&format!("/{}", key.replace('.', "/"))).is_some_and(|there| !there.is_object()) {
@@ -320,6 +334,20 @@ pub fn write_templates(folder: &std::path::Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rule_is_added_beside_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("Noforgetti").join("policy.json");
+        add(&file, "privacy.offline", true.into()).unwrap();
+        std::fs::write(&file, "\u{feff}{\"summary.provider\": \"local\", \"privacy.offline\": false}").unwrap();
+        add(&file, "privacy.offline", true.into()).unwrap();
+        let rules: BTreeMap<String, Value> = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!((rules["privacy.offline"].clone(), rules["summary.provider"].clone()), (Value::from(true), Value::from("local")));
+        std::fs::write(&file, "{ broken").unwrap();
+        assert!(add(&file, "privacy.offline", true.into()).is_err());
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ broken", "somebody still wants to mend it");
+    }
 
     #[test]
     fn rules_override_settings_and_keep_types() {

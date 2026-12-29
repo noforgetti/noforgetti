@@ -43,6 +43,38 @@ pub fn is_offline() -> bool {
     OFFLINE.load(Ordering::Relaxed)
 }
 
+thread_local! {
+    static MODELS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Lets `run` load models although offline mode is on, because somebody has just clicked on exactly that. It holds for
+/// this thread, until `run` is done and for the servers the models lie on: whatever else the app does stays blocked.
+pub fn fetching_models<T>(run: impl FnOnce() -> T) -> T {
+    struct Before(bool);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            MODELS.set(self.0);
+        }
+    }
+    let _before = Before(MODELS.replace(true));
+    run()
+}
+
+/// Whether offline mode stops what this thread does.
+fn blocked() -> bool {
+    is_offline() && !MODELS.get()
+}
+
+/// Whether offline mode, perhaps switched on only now, stops what this thread is loading from `url`.
+pub(crate) fn stops(url: &str) -> bool {
+    blocked() && !Target::parse(url).is_ok_and(|t| t.loopback)
+}
+
+fn has_models(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    ["huggingface.co", "hf.co", "github.com", "githubusercontent.com"].iter().any(|domain| host == *domain || host.strip_suffix(domain).is_some_and(|sub| sub.ends_with('.')))
+}
+
 /// Returned instead of connecting while offline mode is on, so the UI can say why and offer the switch.
 #[derive(Debug)]
 pub struct Offline;
@@ -207,7 +239,7 @@ fn send_once(method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], idl
         // it listens, so its failures are no news either.
         return backend::send(method, &target, headers, body, idle);
     }
-    if is_offline() {
+    if blocked() || is_offline() && !has_models(target.host) {
         journal::record(method, target.host, path, "offline");
         return Err(Offline.into());
     }
@@ -486,6 +518,20 @@ mod tests {
         set_offline(false);
         assert!(remote.err().is_some_and(|e| e.is::<Offline>()));
         assert_eq!(here.unwrap().text().unwrap(), "hi");
+    }
+
+    #[test]
+    fn a_click_on_a_model_opens_only_the_way_to_the_models() {
+        for (host, yes) in [("huggingface.co", true), ("us.aws.cdn.hf.co", true), ("release-assets.githubusercontent.com", true), ("GitHub.com", true),
+            ("evilhuggingface.co", false), ("api.openai.com", false), ("license.noforgetti.com", false)] {
+            assert_eq!(has_models(host), yes, "{host}");
+        }
+        set_offline(true);
+        let (elsewhere, open, beside) = fetching_models(|| (get("https://example.invalid/", &[]), !blocked(), std::thread::spawn(blocked).join().unwrap()));
+        let after = blocked();
+        set_offline(false);
+        assert!(elsewhere.err().is_some_and(|e| e.is::<Offline>()), "only the models' servers");
+        assert!(open && beside && after, "only this thread, and only until it is done");
     }
 
     #[test]

@@ -531,6 +531,18 @@ fn computers_damaged(model: &SpeechModel) -> bool {
 /// A Mac runs Cohere on the graphics part of its chip, several times faster than Parakeet on the processor, and it makes
 /// fewer mistakes: there it comes first for its languages, the small one where memory is short.
 pub fn recommended(languages: &[String], ram_gb: u64) -> (&'static SpeechModel, String) {
+    recommended_among(languages, ram_gb, &|_| true).unwrap_or((&SPEECH[0], "auto".into()))
+}
+
+/// The same where only some models can be had, on a stick for example. None when there is none at all.
+pub fn recommended_among(languages: &[String], ram_gb: u64, there: &dyn Fn(&SpeechModel) -> bool) -> Option<(&'static SpeechModel, String)> {
+    let get = |id: &str| get(id).filter(|m| there(m));
+    let any = || offered().find(|m| there(m)).map(|m| (m, "auto".to_string()));
+    let best = best(languages, ram_gb, &get);
+    if there(best.0) { Some(best) } else { any() }
+}
+
+fn best(languages: &[String], ram_gb: u64, get: &dyn Fn(&str) -> Option<&'static SpeechModel>) -> (&'static SpeechModel, String) {
     let auto = "auto".to_string();
     let Some(first) = languages.first() else { return (&SPEECH[0], auto) };
     if cfg!(target_os = "macos") {
@@ -601,6 +613,21 @@ mod tests {
 
     fn all_files() -> impl Iterator<Item = &'static ModelFile> {
         SPEECH.iter().flat_map(|m| m.files).chain([&VOICES.file, &EMBEDDING.file])
+    }
+
+    #[test]
+    fn of_the_models_on_a_stick_the_best_for_this_computer_is_taken() {
+        let of = |languages: &[&str], ids: &[&str]| {
+            let languages: Vec<String> = languages.iter().map(|l| l.to_string()).collect();
+            recommended_among(&languages, 32, &|m| ids.contains(&m.id)).map(|(m, _)| m.id)
+        };
+        assert_eq!(of(&["de"], &["parakeet"]), Some("parakeet"));
+        assert_eq!(of(&["ja"], &["parakeet", "whisper"]), Some("whisper"));
+        assert_eq!(of(&["de"], &["whisper"]), Some("whisper"), "better than none");
+        assert_eq!(of(&["de"], &[]), None);
+        if cfg!(target_os = "macos") {
+            assert_eq!(of(&["de"], &["parakeet", "cohere-nano"]), Some("cohere-nano"), "the quicker one on a Mac");
+        }
     }
 
     #[test]

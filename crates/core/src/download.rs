@@ -131,7 +131,7 @@ pub(crate) fn gate(dest: &Path) -> std::sync::Arc<std::sync::Mutex<()>> {
 }
 
 /// Puts the file named like `dest` from a `.tar.bz2` there, once its SHA-256 fits.
-fn take_out(archive: &Path, dest: &Path, expected_sha256: Option<&str>) -> Result<()> {
+pub(crate) fn take_out(archive: &Path, dest: &Path, expected_sha256: Option<&str>) -> Result<()> {
     let part = part_path(dest);
     let mut tar = tar::Archive::new(bzip2::read::MultiBzDecoder::new(io::BufReader::new(File::open(archive)?)));
     let taken = (|| {
@@ -336,7 +336,7 @@ fn fetch(url: &str, part: &Path, expected_size: Option<u64>, progress: &mut impl
             return Err(cancelled());
         }
         // Switched on meanwhile: what is there already stays for later.
-        if http::is_offline() {
+        if http::stops(url) {
             return Err(http::Offline.into());
         }
         let n = response.read(&mut buf)?;
@@ -405,6 +405,56 @@ impl Meter {
         }
         self.rate
     }
+}
+
+/// Copies a file that is known by its size and SHA-256, from a USB stick for example. Like a download it gets its name only
+/// once every byte is proven right, so nothing depends on who carried it here.
+pub fn copy(from: &Path, dest: &Path, expected_sha256: &str, size: u64, mut progress: impl FnMut(Progress), cancel: &AtomicBool) -> Result<()> {
+    let gate = gate(dest);
+    let _held = gate.lock().unwrap_or_else(|e| e.into_inner());
+    if fs::metadata(dest).is_ok_and(|m| m.len() == size) {
+        return Ok(());
+    }
+    if let Some(dir) = dest.parent() {
+        fs::create_dir_all(dir)?;
+        check_room(dir, size)?;
+    }
+    let part = with_suffix(dest, ".copy");
+    let copied = (|| {
+        let (mut old, mut new, mut hasher) = (File::open(from)?, File::create(&part)?, Sha256::new());
+        let (mut buf, mut done, mut meter, mut reported) = (vec![0u8; 1 << 20], 0, Meter::new(Instant::now()), None::<Instant>);
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(cancelled());
+            }
+            let n = old.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+            new.write_all(&buf[..n])?;
+            done += n as u64;
+            let now = Instant::now();
+            let speed = meter.add(n as u64, now);
+            if reported.is_none_or(|at| now - at >= Duration::from_millis(100)) {
+                reported = Some(now);
+                progress(Progress { done, total: Some(size), speed });
+            }
+        }
+        // On a stick that is pulled out right away, what the system still holds back would be missing.
+        new.sync_all()?;
+        let hash: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        if !hash.eq_ignore_ascii_case(expected_sha256) {
+            let name = from.file_name().unwrap_or_default().to_string_lossy();
+            bail!(t("“{}” is damaged. Download or copy it once more.", "„{}“ ist beschädigt. Lade oder kopier die Datei noch einmal.").replace("{}", &name));
+        }
+        Ok(())
+    })();
+    if let Err(e) = copied {
+        let _ = fs::remove_file(&part);
+        return Err(e);
+    }
+    Ok(rename(&part, dest)?)
 }
 
 pub fn sha256(path: &Path) -> Result<String> {

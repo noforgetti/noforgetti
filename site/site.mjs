@@ -72,6 +72,8 @@ const TOKENS = {
     : T(l, "Version 1.0 is coming soon. Once it is out, download it here and follow the [help](/help/).", "Version 1.0 kommt bald. Sobald sie da ist, lädst du sie hier herunter und folgst der [Hilfe](/de/hilfe/).")),
   releases: (l) => (RELEASED ? T(l, `Every version is on [GitHub releases](${REPO}/releases/latest).`, `Jede Version liegt bei den [GitHub-Releases](${REPO}/releases/latest).`)
     : T(l, "From version 1.0 on, every version is on GitHub Releases.", "Ab Version 1.0 liegt jede Version bei den GitHub-Releases.")),
+  offlinePackage: (l) => (RELEASED ? T(l, `On a computer with internet, get the offline package for Windows or for the Mac from the [latest release](${REPO}/releases/latest) and unpack it.`, `Lade auf einem Rechner mit Internet das Offline-Paket für Windows oder für den Mac aus der [neuesten Version](${REPO}/releases/latest) und entpack es.`)
+    : T(l, "Version 1.0 is coming soon, and the offline package for Windows and for the Mac with it. Download it on a computer with internet and unpack it.", "Version 1.0 kommt bald, und mit ihr das Offline-Paket für Windows und für den Mac. Lade es dann auf einem Rechner mit Internet herunter und entpack es.")),
   // Beside the packages: nobody should order help for a program without knowing that it is not out yet.
   early: (l) => (RELEASED ? "" : T(l, "Version 1.0 is coming soon. You can order now; your year starts with the date of the invoice. ", "Version 1.0 kommt bald. Bestellen könnt ihr schon jetzt; euer Jahr beginnt mit dem Rechnungsdatum. ")),
   releasesLine: () => (RELEASED ? `- [Releases](${REPO}/releases/latest): download` : "- Download: version 1.0 is coming soon"),

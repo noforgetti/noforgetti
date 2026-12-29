@@ -43,8 +43,14 @@ static MAC: ModelFile = ModelFile {
     size: 17_596_964,
 };
 
+/// The releases for all systems, for the guide that links them.
+#[cfg(test)]
+pub(crate) fn runtimes() -> std::array::IntoIter<&'static ModelFile, 3> {
+    [&X64, &ARM64, &MAC].into_iter()
+}
+
 /// The pinned llama.cpp release for this system; None where it does not run yet.
-fn runtime() -> Option<&'static ModelFile> {
+pub(crate) fn runtime() -> Option<&'static ModelFile> {
     if cfg!(windows) {
         Some(if crate::arch::arm64() { &ARM64 } else { &X64 })
     } else {

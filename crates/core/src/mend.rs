@@ -30,7 +30,12 @@ static MENDS: &[Mend] = &[Mend {
 /// Downloads a model file, and mends it if it needs that. The publisher's file already in its place (a models folder
 /// filled by hand) is mended without a download.
 pub fn fetch(file: &ModelFile, progress: impl FnMut(download::Progress), cancel: &std::sync::atomic::AtomicBool) -> Result<()> {
-    let dest = crate::paths::models_dir().join(file.path);
+    fetch_into(&crate::paths::models_dir(), file, progress, cancel)
+}
+
+/// The same into another models folder.
+pub fn fetch_into(models: &Path, file: &ModelFile, progress: impl FnMut(download::Progress), cancel: &std::sync::atomic::AtomicBool) -> Result<()> {
+    let dest = models.join(file.path);
     let Some(mend) = MENDS.iter().find(|m| m.path == file.path) else {
         return download::download(file.url, &dest, Some(file.sha256), Some(file.size), progress, cancel);
     };
@@ -47,6 +52,20 @@ pub fn fetch(file: &ModelFile, progress: impl FnMut(download::Progress), cancel:
     let mended = apply(mend.steps, &published, &dest, file.sha256);
     let _ = fs::remove_file(&published); // a damaged one must not be used again
     mended
+}
+
+/// The size of the publisher's file, when `path` is one that gets mended.
+pub(crate) fn published_size(path: &str) -> Option<u64> {
+    MENDS.iter().find(|m| m.path == path).map(|m| m.size)
+}
+
+/// Makes the file at `dest` from the publisher's, which lies in `published` and stays there.
+pub(crate) fn from_published(published: &Path, dest: &Path, path: &str, sha256: &str) -> Result<()> {
+    let mend = MENDS.iter().find(|m| m.path == path).ok_or_else(|| anyhow::anyhow!("{path} is not mended"))?;
+    if let Some(dir) = dest.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    apply(mend.steps, published, dest, sha256)
 }
 
 fn apply(steps: &[u8], from: &Path, to: &Path, sha256: &str) -> Result<()> {

@@ -9,6 +9,7 @@ pub mod arch;
 pub mod audio_file;
 pub mod calendar;
 pub mod callnames;
+pub mod carry;
 mod cancel;
 mod cohere;
 pub mod config;

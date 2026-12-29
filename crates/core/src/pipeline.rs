@@ -882,8 +882,14 @@ pub fn ensure_models(config: &Config, cancel: &AtomicBool, progress: &mut dyn Fn
         // The cause goes into the one line the window shows ("offline mode", "no connection", a proxy refusing):
         // the file name alone tells the user nothing to do.
         mend::fetch(file, |p| progress(p.percent(), p.text()), cancel).map_err(|e| {
-            if cancel.load(Ordering::Relaxed) || e.is::<crate::http::Offline>() {
+            if cancel.load(Ordering::Relaxed) {
                 e
+            } else if e.is::<crate::http::Offline>() {
+                // Everything there is to say, in the one line at the recording.
+                anyhow::anyhow!(crate::i18n::t(
+                    "A model is missing, and offline mode is on. Bring it in from a stick under Settings → Privacy, or load it once under Settings → Transcription.",
+                    "Ein Modell fehlt, und der Offline-Modus ist an. Lies es unter Einstellungen → Datenschutz von einem Stick ein, oder lade es einmal unter Einstellungen → Transkription.",
+                ))
             } else {
                 anyhow::anyhow!("{} {}: {e:#}", crate::i18n::t("Could not download", "Konnte nicht laden:"), file.name())
             }
