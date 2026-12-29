@@ -38,9 +38,15 @@ fn has_typed(dir: &Path) -> bool {
     std::fs::read_to_string(dir.join("notes.txt")).is_ok_and(|t| !t.trim().is_empty())
 }
 
+/// Whether `dir` is the folder of a call that goes when `files` go: it holds no other audio and nothing typed.
+pub(crate) fn holds_only(dir: &Path, files: &[std::path::PathBuf], recordings: &Path) -> bool {
+    let audio = |f: &std::path::PathBuf| f.extension().is_some_and(|e| e == "wav" || e == "flac");
+    inside(dir, recordings) && !has_typed(dir) && std::fs::read_dir(dir).is_ok_and(|items| items.flatten().map(|i| i.path()).filter(audio).all(|f| files.contains(&f)))
+}
+
 /// The folder of a call goes with its last audio file, and with it what else tells of the call: its title, who was
 /// invited, when each word was said. `file` is the audio that just went.
-pub(crate) fn drop_without_audio(file: &Path, recordings: &Path) {
+fn drop_without_audio(file: &Path, recordings: &Path) {
     if let Some(dir) = file.parent().filter(|dir| inside(dir, recordings) && !has_audio(dir) && !has_typed(dir)) {
         let _ = std::fs::remove_dir_all(dir);
     }

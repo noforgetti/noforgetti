@@ -259,16 +259,26 @@ pub fn deletes_audio(entry: &Entry, all: &[Entry], recordings: &Path) -> bool {
 /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
 /// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
 pub fn delete(entry: &Entry, all: &[Entry], recordings: &Path) -> Result<()> {
-    let gone = trash_list(entry, all, recordings);
-    note::bin().delete_all(&gone)
+    note::bin().delete_all(trash_list(entry, all, recordings))
+        // A program may still read from the folder, and then Windows does not move it. Its files go all the same.
+        .or_else(|_| note::bin().delete_all(trash_files(entry, all, recordings)))
         .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
     entry.parts.iter().flat_map(|part| &part.audio).for_each(|audio| crate::spoken::forget(audio));
-    gone.iter().for_each(|file| crate::retention::drop_without_audio(file, recordings));
     log::info!("Deleted a call from the history.");
     Ok(())
 }
 
+/// The note and the folder of its recording as a whole: with the sound go the title, who was invited and the words with
+/// their times, and all of it comes back when it is restored from the bin.
 fn trash_list(entry: &Entry, all: &[Entry], recordings: &Path) -> Vec<PathBuf> {
+    let files = trash_files(entry, all, recordings);
+    let whole = |file: &PathBuf| file.parent().filter(|dir| crate::retention::holds_only(dir, &files, recordings)).map(Path::to_path_buf);
+    let mut items: Vec<PathBuf> = files.iter().map(|file| whole(file).unwrap_or_else(|| file.clone())).collect();
+    items.dedup();
+    items
+}
+
+fn trash_files(entry: &Entry, all: &[Entry], recordings: &Path) -> Vec<PathBuf> {
     // A copy of the note (OneDrive makes one on a conflict) names the same audio: it stays for the other one.
     let needed = |f: &Path| all.iter().filter(|e| e.parts.iter().flat_map(|p| &p.audio).any(|a| same_path(a, f))).any(|e| !same_path(&e.path, &entry.path) && e.path.is_file());
     let own = entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, recordings) && !needed(f));
@@ -789,6 +799,16 @@ mod tests {
         assert_eq!([one.clone()], history.entries()[..], "a note read by itself is the same");
         assert_eq!(trash_list(&one, &history.entries(), &rec), [path.clone(), own]);
         assert!(deletes_audio(&one, &history.entries(), &rec));
+
+        // The folder of a call goes as a whole, unless something typed or another recording lies in it.
+        let call = rec.join("1798");
+        fs::create_dir_all(&call).unwrap();
+        let (mic, system) = (call.join("mic.flac"), call.join("system.flac"));
+        ["mic.flac", "system.flac", "words.json", "session.json"].iter().for_each(|f| fs::write(call.join(f), b"x").unwrap());
+        let both = Entry { parts: vec![Part { audio: vec![mic.clone(), system.clone()], ..one.parts[0].clone() }], ..one.clone() };
+        assert_eq!(trash_list(&both, &[], &rec), [path.clone(), call.clone()]);
+        fs::write(call.join("notes.txt"), "typed").unwrap();
+        assert_eq!(trash_list(&both, &[], &rec), [path.clone(), mic, system]);
 
         // A second note with the same audio keeps it.
         let copy = path.with_file_name("copy.md");
