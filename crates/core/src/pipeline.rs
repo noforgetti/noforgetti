@@ -1090,10 +1090,10 @@ mod tests {
         let path = note::write(&dir.path().join("notes"), &m, &[Line { start: 0.0, end: 1.0, speaker: Speaker::Others, text: "Falsch gehört.".into() }]).unwrap();
         note::update(&path, |t| note::apply_my_notes(t, "- mein Punkt")).unwrap();
 
-        let (seconds, day) = redo(&path, &dir.path().join("work"), &Config::default(), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        let (seconds, day, written) = redo(&path, &dir.path().join("work"), &Config::default(), &mut |_| {}, &AtomicBool::new(false)).unwrap();
         let text = note::read(&path).unwrap();
         println!("{text}");
-        assert!(seconds > 2.0 && day == m.call_start.date());
+        assert!(seconds > 2.0 && day == m.call_start.date() && written == path);
         assert!(!text.contains("Falsch gehört"));
         assert!(text.contains("Angebot") && text.contains("Rechnung"), "both tracks are in the new transcript");
         assert!(text.contains("- mein Punkt"), "the user's notes stay");

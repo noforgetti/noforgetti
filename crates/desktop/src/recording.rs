@@ -361,6 +361,8 @@ pub fn name_after_appointment(cx: &mut App) {
 /// the window: a Bluetooth headset takes seconds, and until it answers the pill and the page say "Starte …".
 fn begin(cx: &mut App, title: String, app_name: Option<String>, ask: bool, by_hand: bool, stand_in: bool) {
     let cfg = config(cx);
+    // "Ton prüfen" would go on listening beside the call.
+    app::model(cx).update(cx, |m, _| m.stop_sound_check());
     let dir = new_dir();
     let mut options = Options::from_config(&cfg.recording);
     options.title = title.clone();
@@ -1003,10 +1005,16 @@ pub fn quit_now(cx: &mut App) {
     cx.quit();
 }
 
-/// Where a sound check records its few seconds. One place of our own, so that clearing up after one that was cut off
+/// Where sound checks record their few seconds. One place of our own, so that clearing up after one that was cut off
 /// needs no search through a temporary folder with tens of thousands of files.
-pub fn sound_check_dir() -> PathBuf {
+fn sound_checks() -> PathBuf {
     noforgetti_core::paths::data_dir().join("sound-check")
+}
+
+/// A folder for one sound check: the one before may still be closing its devices, and deletes its own.
+pub fn sound_check_dir() -> PathBuf {
+    static CHECKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    sound_checks().join(CHECKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed).to_string())
 }
 
 /// Every recording that has no note yet becomes one: calls the app did not finish (crash, power loss, quit while
@@ -1014,7 +1022,7 @@ pub fn sound_check_dir() -> PathBuf {
 /// folder could not be reached. Nothing a person recorded stays in the recordings folder without a note.
 fn recover_unfinished(cx: &mut App) {
     // A sound check that the app did not live to finish leaves its few seconds behind.
-    let _ = std::fs::remove_dir_all(sound_check_dir());
+    let _ = std::fs::remove_dir_all(sound_checks());
     // What is there now: a call that begins while they are read is not among them.
     let folders = recorder::folders(&noforgetti_core::paths::recordings_dir());
     let rescue = cx.background_executor().spawn(async move {

@@ -482,12 +482,14 @@ impl Model {
         self.settings.test = Test::Running;
         cx.notify();
         let config = self.config.clone();
+        let tested = config.summary.clone();
         run_job(
             cx,
             move |_: &dyn Fn(())| summary::test_connection(&config, &AtomicBool::new(false)),
-            |m, ev, cx| {
+            move |m, ev, cx| {
                 if let Ev::Done(reason) = ev {
-                    m.settings.test = Test::Done(reason);
+                    // Another provider or model was chosen meanwhile: this says nothing about it.
+                    m.settings.test = if m.config.summary == tested { Test::Done(reason) } else { Test::Idle };
                     cx.notify();
                 }
             },
@@ -497,6 +499,7 @@ impl Model {
     /// Reads which models the chosen provider offers, for the lists next to the model fields.
     pub fn refresh_models(&mut self, cx: &mut Context<Self>) {
         let config = self.config.clone();
+        let asked = config.summary.api_provider.clone();
         match summary::provider(&config) {
             summary::Provider::Ollama => run_job(
                 cx,
@@ -511,8 +514,11 @@ impl Model {
             summary::Provider::Api => run_job(
                 cx,
                 move |_: &dyn Fn(())| api::find(&config.summary.api_provider).and_then(|p| api::list_models(&config, p).ok()).unwrap_or_default(),
-                |m, ev, cx| {
-                    if let Ev::Done(list) = ev {
+                move |m, ev, cx| {
+                    // The answer of a slow provider does not belong under the one chosen since.
+                    if let Ev::Done(list) = ev
+                        && m.config.summary.api_provider == asked
+                    {
                         m.settings.api_models = list;
                         cx.notify();
                     }
@@ -649,10 +655,13 @@ impl Model {
         self.settings.sound = Some(Sound { mic: 0.0, system: 0.0, loudest: 0.0, since: std::time::Instant::now(), stop: stop.clone() });
         cx.notify();
         let options = recorder::Options { decision: recorder::Decision::Kept, ..recorder::Options::from_config(&self.config.recording) };
+        // Switched off and on again, the one before is still closing its devices: its end is not this one's.
+        let this_one = stop.clone();
+        let current = move |m: &Model| m.settings.sound.as_ref().is_some_and(|s| Arc::ptr_eq(&s.stop, &this_one));
+        let dir = crate::recording::sound_check_dir();
         run_job(
             cx,
             move |report: &dyn Fn((f32, f32))| -> Result<(), String> {
-                let dir = crate::recording::sound_check_dir();
                 let rec = recorder::Recording::start_with(&dir, options).map_err(|e| fail(&e))?;
                 while !stop.load(Ordering::Relaxed) {
                     match rec.events.recv_timeout(Duration::from_millis(100)) {
@@ -663,17 +672,20 @@ impl Model {
                 }
                 rec.discard().map_err(|e| fail(&e))
             },
-            |m, ev, cx| {
+            move |m, ev, cx| {
+                let current = current(m);
                 match ev {
                     Ev::Progress((mic, system)) => {
-                        if let Some(s) = m.settings.sound.as_mut() {
+                        if let Some(s) = m.settings.sound.as_mut().filter(|_| current) {
                             s.mic = mic;
                             s.loudest = s.loudest.max(mic);
                             s.system = system;
                         }
                     }
                     Ev::Done(result) => {
-                        m.settings.sound = None;
+                        if current {
+                            m.settings.sound = None;
+                        }
                         if let Err(e) = result {
                             m.say(Tone::Error, e);
                         }

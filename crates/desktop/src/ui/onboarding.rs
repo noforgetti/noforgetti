@@ -246,17 +246,23 @@ impl Model {
         }
         let dir = crate::recording::sound_check_dir();
         let options = recorder::Options::from_config(&self.config.recording);
-        let recording = match Recording::start_with(&dir, options) {
-            Ok(r) => r,
-            Err(e) => {
-                self.say(Tone::Error, format!("{e:#}"));
-                cx.notify();
-                return;
-            }
-        };
         self.start.checking = true;
         self.start.levels = (0.0, 0.0);
+        cx.notify();
+        // Beside the window: a Bluetooth headset takes seconds to open.
+        let opening = cx.background_executor().spawn(async move { Recording::start_with(&dir, options) });
         cx.spawn(async move |this, cx| {
+            let recording = match opening.await {
+                Ok(recording) => recording,
+                Err(e) => {
+                    let _ = this.update(cx, |m, cx| {
+                        m.start.checking = false;
+                        m.say(Tone::Error, format!("{e:#}"));
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
             let (mut loudest, mut heard_out) = (0f32, true);
             for _ in 0..100 {
                 cx.background_executor().timer(Duration::from_millis(100)).await;
@@ -281,8 +287,7 @@ impl Model {
                     break;
                 }
             }
-            let _ = recording.discard();
-            let _ = std::fs::remove_dir_all(&dir);
+            let _ = cx.background_executor().spawn(async move { recording.discard() }).await;
             let _ = this.update(cx, |m, cx| {
                 m.start.checking = false;
                 if heard_out && loudest < SILENT {
