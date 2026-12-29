@@ -130,6 +130,14 @@ if ($Real) {
             $env:NOFORGETTI_DATA_DIR = ""; $env:GPUI_KIT_DRIVER = ""
         }
         Remove-Item $rules -Recurse
+        # Offline mode fixed for everyone, beside a rule that is there already.
+        $file = Join-Path $env:ProgramData "Noforgetti\policy.json"
+        New-Item -ItemType Directory (Split-Path $file) -Force | Out-Null
+        if ($who -eq "administrator") { Set-Content $file '{ "updates.auto": false }' }
+        $code = if ($who -eq "SYSTEM") { RunAsSystem $downloaded "--install --offline" } else { $null = Run $downloaded @("--install", "--all-users", "--offline", "--silent"); $LastExit }
+        $text = Run $app @("--policy")
+        Check "--offline fixes offline mode for everyone ($code, $text)" ($code -eq 0 -and $LastExit -eq 0 -and $text -match "privacy\.offline = true\s+\(policy\.json\)" -and ($who -eq "SYSTEM" -or $text -match "updates\.auto = false"))
+        Remove-Item $file
         $code = if ($who -eq "SYSTEM") { RunAsSystem $newer "--install --silent" } else { $null = Run $newer @("--install", "--all-users", "--silent"); $LastExit }
         Check "new version in place" ($code -eq 0 -and (Hash $app) -eq (Hash $newer))
         $code = if ($who -eq "SYSTEM") { RunAsSystem $app "--uninstall --silent" } else { $null = Run $app @("--uninstall", "--silent"); $LastExit }

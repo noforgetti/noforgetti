@@ -7,6 +7,9 @@
 # (path of the App Store Connect key, .p8), $NOFORGETTI_NOTARY_KEY_ID and $NOFORGETTI_NOTARY_ISSUER Apple looks at the app
 # and the image first, and its ticket is attached to both, so they open on a Mac without a connection. Without them the
 # files are for tests: macOS refuses to open them on any other Mac.
+#
+# With NOFORGETTI_OFFLINE_PACKAGE=1 it also makes <name>-offline.zip for a Mac without internet: the app and, beside it, the
+# models. They come from $NOFORGETTI_MODELS_DIR or are downloaded (about 1.3 GB).
 set -euo pipefail
 app="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 mkdir -p "$2"; out="$(cd "$2" && pwd)"
@@ -45,4 +48,12 @@ if [ -n "${NOFORGETTI_NOTARY_KEY:-}" ]; then
   xcrun stapler staple "$out/$name.dmg"
   spctl --assess --type execute --verbose=2 "$app"
 fi
-ls -l "$out/$name.zip" "$out/$name.dmg"
+if [ "${NOFORGETTI_OFFLINE_PACKAGE:-}" = 1 ]; then
+  # The app packs itself. Parakeet knows the most languages, the small Cohere is the quicker one on a Mac.
+  NOFORGETTI_DATA_DIR="$work/data" NOFORGETTI_MODELS_DIR="${NOFORGETTI_MODELS_DIR:-$work/models}" \
+    "$app/Contents/MacOS/noforgetti" --offline-package "$work/stick" --model parakeet --model cohere-nano
+  packed="$work/stick/Noforgetti offline"
+  codesign --verify --deep --strict "$packed/Noforgetti.app"
+  ditto -c -k --keepParent --zlibCompressionLevel 1 "$packed" "$out/$name-offline.zip"
+fi
+ls -l "$out/$name"*

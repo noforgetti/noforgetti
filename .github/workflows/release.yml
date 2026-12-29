@@ -324,7 +324,7 @@ jobs:
           fi
           scripts/mac-bundle.sh --no-build
           target/mac/Noforgetti.app/Contents/MacOS/noforgetti --version
-          scripts/mac-package.sh target/mac/Noforgetti.app publish "$VERSION"
+          NOFORGETTI_OFFLINE_PACKAGE=1 scripts/mac-package.sh target/mac/Noforgetti.app publish "$VERSION"
 
       - name: Keep the files
         uses: actions/upload-artifact@v7
@@ -372,6 +372,7 @@ jobs:
           New-Item -ItemType Directory publish | Out-Null
           Copy-Item "artifacts/mac/Noforgetti-$env:VERSION-mac.dmg" publish
           Copy-Item "artifacts/mac/Noforgetti-$env:VERSION-mac.zip" stage
+          Copy-Item "artifacts/mac/Noforgetti-$env:VERSION-mac-offline.zip" publish
           Get-ChildItem stage, publish | Format-Table Name, Length
 
       # Authenticode changes the files, so it must come before the hashes and the update signatures.
@@ -482,6 +483,17 @@ jobs:
           }
           Get-ChildItem publish | Format-Table Name, Length
 
+      # App and models in one file, for computers without internet. After signing, so that the signed programs are in it;
+      # the hashes of all files are listed again with it.
+      - name: Pack for computers without internet
+        shell: pwsh
+        run: |
+          ./scripts/offline-package.ps1 -Exe "publish/Noforgetti-$env:VERSION-x64.exe" -Also "publish/Noforgetti-$env:VERSION-arm64.exe" -Out "publish/Noforgetti-$env:VERSION-windows-offline.zip"
+          foreach ($file in "Noforgetti-$env:VERSION-windows-offline.zip", "Noforgetti-$env:VERSION-mac-offline.zip") {
+            "$((Get-FileHash "publish/$file" -Algorithm SHA256).Hash.ToLowerInvariant())  $file" | Add-Content publish/SHA256SUMS.txt
+          }
+          Get-Content publish/SHA256SUMS.txt
+
       # A real release carries these files itself; only a test build needs them as an artifact.
       - name: Upload build artifact
         if: env.IS_DRAFT == 'true'
@@ -535,6 +547,8 @@ jobs:
             "$x64#Noforgetti $env:VERSION for Windows (x64, most PCs)",
             "$arm64#Noforgetti $env:VERSION for Windows on ARM",
             "$mac#Noforgetti $env:VERSION for the Mac (Apple silicon)",
+            "publish/Noforgetti-$env:VERSION-windows-offline.zip#For Windows without internet: app and models in one folder",
+            "publish/Noforgetti-$env:VERSION-mac-offline.zip#For a Mac without internet: app and models in one folder",
             "publish/Noforgetti-$env:VERSION-mac.zip#For the app's own updates on the Mac",
             'publish/SHA256SUMS.txt')
           # For Group Policy and Intune: unpacked into a PolicyDefinitions folder as it is.

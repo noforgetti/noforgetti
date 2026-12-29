@@ -6,6 +6,8 @@
 | Windows on ARM (for example Snapdragon laptops) | **`Noforgetti-{{VERSION}}-arm64.exe`** | {{SIZE_ARM64}} MB |
 | Mac with Apple silicon (M1 or newer), macOS 14.6 or later | **`Noforgetti-{{VERSION}}-mac.dmg`** | {{SIZE_MAC}} MB |
 
+**A computer without internet?** Take `Noforgetti-{{VERSION}}-windows-offline.zip` or `Noforgetti-{{VERSION}}-mac-offline.zip`: the app and its speech models in one folder. Unpack it, bring the folder over on a USB stick and open Noforgetti in it. Nothing goes online there, not even once. [How it works](https://noforgetti.com/help/offline/)
+
 Not sure which one for Windows? Take x64: it runs on every Windows 10 and 11 PC, on ARM emulated. Noforgetti then moves itself to the faster ARM build with the next update.
 
 **On Windows**
@@ -50,6 +52,8 @@ The hash must match the value above and `SHA256SUMS.txt`. Each `.sig` file is an
 <summary><b>Deutsch</b></summary>
 
 **Welche Datei?** Für die meisten PCs (Intel oder AMD) `Noforgetti-{{VERSION}}-x64.exe`, für Windows on ARM (etwa Laptops mit Snapdragon) `Noforgetti-{{VERSION}}-arm64.exe`. Im Zweifel x64: Das läuft auf jedem PC mit Windows 10 oder 11, auf ARM emuliert, und wechselt beim nächsten Update selbst auf die schnellere ARM-Version. Für den Mac mit Apple-Chip (M1 oder neuer, ab macOS 14.6) `Noforgetti-{{VERSION}}-mac.dmg`.
+
+**Ein Rechner ohne Internet?** Nimm `Noforgetti-{{VERSION}}-windows-offline.zip` oder `Noforgetti-{{VERSION}}-mac-offline.zip`: die App und ihre Sprachmodelle in einem Ordner. Entpacken, mit einem USB-Stick hinüberbringen und darin Noforgetti öffnen. Dort geht nichts ins Internet, auch nicht ein einziges Mal. [So geht es](https://noforgetti.com/de/hilfe/offline/)
 
 **Auf dem Mac:** Die `.dmg` öffnen, Noforgetti in den Ordner „Programme“ ziehen und von dort öffnen. Es sitzt oben in der Menüleiste. macOS fragt nach dem Mikrofon und nach dem Ton des Gesprächs. Beides ist nötig, für deine Worte und die der anderen.
 
