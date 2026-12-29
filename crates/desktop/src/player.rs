@@ -347,7 +347,8 @@ fn run(shared: &Arc<Shared>, parts: Vec<Part>, mine: &[(f64, f64)]) -> Result<()
     let step = RATE as f64 / cfg.sample_rate() as f64;
     let errored = shared.clone();
     let on_error = move |e: cpal::Error| {
-        if e.kind() != cpal::ErrorKind::DeviceChanged {
+        // A glitch while the computer is busy is over the next moment.
+        if noforgetti_core::recorder::breaks_stream(e.kind()) {
             log::warn!("playback stream: {e}");
             *errored.error.lock().unwrap() = Some(e.to_string());
         }

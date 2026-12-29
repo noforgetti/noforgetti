@@ -48,9 +48,11 @@ impl Segment {
         if more.len() < 2 || more.iter().filter(|word| beside.contains(&bare(word))).count() * 2 >= more.len() {
             return;
         }
+        let over = line.words[line.words.len() - 1] + spoken::length(more[more.len() - 1]) as f32;
         text.splice(at..at, more);
         self.text = text.join(" ");
         self.words.splice(at..at, line.words);
+        self.end = self.end.max(over);
     }
 }
 
@@ -218,7 +220,9 @@ impl Transcriber {
             self.passage(samples, 0, (start, start, end, end), &mut more, &mut in_language);
             for (line, lang) in more.into_iter().zip(in_language) {
                 match out[..sure].iter_mut().find(|around| around.start - 0.5 < line.start && line.start < around.end) {
-                    Some(around) if around.timed() && line.timed() => around.take_in(line),
+                    Some(around) if around.timed() && line.timed() && line.words[0] < around.end => around.take_in(line),
+                    // Said when that line was over: somebody answers. One word alone is mostly an "um".
+                    Some(around) if around.timed() && line.timed() && line.words.len() < 2 => {}
                     _ => {
                         out.push(line);
                         langs.push(lang);
@@ -369,6 +373,10 @@ impl Transcriber {
             text = whisper_clean(&text)?;
         }
         let (text, mut words) = timed_words(&text, &tokens, result.timestamps.as_deref().unwrap_or_default());
+        // One time for a whole passage says nothing about who speaks where in it.
+        if text.split_whitespace().any(without_spaces) {
+            words.clear();
+        }
         let text = without_inventions(&text, &mut words)?;
         let text = vocabulary::respell(&text, &self.terms);
         (!text.is_empty()).then(|| (text, result.lang.trim_matches(['<', '|', '>', ' ']).to_string(), words))
@@ -440,6 +448,12 @@ fn onnx_recognizer(models: &Path, model: &SpeechModel, language: Option<&str>, t
         log::error!("could not load the speech model {}", model.id);
         anyhow!(not_loaded())
     })
+}
+
+/// Whether this "word" is a stretch of Japanese, Chinese, Thai and the like, which write no spaces between words.
+fn without_spaces(word: &str) -> bool {
+    let unspaced = |c: char| matches!(c, '\u{0E00}'..='\u{0EFF}' | '\u{1000}'..='\u{109F}' | '\u{1780}'..='\u{17FF}' | '\u{3040}'..='\u{30FF}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}');
+    word.chars().filter(|c| unspaced(*c)).count() > 8
 }
 
 /// Parakeet writes "<unk>" for a sign it has no letter for. Before a number that is the paragraph sign ("in<unk> 70

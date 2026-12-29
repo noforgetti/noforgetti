@@ -456,7 +456,7 @@ impl Slot {
 /// a glitch (WASAPI flags a discontinuity on many headsets, during a Teams call several times a second) or
 /// refused real-time priority all leave the stream running: reopening for those lost two of every three
 /// seconds of a call (Dec 2026).
-fn breaks_stream(kind: cpal::ErrorKind) -> bool {
+pub fn breaks_stream(kind: cpal::ErrorKind) -> bool {
     !matches!(kind, cpal::ErrorKind::DeviceChanged | cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied)
 }
 

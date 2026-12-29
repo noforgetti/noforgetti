@@ -36,7 +36,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use track::{Clock, Source, Track};
 
-pub use devices::list as list_devices;
+pub use devices::{breaks_stream, list as list_devices};
 #[cfg(target_os = "macos")]
 pub use devices::ask_for_system_audio;
 pub use monitor::Warning;

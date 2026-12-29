@@ -178,7 +178,7 @@ pub fn mark_done(dir: &Path) {
 /// track so both are equally long, and marks the session stopped. Nothing but the last second or so is lost.
 /// An error, with everything left as it is, when a file is held by another program: the next start tries again.
 pub fn recover(dir: &Path) -> Result<Tracks> {
-    let mut session = Session::load(dir).unwrap_or_else(|_| Session::new("", None, Decision::Kept, unix_now()));
+    let mut session = load_or_guess(dir).unwrap_or_else(|| Session::new("", None, Decision::Kept, unix_now()));
     let (mic, system) = (dir.join("mic.wav"), dir.join("system.wav"));
     // A track that is missing or damaged counts as empty, so the other one is still saved; the damaged file stays beside it.
     let mut lengths = Vec::new();
@@ -217,6 +217,17 @@ pub fn recover(dir: &Path) -> Result<Tracks> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recording_without_its_session_keeps_the_day_it_was_made() {
+        let dir = tempfile::tempdir().unwrap();
+        wav::WavWriter::create(&dir.path().join("mic.wav")).unwrap().finalize().unwrap();
+        std::fs::write(dir.path().join(FILE), "").unwrap();
+        let made = load_or_guess(dir.path()).unwrap().started;
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        recover(dir.path()).unwrap();
+        assert_eq!(Session::load(dir.path()).unwrap().started, made);
+    }
 
     #[test]
     fn pauses_are_kept_with_audio_position_and_clock_time() {

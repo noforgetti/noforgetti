@@ -22,6 +22,9 @@ const SIMILARITY: f32 = 0.6;
 /// Lines this short ("Ja.", "Okay.", "Tschüss.") are said by both sides all the time, so alone they prove nothing.
 const SHORT: usize = 4;
 
+/// So many words in a row are an answer, and no rest of an echo that was heard differently.
+const AN_ANSWER: usize = 3;
+
 /// My lines without the echoes of `others`. Only in a call without a headset: `speakers` says that the microphone heard
 /// them, or a longer line of mine came back from there. With a headset my own short answers stay even when the others
 /// just said the same word.
@@ -33,7 +36,19 @@ pub fn remove_echo(me: Vec<Segment>, others: &[Segment], speakers: bool) -> Vec<
     if !speakers && !me.iter().zip(&echo).any(|(line, &e)| e && words(&line.text).len() >= SHORT) {
         return me;
     }
-    let kept: Vec<Segment> = me.into_iter().zip(echo).filter(|(_, e)| !e).flat_map(|(line, _)| my_part(line, &reference)).collect();
+    let kept: Vec<Segment> = me
+        .into_iter()
+        .zip(echo)
+        .flat_map(|(line, echo)| {
+            let whole = line.words.len();
+            let mut parts = my_part(line, &reference);
+            // Mostly theirs, and still my answer may stand at its end.
+            if echo {
+                parts.retain(|part| part.words.len() < whole && part.words.len() >= AN_ANSWER && 3 * in_their_words(part, &reference) < part.words.len());
+            }
+            parts
+        })
+        .collect();
     if kept.len() < before {
         log::info!("echo filter removed {} of my line(s)", before - kept.len());
     }
@@ -254,6 +269,13 @@ fn at_once(mine: f32, theirs: f32) -> bool {
     (-BEFORE..1.0).contains(&(mine - theirs))
 }
 
+/// How many words of a line they say around it too, in whatever order: what is left of an echo that was heard differently.
+fn in_their_words(line: &Segment, others: &[&Segment]) -> usize {
+    let near = others.iter().filter(|o| o.end + TOLERANCE > line.start && o.start - TOLERANCE < line.end);
+    let theirs: HashSet<String> = near.flat_map(|o| words(&o.text)).collect();
+    words(&line.text).iter().filter(|word| theirs.contains(*word)).count()
+}
+
 /// Whether the time of every word is known.
 fn has_times(line: &Segment) -> bool {
     !line.words.is_empty() && line.text.split_whitespace().count() == line.words.len()
@@ -339,6 +361,12 @@ mod tests {
         // The speakers and I in one line, they first.
         let both = timed(10.1, "wir liefern dann am Montag nach Kiel. Nein, erst Freitag geht es bei uns.");
         assert_eq!(left(both), [("Nein, erst Freitag geht es bei uns.".into(), 122)]);
+        // Their long sentence and my short answer.
+        let long = [timed(10.0, "Wir liefern dann am Montag nach Kiel passt das für euch?")];
+        let mine = timed(10.1, "Wir liefern dann am Montag nach Kiel passt das für euch? Nein, erst Freitag.");
+        assert_eq!(remove_echo(vec![mine], &long, true).into_iter().map(|s| s.text).collect::<Vec<_>>(), ["Nein, erst Freitag."]);
+        // All theirs, with two words heard differently.
+        assert!(remove_echo(vec![timed(10.1, "Wir liefern dann am Montag nach Köln passt was für euch?")], &long, true).is_empty());
         // Repeating their words afterwards is mine.
         let later = timed(12.4, "Also ihr liefert dann am Montag nach Kiel, das passt für uns alle sehr gut.");
         assert_eq!(left(later.clone()), [(later.text, 124)]);
