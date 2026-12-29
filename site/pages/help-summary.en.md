@@ -5,7 +5,7 @@ title: Summary and questions in Noforgetti
 description: Who writes the summary, what leaves your computer for each choice, templates, automatic summaries, the AI marking, Ask and translation.
 kind: help
 order: 4
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Transcription always runs on your computer. A summary, a translation and an answer in **Ask** are different: they need a language model, and you choose where it runs. Without a choice, Noforgetti writes no summary and sends nothing anywhere.
@@ -17,7 +17,7 @@ Settings → Summary → "Who writes the summary" offers four ways. The choice a
 - On this computer. The built-in model, Qwen 3.5, comes in two sizes: 4B (about 3 GB, needs 8 GB of memory) and 9B (about 5.7 GB, needs 16 GB, invents less). You download it once, plus a small program from GitHub that runs it. With a graphics chip, or on a Mac with Apple silicon, an hour of call takes a few minutes.
 - Your ChatGPT plan. **Continue with ChatGPT** opens the browser, and you sign in at OpenAI. Noforgetti never sees your password. Summaries cost nothing extra, because your plan pays.
 - API key. Claude, OpenRouter, OpenAI, Google Gemini, Mistral, Groq, DeepSeek, xAI (Grok), or an own server that speaks the OpenAI interface, such as LM Studio. The key is stored encrypted for your user account. **Test connection** sends no transcript.
-- Ollama. You give the address (by default `http://localhost:11434`) and a model. It stays local as long as Ollama runs on this computer.
+- Ollama. You give the address (by default `http://localhost:11434`) and a model. It stays local as long as Ollama runs on this computer and you pick no cloud model (their names end in "cloud").
 
 Noforgetti never switches the provider by itself. If the chosen one fails, you see the reason, the note stays unchanged, and you can **Try again** or **Summarise on this computer**.
 
@@ -30,7 +30,7 @@ Noforgetti never switches the provider by itself. If the chosen one fails, you s
 | API key | The same text | The provider you chose |
 | Ollama or own server | The same text | That address. On this computer it stays here; on another computer it counts as online |
 
-The text is the title, date, times, your own notes, the transcript and your word list. Audio never goes anywhere. For a new title, a second request carries only the summary. The page [What goes online](/help/what-goes-online/) lists every address.
+The text is the title, date, times, your own notes, the transcript, your word list, your name and the names of the people your calendar says were invited. Audio never goes anywhere. For a new title, a second request carries only the summary. The page [What goes online](/help/what-goes-online/) lists every address.
 
 ## Templates and automatic summaries
 
@@ -50,7 +50,7 @@ The summary sits at the top of the note, above the transcript. It is marked as A
 
 *An answer card with the sources below it, and the line saying where the question goes.*
 
-Noforgetti finds the matching notes on your computer by keywords. Only excerpts of those notes go to the model you chose. The answer lists its sources as lines with the note and the time. A click opens the note at that spot, and "‹ Ask" brings you back.
+Noforgetti finds the matching notes on your computer by keywords. The model you chose gets the title, date, people, summary and matching excerpts of those notes. The answer lists its sources as lines with the note and the time. A click opens the note at that spot, and "‹ Ask" brings you back.
 
 If you care about one conversation only, open its note and choose **More** → **Ask about this conversation**. The model then reads its whole text, for very long calls the parts that fit.
 

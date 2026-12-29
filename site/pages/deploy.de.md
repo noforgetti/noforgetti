@@ -4,7 +4,7 @@ slug: verteilen
 title: Noforgetti im Unternehmen verteilen
 description: Ein Befehl für Intune, RMM oder Gruppenrichtlinie, ADMX-Vorlagen, Modelle einmal pro Rechner, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
 kind: business
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti läuft unter {{os}} und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT. Zum Ausrollen reicht der erste Abschnitt, der Rest ist zum Nachschlagen. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
@@ -216,7 +216,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 
 Nach jeder Notiz kann Noforgetti ein Programm starten, etwa um sie abzulegen: `general.after_note_command`, standardmäßig leer. Soll das niemand nutzen, legt die Einstellung per Regel als leeren Text fest.
 
-Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` fest, oder auf `ollama` zusammen mit einer `summary.ollama_url`, die auf diesen Rechner zeigt. Ein Benutzer kann dann keinen Cloud-Anbieter wählen.
+Damit Transkripte auf dem Rechner bleiben, lege `summary.provider` auf `local` fest, oder auf `ollama` zusammen mit einer `summary.ollama_url`, die auf diesen Rechner zeigt, und einem festen `summary.ollama_model`, dessen Name nicht auf `cloud` endet (solche Modelle rechnen bei ollama.com). Ein Benutzer kann dann keinen Cloud-Anbieter wählen.
 
 ### Startwerte
 
@@ -247,7 +247,7 @@ if (-not (Test-Path $file)) {
 
 **Für einen Benutzer installiert:** Standardmäßig sucht Noforgetti einmal am Tag bei GitHub nach einer neuen Version, ohne persönliche Daten. Gibt es eine, bieten die Seite **Info** und das Menü am Symbol sie an. Der Benutzer installiert sie mit **Installieren**. Ein Update wird nie während einer Aufnahme installiert, es wartet, bis die Aufnahme fertig ist. Vor der Installation prüft Noforgetti die Signatur des Updates gegen den öffentlichen Schlüssel, der in der App steckt, und verwirft den Download, wenn die Prüfung fehlschlägt.
 
-Willst du Versionen selbst steuern, lege `updates.auto` per Regel auf `0` fest, oder Benutzer entfernen auf der Seite *Info* den Haken bei **Automatisch nach Updates suchen**. **Jetzt prüfen** auf der Seite *Info* funktioniert weiterhin von Hand. Der Offline-Modus stoppt jede Prüfung.
+Willst du Versionen selbst steuern, lege `updates.auto` per Regel auf `0` fest, oder Benutzer entfernen auf der Seite *Info* den Haken bei **Automatisch nach Updates suchen**. Mit der Regel zeigt die Seite *Info* nur noch „Updates kommen von deiner Organisation“. Ohne Regel geht **Jetzt prüfen** weiterhin von Hand. Der Offline-Modus stoppt jede Prüfung.
 
 ## Netzwerkverbindungen
 

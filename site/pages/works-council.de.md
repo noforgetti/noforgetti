@@ -4,7 +4,7 @@ slug: betriebsrat-ki-protokoll
 title: "Betriebsrat und KI-Protokolle: was vorher zu klären ist"
 description: Mitbestimmung, Tabu-Zonen, Löschfristen: eine Checkliste für IT, Datenschutz und Betriebsrat, wenn Gespräche lokal transkribiert werden sollen.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Ein Werkzeug, das Gespräche aufnimmt und die Stimmen trennt, führt man in einem Betrieb mit Betriebsrat nicht einfach ein. Diese Seite ist für IT, Datenschutz, Personalabteilung und Betriebsrat. Sie sagt, wo der Betriebsrat mitbestimmt, was Noforgetti speichert und wer es sehen kann, und was in eine Betriebsvereinbarung gehört. Sie ersetzt keine Rechtsberatung.
@@ -21,7 +21,7 @@ Unsere Empfehlung ist deshalb schlicht: Bezieht den Betriebsrat von Anfang an ei
 |---|---|
 | Wo liegen Aufnahmen und Notizen? | Auf dem Rechner der Person, die aufnimmt: der Ton im Datenordner, die Notizen als Textdateien in ihrem Notizen-Ordner. |
 | Bekommt der Hersteller etwas? | Nein. Wir erhalten keine Aufnahmen, Transkripte oder Notizen. Was die App mit dem Internet austauscht, steht unter [Was ins Internet geht](@help-connections). |
-| Gibt es eine zentrale Auswertung? | Nein. Es gibt keinen Server, kein Konto, keine Statistik über Redezeiten und keine Bewertung von Personen. |
+| Gibt es eine zentrale Auswertung? | Nein. Es gibt keinen Server, kein Konto, keine Statistik über mehrere Gespräche und keine Bewertung von Personen. Eine einzelne Notiz zeigt, wie viel jede Stimme gesprochen hat. |
 | Kann die Führungskraft mitlesen? | Nur, wenn die Person ihre Notiz weitergibt oder ihr Ordner für andere freigegeben ist. Das regelt ihr wie bei jeder anderen Datei. |
 | Was die App nicht hat | Eine zentrale Verwaltungskonsole und ein Protokoll, wer wann aufgenommen hat. Einstellungen legt die IT per Regel fest, siehe unten. |
 
@@ -33,7 +33,7 @@ Die Gesellschaft für Datenschutz und Datensicherheit (GDD) hat ein Gesamtkonzep
 |---|---|
 | Zweck und erlaubte Besprechungen festlegen | Regel `recording.start_mode` = `Manual`: aufgenommen wird nur, wenn jemand bewusst startet. Mit `recording.disabled_apps` schließt ihr einzelne Apps aus. |
 | Tabu-Zonen benennen: Betriebsratssitzungen, Personal- und BEM-Gespräche, Gespräche über Gesundheit | Organisatorisch regeln. Mit `Manual` gibt es keine Aufnahme, die von selbst beginnt. |
-| Alle Teilnehmenden vorher informieren, Einwilligung einholen | Die Karte zu Beginn bietet einen fertigen Satz für den Chat; der Wortlaut lässt sich zentral vorgeben. **Verwerfen** löscht sofort alles. |
+| Alle Teilnehmenden vorher informieren, Einwilligung einholen | Das Menü am Symbol hat einen fertigen Satz für den Chat, im Modus *Erst fragen* auch die Karte zu Beginn; der Wortlaut lässt sich zentral vorgeben. **Verwerfen** löscht sofort alles. |
 | Keine Leistungs- oder Verhaltenskontrolle | Die App wertet keine Personen aus. In die Vereinbarung gehört trotzdem, dass Notizen nicht dafür genutzt werden. |
 | Speicherfristen und Löschung | `recording.keep_audio_days`: `0` löscht den Ton, sobald die Notiz geschrieben ist, sonst nach der Zahl der Tage. Für die Notizen legt ihr eine Frist fest wie für andere Dokumente. |
 | Keine Stimmprofile | `transcription.remember_voices` = `0` ist der Standard; per Regel festlegen. |

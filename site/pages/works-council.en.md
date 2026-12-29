@@ -4,7 +4,7 @@ slug: works-council-meeting-transcription
 title: "Works council and AI notes: what to settle first"
 description: Co-determination, no-go areas, deletion periods: a checklist for IT, data protection and works councils when calls are to be transcribed locally.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 In a company with a works council, a tool that records calls and separates the voices is not simply rolled out. This page is for IT, data protection, HR and works councils in Germany and other countries with co-determination. It says where the works council has a say, what Noforgetti stores and who can see it, and what belongs in a works agreement. It is not legal advice.
@@ -21,7 +21,7 @@ So our advice is simple: involve the works council from the start. That nothing 
 |---|---|
 | Where are recordings and notes? | On the computer of the person who records: the audio in the data folder, the notes as text files in their notes folder. |
 | Does the vendor receive anything? | No. We receive no recordings, transcripts or notes. What the app exchanges with the internet is listed under [What goes online](@help-connections). |
-| Is there any central analysis? | No. There is no server, no account, no talk-time statistics and no rating of people. |
+| Is there any central analysis? | No. There is no server, no account, no statistics across conversations and no rating of people. A single note shows how much each voice spoke. |
 | Can a manager read along? | Only if the person passes the note on or their folder is shared with others. You handle that as with any other file. |
 | What the app does not have | A central admin console and a log of who recorded when. IT sets the settings by rule, see below. |
 
@@ -33,7 +33,7 @@ The German data protection association GDD has published an overall concept with
 |---|---|
 | Define the purpose and the meetings allowed | Rule `recording.start_mode` = `Manual`: recording starts only when someone starts it on purpose. `recording.disabled_apps` excludes single apps. |
 | Name the no-go areas: works council meetings, personnel and reintegration (BEM) talks, conversations about health | Settle it in the agreement. With `Manual`, no recording starts by itself. |
-| Inform everyone beforehand and ask for consent | The card at the start offers a ready-made sentence for the chat; IT can set its wording centrally. **Discard** deletes everything at once. |
+| Inform everyone beforehand and ask for consent | The menu at the icon has a ready-made sentence for the chat, and in the mode *Ask first* so does the card at the start; IT can set its wording centrally. **Discard** deletes everything at once. |
 | No monitoring of performance or behaviour | The app does not analyse people. The agreement should still say that notes are not used for it. |
 | Retention and deletion | `recording.keep_audio_days`: `0` deletes the audio as soon as the note is written, otherwise after that many days. Set a period for the notes as for other documents. |
 | No voice profiles | `transcription.remember_voices` = `0` is the default; fix it by rule. |

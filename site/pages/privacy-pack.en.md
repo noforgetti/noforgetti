@@ -4,7 +4,7 @@ slug: privacy-pack
 title: For data protection officers and works councils
 description: System description, technical and organisational measures, record of processing, DPIA check, participant notices and a works agreement annex.
 kind: privacy
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes notes as plain text files. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 0.9 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
@@ -21,7 +21,7 @@ There is no vendor server that receives call data, no user account and no teleme
 
 ### Data flow
 
-1. A call app uses the microphone, and Noforgetti detects the call. What happens next depends on the start mode. With *Ask first* (the default) recording starts at once, and a card with the red dot and the running time asks *Keep* or *Discard*. Without an answer for 20 seconds the card shrinks to a small display that keeps asking, and recording continues; if the call ends unanswered, the note is written. With *Always record* Noforgetti records without asking, with *Only when I start it* only after a click.
+1. A call app uses the microphone, and Noforgetti detects the call. What happens next depends on the start mode. With *Ask first* (the default) recording starts at once, and a card with the red dot and the running time asks *Keep* or *Discard*. Without an answer for 20 seconds the card shrinks to a small display that keeps asking, and recording continues; if the call ends unanswered, the note is written. With *Always record* Noforgetti records without asking, with *Only by hand* only after a click.
 2. During the call, Noforgetti writes two WAV files to the computer.
 3. After the call the transcript is made on the computer. Noforgetti writes the note to the notes folder. The WAV files stay as long as *Keep audio* says: by default 30 days, with *Never* they are deleted as soon as the note is written.
 4. If summaries are set up, the note goes to the chosen model: on the computer (built-in model, Ollama) or to the chosen provider.
@@ -64,7 +64,7 @@ If the *Documents* folder is redirected to OneDrive, the default notes folder is
 | Only with a licence that has an end date: a few minutes after start and then daily, from 45 days before to 60 days after the end date | `license.noforgetti.com` | The licence ID |
 | Only after clicking **Send** in the feedback window | Sentry, `ingest.de.sentry.io` (EU) | The message, the version of the app, Windows version and build, the architecture, the speech model and the app language. For a problem, the last 300 log lines only if the user ticks the box; they are cleaned first |
 | Only if the user switched on *Send crash reports* (off by default): at the next start after a crash | Sentry, `ingest.de.sentry.io` (EU) | The cleaned error with its place in the program, the same facts as above and the cleaned last 300 log lines |
-| Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list. *Ask* sends excerpts of the matching notes, *Translate* the text to translate. Both use the same provider |
+| Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list, the user's name and the names of the people the calendar says were invited. *Ask* sends the title, date, people (as in the calendar, sometimes an email address), summary and excerpts of the matching notes, for a question about a single conversation its whole text. *Translate* sends the text to translate. Both use the same provider |
 | Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link the user entered, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
 Like any web server, GitHub, Hugging Face, the licence server and a cloud provider see the IP address of these requests. In Offline mode (**Settings → Privacy**) none of these requests is made. Ollama and your own server are reached at the address set, Ollama on this computer by default. An Ollama or own server on another computer counts as a recipient like a cloud provider, and the app says so. A list of every address for proxies and firewalls is in [Deploying Noforgetti](/deploy/).
@@ -108,7 +108,7 @@ Rules fix settings, not what happens to the files. Notes and kept audio are ordi
 - Encrypt drives with BitLocker.
 - Keep the notes folder in the user profile, accessible to that user only. With a synced or shared folder, the sync service or other people hold copies too.
 - Fix *Keep audio* to *Never* (`recording.keep_audio_days` set to `0`) unless you need the audio. A transcript is usually enough.
-- Fix the start mode to *Only when I start it* (`recording.start_mode` set to `Manual`) if recording should begin only after consent. In the default mode *Ask first*, recording already runs while the card asks, so the beginning is not lost.
+- Fix the start mode to *Only by hand* (`recording.start_mode` set to `Manual`) if recording should begin only after consent. In the default mode *Ask first*, recording already runs while the card asks, so the beginning is not lost.
 - Have summaries written on the computer, with the built-in model or with Ollama on it (`summary.provider` set to `local`). If cloud providers are allowed, use only a business account covered by a data processing agreement that does not use inputs for training. The German data protection authorities recommend business accounts over private ones in their [guidance on AI](https://www.datenschutz-bayern.de/dsbk-ent/DSK_OH_KI_und_Datenschutz.pdf) (German). Fixing `summary.provider` stops users from picking another one; block unwanted providers at your proxy as well.
 - Leave *Recognise voices* off, or fix it off (`transcription.remember_voices` set to `0`).
 - Set a retention period for notes. Noforgetti does not delete them.
@@ -142,7 +142,9 @@ We receive no call data. Recordings, transcripts and notes are made on your comp
 | Service | Used for | Data |
 |---|---|---|
 | Link, Stripe's checkout (Link, LLC and Stripe Payments Europe, Ltd.) | Takes the payment for the supporter licence, calculates VAT and issues invoices, and handles refunds, under [Link's own privacy policy](https://link.com/privacy) | Purchase data |
-| Cloudflare, Inc. | Runs the licence server `license.noforgetti.com` for us | Name or company on the licence, email address, number of people, subscription period; at renewal the licence ID |
+| Stripe Payments Europe, Ltd. | Sends the invoice for a support package | Company, address, email address, VAT number, amount |
+| Google (Google Workspace) | Our mailbox hello@noforgetti.com | What you write to us |
+| Cloudflare, Inc. | Runs the licence server `license.noforgetti.com` with the order form for us and sends its emails | What you enter in the order form, for two days; name or company on the licence, email address, number of people, subscription period; at renewal the licence ID |
 | GitHub, Inc. | Downloads, update check and the website (GitHub Pages) | IP address of the request, the app version in the user agent |
 | Hugging Face | Download of speech models from public repositories | IP address of the request |
 | Sentry (EU) | Feedback and crash reports, only on a click or if allowed | As described above under "What leaves the computer", with no IP address stored |
@@ -181,7 +183,7 @@ In many organisations criteria 4, 7 and 8 apply. Then plan a DPIA, or record in 
 
 | Risk | Measures |
 |---|---|
-| Recording without consent | Notices (below), start mode *Only when I start it*, *Discard*, user training |
+| Recording without consent | Notices (below), start mode *Only by hand*, *Discard*, user training |
 | Unauthorised access to notes, for example after a lost laptop | BitLocker, notes folder in the user profile, no shares |
 | Transcripts going to a cloud provider | Summaries on the computer (`summary.provider` fixed), otherwise a business account with a DPA; block unwanted providers at the proxy |
 | Use for monitoring performance or behaviour | Works agreement, no central storage of notes |
@@ -195,7 +197,7 @@ In many organisations criteria 4, 7 and 8 apply. Then plan a DPIA, or record in 
 
 In Germany, recording the privately spoken word of another person without authorisation is a criminal offence under [§ 201 StGB](https://www.gesetze-im-internet.de/stgb/__201.html). According to the German association for data protection GDD ([short paper no. 4](https://www.gdd.de/wp-content/uploads/2026/01/GDD-Kurzpapier-4-Gespraechstranskription.pdf), German), even temporary storage counts as recording. Under criminal law, tacit agreement after a clear notice may be enough; under data protection law, explicit consent is the safe way. So ask everyone before recording, and do not record if anyone objects. Other countries have their own rules; some allow recording with one party's consent, others need everyone's.
 
-In the default mode *Ask first*, Noforgetti starts recording at once and then asks. If someone says no, *Discard* on the card deletes everything recorded so far, and so does *Discard recording* in the menu at the icon or in the Live view. To record only after a yes, set *Only when I start it* and start the recording from the menu at the icon.
+In the default mode *Ask first*, Noforgetti starts recording at once and then asks. If someone says no, *Discard* on the card deletes everything recorded so far, and so does *Discard recording* in the menu at the icon or in the Live view. To record only after a yes, set *Only by hand* and start the recording from the menu at the icon.
 
 Fill in what is in square brackets.
 
@@ -244,7 +246,7 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | Where processing happens | The user's computer. Outside it only summaries, if a cloud provider is allowed |
 | Storage | The user's notes folder. Audio for a limited time |
 | Access | The user. The vendor has no access. Noforgetti itself gives the employer no access; as with any file on a computer, administrator rights, backups or syncing can, so the agreement should cover them |
-| Interfaces | None to other company systems. Optionally an MCP server for AI assistants on the same computer |
+| Interfaces | None to other company systems by default. A watched folder and a program that runs after each note can be set up (`general.watch_folder`, `general.after_note_command`, both can be fixed as empty). Optionally an MCP server for AI assistants on the same computer |
 
 ### Functions that could be used for monitoring
 
@@ -259,11 +261,11 @@ As a basis we recommend the GDD's [overall concept "KI-Protokoll"](https://www.g
 | Ask | Answers from all of the user's own notes | Uses only the user's notes and the same provider as summaries |
 | Translate | Translates a note's summary or whole text into another language | Uses the same provider as summaries; the result is shown, not saved into the note |
 | MCP server | An AI assistant reads notes | Runs only if the user sets up an assistant for it. Only reads |
-| Start mode *Always record* | Every detected call is recorded | The default is *Ask first*. *Only when I start it* records only on a click (`recording.start_mode`) |
+| Start mode *Always record* | Every detected call is recorded | The default is *Ask first*. *Only by hand* records only on a click (`recording.start_mode`) |
 | Logs | App, device and error messages, no transcript text | Only on the computer, rotated at 5 MB |
 | Live view | Preview of the text of the running call | Only while a recording runs |
 
-IT can fix each of these settings by rule (see [Deploying Noforgetti](/deploy/)). A fixed setting shows a lock in the app, and users cannot change it. What applies for the settings you leave open belongs in the agreement.
+IT can fix these settings by rule, except the MCP server, which is not a setting of the app (see [Deploying Noforgetti](/deploy/)). A fixed setting shows a lock in the app, and users cannot change it. What applies for the settings you leave open belongs in the agreement.
 
 ### Noforgetti and the GDD concept
 
@@ -273,7 +275,7 @@ Among other things, the GDD concept calls for consent of external participants, 
 - *Recognise voices* is off by default. Voice profiles exist only if someone switches it on.
 - The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written.
 - *Discard*, the shortcut Ctrl+Alt+F10 and *Pause auto-record* are the emergency stop.
-- For no-go areas, use the start mode *Only when I start it*, or for recurring meetings the tick "Don't ask again for this title" on the card together with *Discard*.
+- For no-go areas, use the start mode *Only by hand*, or for recurring meetings the tick "Don't ask again for this title" on the card together with *Discard*.
 - The notices above ask external participants for consent.
 
 ## EU AI Act
@@ -284,7 +286,7 @@ Noforgetti is an AI system under the AI Act, Regulation (EU) 2024/1689: it turns
 - Noforgetti is not intended for assessing employees' performance or behaviour, for decisions on hiring, promotion, termination or task allocation, or for selecting applicants (Annex III no. 4). Anyone who uses it for that changes its intended purpose and may then count as the provider of a high-risk AI system under Art. 25.
 - Noforgetti does not recognise emotions. Emotion recognition in the workplace is prohibited under Art. 5 (1) (f). Speaking time only counts words per voice.
 - Transcripts reproduce what was said without substantially changing the input or its meaning. In our assessment they therefore fall under the exception in Art. 50 (2).
-- Summaries are labelled for people and for machines. They sit in their own "Summary" section, whose last line reads: "AI summary by [model] on [date and time]. Please review before sharing." If the template is not the standard one, its name follows the time. The note's frontmatter also gets `ai-generated: summary` and `ai-model`. Answers to *Ask* and translations carry an AI mark in the window as well. Names for numbered speakers are only suggested; nothing is renamed without a click.
+- Summaries are labelled for people and for machines. They sit in their own "Summary" section, whose last line reads: "AI summary by [model] on [date and time]. Please review before sharing." If the template is not the standard one, its name follows the time. The note's frontmatter also gets `ai-generated: summary` and `ai-model`. Answers to *Ask* and translations carry an AI mark in the window as well. Names from the Teams window are filled in by Noforgetti itself (can be switched off); other names for numbered speakers are only suggested and set with a click.
 
 ## Questions and contact
 

@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -45,7 +45,7 @@ Copied text comes without Markdown signs, ready for a mail or a chat.
 
 ## Naming speakers
 
-Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, in large rounds too. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person.
+Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, in large rounds too. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person. In Teams, Noforgetti fills in the names from the window by itself. On a Mac you first switch that on under Settings → Recording → "Take names from Teams".
 
 Click a name in the transcript:
 
@@ -79,6 +79,8 @@ You can bring your notes from Yogurt: put them into the `Meetings` folder and th
 Drag a file or a folder onto the window, or use **Transcribe a file…** (`Ctrl + O`). A folder gives its audio files, without subfolders. Noforgetti reads MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV and more. WMA, WMV, ASF and AVI also work on Windows. The original stays where it is, and the note points to it. [Transcribe audio files](/transcribe-audio-files/) goes into detail.
 
 You can drop finished transcripts too: files from noScribe (HTML) and subtitles (.vtt, .srt) become notes with speakers and times. If the audio still lies beside them, the note plays it.
+
+For new recordings to be transcribed by themselves, such as those your phone puts into a folder on the computer, choose that folder under Settings → General → "Watched folder". Whatever is already in it when you choose it is left alone.
 
 ## Deleting and the bin
 

@@ -4,7 +4,7 @@ slug: teams-meeting-notes
 title: Transcribe Teams meetings without Copilot
 description: Noforgetti writes Teams meetings on your computer: no bot, no Teams recording, no Premium or Copilot licence. Free for you.
 kind: solution
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti writes notes of your Microsoft Teams meetings and calls on your own computer ({{os}}). It notices when Teams uses your microphone, records your side and the other side as two separate tracks, and after the call writes a note with timestamps and who said what. No bot joins the meeting, and Noforgetti does not use Teams' recording, transcription or Copilot, so it needs none of their licences and no setting from the organiser. Because Teams knows nothing about it, Teams also tells nobody: say that you are recording, and Noforgetti gives you a sentence for the chat.
@@ -26,7 +26,7 @@ If you never want Teams calls recorded, switch Teams off under *Auto-record → 
 
 ## During the call
 
-In the default mode **Ask first**, recording starts at once, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards; choose **Only by hand** if that is not acceptable. A small card says *Meeting detected · Teams* and asks **Keep** or **Discard**. **Discard** deletes everything recorded so far. If you do not answer, the card shrinks to a small display saying *Keep?* after 20 seconds, the recording goes on, and the note is written at the end. For a recurring meeting, tick **Don't ask again for "…"**: meetings with the same title are then always or never recorded without the card, depending on whether you chose **Keep** or **Discard**. You can see the remembered calls under *Auto-record → Remembered conversations* and forget them there.
+In the default mode **Ask first**, recording starts at once, before anyone has answered. The part up to the yes is then recorded without consent, even if you discard it afterwards; choose **Only by hand** if that is not acceptable. A small card says *Call detected · Teams* and asks **Keep** or **Discard**. **Discard** deletes everything recorded so far. If you do not answer, the card shrinks to a small display saying *Keep?* after 20 seconds, the recording goes on, and the note is written at the end. For a recurring meeting, tick **Don't ask again for "…"**: meetings with the same title are then always or never recorded without the card, depending on whether you chose **Keep** or **Discard**. You can see the remembered calls under *Auto-record → Remembered conversations* and forget them there.
 
 The other modes are under *Auto-record → When a call starts*. With **Always record** no card appears, only the small display. With **Only by hand** nothing starts by itself.
 

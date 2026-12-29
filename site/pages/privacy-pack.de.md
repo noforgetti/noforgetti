@@ -4,7 +4,7 @@ slug: datenschutz-unterlagen
 title: Für Datenschutzbeauftragte und Betriebsräte
 description: Systembeschreibung, TOM, Muster fürs Verarbeitungsverzeichnis, DSFA-Vorprüfung, Hinweistexte und Anlage zur Betriebsvereinbarung für Noforgetti.
 kind: privacy
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 0.9 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
@@ -64,7 +64,7 @@ Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Noti
 | Nur mit einer Lizenz mit Enddatum: einige Minuten nach dem Start und dann täglich, von 45 Tagen vor bis 60 Tage nach dem Enddatum | `license.noforgetti.com` | Die Lizenz-ID |
 | Nur nach Klick auf **Senden** im Feedback | Sentry, `ingest.de.sentry.io` (EU) | Die Nachricht, die Version der App, Windows-Version und Build, die Architektur, das Sprachmodell und die App-Sprache. Bei einem Problem die letzten 300 Protokollzeilen nur, wenn der Benutzer das Häkchen setzt; sie werden vorher bereinigt |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus): beim nächsten Start nach einem Absturz | Sentry, `ingest.de.sentry.io` (EU) | Der bereinigte Fehler mit seiner Stelle im Programm, dieselben Angaben wie oben und die bereinigten letzten 300 Protokollzeilen |
-| Nur wenn der Benutzer für Zusammenfassungen ChatGPT oder einen Anbieter per API-Schlüssel wählt | Dieser Anbieter, etwa OpenAI, Google, Mistral oder OpenRouter | Für jede zusammengefasste Notiz der Text der Notiz (Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript), dazu die Wortliste. *Fragen* sendet Auszüge der passenden Notizen, *Übersetzen* den zu übersetzenden Text. Beide nutzen denselben Anbieter |
+| Nur wenn der Benutzer für Zusammenfassungen ChatGPT oder einen Anbieter per API-Schlüssel wählt | Dieser Anbieter, etwa OpenAI, Google, Mistral oder OpenRouter | Für jede zusammengefasste Notiz der Text der Notiz (Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript), dazu die Wortliste, der Name des Benutzers und die Namen der Eingeladenen aus dem Kalender. *Fragen* sendet Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), Zusammenfassung und Auszüge der passenden Notizen, bei einer Frage zu einem einzelnen Gespräch dessen ganzen Text. *Übersetzen* sendet den zu übersetzenden Text. Beide nutzen denselben Anbieter |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den der Benutzer eingetragen hat, etwa `calendar.google.com` | Der Abruf des Links, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
 Wie jeder Webserver sehen GitHub, Hugging Face, der Lizenz-Server und ein Cloud-Anbieter bei diesen Abrufen die IP-Adresse. Im Offline-Modus (**Einstellungen → Datenschutz**) findet keine dieser Anfragen statt. Ollama und ein eigener Server werden unter der eingestellten Adresse erreicht, Ollama standardmäßig auf diesem Rechner. Ein Ollama oder eigener Server auf einem anderen Rechner gilt als Empfänger wie ein Cloud-Anbieter, und die App sagt das auch. Eine Liste aller Adressen für Proxy und Firewall steht unter [Noforgetti im Unternehmen verteilen](/de/verteilen/).
@@ -142,7 +142,9 @@ Wir erhalten keine Gesprächsdaten. Aufnahmen, Transkripte und Notizen entstehen
 | Dienst | Wofür | Welche Daten |
 |---|---|---|
 | Link, die Kasse von Stripe (Link, LLC und Stripe Payments Europe, Ltd.) | Zahlung für die Unterstützer-Lizenz, Umsatzsteuer, Rechnung und Erstattung, nach der eigenen [Datenschutzerklärung von Link](https://link.com/privacy) | Kaufdaten |
-| Cloudflare, Inc. | Betreibt für uns den Lizenz-Server `license.noforgetti.com` | Name oder Firma auf der Lizenz, E-Mail-Adresse, Zahl der Personen, Laufzeit; bei der Verlängerung die Lizenz-ID |
+| Stripe Payments Europe, Ltd. | Verschickt die Rechnung für ein Support-Paket | Firma, Anschrift, E-Mail-Adresse, USt-IdNr., Betrag |
+| Google (Google Workspace) | Unser Postfach hello@noforgetti.com | Was ihr uns schreibt |
+| Cloudflare, Inc. | Betreibt für uns den Lizenz-Server `license.noforgetti.com` mit dem Bestellformular und verschickt dessen E-Mails | Was ihr ins Bestellformular eintragt, für zwei Tage; Name oder Firma auf der Lizenz, E-Mail-Adresse, Zahl der Personen, Laufzeit; bei der Verlängerung die Lizenz-ID |
 | GitHub, Inc. | Downloads, Update-Prüfung und die Website (GitHub Pages) | IP-Adresse beim Abruf, die App-Version im User-Agent |
 | Hugging Face | Download der Sprachmodelle aus öffentlichen Repositorys | IP-Adresse beim Abruf |
 | Sentry (EU) | Feedback und Absturzberichte, nur auf Klick oder wenn erlaubt | Wie oben unter „Was den Rechner verlässt“ beschrieben, ohne gespeicherte IP-Adresse |
@@ -244,7 +246,7 @@ Als Grundlage empfehlen wir das [Gesamtkonzept „KI-Protokoll“ der GDD](https
 | Ort der Verarbeitung | Der Rechner der nutzenden Person. Außerhalb nur Zusammenfassungen, wenn ein Cloud-Anbieter freigegeben ist |
 | Speicherort | Notizen-Ordner der nutzenden Person. Audio nur befristet |
 | Zugriff | Die nutzende Person. Der Hersteller hat keinen Zugriff. Noforgetti selbst gibt dem Arbeitgeber keinen Zugriff; wie bei allen Dateien auf dem Rechner können Administratorrechte, Datensicherungen oder Synchronisierung ihn ermöglichen, deshalb regelt die Vereinbarung das |
-| Schnittstellen | Keine zu anderen Systemen des Betriebs. Auf Wunsch ein MCP-Server für KI-Assistenten auf demselben Rechner |
+| Schnittstellen | Ab Werk keine zu anderen Systemen des Betriebs. Einrichten lassen sich ein beobachteter Ordner und ein Programm, das nach jeder Notiz läuft (`general.watch_folder`, `general.after_note_command`, beide als leer festlegbar). Auf Wunsch ein MCP-Server für KI-Assistenten auf demselben Rechner |
 
 ### Funktionen, die sich zur Kontrolle eignen könnten
 
@@ -263,7 +265,7 @@ Als Grundlage empfehlen wir das [Gesamtkonzept „KI-Protokoll“ der GDD](https
 | Protokolle | App-, Geräte- und Fehlermeldungen, kein Transkripttext | Nur auf dem Rechner, ab 5 MB rotiert |
 | Live-Ansicht | Vorschau auf den Text des laufenden Gesprächs | Nur solange eine Aufnahme läuft |
 
-Die IT kann jede dieser Einstellungen per Regel festlegen (siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/)). Eine festgelegte Einstellung zeigt in der App ein Schloss, und Benutzer können sie nicht ändern. Was für die Einstellungen gilt, die ihr offen lasst, gehört in die Vereinbarung.
+Die IT kann diese Einstellungen per Regel festlegen, außer dem MCP-Server, der keine Einstellung der App ist (siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/)). Eine festgelegte Einstellung zeigt in der App ein Schloss, und Benutzer können sie nicht ändern. Was für die Einstellungen gilt, die ihr offen lasst, gehört in die Vereinbarung.
 
 ### Noforgetti und das GDD-Konzept
 
@@ -284,7 +286,7 @@ Noforgetti ist ein KI-System im Sinne der KI-Verordnung (EU) 2024/1689: Es wande
 - Nicht bestimmt ist Noforgetti für die Bewertung von Leistung oder Verhalten von Beschäftigten, für Entscheidungen über Einstellung, Beförderung, Kündigung oder Aufgabenverteilung und für die Auswahl von Bewerberinnen und Bewerbern (Anhang III Nr. 4). Wer es dafür einsetzt, ändert die Zweckbestimmung und kann damit nach Art. 25 selbst als Anbieter eines Hochrisiko-KI-Systems gelten.
 - Noforgetti erkennt keine Emotionen. Emotionserkennung am Arbeitsplatz ist nach Art. 5 Abs. 1 lit. f verboten. Die Redeanteile zählen nur Wörter je Stimme.
 - Transkripte geben wieder, was gesagt wurde, ohne die Eingabe oder ihre Bedeutung wesentlich zu verändern. Nach unserer Einschätzung fallen sie damit unter die Ausnahme in Art. 50 Abs. 2.
-- Zusammenfassungen sind gekennzeichnet, für Menschen und für Maschinen. Sie stehen in einem eigenen Abschnitt „Zusammenfassung“, dessen letzte Zeile lautet: „KI-Zusammenfassung von [Modell] am [Datum und Uhrzeit]. Bitte vor dem Weitergeben prüfen.“ Ist die Vorlage nicht die Standardvorlage, folgt ihr Name auf die Uhrzeit. Im Kopf der Notiz (Frontmatter) stehen dazu `ai-generated: summary` und `ai-model`. Auch Antworten auf *Fragen* und Übersetzungen tragen im Fenster eine KI-Kennzeichnung. Namen für nummerierte Sprecher schlägt Noforgetti nur vor, umbenannt wird erst auf Klick.
+- Zusammenfassungen sind gekennzeichnet, für Menschen und für Maschinen. Sie stehen in einem eigenen Abschnitt „Zusammenfassung“, dessen letzte Zeile lautet: „KI-Zusammenfassung von [Modell] am [Datum und Uhrzeit]. Bitte vor dem Weitergeben prüfen.“ Ist die Vorlage nicht die Standardvorlage, folgt ihr Name auf die Uhrzeit. Im Kopf der Notiz (Frontmatter) stehen dazu `ai-generated: summary` und `ai-model`. Auch Antworten auf *Fragen* und Übersetzungen tragen im Fenster eine KI-Kennzeichnung. Namen aus dem Teams-Fenster trägt Noforgetti selbst ein (abschaltbar), andere Namen für nummerierte Sprecher schlägt es nur vor und setzt sie auf Klick.
 
 ## Fragen und Kontakt
 

@@ -5,7 +5,7 @@ title: Erste Schritte mit Noforgetti
 description: Herunterladen, der erste Start in fünf Schritten, die Freigaben für das Mikrofon, das Symbol neben der Uhr und alle Tastenkürzel.
 kind: help
 order: 1
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti läuft unter {{os}}. {{getStart}} Auf dem Mac ziehst du Noforgetti aus dem Fenster, das aufgeht, in den Ordner „Programme“ und startest es dort. Von einem anderen Ort geöffnet, bietet es an, selbst umzuziehen. Es läuft pro Benutzer und braucht keine Administratorrechte, keinen Dienst und keinen Treiber. Solange das Programm nicht signiert ist, warnt Windows SmartScreen beim ersten Start vielleicht vor einem unbekannten Herausgeber. „Weitere Informationen“ und dann „Trotzdem ausführen“ startet es.
@@ -27,7 +27,7 @@ Wenn du das Fenster schließt, läuft Noforgetti weiter. Beim ersten Mal sagt di
 Das Fenster zeigt nur den aktuellen Schritt. Unten siehst du, wie weit das Sprachmodell geladen ist. Der Download beginnt mit „Los geht’s“. Wenn du mittendrin abbrichst, geht es beim nächsten Start am selben Schritt weiter.
 
 1. Willkommen. „Du redest. Noforgetti schreibt mit.“ Oben links wählst du Deutsch oder Englisch. Noforgetti nimmt das Sprachmodell, das zu deiner Sprache und deinem Rechner passt, für Deutsch und Englisch meist Parakeet mit etwa 670 MB. Es wird einmal geladen, danach braucht die Transkription kein Internet mehr.
-2. Kurz zu dir. Dein Name steht dann in der Notiz statt „Ich“. Und wenn du magst, verbindest du deinen Kalender: Gespräche heißen dann wie deine Termine. Beides geht auch später.
+2. Kurz zu dir. Dein Name steht dann in der Notiz statt „Ich“. Und wenn du magst, verbindest du deinen Kalender: Gespräche heißen dann wie deine Termine. Beides geht auch später unter Einstellungen → Allgemein.
 3. Auf dem Mac: zwei Fragen von macOS. „Erlauben…“ neben „Mikrofon“ und „Ton des Gesprächs“ lässt macOS je einmal fragen. Beides ist nötig, für deine Worte und die der anderen. Unter Windows erscheint dieser Schritt nur, wenn Windows das Mikrofon sperrt. Er zeigt den Weg in den Windows-Einstellungen (Datenschutz und Sicherheit → Mikrofon) und den Knopf „Einstellungen öffnen“. Ohne Zugriff fehlt deine Stimme in der Notiz.
 4. Wenn ein Gespräch beginnt. Drei Karten: „Erst fragen“ (Standard), „Immer aufnehmen“ und „Nur von Hand“. Die drei Modi stehen unter [Aufnehmen](/de/hilfe/aufnehmen/).
 5. Alles bereit. Hier schaltest du die Zusammenfassung zu jedem Gespräch ein oder aus, holst das Symbol in die Taskleiste (Windows), wählst den Notizen-Ordner und prüfst den Ton mit zwei Pegeln, die sich bewegen sollen, wenn du sprichst und wenn etwas abspielt.

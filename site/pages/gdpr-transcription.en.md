@@ -31,11 +31,11 @@ Noforgetti's window is part of the program, not a web page. It loads nothing fro
 | Once a day, can be switched off | `github.com` | Nothing about the user; a small piece of version information is read |
 | Shortly before a licence with an end date runs out | `license.noforgetti.com` | The licence ID |
 | Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the calendar link | The request for the link, nothing else |
-| Only when a summary runs with ChatGPT or an API-key provider | OpenAI, or the provider the user chose | The note without its metadata and without an earlier summary: title, times, the user's own notes and the transcript |
+| Only when a summary runs with ChatGPT or an API-key provider | OpenAI, or the provider the user chose | Title, times, the user's own notes, the transcript, the word list, the user's name and the names of the people the calendar says were invited |
 | Only when the user clicks **Send** in the feedback window | Sentry, hosted in the EU | The message and the facts shown before sending |
 | Only when the user has switched on *Send crash reports* (off by default) | Sentry, hosted in the EU | A crash report without names, recordings or transcripts |
 
-As with any web request, these servers see the computer's IP address. There are no analytics or usage statistics. Translate, Ask and the suggested titles and names use the same provider as summaries, so with a local provider they stay on the computer as well. A question to the notes sends only excerpts of the matching notes to an online provider.
+As with any web request, these servers see the computer's IP address. There are no analytics or usage statistics. Translate, Ask and the suggested titles and names use the same provider as summaries, so with a local provider they stay on the computer as well. A question to the notes sends the title, date, people, summary and excerpts of the matching notes to an online provider; a question about a single conversation sends its whole text.
 
 *Settings → Privacy → What goes online* lists these connections with their state. **Offline mode** there switches all of them off: no update check, no model downloads, no licence renewal, no feedback and no online summary. Requests to the user's own computer, for example to Ollama, stay allowed.
 

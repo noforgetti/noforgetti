@@ -151,7 +151,7 @@ export const PROFESSIONS = [
       note: "Free and open source. Support package with help by email and an invoice: from €490 a year for the whole company plus VAT.",
       big: ["Your client's words stay with you.", "Recording, transcript and note are made on your computer. Nothing is uploaded and nobody joins the call.", "No account either."],
       tiles: [
-        ["Decisions on top.", "The summary starts with decisions and action items, ready to send as a follow-up."],
+        ["Decisions at a glance.", "The summary lists decisions and action items, ready to send as a follow-up."],
         ["Every app, every room.", "Teams, Zoom, Meet, phone calls, or a meeting in the room: Noforgetti notices the call or you start it by hand."],
         ["Ask your meetings.", "“What did the client say about the budget?” The answer comes with the note and the time."],
         ["Your own notes count.", "Jot a line during the meeting. The summary builds on it."]],
@@ -170,7 +170,7 @@ export const PROFESSIONS = [
       note: "Kostenlos und Open Source. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma zuzüglich Umsatzsteuer.",
       big: ["Die Worte deines Kunden bleiben bei dir.", "Aufnahme, Transkript und Notiz entstehen auf deinem Rechner. Nichts wird hochgeladen, und niemand tritt dem Gespräch bei.", "Ein Konto gibt es auch nicht."],
       tiles: [
-        ["Entscheidungen zuerst.", "Die Zusammenfassung beginnt mit Entscheidungen und Aufgaben, bereit als Nachbereitung für den Kunden."],
+        ["Entscheidungen auf einen Blick.", "Die Zusammenfassung nennt Entscheidungen und Aufgaben, bereit als Nachbereitung für den Kunden."],
         ["Jede App, jeder Raum.", "Teams, Zoom, Meet, Telefonate oder ein Termin im Raum: Noforgetti erkennt das Gespräch, oder du startest von Hand."],
         ["Frag deine Gespräche.", "„Was hat der Kunde zum Budget gesagt?“ Die Antwort kommt mit Notiz und Zeitpunkt."],
         ["Deine eigenen Notizen zählen.", "Halte eine Zeile während des Termins fest. Die Zusammenfassung baut darauf auf."]],
@@ -192,10 +192,10 @@ export const PROFESSIONS = [
       note: "Free and open source. Support package with help by email and an invoice: from €490 a year for the whole company plus VAT.",
       big: ["Customer calls stay on your computer.", "Recording, transcript and note are made on the computer that took the call. No bot in the call, no upload.", "No account either."],
       tiles: [
-        ["Action items on top.", "Each note starts with decisions and action items, with who promised what."],
+        ["Action items at a glance.", "The summary lists decisions and action items, with who promised what."],
         ["Any app, phone calls too.", "Teams, Zoom, Meet, Webex, 3CX, WhatsApp and more: Noforgetti notices the call by itself."],
         ["Ask your calls.", "“What did the customer ask for last month?” Answers come with the note and the time."],
-        ["Free for the whole team.", "Every feature, for as many people as you like. If you want somebody who answers, there is a support package."]],
+        ["Free for the whole team.", "Every feature, for as many people as you like. For support by email there is a package."]],
       remains: ["What remains your call.", "Tell the customer that you record. A card asks Keep or Discard at every call, and there is a ready-made sentence for the chat."],
       faq: [
         ["What does it cost for a sales team?", "Nothing: Noforgetti is free and open source, for the whole team too. If the company wants help by email and an invoice, it takes a support package from €490 a year."],
@@ -211,10 +211,10 @@ export const PROFESSIONS = [
       note: "Kostenlos und Open Source. Support-Paket mit Hilfe per E-Mail und Rechnung: ab 490 € im Jahr für die ganze Firma zuzüglich Umsatzsteuer.",
       big: ["Kundengespräche bleiben auf deinem Rechner.", "Aufnahme, Transkript und Notiz entstehen auf dem Rechner, der das Gespräch führt. Kein Bot im Gespräch, kein Upload.", "Ein Konto gibt es auch nicht."],
       tiles: [
-        ["Aufgaben oben.", "Jede Notiz beginnt mit Entscheidungen und Aufgaben, mit wem was zugesagt hat."],
+        ["Aufgaben auf einen Blick.", "Die Zusammenfassung nennt Entscheidungen und Aufgaben, und wer was zugesagt hat."],
         ["Jede App, auch Telefon.", "Teams, Zoom, Meet, Webex, 3CX, WhatsApp und mehr: Noforgetti erkennt das Gespräch von selbst."],
         ["Frag deine Gespräche.", "„Was wollte der Kunde im letzten Monat?“ Die Antworten kommen mit Notiz und Zeitpunkt."],
-        ["Kostenlos fürs ganze Team.", "Alle Funktionen, für so viele Leute, wie ihr wollt. Wer jemanden will, der antwortet, nimmt ein Support-Paket."]],
+        ["Kostenlos fürs ganze Team.", "Alle Funktionen, für so viele Leute, wie ihr wollt. Für Support per E-Mail gibt es ein Paket."]],
       remains: ["Was deine Sache bleibt.", "Sag dem Kunden, dass du aufnimmst. Noforgetti fragt dich bei jedem Gespräch und hat einen fertigen Satz für den Chat."],
       faq: [
         ["Was kostet es für ein Vertriebsteam?", "Nichts: Noforgetti ist kostenlos und Open Source, auch fürs ganze Team. Will die Firma Hilfe per E-Mail und eine Rechnung, nimmt sie ein Support-Paket ab 490 € im Jahr."],
@@ -357,7 +357,7 @@ export const PROFESSIONS = [
       big: ["Client details stay with you.", "Recording, transcript and summary are made on your computer. No cloud service hears about your clients' networks, incidents or access details.", "No account either."],
       tiles: [
         ["Into the ticket in one click.", "Copy the summary with its tasks and paste it into the ticket, the CRM or the wiki. The note stays as a text file in your folder."],
-        ["Teams, Zoom and more.", `Calls in Teams, Zoom, Google Meet, Webex and ${MORE_COUNT} more apps are noticed by themselves. Anything else you start by hand or with a shortcut.`],
+        ["Teams, Zoom and more.", `Calls in Teams, Zoom, Google Meet, Webex and ${MORE_COUNT} more apps are noticed by themselves, a few of them only on Windows. Anything else you start by hand or with a shortcut.`],
         ["Rolled out like any tool.", "Silent install with Intune or your RMM tool, settings fixed by registry rule, no admin rights for users. Everything is on the deployment page."],
         ["Your AI assistant reads along.", "The built-in MCP server lets an assistant such as Claude Desktop search and read your call notes. It only reads, it changes nothing."]],
       remains: ["What remains your call.", "What you write down about clients, how you tell them and how long you keep it. Passwords said aloud in a call end up in the transcript: delete or redact them."],
@@ -376,7 +376,7 @@ export const PROFESSIONS = [
       big: ["Kundendaten bleiben bei dir.", "Aufnahme, Transkript und Zusammenfassung entstehen auf deinem Rechner. Kein Cloud-Dienst erfährt etwas über Netze, Störungen oder Zugänge deiner Kunden.", "Auch kein Konto."],
       tiles: [
         ["Mit einem Klick ins Ticket.", "Kopier die Zusammenfassung mit ihren Aufgaben und füg sie ins Ticket, ins CRM oder ins Wiki ein. Die Notiz bleibt als Textdatei in deinem Ordner."],
-        ["Teams, Zoom und mehr.", `Gespräche in Teams, Zoom, Google Meet, Webex und ${MORE_COUNT} weiteren Apps erkennt Noforgetti von selbst. Alles andere startest du von Hand oder per Tastenkürzel.`],
+        ["Teams, Zoom und mehr.", `Gespräche in Teams, Zoom, Google Meet, Webex und ${MORE_COUNT} weiteren Apps erkennt Noforgetti von selbst, einige davon nur unter Windows. Alles andere startest du von Hand oder per Tastenkürzel.`],
         ["Verteilt wie jedes Werkzeug.", "Stille Installation per Intune oder RMM, Einstellungen per Registry-Regel festgelegt, keine Adminrechte für Benutzer. Alles steht auf der Seite zum Verteilen."],
         ["Dein KI-Assistent liest mit.", "Der eingebaute MCP-Server lässt einen Assistenten wie Claude Desktop deine Gesprächsnotizen durchsuchen und lesen. Er liest nur, er ändert nichts."]],
       remains: ["Was deine Sache bleibt.", "Was du über Kunden festhältst, wie du sie informierst und wie lange du aufbewahrst. Im Gespräch genannte Passwörter landen im Transkript: lösch oder schwärz sie."],

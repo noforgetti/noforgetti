@@ -31,11 +31,11 @@ Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt n
 | Einmal täglich, abschaltbar | `github.com` | Nichts über den Benutzer, gelesen wird eine kleine Versionsangabe |
 | Kurz bevor eine Lizenz mit Enddatum abläuft | `license.noforgetti.com` | Die Lizenz-ID |
 | Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Server im Kalender-Link | Der Abruf des Links, sonst nichts |
-| Nur bei einer Zusammenfassung mit ChatGPT oder einem Anbieter per API-Schlüssel | OpenAI oder der gewählte Anbieter | Die Notiz ohne Metadaten und ohne frühere Zusammenfassung: Titel, Uhrzeiten, eigene Notizen und Transkript |
+| Nur bei einer Zusammenfassung mit ChatGPT oder einem Anbieter per API-Schlüssel | OpenAI oder der gewählte Anbieter | Titel, Uhrzeiten, eigene Notizen, Transkript, Wortliste, der eigene Name und die Namen der Eingeladenen aus dem Kalender |
 | Nur wenn der Benutzer im Feedback-Fenster auf **Senden** klickt | Sentry, gehostet in der EU | Die Nachricht und die Angaben, die vor dem Senden angezeigt werden |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus) | Sentry, gehostet in der EU | Ein Absturzbericht ohne Namen, Aufnahmen und Transkripte |
 
-Wie bei jeder Anfrage im Netz sehen diese Server die IP-Adresse des Rechners. Analyse-Werkzeuge und Nutzungsstatistiken gibt es nicht. Übersetzen, Fragen und die vorgeschlagenen Titel und Namen nutzen denselben Anbieter wie die Zusammenfassungen. Mit einem lokalen Anbieter bleiben also auch sie auf dem Rechner. Bei einer Frage an die Notizen gehen nur Auszüge der passenden Notizen an einen Online-Anbieter.
+Wie bei jeder Anfrage im Netz sehen diese Server die IP-Adresse des Rechners. Analyse-Werkzeuge und Nutzungsstatistiken gibt es nicht. Übersetzen, Fragen und die vorgeschlagenen Titel und Namen nutzen denselben Anbieter wie die Zusammenfassungen. Mit einem lokalen Anbieter bleiben also auch sie auf dem Rechner. Bei einer Frage an die Notizen gehen Titel, Datum, Beteiligte, Zusammenfassung und Auszüge der passenden Notizen an einen Online-Anbieter, bei einer Frage zu einem einzelnen Gespräch dessen ganzer Text.
 
 Unter *Einstellungen → Datenschutz → Was ins Internet geht* steht die Liste dieser Verbindungen mit ihrem Zustand. Der **Offline-Modus** dort schaltet alle ab: keine Update-Prüfung, keine Modell-Downloads, keine Lizenzverlängerung, kein Feedback und keine Online-Zusammenfassung. Anfragen an den eigenen Rechner, etwa an Ollama, bleiben erlaubt.
 

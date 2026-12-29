@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -45,7 +45,7 @@ Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Cha
 
 ## Sprecher benennen
 
-Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, auch in großen Runden. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person.
+Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, auch in großen Runden. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person. In Teams trägt Noforgetti die Namen aus dem Fenster gleich selbst ein. Auf dem Mac schaltest du das unter Einstellungen → Aufnahme → „Namen aus Teams übernehmen“ erst ein.
 
 Klick im Transkript auf einen Namen:
 
@@ -79,6 +79,8 @@ Notizen aus Yogurt kannst du mitnehmen: Leg sie in den Ordner `Meetings`, dann s
 Zieh eine Datei oder einen Ordner ins Fenster, oder nutze „Datei transkribieren…“ (`Strg + O`). Aus einem Ordner nimmt Noforgetti die Audiodateien, ohne Unterordner. Es liest MP3, M4A, WAV, FLAC, OGG, Opus, WebM, AAC, AIFF, AMR, 3GP, MP4, MOV, MKV und weitere. WMA, WMV, ASF und AVI gehen zusätzlich unter Windows. Das Original bleibt, wo es ist, die Notiz verweist darauf. Mehr dazu steht unter [Audiodatei transkribieren](/de/audiodatei-transkribieren/).
 
 Auch fertige Transkripte kannst du hineinziehen: Dateien aus noScribe (HTML) und Untertitel (.vtt, .srt) werden zu Notizen mit Sprechern und Zeiten. Liegt der Ton noch daneben, spielt die Notiz ihn ab.
+
+Damit neue Aufnahmen von selbst dran sind, etwa die, die dein Handy in einen Ordner auf dem Rechner legt: Wähle ihn unter Einstellungen → Allgemein → „Beobachteter Ordner“. Was beim Einstellen schon darin liegt, bleibt unberührt.
 
 ## Löschen und der Papierkorb
 

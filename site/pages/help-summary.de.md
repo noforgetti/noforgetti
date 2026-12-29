@@ -5,7 +5,7 @@ title: Zusammenfassung und Fragen in Noforgetti
 description: Wer die Zusammenfassung schreibt, was den Rechner verlässt, Vorlagen, automatische Zusammenfassungen, die KI-Kennzeichnung, Fragen und Übersetzen.
 kind: help
 order: 4
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Die Transkription läuft immer auf deinem Rechner. Eine Zusammenfassung, eine Übersetzung und eine Antwort bei „Fragen“ sind anders: Sie brauchen ein Sprachmodell, und du entscheidest, wo es läuft. Ohne deine Wahl geht nichts davon ins Internet.
@@ -17,7 +17,7 @@ Unter Einstellungen → Zusammenfassung → „Wer zusammenfasst“ gibt es vier
 - „Auf diesem Rechner“. Das eingebaute Modell Qwen 3.5 gibt es in zwei Größen: 4B (etwa 3 GB, braucht 8 GB Arbeitsspeicher) und 9B (etwa 5,7 GB, braucht 16 GB, erfindet weniger). Du lädst es einmal, dazu ein kleines Programm von GitHub, das es ausführt. Mit Grafikchip und auf einem Mac mit Apple-Chip dauert eine Stunde Gespräch wenige Minuten.
 - „Dein ChatGPT-Abo“. „Weiter mit ChatGPT“ öffnet den Browser, dort meldest du dich bei OpenAI an. Dein Passwort sieht Noforgetti nie. Die Zusammenfassung kostet nichts extra, denn dein Abo zahlt.
 - „API-Schlüssel“. Claude, OpenRouter, OpenAI, Google Gemini, Mistral, Groq, DeepSeek, xAI (Grok) oder ein eigener Server mit der OpenAI-Schnittstelle, etwa LM Studio. Der Schlüssel wird verschlüsselt für dein Benutzerkonto gespeichert. „Verbindung testen“ sendet kein Transkript.
-- „Ollama“. Du gibst die Adresse an (standardmäßig `http://localhost:11434`) und ein Modell. Es bleibt lokal, solange Ollama auf diesem Rechner läuft.
+- „Ollama“. Du gibst die Adresse an (standardmäßig `http://localhost:11434`) und ein Modell. Es bleibt lokal, solange Ollama auf diesem Rechner läuft und du kein Cloud-Modell nimmst (deren Namen enden auf „cloud“).
 
 Noforgetti wechselt den Anbieter nie von selbst. Fällt der gewählte aus, siehst du den Grund, die Notiz bleibt unverändert, und du kannst „Erneut versuchen“ oder „Auf diesem Rechner zusammenfassen“ wählen.
 
@@ -30,7 +30,7 @@ Noforgetti wechselt den Anbieter nie von selbst. Fällt der gewählte aus, siehs
 | API-Schlüssel | Derselbe Text | Der gewählte Anbieter |
 | Ollama oder eigener Server | Derselbe Text | An diese Adresse. Auf diesem Rechner bleibt er hier, auf einem anderen Rechner zählt es als online |
 
-Der Text besteht aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript und deiner Wortliste. Audio geht nirgends hin. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Alle Adressen stehen unter [Was ins Internet geht](/de/hilfe/was-ins-internet-geht/).
+Der Text besteht aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript, deiner Wortliste, deinem Namen und den Namen der Eingeladenen aus dem Kalender. Audio geht nirgends hin. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Alle Adressen stehen unter [Was ins Internet geht](/de/hilfe/was-ins-internet-geht/).
 
 ## Vorlagen und automatische Zusammenfassungen
 
@@ -50,7 +50,7 @@ Die Zusammenfassung steht oben in der Notiz, über dem Transkript. Als KI-erstel
 
 *Eine Antwortkarte mit den Quellen darunter und der Zeile, die sagt, wohin die Frage geht.*
 
-Noforgetti sucht die passenden Notizen auf deinem Rechner anhand von Stichwörtern. Nur Auszüge dieser Notizen gehen an das Modell, das du gewählt hast. Die Antwort nennt ihre Quellen als Zeilen mit Notiz und Zeit. Ein Klick öffnet die Notiz an dieser Stelle, „‹ Fragen“ führt zurück.
+Noforgetti sucht die passenden Notizen auf deinem Rechner anhand von Stichwörtern. An das Modell, das du gewählt hast, gehen von diesen Notizen Titel, Datum, Beteiligte, die Zusammenfassung und passende Auszüge. Die Antwort nennt ihre Quellen als Zeilen mit Notiz und Zeit. Ein Klick öffnet die Notiz an dieser Stelle, „‹ Fragen“ führt zurück.
 
 Geht es dir nur um ein Gespräch, öffne seine Notiz und wähle „Mehr“ → „Dieses Gespräch fragen“. Dann liest das Modell dessen ganzen Text, bei sehr langen Gesprächen die passenden Teile.
 

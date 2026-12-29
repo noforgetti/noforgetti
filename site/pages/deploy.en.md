@@ -4,7 +4,7 @@ slug: deploy
 title: Deploying Noforgetti
 description: One command for Intune, RMM or Group Policy, ADMX templates, models once per computer, updates, offline mode and every network address Noforgetti contacts.
 kind: business
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Noforgetti runs on {{os}} and needs no service and no driver. This page is for IT. The first section is enough to roll it out, the rest is there to look things up. It describes Noforgetti 0.9 (December 2026).
@@ -60,7 +60,7 @@ if (-not (Test-Path $have) -or (Get-Item $have).VersionInfo.FileVersionRaw -lt (
 | What | Where or how |
 |---|---|
 | Systems | Windows 10 and 11, x64 and ARM64 |
-| Hardware | Recommended: 16 GB of memory and a processor with 8 threads; at least 8 GB and 4 threads. While transcribing the speech model uses about 1.5 GB, each model takes 1 to 6 GB of disk space. The app shows under *Settings → Info* how well the computer suits it |
+| Hardware | Recommended: 16 GB of memory and a processor with 8 threads; at least 8 GB and 4 threads. While transcribing the speech model uses about 1.5 GB, each model takes 1 to 6 GB of disk space. The app shows under *Settings → About* how well the computer suits it |
 | Program | `C:\Program Files\Noforgetti`, installed for everyone. Without `--all-users` for one user, without administrator rights, in `%LOCALAPPDATA%\Programs\Noforgetti`. It always runs in the user's session, with no service and no driver |
 | Settings | `%APPDATA%\Noforgetti\settings.json` |
 | Other data of the user | `%APPDATA%\Noforgetti`: `secrets.json` (API keys), `chatgpt.json`, `voices.json`, `templates.json`, `logs\`, `models\`, `recordings\` |
@@ -216,7 +216,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 
 After each note Noforgetti can start a program, for example to file the note: `general.after_note_command`, empty by default. If nobody should use it, fix the setting to an empty text by rule.
 
-To keep transcripts on the computer, fix `summary.provider` to `local`, or to `ollama` together with a `summary.ollama_url` that points to this computer. A user then cannot pick a cloud provider.
+To keep transcripts on the computer, fix `summary.provider` to `local`, or to `ollama` together with a `summary.ollama_url` that points to this computer and a fixed `summary.ollama_model` whose name does not end in `cloud` (such models run at ollama.com). A user then cannot pick a cloud provider.
 
 ### Starting values
 
@@ -247,7 +247,7 @@ if (-not (Test-Path $file)) {
 
 **Installed for one user:** By default Noforgetti checks for a new version once a day at GitHub, without personal data. If one exists, the **About** page and the menu at the icon offer it. The user installs it with **Install**. An update is never installed during a recording; it waits until the recording is done. Before it installs, Noforgetti checks the update's signature against the public key built into the app, and discards the download if the check fails.
 
-To manage versions yourself, fix `updates.auto` to `0` by rule, or let users untick **Check for updates automatically** on the *About* page. **Check now** on the *About* page still works on demand. Offline mode stops every check.
+To manage versions yourself, fix `updates.auto` to `0` by rule, or let users untick **Check for updates automatically** on the *About* page. With the rule, the *About* page only says "Updates come from your organisation". Without it, **Check now** still works on demand. Offline mode stops every check.
 
 ## Network connections
 

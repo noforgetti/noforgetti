@@ -5,7 +5,7 @@ title: What goes online
 description: Every network connection of Noforgetti: address, moment, what is sent and how to switch it off. Audio never leaves the computer.
 kind: help
 order: 7
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Audio, transcripts and notes stay on your computer. The one exception is the text of a note, which goes to the summary provider you choose yourself, if you choose an online one. This page lists every connection Noforgetti makes. There are no others, no telemetry and no analytics, and nobody counts your users. The same list, shorter, is under Settings → Privacy → "What goes online".
@@ -31,9 +31,9 @@ Every connection shows your IP address to the server it reaches, as any connecti
 | The Ollama address, by default `http://localhost:11434` | Only with Ollama | The text of the note | Same |
 | The server in your calendar link, for example `calendar.google.com` | Only if you connected a calendar: at the start, every 15 minutes and when a recording starts | The request for the link, nothing else | "Disconnect" under Settings → General, or Offline mode |
 
-The text of the note is the title, date, times, your own notes, the transcript and your word list, in a summary or a translation. For "Ask", only excerpts of the notes that match your question go. If you ask about a single conversation, its whole text goes along, as far as it fits. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
+The text of the note is the title, date, times, your own notes, the transcript, your word list, your name and the names of the people your calendar says were invited, in a summary or a translation. For "Ask", the notes that match your question send their title, date, people (as in the calendar, sometimes an email address), summary and excerpts. If you ask about a single conversation, its whole text goes along, as far as it fits. For a new title, a second request carries only the summary. The API key goes only to its provider and is stored encrypted for your user account.
 
-An Ollama or own server on another computer counts as online. One on this computer does not.
+An Ollama or own server on another computer counts as online. So does an Ollama model whose name ends in "cloud": it runs at ollama.com. A server on this computer does not.
 
 ## What never goes online
 
