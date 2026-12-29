@@ -156,7 +156,7 @@ impl MainView {
     /// 48 px wide: the same places as icons, each with a tooltip and a name.
     fn icon_sidebar(&self, m: &Model, cx: &App) -> AnyElement {
         let running = rec::clock_text(cx);
-        let record_label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
+        let record_label = rec::button_label(cx);
         // As tall as the wide sidebar's button, so the places below it stay where they were when the sidebar narrows.
         let red = Brand::recording(cx);
         let record = Button::new("record")

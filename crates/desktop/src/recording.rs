@@ -1206,6 +1206,13 @@ pub fn choose_device(cx: &mut App) {
     app::model(cx).update(cx, |m, cx| m.open_settings(Section::Recording, cx));
 }
 
+/// What the button for recording says: "Record", "Live · 3:07" or "Paused · 3:07", so that a forgotten pause is seen on
+/// every page.
+pub fn button_label(cx: &App) -> String {
+    let word = if read(cx, |c| c.active.as_ref().is_some_and(|a| a.paused)) { t("Paused", "Pausiert") } else { "Live" };
+    clock_text(cx).map_or_else(|| t("Record", "Aufnehmen").to_string(), |clock| format!("{word} · {clock}"))
+}
+
 /// "3:07" of the running call, `None` without one.
 pub fn clock_text(cx: &App) -> Option<String> {
     read(cx, |c| c.active.as_ref().map(|a| clock(a.seconds())))

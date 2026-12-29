@@ -166,8 +166,9 @@ impl MainView {
     /// out, without shouting. During a recording it is "Live · 3:07" and leads to the Live page.
     fn record_button(&self, cx: &App) -> impl IntoElement {
         let running = rec::clock_text(cx);
-        let label = running.as_ref().map_or_else(|| t("Record", "Aufnehmen").to_string(), |c| format!("Live · {c}"));
+        let label = rec::button_label(cx);
         let red = Brand::recording(cx);
+        let dot = if rec::read(cx, |c| c.active.as_ref().is_some_and(|a| a.paused)) { cx.theme().warning } else { red };
         let dark = cx.theme().mode.is_dark();
         let style = ButtonCustomVariant::new(cx)
             .color(red.opacity(if dark { 0.14 } else { 0.08 }))
@@ -182,7 +183,7 @@ impl MainView {
             .h(scaled(34.))
             .rounded_full()
             .accessibility_label(label.clone())
-            .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(Brand::recording(cx))).child(Label::new(label).text_sm().font_semibold()))
+            .child(h_flex().gap_2().items_center().child(div().size_2().rounded_full().bg(dot)).child(Label::new(label).text_sm().font_semibold()))
             .on_click(move |_, _, cx| {
                 if running.is_some() {
                     app::model(cx).update(cx, |m, cx| m.go(Route::Live, cx));
