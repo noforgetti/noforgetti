@@ -132,7 +132,20 @@ impl History {
 
     /// The call with this id (note path); none for any other file.
     pub fn entry(&mut self, path: &Path) -> Option<Entry> {
-        self.entries().into_iter().find(|e| same_path(&e.path, path))
+        let mut all = self.entries();
+        let at = all.iter().position(|e| same_path(&e.path, path)).or_else(|| {
+            // The Finder writes "ü" as two characters. An assistant gives the id back with one, and to the disk that is the same.
+            #[cfg(target_os = "macos")]
+            {
+                use std::os::unix::fs::MetadataExt as _;
+                let file = |path: &Path| std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()));
+                let wanted = file(path)?;
+                all.iter().position(|e| file(&e.path) == Some(wanted))
+            }
+            #[cfg(not(target_os = "macos"))]
+            None
+        })?;
+        Some(all.swap_remove(at))
     }
 
     /// Calls whose title, summary, own notes or transcript contain every word of `query` (ignoring case), newest first;
@@ -657,6 +670,18 @@ mod tests {
     use crate::note::Meeting;
     use crate::transcript::{Line, Speaker};
     use time::macros::{date, datetime};
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_note_in_a_folder_the_finder_named_is_found_by_either_spelling() {
+        let dir = tempfile::tempdir().unwrap();
+        let notes = dir.path().join("Bu\u{308}ro");
+        std::fs::create_dir_all(notes.join("Meetings")).unwrap();
+        std::fs::write(notes.join("Meetings/2026-12-28 1000 Test.md"), "---\ntype: meeting\ntitle: Test\ndate: 2026-12-28\nstart: 10:00\nend: 10:20\nduration: 20\nsource: noforgetti\n---\n# Test\n").unwrap();
+        let mut history = History::new(&notes, dir.path());
+        assert!(history.entry(&dir.path().join("B\u{fc}ro/Meetings/2026-12-28 1000 Test.md")).is_some());
+        assert!(history.entry(&dir.path().join("B\u{fc}ro/Meetings/other.md")).is_none());
+    }
 
     fn meeting(title: &str, start: PrimitiveDateTime) -> Meeting {
         Meeting { title: title.into(), app: Some("Zoom".into()), call_start: start, start, end: start + Duration::minutes(24), model: "Parakeet".into(), audio: vec![], recovered: false, pauses: vec![], remark: String::new() }
