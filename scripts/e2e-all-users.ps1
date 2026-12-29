@@ -12,7 +12,8 @@
     does), and removes it again. It also sets rules in HKLM and asks the app about them. All of it runs without the C++
     runtime and Media Foundation, which a freshly installed Windows N does not have: their files get another name in
     System32 meanwhile. It is for throwaway machines such as CI and refuses to run where Noforgetti is installed. -WithModels lets SYSTEM load the models too (about
-    700 MB), and this user then transcribes offline with them.
+    700 MB), and this user then transcribes offline with them. After that the offline package is made, opened and installed
+    with the firewall closed for it.
 #>
 param(
     [string]$Exe,
@@ -144,6 +145,54 @@ if ($Real) {
         Check "uninstall exits 0 ($code)" ($code -eq 0)
         Check "folder gone" (Until 30 { -not (Test-Path $dir) })
         Check "nothing left in the registry and the Start menu" (-not (Test-Path $uninstall) -and -not (Test-Path $link) -and -not (Get-ItemProperty $run -ErrorAction SilentlyContinue).Noforgetti)
+    }
+    if ($WithModels) {
+        "a computer that never goes online: the offline package, with the firewall closed for it"
+        $shared = Join-Path $env:ProgramData "Noforgetti\models"
+        if (Test-Path $shared) { $env:NOFORGETTI_MODELS_DIR = Join-Path $Out "models-to-pack"; Copy-Item $shared $env:NOFORGETTI_MODELS_DIR -Recurse; Remove-Item $shared -Recurse -Force }
+        $zip = Join-Path $Out "offline.zip"
+        & (Join-Path $PSScriptRoot "offline-package.ps1") -Exe $downloaded -Out $zip
+        $env:NOFORGETTI_MODELS_DIR = ""
+        Expand-Archive $zip (Join-Path $Out "stick")
+        $stick = Join-Path $Out "stick\Noforgetti offline"
+        $packed = (Get-ChildItem $stick -Filter "Noforgetti-*.exe").FullName
+        Check "app, models and guide are in it" ($packed -and (Test-Path (Join-Path $stick "Read me.txt")) -and (Get-ChildItem (Join-Path $stick "models") -Recurse -File).Count -gt 4)
+        foreach ($program in $packed, $app) { New-NetFirewallRule -DisplayName "noforgetti-e2e" -Direction Outbound -Program $program -Action Block | Out-Null }
+
+        # Opened from the stick, with nothing set up yet.
+        $fresh = Join-Path $Out "fresh"; $freshModels = Join-Path $Out "fresh-models"
+        $env:NOFORGETTI_DATA_DIR = $fresh; $env:NOFORGETTI_MODELS_DIR = $freshModels; $env:GPUI_KIT_DRIVER = "stdin"
+        $start = New-Object System.Diagnostics.ProcessStartInfo $packed
+        $start.RedirectStandardInput = $true; $start.RedirectStandardOutput = $true; $start.UseShellExecute = $false
+        $window = [System.Diagnostics.Process]::Start($start)
+        Start-Sleep 10
+        & (Join-Path $PSScriptRoot "window-shot.ps1") -ProcId $window.Id -Out (Join-Path $Out "window-offline")
+        foreach ($line in 'find role:switch label:"Completely offline"', 'click label:"Let''s go"') { $window.StandardInput.WriteLine($line) }
+        $window.StandardInput.Flush()
+        $taken = Until 120 { (Get-ChildItem $freshModels -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -like "encoder*.onnx") -and -not (Get-ChildItem $freshModels -Recurse -File -Filter *.copy) }
+        Start-Sleep 5
+        $window.StandardInput.WriteLine("quit"); $window.StandardInput.Flush()
+        if (-not $window.WaitForExit(60000)) { $window.Kill() }
+        $said = $window.StandardOutput.ReadToEnd().Trim()
+        Check "the first page offers it, and the models are taken from the stick ($said)" ($taken -and $said -like '*"ok":true*' -and $said -notlike '*"ok":false*')
+        $settings = Get-Content (Join-Path $fresh "settings.json") -Raw | ConvertFrom-Json
+        Check "offline mode is on from the first second" ($settings.privacy.offline -eq $true)
+        $env:NOFORGETTI_DATA_DIR = ""; $env:NOFORGETTI_MODELS_DIR = ""; $env:GPUI_KIT_DRIVER = ""
+
+        # Installed for everyone from the same folder.
+        $text = Run $packed @("--install", "--all-users", "--offline", "--silent")
+        Check "installed for everyone from the stick ($text)" ($LastExit -eq 0 -and (Test-Path $app))
+        Check "the models of the computer came from it" ((Get-ChildItem $shared -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum -gt 700MB)
+        $env:NOFORGETTI_DATA_DIR = Join-Path $Out "user"
+        $text = Run $app @("--policy")
+        Check "nobody can switch offline mode off ($text)" ($text -match "privacy\.offline = true\s+\(policy\.json\)")
+        $text = Run $app @("--transcribe", $spoken, "--out", (Join-Path $Out "texts-offline"), "--format", "txt")
+        $heard = Get-ChildItem (Join-Path $Out "texts-offline") -Filter *.txt -ErrorAction SilentlyContinue | Get-Content -Raw
+        Check "a user transcribes ($heard)" ($LastExit -eq 0 -and $heard -match "budget")
+        Check "nobody tried to go online" (-not (Get-ChildItem $fresh, (Join-Path $Out "user") -Recurse -Filter connections.log -ErrorAction SilentlyContinue))
+        $env:NOFORGETTI_DATA_DIR = ""
+        $null = Run $app @("--uninstall", "--silent")
+        Remove-NetFirewallRule -DisplayName "noforgetti-e2e"
     }
     foreach ($file in $away) { Rename-Item "$file.away" $file }
     if ($failed.Count) { "FAILED: " + ($failed -join "; "); exit 1 }
