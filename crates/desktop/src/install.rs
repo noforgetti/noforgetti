@@ -564,7 +564,7 @@ mod imp {
                 log::warn!("Could not delete {}: {e}", paths::data_dir().display());
             }
         } else {
-            noforgetti_core::update::clean_downloads(None);
+            noforgetti_core::update::clean_downloads(std::time::Duration::ZERO);
         }
         log::info!("Noforgetti uninstalled.");
         let mut message = t("Noforgetti has been removed. Your notes are still where they were.", "Noforgetti wurde entfernt. Deine Notizen sind weiterhin da, wo sie waren.").to_string();

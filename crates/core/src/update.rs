@@ -20,6 +20,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 const REPO: &str = "noforgetti/noforgetti";
 const PUBLIC_KEY_PEM: &str = include_str!("../../../docs/signing/noforgetti-update.pub.pem");
@@ -283,11 +284,16 @@ pub fn download(update: &Update, dir: &Path, key_pem: &str, progress: impl FnMut
     Ok(dest)
 }
 
-/// Deletes updates left from earlier runs (installed, or no longer wanted); `keep` is the one still waiting.
-pub fn clean_downloads(keep: Option<&Path>) {
-    let Ok(items) = std::fs::read_dir(updates_dir()) else { return };
-    for item in items.flatten() {
-        if keep.is_none_or(|k| k != item.path()) {
+/// Deletes updates left from earlier runs (installed, or no longer wanted) that nobody has written to for `idle`: a
+/// `--update` on the command line may be downloading one while the app starts.
+pub fn clean_downloads(idle: Duration) {
+    clean(&updates_dir(), idle);
+}
+
+fn clean(dir: &Path, idle: Duration) {
+    for item in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let written = item.metadata().and_then(|m| m.modified()).ok();
+        if written.is_none_or(|at| at.elapsed().unwrap_or_default() >= idle) {
             let _ = std::fs::remove_file(item.path());
         }
     }
@@ -296,6 +302,17 @@ pub fn clean_downloads(keep: Option<&Path>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_under_way_is_not_cleaned_away() {
+        let dir = tempfile::tempdir().unwrap();
+        let part = dir.path().join("Noforgetti-9.0.0.zip.part");
+        std::fs::write(&part, b"x").unwrap();
+        clean(dir.path(), Duration::from_secs(600));
+        assert!(part.exists());
+        clean(dir.path(), Duration::ZERO);
+        assert!(!part.exists());
+    }
     use base64::{Engine, engine::general_purpose::STANDARD};
     use p256::ecdsa::SigningKey;
     use sha2::{Digest, Sha256};

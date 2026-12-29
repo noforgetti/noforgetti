@@ -345,7 +345,7 @@ pub fn version_line(m: &Model) -> String {
 
 /// The one call from `main`: the half-minute tick, and (development builds) a state to look at.
 pub fn setup(cx: &mut App) {
-    update::clean_downloads(None);
+    update::clean_downloads(std::time::Duration::from_secs(600));
     crate::install::clean_staged();
     let _ = crate::install::changed(); // remembers what this start was made from
     let model = app::model(cx);
