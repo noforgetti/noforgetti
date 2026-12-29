@@ -5,7 +5,7 @@ title: Wenn etwas klemmt
 description: Probleme mit Ursache und Lösung: keine Aufnahme, kein Ton, Modell-Download oder Zusammenfassung fehlgeschlagen, Protokoll, Feedback, Absturz.
 kind: help
 order: 6
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Such dir dein Problem heraus und probiere die Lösungen in der angegebenen Reihenfolge. Hilft nichts davon, bringen dich Protokoll und Feedback-Formular am Ende zu den Leuten, die es beheben können.
@@ -50,8 +50,8 @@ Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Window
 
 Über den Gesprächen steht „Das Sprachmodell ließ sich nicht laden“ mit dem Knopf „Erneut laden“. Aufnahmen warten, bis das Modell da ist. Ein Download macht dort weiter, wo er stehen blieb, versucht es von selbst noch einmal und prüft die Datei am Ende. Häufige Ursachen:
 
-- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, kopiere den Ordner `%APPDATA%\Noforgetti\models` (Mac: `~/Library/Application Support/Noforgetti/models`) von einem Rechner, auf dem der Download geklappt hat, während Noforgetti geschlossen ist. Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
-- Der Offline-Modus ist an. Die Meldung lautet „Offline-Modus ist an: Noforgetti öffnet keine Verbindungen.“ Schalte ihn unter Einstellungen → Datenschutz aus.
+- Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, lade die Dateien mit dem Browser oder auf einem anderen Rechner und lies sie in Noforgetti ein. Die Links und jeder Schritt stehen unter [Komplett offline nutzen](@help-offline). Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
+- Der Offline-Modus ist an. Lade das Modell einmal unter Einstellungen → Transkription, Noforgetti fragt dann nach, oder lies es unter Einstellungen → Datenschutz von einem Stick ein.
 - Zu wenig freier Speicherplatz. Das Standardmodell ist etwa 670 MB groß. Unter Einstellungen → Transkription → „Speicher“ gibt „Ungenutzte löschen“ Platz frei.
 
 ### Die Zusammenfassung schlägt fehl

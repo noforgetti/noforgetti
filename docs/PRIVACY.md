@@ -32,6 +32,7 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | Rules of your organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json`; on a Mac `/Library/Application Support/Noforgetti/policy.json` | Set by IT |
 | Log: messages of the app and the devices, errors, and when a call was noticed in which app and how long a recording ran. Never transcript text, keys or tokens (a call's title can appear in a file name within an error message) | `logs\noforgetti.log` | Rotates at 5 MB, one old file kept |
 | Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
+| Folder that models came from, for example a USB stick | `models-from.txt` | Until the models are taken over |
 | A crash that happened and waits for the next start; when feedback and crash reports went out (so that not too many do) | `error-report.json`, `reports-sent.txt` | Sent or dropped at the next start; the times until the data folder is deleted |
 | Which notes still wait for their summary (path and title) | `summaries-waiting.json` | Until the summary is written |
 | What you typed in a note that could not be saved in its folder | `unsaved\` | Until you delete it |
@@ -119,6 +120,7 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Regeln deiner Organisation | Registry `SOFTWARE\Policies\Noforgetti` oder `C:\ProgramData\Noforgetti\policy.json`, auf dem Mac `/Library/Application Support/Noforgetti/policy.json` | Von der IT gesetzt |
 | Protokoll: Meldungen der App und der Geräte, Fehler und wann in welcher App ein Gespräch bemerkt wurde und wie lange eine Aufnahme lief. Nie Transkripttext, Schlüssel oder Tokens (der Titel eines Gesprächs kann in einem Dateinamen in einer Fehlermeldung vorkommen) | `logs\noforgetti.log` | Wechselt bei 5 MB, eine alte Datei bleibt |
 | Verbindungsprotokoll: jede Verbindung zu einem anderen Rechner mit Zeit, Server, Pfad und Ergebnis | `logs\connections.log` | Wechselt bei 0,5 MB, eine alte Datei bleibt |
+| Ordner, aus dem Modelle kommen, etwa ein USB-Stick | `models-from.txt` | Bis die Modelle übernommen sind |
 | Ein Absturz, der auf den nächsten Start wartet; wann Feedback und Absturzberichte rausgingen (damit es nicht zu viele werden) | `error-report.json`, `reports-sent.txt` | Beim nächsten Start gesendet oder verworfen; die Zeiten, bis der Datenordner gelöscht wird |
 | Welche Notizen noch auf ihre Zusammenfassung warten (Pfad und Titel) | `summaries-waiting.json` | Bis die Zusammenfassung geschrieben ist |
 | Was du in einer Notiz getippt hast, die sich in ihrem Ordner nicht speichern ließ | `unsaved\` | Bis du es löschst |

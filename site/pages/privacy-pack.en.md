@@ -49,6 +49,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Rules of the organisation | Registry `SOFTWARE\Policies\Noforgetti` or `C:\ProgramData\Noforgetti\policy.json` | Set by IT |
 | Log: app, device and error messages, and when a call was noticed in which app and how long a recording ran. No transcript text, keys or tokens. A call's title can appear in file names within error messages | `logs\noforgetti.log` | At 5 MB the file becomes `noforgetti.old.log`, and one older file is kept |
 | Connection log: every connection to another computer with time, server, path and result | `logs\connections.log` | Rotates at 0.5 MB, one old file kept |
+| Folder that models came from, for example a USB stick | `models-from.txt` in the data folder | Until the models are taken over |
 | Crash note after a crash, cleaned | `error-report.json` in the data folder | Removed at the next start, after it was sent (only if the user allowed crash reports) or dropped |
 | Notes waiting for their summary (path and title); files of a watched folder that are done (names); typed text that could not be saved | `summaries-waiting.json`, `watched.json`, `unsaved\` in the data folder | Until the summary is written; until the data folder is deleted; until the user deletes it |
 | The sound of *Check sound*, and a converted copy while somebody plays a call | `sound-check\` and `playing\` in the data folder | Deleted right after use, after a crash at the next start |

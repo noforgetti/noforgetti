@@ -5,7 +5,7 @@ title: When something is stuck
 description: Symptoms with causes and fixes: no recording, no sound, a failed model download or summary, the log, feedback, crash recovery, uninstalling.
 kind: help
 order: 6
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 Find your symptom, try the fixes in the order given. If none helps, the log and the feedback form at the end get the problem to the people who can fix it.
@@ -50,8 +50,8 @@ The same kind of hint appears when the other side is silent. On Windows, Noforge
 
 A hint above the history says "The speech model could not be downloaded" and offers **Try again**. Recordings wait until the model is there. A download continues where it stopped, retries by itself and checks the file at the end. Common causes:
 
-- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, copy the folder `%APPDATA%\Noforgetti\models` (Mac: `~/Library/Application Support/Noforgetti/models`) from a computer where the download worked, while Noforgetti is closed. For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
-- Offline mode is on. The message says "Offline mode is on: Noforgetti opens no connections." Switch it off under Settings → Privacy.
+- A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, download the files with your browser or on another computer and bring them into Noforgetti. The links and every step are under [Use it completely offline](@help-offline). For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
+- Offline mode is on. Download the model once under Settings → Transcription, where Noforgetti asks first, or bring it in from a stick under Settings → Privacy.
 - Not enough free disk space. The default model is about 670 MB. Under Settings → Transcription → Storage, **Delete unused** frees space.
 
 ### The summary fails
