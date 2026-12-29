@@ -82,6 +82,10 @@ impl Monitor {
                 let mut probe = platform::Probe::new();
                 let mut watched = probe.watch(move || drop(told.send(Msg::Microphone)));
                 let mut detector = Detector::default();
+                // Some versions of Windows 11 no longer note who opens the microphone. A call that was found without
+                // having been told of would have been found up to ten seconds late, so from then on it is looked for. One
+                // that runs already at the first look says nothing about that.
+                let (mut told_of_it, mut tells) = (true, true);
                 let mut next = Instant::now() + POLL;
                 log::info!("call monitor started");
                 loop {
@@ -90,12 +94,18 @@ impl Monitor {
                         Ok(Msg::ByHand(on)) => detector.by_hand(on),
                         Ok(Msg::Microphone) => {
                             watched = probe.watch_on();
+                            told_of_it = true;
                             next = next.min(Instant::now() + AFTER_CHANGE);
                         }
                         Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
                         Err(RecvTimeoutError::Timeout) => {
+                            let waited = detector.waits();
                             let event = detector.poll(&rules, unix_now(), &mut probe, platform::window_titles);
-                            next = Instant::now() + if watched && detector.waits() { POLL_WAITING } else { POLL };
+                            if tells && watched && waited && !detector.waits() && !std::mem::take(&mut told_of_it) {
+                                log::info!("the system did not tell that a program opened the microphone; looking every two seconds from now on");
+                                tells = false;
+                            }
+                            next = Instant::now() + if watched && tells && detector.waits() { POLL_WAITING } else { POLL };
                             if let Some(event) = event {
                                 events(event);
                             }

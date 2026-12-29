@@ -133,6 +133,11 @@ pub struct Slot {
     /// Counts the pieces of sound the device delivered.
     beats: Arc<AtomicU32>,
     pulse: Pulse,
+    /// Set by a microphone's stream whenever it delivers anything but digital silence.
+    sounded: Arc<AtomicBool>,
+    mute: Deaf,
+    /// The device that was open last.
+    last: String,
 }
 
 /// Notices a microphone that is open but delivers nothing any more (a hung driver, some headsets after standby). A
@@ -173,15 +178,20 @@ struct Tapped {
     deaf: Deaf,
 }
 
-/// Notices a tap that delivers nothing but zeros although a program plays: macOS sometimes leaves one like that for
-/// minutes, and only a new one hears again. Silence looks the same, so each time in vain it waits twice as long.
-#[cfg(target_os = "macos")]
+/// Notices a device that delivers nothing but zeros: a tap although a program plays (macOS sometimes leaves one like that
+/// for minutes), a microphone after the headset came back or the laptop was closed. Only a new stream hears again. A
+/// switch on the headset looks the same, so each time in vain it waits twice as long.
 struct Deaf {
     since: f64,
     patience: f64,
 }
 
-#[cfg(target_os = "macos")]
+impl Default for Deaf {
+    fn default() -> Self {
+        Self { since: 0.0, patience: Self::FIRST }
+    }
+}
+
 impl Deaf {
     const FIRST: f64 = 10.0;
 
@@ -207,7 +217,7 @@ struct Switched {
 
 impl Slot {
     pub fn new(side: Side, want: Want, source: Arc<Source>) -> Self {
-        Self { side, want, source, open: None, #[cfg(target_os = "macos")] tap: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default() }
+        Self { side, want, source, open: None, #[cfg(target_os = "macos")] tap: None, format: None, live: Default::default(), opened: 0, errored: Default::default(), glitches: Default::default(), ever_opened: false, following: false, retry_at: 0.0, beats: Default::default(), pulse: Default::default(), sounded: Default::default(), mute: Default::default(), last: String::new() }
     }
 
     /// Opens the device, says whether that worked, and looks after it until nobody can want another one any more.
@@ -270,6 +280,10 @@ impl Slot {
             log::warn!("the microphone delivers nothing any more, opening it again");
             self.open = None;
         }
+        if self.open.is_some() && matches!(self.want, Want::Mic(_)) && self.mute.is_it(now, self.sounded.swap(false, Ordering::Relaxed), || true) {
+            log::info!("the microphone delivers only zeros, opening it again");
+            self.open = None;
+        }
         if now < self.retry_at {
             return None;
         }
@@ -284,13 +298,14 @@ impl Slot {
                 match self.open_device(&device) {
                     Ok(stream) => {
                         log::info!("audio device opened ({:?})", self.side);
-                        let same = self.open.as_ref().is_some_and(|(_, current)| *current == name);
+                        let same = std::mem::replace(&mut self.last, name.clone()) == name;
                         self.open = Some((stream, name.clone()));
                         // Whatever the replaced device reported last is not about this one.
                         self.errored.store(false, Ordering::Relaxed);
                         let switched = (self.ever_opened && !same).then(|| Switched { side: self.side, name });
                         self.ever_opened = true;
                         self.pulse.since = now;
+                        self.mute.since = now;
                         switched
                     }
                     Err(e) => {
@@ -392,6 +407,7 @@ impl Slot {
     fn open_with(&mut self, device: &cpal::Device, long_buffer: bool, sounded: Option<Arc<AtomicBool>>) -> Result<cpal::Stream> {
         // The tap is a device to record from, like a microphone.
         let output = !matches!(self.want, Want::Mic(_)) && sounded.is_none();
+        let sounded = sounded.unwrap_or_else(|| self.sounded.clone());
         // An input stream on an output device is WASAPI loopback: everything the PC plays.
         let cfg = if output { device.default_output_config()? } else { device.default_input_config()? };
         let rate = cfg.sample_rate();
@@ -422,9 +438,7 @@ impl Slot {
             cpal::SampleFormat::F32 => device.build_input_stream(
                 stream_config,
                 move |data: &[f32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id {
-                    if let Some(sounded) = &sounded && data.iter().any(|s| *s != 0.0) {
-                        sounded.store(true, Ordering::Relaxed);
-                    }
+                    if data.iter().any(|s| *s != 0.0) { sounded.store(true, Ordering::Relaxed); }
                     beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s)
                 },
                 on_error,
@@ -432,13 +446,17 @@ impl Slot {
             )?,
             cpal::SampleFormat::I16 => device.build_input_stream(
                 stream_config,
-                move |data: &[i16], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 32768.0) },
+                move |data: &[i16], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id {
+                    if data.iter().any(|s| *s != 0) { sounded.store(true, Ordering::Relaxed); }
+                    beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 32768.0) },
                 on_error,
                 None,
             )?,
             cpal::SampleFormat::I32 => device.build_input_stream(
                 stream_config,
-                move |data: &[i32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id { beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 2_147_483_648.0) },
+                move |data: &[i32], info: &cpal::InputCallbackInfo| if live.load(Ordering::Relaxed) == id {
+                    if data.iter().any(|s| *s != 0) { sounded.store(true, Ordering::Relaxed); }
+                    beats.fetch_add(1, Ordering::Relaxed); feed(&source, data, channels, late(info, data.len() / channels.max(1), rate), &mut mono, |s| s as f32 / 2_147_483_648.0) },
                 on_error,
                 None,
             )?,
@@ -629,7 +647,6 @@ mod tests {
         assert_eq!(out(&["Monitor", "Headset"], Some("Headset")).as_deref(), Some("Headset"), "no jumping");
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn a_deaf_tap_is_noticed_and_silence_does_not_wear_it_out() {
         let mut deaf = Deaf { since: 0.0, patience: Deaf::FIRST };

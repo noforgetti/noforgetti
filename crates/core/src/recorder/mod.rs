@@ -252,8 +252,8 @@ impl Recording {
         let ready = match ready_rx.recv_timeout(std::time::Duration::from_secs(20)) {
             Ok(ready) => ready,
             Err(RecvTimeoutError::Timeout) => bail!(crate::i18n::t(
-                "The microphone or the speakers did not respond. Unplug the headset and plug it in again, or choose another device.",
-                "Mikrofon oder Lautsprecher antworten nicht. Headset ab- und wieder anstecken oder ein anderes Gerät wählen."
+                "The microphone or the speakers did not respond. Unplug the headset and plug it in again, or choose another device. A security program may also be blocking the recording.",
+                "Mikrofon oder Lautsprecher antworten nicht. Steck das Headset ab und wieder an oder wähl ein anderes Gerät. Auch ein Schutzprogramm kann die Aufnahme sperren."
             )),
             Err(RecvTimeoutError::Disconnected) => bail!(went_wrong()),
         };
