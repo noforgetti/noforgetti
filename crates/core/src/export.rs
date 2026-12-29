@@ -453,6 +453,14 @@ pub fn pdf(body: &str) -> Result<Vec<u8>> {
         data.extend([regular.into(), bold.into()]);
     }
     let faces = data.iter().map(|d| ttf_parser::Face::parse(d, 0).context("unreadable font")).collect::<Result<Vec<_>>>()?;
+    // Letters without a glyph would vanish without a word, and joined or right-to-left scripts come out wrong. Word sets
+    // them all. A missing emoji is no reason to refuse.
+    if body.chars().any(|c| c.is_alphabetic() && (woven(c) || !faces.iter().any(|f| f.glyph_index(c).is_some()))) {
+        return Err(anyhow!(t(
+            "The PDF cannot show the script of this conversation. Export it to Word instead; there you can also save it as a PDF.",
+            "Die Schrift dieses Gesprächs kann das PDF nicht zeigen. Exportiere es stattdessen nach Word, dort lässt es sich auch als PDF speichern."
+        )));
+    }
     let mut layout = Layout::new(faces);
     let blocks = blocks(body);
     for block in &blocks {
@@ -460,6 +468,12 @@ pub fn pdf(body: &str) -> Result<Vec<u8>> {
     }
     let title = blocks.iter().find(|b| b.kind == Kind::Title).map_or("", |b| b.text.as_str());
     layout.finish(&data, &plain(title), note::is_german(body))
+}
+
+/// Letters that change with their neighbours or run from right to left: Hebrew, Arabic and the scripts of India, Thailand
+/// and Laos.
+fn woven(c: char) -> bool {
+    matches!(c, '\u{590}'..='\u{8FF}' | '\u{900}'..='\u{EFF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}')
 }
 
 fn font_files() -> Option<[PathBuf; 2]> {
@@ -918,6 +932,16 @@ mod tests {
             "# Interview\n\n> Aufgenommen 2026-12-15 10.00\u{2013}10.01 (1m) \u{b7} lokal transkribiert mit `Parakeet`\n\n**I:** Wie wohnen Sie? [00:00:02]\n\n**B1:** Ich wohne allein. [00:00:10]\n\n"
         );
         assert!(interview("# Nichts\n", &[], &[]).is_err());
+    }
+
+    #[test]
+    fn a_script_the_pdf_cannot_show_is_refused_and_an_emoji_is_not() {
+        let _english = crate::i18n::test_language(false);
+        for said in ["今日は予算の話です。", "مرحبا", "नमस्ते"] {
+            let refused = pdf(&format!("{NOTE}\n**[00:00:09] Mia:** {said}\n")).unwrap_err().to_string();
+            assert!(refused.contains("Word"), "{said}: {refused}");
+        }
+        assert!(pdf(&format!("{NOTE}\n**[00:00:09] Mia:** Super 😀 ✓\n")).is_ok());
     }
 
     #[test]

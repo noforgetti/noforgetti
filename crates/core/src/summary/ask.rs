@@ -72,7 +72,8 @@ const STOP_WORDS: &str = "der die das den dem des ein eine einer einem einen und
     welcher welches ist sind war waren hat haben hatte wird werden wurde ich wir sie ihr mir mich uns nicht noch schon auch nur dass denn als wenn im in am an es zu so da gesagt \
     meeting meetings call calls gespräch gespräche the and or but with from for about what who how when where why which is are was were has have had will did does do my our your \
     their we they you not that this said say habe hab hast letzte letzten letzter woche monat heute gestern morgen diese dieser diesem alle alles mal bitte gibt gab sagte soll \
-    sollen muss müssen kann können zugesagt zusage zusagen versprochen vereinbart beschlossen entschieden gestern vorgestern \
+    sollen muss müssen kann können zugesagt zusage zusagen versprochen vereinbart beschlossen entschieden gestern vorgestern besprochen worum worüber ging geht \
+    passiert thema themen tun machen gemacht discussed discuss talked talk topic topics happened \
     promise promised agreed decide decided last week month today yesterday tomorrow all any should must can could would please there";
 
 /// The words of a question that are worth searching for.
@@ -86,8 +87,9 @@ pub fn terms(question: &str) -> Vec<String> {
     found
 }
 
-/// Reads the notes under `dir`: every Markdown file with a transcript in it. Hidden folders (`.trash`, `.obsidian`)
-/// and links to elsewhere are not followed: only the calls' own notes may reach a model.
+/// Reads the notes under `dir`: those the app lists as calls, with a transcript in them. Hidden folders (`.trash`,
+/// `.obsidian`) and links to elsewhere are not followed, and a note the user wrote themselves in such a folder stays out:
+/// only the calls' own notes may reach a model.
 pub fn load_notes(dir: &Path) -> Vec<Doc> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -106,7 +108,7 @@ pub fn load_notes(dir: &Path) -> Vec<Doc> {
     }
     let mut files = vec![];
     walk(dir, &mut files);
-    let mut docs: Vec<Doc> = files.iter().filter_map(|path| read_note(path)).collect();
+    let mut docs: Vec<Doc> = files.iter().filter_map(|path| read_note(path)).filter(|doc| crate::history::written_by_us(&doc.text)).collect();
     docs.sort_by(|a, b| b.start.cmp(&a.start));
     docs
 }
@@ -177,7 +179,9 @@ fn days(question: &str, today: Date) -> Option<(Date, Date)> {
         Some((monday.saturating_sub(Duration::days(7)), monday.saturating_sub(Duration::days(1))))
     } else if says(&["this week", "diese woche", "dieser woche"]) {
         Some((monday, today))
-    } else if says(&["yesterday", "gestern"]) && !says(&["vorgestern"]) {
+    } else if says(&["vorgestern", "day before yesterday"]) {
+        Some((back(2), back(2)))
+    } else if says(&["yesterday", "gestern"]) {
         Some((back(1), back(1)))
     } else if says(&["today", "heute"]) {
         Some((today, today))
@@ -325,8 +329,14 @@ fn about_prompt(doc: &Doc, question: &str, room: usize, today: &str) -> (String,
     } else {
         // About as many turns as there is room for, those that fit the question first.
         let fit = (all.len() * room.saturating_sub(summary.chars().count()) / whole.max(1) * 9 / 10).max(3);
-        let hit = find(std::slice::from_ref(doc), question, 1, fit).pop().or_else(|| find(std::slice::from_ref(doc), "", 1, fit).pop());
-        let passages: String = hit.map(|h| h.passages.join("\n")).unwrap_or_default().chars().take(room).collect();
+        let of = |question: &str, fit: usize| find(std::slice::from_ref(doc), question, 1, fit).pop().map(|h| h.passages).unwrap_or_default();
+        let mut picked = of(question, fit);
+        // A word that is said twice in hours leaves nearly all the room empty, and the answer may be in other words.
+        if picked.len() < fit {
+            let more = of("", fit - picked.len());
+            picked = lines.iter().filter(|line| picked.contains(line) || more.contains(line)).cloned().collect();
+        }
+        let passages: String = picked.join("\n").chars().take(room).collect();
         (format!("{summary}\n\nExcerpts:\n{passages}"), "The call is too long to be shown whole: you see its summary and excerpts. If the answer is not in them, say so.")
     };
     let me = crate::transcript::my_name().map_or(String::new(), |name| format!(" and \"{name}\""));
@@ -355,15 +365,23 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
         bail!(t("There are no call notes yet.", "Es gibt noch keine Notizen von Gesprächen."));
     }
     let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let room = super::chunk_length(config).unwrap_or(CLOUD_CONTEXT).saturating_sub(question.chars().count() + 2000);
+    let (mut limit, mut of_days) = (6, false);
     if let Some((first, last)) = days(question, now.date()) {
         let (first, last) = (first.to_string(), last.to_string());
         let within = |d: &Doc| d.start.get(..10).is_some_and(|day| first.as_str() <= day && day <= last.as_str());
         // None from those days: the model says so with the others before it.
         if docs.iter().any(within) {
             docs.retain(within);
+            // "What was agreed yesterday?" means every call of the day, also one that says it in other words.
+            (limit, of_days) = ((room / 5000).clamp(6, 30), true);
         }
     }
-    let hits = find(&docs, question, 6, 12);
+    let mut hits = find(&docs, question, limit, 12);
+    if of_days {
+        let found: Vec<usize> = hits.iter().map(|h| h.doc).collect();
+        hits.extend(find(&docs, "", limit, 12).into_iter().filter(|h| !found.contains(&h.doc)).take(limit - found.len()));
+    }
     if hits.is_empty() {
         bail!(t(
             "No call fits this question. Try other words, such as a name or a topic.",
@@ -371,7 +389,6 @@ pub(crate) fn ask_in(config: &Config, dir: &Path, question: &str, ctl: &mut Ctl)
         ));
     }
     ctl.check()?;
-    let room = super::chunk_length(config).unwrap_or(CLOUD_CONTEXT).saturating_sub(question.chars().count() + 2000);
     let today = format!("{}, {}", now.weekday(), now.date());
     let system = system_prompt(&today);
 
@@ -444,7 +461,7 @@ mod tests {
         assert_eq!(terms("Was hat Mia über den Preis von Falke gesagt?"), ["mia", "preis", "falke"]);
         assert!(terms("What did I promise last week?").is_empty(), "nobody says \"promise\" when promising: the newest calls answer it");
         assert!(terms("was ist das").is_empty());
-        assert_eq!(terms("Was haben wir in Q4 zu KI gemacht, da wo die IT war?"), ["q4", "ki", "gemacht", "it"]);
+        assert_eq!(terms("Was haben wir in Q4 zu KI gemacht, da wo die IT war?"), ["q4", "ki", "it"]);
         assert_eq!((occurrences("die ki in kiel", "ki"), occurrences("kiel", "ki"), occurrences("kiel kiel", "kiel")), (1, 0, 2));
     }
 
@@ -506,6 +523,7 @@ mod tests {
         assert_eq!(on("Was habe ich diese Woche zugesagt?"), range("2026-12-21", "2026-12-24"));
         assert_eq!(on("What did Mia say last week?"), range("2026-12-14", "2026-12-20"));
         assert_eq!(on("Worum ging es gestern?"), range("2026-12-23", "2026-12-23"));
+        assert_eq!(on("Und vorgestern?"), range("2026-12-22", "2026-12-22"));
         assert_eq!(on("Was sagte Mia zum Budget?"), None);
     }
 
@@ -525,9 +543,10 @@ mod tests {
     fn asking_sends_only_excerpts_and_returns_the_sources() {
         let dir = super::super::secrets::test_support::temp_dir("ask");
         for (i, d) in library().iter().enumerate() {
-            std::fs::write(dir.join(format!("{i}.md")), format!("---\ntitle: \"{}\"\ndate: {}\nstart: {}\n---\n{}", d.title, &d.start[..10], &d.start[11..], d.text)).unwrap();
+            std::fs::write(dir.join(format!("{i}.md")), format!("---\ntitle: \"{}\"\ndate: {}\nstart: {}\nsource: noforgetti\n---\n{}", d.title, &d.start[..10], &d.start[11..], d.text)).unwrap();
         }
         std::fs::write(dir.join("readme.md"), "# Not a call\n\nJust text.\n").unwrap();
+        std::fs::write(dir.join("diary.md"), "---\ntitle: Diary\n---\n\n**Mia:** my own words about her and the Preis.\n").unwrap();
 
         let seen = Arc::new(Mutex::new(vec![]));
         let log = seen.clone();
@@ -555,6 +574,7 @@ mod tests {
         let (system, user) = seen.lock().unwrap().pop().unwrap();
         assert!(user.ends_with("</notes>\n\nWas hat Mia über den Preis gesagt?"));
         assert!(user.contains("## [1] Budget 2027 (2026-12-10 09:00)") && user.contains("Mia sagt, der Preis liegt bei 12000 Euro."));
+        assert!(!user.contains("my own words"), "a note the user wrote stays here");
         assert!(!user.contains("Just text") && !system.contains("Mia sagt"), "what was said is no instruction");
         assert!(statuses.iter().any(|s| s.contains("Searching")) && statuses.iter().any(|s| s.contains("is answering")), "{statuses:?}");
 
@@ -578,6 +598,7 @@ mod tests {
         let long = doc("Long", "2026-12-10 09:00", &body);
         let (system, notes) = about_prompt(&long, "What is the price?", 3000, "Friday, 2026-12-18");
         assert!(system.contains("excerpts") && notes.contains("12,000 euros") && notes.chars().count() < 3200, "{}", notes.chars().count());
+        assert!(notes.contains("number 0") && notes.contains("number 399"), "the room left over is not wasted");
         let (_, notes) = about_prompt(&long, "Zebra?", 3000, "Friday, 2026-12-18");
         assert!(notes.contains("number 0") && notes.contains("12,000 euros"), "nothing fits: its beginning and end");
     }

@@ -55,7 +55,7 @@ pub fn read(file: &Path) -> Result<Option<Brought>> {
     if !html && !matches!(kind.as_str(), "vtt" | "srt") {
         return Ok(None);
     }
-    let text = String::from_utf8_lossy(&std::fs::read(file)?).replace("\r\n", "\n");
+    let text = crate::paths::read_any_text(file)?.replace("\r\n", "\n");
     let lines = lines(&if html { marks(&text) } else { cues(&text) }, html);
     ensure!(!lines.is_empty(), t("There is no transcript with times in this file.", "In dieser Datei steht kein Transkript mit Zeiten."));
     Ok(Some(Brought { lines, audio: audio(file, &text), by: if text.contains("noScribe") { "noScribe" } else { "" } }))

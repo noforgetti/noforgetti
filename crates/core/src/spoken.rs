@@ -23,6 +23,11 @@ fn file_for(audio: &Path, recordings: &Path, data: &Path) -> PathBuf {
     if retention::inside(audio, recordings) {
         return audio.with_file_name(FILE);
     }
+    elsewhere(audio, data)
+}
+
+/// The place in the data folder for the times of a file from somewhere else.
+fn elsewhere(audio: &Path, data: &Path) -> PathBuf {
     let name = audio.to_string_lossy().bytes().fold(14695981039346656037u64, |h, b| (h ^ u64::from(b)).wrapping_mul(1099511628211));
     data.join("words").join(format!("{name:x}.json"))
 }
@@ -60,6 +65,19 @@ pub fn forget(audio: &Path) {
     if !retention::inside(audio, &paths::recordings_dir()) {
         let _ = std::fs::remove_file(place(audio));
     }
+}
+
+/// Forgets the times of files no note names any more: a note may be deleted without the app, and the times hold its whole
+/// text. `named`: the audio of every note there is. The times of a note being written right now are younger than a day.
+pub fn sweep(named: &[PathBuf]) -> usize {
+    sweep_in(&paths::data_dir(), named, std::time::SystemTime::now())
+}
+
+fn sweep_in(data: &Path, named: &[PathBuf], now: std::time::SystemTime) -> usize {
+    let known: std::collections::HashSet<PathBuf> = named.iter().map(|audio| elsewhere(audio, data)).collect();
+    let files = std::fs::read_dir(data.join("words")).into_iter().flatten().flatten().map(|f| f.path());
+    let old = |file: &Path| std::fs::metadata(file).and_then(|m| m.modified()).is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age.as_secs() > 86_400));
+    files.filter(|file| !known.contains(file) && old(file) && std::fs::remove_file(file).is_ok()).count()
 }
 
 /// Seconds it takes to say a word, about.
@@ -175,5 +193,17 @@ mod tests {
         assert_eq!(file_for(Path::new("/data/recordings/a/mic.flac"), recordings, data), Path::new("/data/recordings/a/words.json"));
         let foreign = file_for(Path::new("/music/interview.mp3"), recordings, data);
         assert!(foreign.starts_with("/data/words") && foreign != file_for(Path::new("/music/other.mp3"), recordings, data));
+    }
+
+    #[test]
+    fn times_no_note_names_any_more_go_after_a_day() {
+        let data = tempfile::tempdir().unwrap();
+        let (kept, gone) = (PathBuf::from("/music/interview.mp3"), PathBuf::from("/music/other.mp3"));
+        std::fs::create_dir_all(data.path().join("words")).unwrap();
+        [&kept, &gone].iter().for_each(|audio| std::fs::write(elsewhere(audio, data.path()), "[]").unwrap());
+        let now = std::time::SystemTime::now();
+        assert_eq!(sweep_in(data.path(), &[kept.clone()], now), 0, "its note may be on the way");
+        assert_eq!(sweep_in(data.path(), &[kept.clone()], now + std::time::Duration::from_secs(90_000)), 1);
+        assert!(elsewhere(&kept, data.path()).exists() && !elsewhere(&gone, data.path()).exists());
     }
 }

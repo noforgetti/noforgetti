@@ -259,9 +259,11 @@ pub fn deletes_audio(entry: &Entry, all: &[Entry], recordings: &Path) -> bool {
 /// Moves the note to the recycle bin, with the audio Noforgetti recorded itself. A file the user had
 /// transcribed (a voice message, a Zoom recording in Downloads) belongs to them and stays where it is.
 pub fn delete(entry: &Entry, all: &[Entry], recordings: &Path) -> Result<()> {
-    note::bin().delete_all(trash_list(entry, all, recordings))
+    let gone = trash_list(entry, all, recordings);
+    note::bin().delete_all(&gone)
         .map_err(|e| anyhow!("{} ({e})", t("The call could not be moved to the bin.", "Das Gespräch ließ sich nicht in den Papierkorb verschieben.")))?;
     entry.parts.iter().flat_map(|part| &part.audio).for_each(|audio| crate::spoken::forget(audio));
+    gone.iter().for_each(|file| crate::retention::drop_without_audio(file, recordings));
     log::info!("Deleted a call from the history.");
     Ok(())
 }
@@ -357,12 +359,16 @@ pub fn listed_audio(path: &Path, text: &str, recordings: &Path) -> Vec<PathBuf> 
     note::front_list(text, "audio").iter().map(|name| note::full_path(name)).filter(|f| !remote(f) || own(f)).collect()
 }
 
+/// Whether a note, in the layout of [`note::ours`], is one of the app's calls and not something else in the folder.
+pub fn written_by_us(text: &str) -> bool {
+    // Notes from earlier builds carry these sources too and stay in the history.
+    note::front_value(text, "source").is_some_and(|source| matches!(source.as_str(), "noforgetti" | "meetingwave" | "meeting-scribe"))
+}
+
 /// The list item for one note, or none when Noforgetti did not write it.
 fn parse(path: &Path, text: &str, recordings: &Path, loose: &[PathBuf]) -> Option<Entry> {
     let text = &*note::ours(path, text);
-    // Notes from earlier builds carry these sources too and stay in the history.
-    let source = note::front_value(text, "source")?;
-    if !matches!(source.as_str(), "noforgetti" | "meetingwave" | "meeting-scribe") {
+    if !written_by_us(text) {
         return None;
     }
     let title = note::front_value(text, "title").unwrap_or_else(|| path.file_stem().unwrap_or_default().to_string_lossy().into_owned());

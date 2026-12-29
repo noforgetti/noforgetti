@@ -20,19 +20,30 @@ pub fn delete_old_audio(entries: &[Entry], recordings: &Path, days: i32, now: Sy
         let old = std::fs::metadata(file).and_then(|m| m.modified()).is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > limit));
         if old && inside(file, recordings) && std::fs::remove_file(file).is_ok() {
             deleted += 1;
-            // The call's folder goes with its last audio file.
-            if let Some(dir) = file.parent().filter(|d| inside(d, recordings)) {
-                let has_audio = std::fs::read_dir(dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
-                if !has_audio {
-                    let _ = std::fs::remove_dir_all(dir);
-                }
-            }
+            drop_without_audio(file, recordings);
         }
     }
     if deleted > 0 {
         log::info!("Audio clean-up: {deleted} files older than {days} days deleted.");
     }
     deleted
+}
+
+fn has_audio(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))))
+}
+
+/// What the user typed and no note could take in: it is kept for good.
+fn has_typed(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join("notes.txt")).is_ok_and(|t| !t.trim().is_empty())
+}
+
+/// The folder of a call goes with its last audio file, and with it what else tells of the call: its title, who was
+/// invited, when each word was said. `file` is the audio that just went.
+pub(crate) fn drop_without_audio(file: &Path, recordings: &Path) {
+    if let Some(dir) = file.parent().filter(|dir| inside(dir, recordings) && !has_audio(dir) && !has_typed(dir)) {
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 /// A work folder of an import or a "transcribe again", not a recorded call.
@@ -51,12 +62,9 @@ pub fn sweep(recordings: &Path, days: i32, now_unix: u64) -> usize {
         // Work folders of an import or a "transcribe again" (left behind when the app ended in the middle).
         let import = age > 86_400 && is_scratch(&dir);
         let finished = crate::recorder::Session::load(&dir).ok().filter(|s| s.done);
-        let has_audio = std::fs::read_dir(&dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))));
         // "Never" (0) also clears audio kept under an earlier setting: who switches to never keeping audio means it.
         let expired = |s: &crate::recorder::Session| days == 0 || (days > 0 && now_unix > s.updated.saturating_add(days as u64 * 86_400));
-        // What the user typed and no note could take in is kept for good.
-        let typed = std::fs::read_to_string(dir.join("notes.txt")).is_ok_and(|t| !t.trim().is_empty());
-        if !typed && (import || finished.as_ref().is_some_and(|s| !has_audio || expired(s))) && std::fs::remove_dir_all(&dir).is_ok() {
+        if !has_typed(&dir) && (import || finished.as_ref().is_some_and(|s| !has_audio(&dir) || expired(s))) && std::fs::remove_dir_all(&dir).is_ok() {
             removed += 1;
         }
     }

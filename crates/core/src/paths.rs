@@ -90,6 +90,17 @@ pub fn read_text(path: &std::path::Path) -> std::io::Result<String> {
     }
 }
 
+/// A text file from anywhere, as [`read_text`] reads it or else in the old Windows encoding for Western Europe: subtitle
+/// tools still write it, and without it every "ü" would be lost.
+pub fn read_any_text(path: &std::path::Path) -> std::io::Result<String> {
+    /// 0x80 to 0x9F, where Windows-1252 differs from Latin-1.
+    const OWN: &str = "€\u{81}‚ƒ„…†‡ˆ‰Š‹Œ\u{8d}Ž\u{8f}\u{90}‘’“”•–—˜™š›œ\u{9d}žŸ";
+    read_text(path).or_else(|e| match e.kind() {
+        std::io::ErrorKind::InvalidData => Ok(std::fs::read(path)?.iter().map(|&b| if (0x80..0xA0).contains(&b) { OWN.chars().nth(usize::from(b) - 0x80).unwrap_or('?') } else { char::from(b) }).collect()),
+        _ => Err(e),
+    })
+}
+
 /// Whether a file can be made in `dir`: tried, because rights on Windows and network folders cannot be read off.
 pub fn writable(dir: &std::path::Path) -> bool {
     let probe = dir.join(format!(".noforgetti-{}.tmp", std::process::id()));
@@ -106,6 +117,17 @@ mod tests {
         assert!(super::writable(dir.path()));
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "nothing stays behind");
         assert!(!super::writable(&dir.path().join("missing")));
+    }
+
+    #[test]
+    fn text_in_the_old_windows_encoding_is_read_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.srt");
+        for (bytes, text) in [(&b"Gr\xFC\xDFe \x80 5 \x84gut\x93 \x9F"[..], "Grüße € 5 „gut“ Ÿ"), ("Grüße".as_bytes(), "Grüße"), (b"\xFF\xFEa\0\xFC\0", "aü")] {
+            std::fs::write(&file, bytes).unwrap();
+            assert_eq!(super::read_any_text(&file).unwrap(), text);
+        }
+        assert!(super::read_any_text(&dir.path().join("missing.srt")).is_err());
     }
 
     #[test]

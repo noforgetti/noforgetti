@@ -412,19 +412,24 @@ pub fn fitting<'a>(appointments: &'a [Appointment], at: i64, window: Option<&str
     if phone {
         return None;
     }
+    let running = running.into_iter().filter(|a| with_others(a, appointments));
     // Later on it is as likely another call: the phone rings in the middle of a long meeting.
-    let shared: Vec<&Appointment> = running.into_iter().filter(|a| (a.start - at).abs() <= 15 * 60).collect();
+    let shared: Vec<&Appointment> = running.filter(|a| (a.start - at).abs() <= 15 * 60).collect();
     // One after the other: at its start the next one counts, not the one about to end.
     let starting: Vec<&Appointment> = shared.iter().copied().filter(|a| (a.start - at).abs() <= 10 * 60).collect();
     if starting.is_empty() { only(shared) } else { only(starting) }
 }
 
-/// The next appointment with others, from `now` on: the one a conversation will probably belong to. A calendar that says
-/// nowhere who is invited (Outlook's link) shows its next appointment, whichever it is.
-pub fn next(appointments: &[Appointment], now: i64) -> Option<&Appointment> {
+/// Whether an appointment is one with others and not time kept free for oneself. A calendar that says nowhere who is
+/// invited (Outlook's link) leaves that open, so there each one may be.
+fn with_others(a: &Appointment, all: &[Appointment]) -> bool {
     let shared = |a: &Appointment| a.online || !a.people.is_empty();
-    let says_so = appointments.iter().any(shared);
-    appointments.iter().find(|a| a.start > now && names_something(&a.title) && (shared(a) || !says_so))
+    shared(a) || !all.iter().any(shared)
+}
+
+/// The next appointment with others, from `now` on: the one a conversation will probably belong to.
+pub fn next(appointments: &[Appointment], now: i64) -> Option<&Appointment> {
+    appointments.iter().find(|a| a.start > now && names_something(&a.title) && with_others(a, appointments))
 }
 
 #[cfg(test)]
@@ -565,6 +570,10 @@ BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Old\r\nDTSTART:20190318T130000Z\r\nDTEND:2019
         assert_eq!(title(615, Some("Weekly Sync")), Some("Weekly sync"));
         assert_eq!(fitting(&[at("Weekly sync", 600, 660, &["Mia"])], 630 * 60, None, false), None, "the phone rings in the middle of it");
         assert_eq!(fitting(&day, 602 * 60, None, true), None, "the phone rings at its beginning");
+        let (focus, sync) = (at("Focus time", 600, 660, &[]), at("Weekly sync", 600, 660, &["Mia"]));
+        assert_eq!(fitting(&[focus.clone(), sync.clone()], 600 * 60, None, false).map(|a| a.title.as_str()), Some("Weekly sync"));
+        assert_eq!(fitting(&[focus.clone(), at("Later", 900, 960, &["Mia"])], 600 * 60, None, false), None, "nobody calls during time kept free");
+        assert_eq!(fitting(&[focus], 600 * 60, None, false).map(|a| a.title.as_str()), Some("Focus time"), "a calendar that never says who comes");
         assert_eq!(fitting(&day, 632 * 60, Some("Offer Miller"), true).map(|a| a.title.as_str()), Some("Offer Miller"));
         assert_eq!(title(300, None), None, "hours into a blocked day");
         assert_eq!(title(705, None), None, "busy says nothing");

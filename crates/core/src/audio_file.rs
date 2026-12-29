@@ -14,7 +14,7 @@ use crate::recorder::RATE;
 use crate::resample::Resampler;
 use anyhow::{Context, Result, anyhow, bail};
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
@@ -275,13 +275,30 @@ pub fn stated_duration(path: &Path) -> Option<f64> {
 /// What the note says when the file holds clearly less sound (`seconds`) than its header promises: half a download, or a
 /// recorder whose battery died.
 pub fn cut_short(path: &Path, seconds: f64) -> Option<String> {
-    let whole = stated_duration(path)?;
+    let whole = stated_duration(path).filter(|_| !length_is_a_guess(path))?;
     let clock = |s: f64| crate::i18n::clock(s.round() as u64);
     (whole - seconds > (whole * 0.02).max(10.0)).then(|| {
         t("This file is incomplete: it should be {whole} long but stops after {there}.", "Diese Datei ist unvollständig: Sie sollte {whole} lang sein, hört aber nach {there} auf.")
             .replace("{whole}", &clock(whole))
             .replace("{there}", &clock(seconds))
     })
+}
+
+/// An MP3 that does not say how many frames it has: its length is reckoned from its size and the rate of its first
+/// frames, which says nothing about a file with a changing rate.
+fn length_is_a_guess(path: &Path) -> bool {
+    let look = || -> std::io::Result<bool> {
+        let mut file = File::open(path)?;
+        let mut head = [0u8; 10];
+        file.read_exact(&mut head)?;
+        // The tag with title and cover comes first. Its size is written in groups of seven bits.
+        let tag = if head.starts_with(b"ID3") { head[6..].iter().fold(0u64, |n, b| n << 7 | u64::from(b & 0x7F)) + 10 } else { 0 };
+        file.seek(SeekFrom::Start(tag))?;
+        let mut first = Vec::new();
+        file.take(4096).read_to_end(&mut first)?;
+        Ok(![&b"Xing"[..], b"Info", b"VBRI"].iter().any(|mark| first.windows(4).any(|w| w == *mark)))
+    };
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mp3")) && look().unwrap_or(false)
 }
 
 fn to_i16(s: f32) -> i16 {
@@ -819,6 +836,19 @@ mod tests {
         let seconds = convert(&file, &wav).unwrap();
         assert_eq!(cut_short(&file, seconds).unwrap(), "This file is incomplete: it should be 1:00 long but stops after 0:30.");
         let _ = (std::fs::remove_file(&file), std::fs::remove_file(&wav));
+    }
+
+    #[test]
+    fn an_mp3_that_does_not_say_its_length_is_known() {
+        let file = temp("rate.mp3");
+        // A tag of 300 bytes in front, as files with a title have it.
+        let with = |mark: &[u8]| [&b"ID3\x04\0\0\0\0\x02\x2C"[..], &[0; 300], &[0xFF, 0xFB, 0x90, 0x64], &[0; 32], mark, &[0; 400]].concat();
+        for (mark, guess) in [(&b"Xing"[..], false), (b"Info", false), (b"VBRI", false), (b"\0\0\0\0", true)] {
+            std::fs::write(&file, with(mark)).unwrap();
+            assert_eq!(length_is_a_guess(&file), guess, "{mark:?}");
+        }
+        std::fs::remove_file(&file).unwrap();
+        assert!(!length_is_a_guess(Path::new("no.wav")));
     }
 
     #[test]

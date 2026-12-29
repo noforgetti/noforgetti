@@ -207,12 +207,17 @@ pub fn tidy_name(raw: &str) -> String {
     let plain: String = raw.replace('[', "(").replace(']', ")").chars().map(|c| if c.is_control() || matches!(c, ':' | '*' | '#' | '|' | '"') { ' ' } else { c }).collect();
     let name = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     let Some((last, first)) = name.split_once(", ") else { return name };
-    // "von der Heide, Anna" too, but "Anna Müller, Contoso GmbH" is a name and a company.
-    if last.contains(' ') && !last.starts_with(char::is_lowercase) {
-        return last.to_string();
+    const TITLES: &[&str] = &["dr", "prof", "dipl", "ing", "mag", "mr", "mrs", "ms", "herr", "frau"];
+    const PARTICLES: &[&str] = &["von", "van", "vom", "zu", "zum", "zur", "der", "den", "dem", "de", "del", "della", "di", "da", "das", "do", "dos", "du", "la", "le", "el", "al", "bin", "ben", "ten", "ter", "af", "av", "st", "san", "mc", "o"];
+    let is = |list: &[&str], word: &str| word.split(['.', '-']).filter(|w| !w.is_empty()).all(|w| list.contains(&w.to_lowercase().as_str()));
+    let words: Vec<&str> = last.split(' ').collect();
+    let (titles, last) = words.split_at(words.iter().take_while(|w| is(TITLES, w)).count());
+    // "von der Heide, Anna" and "De Luca, Marco" too, but "Anna Müller, Contoso GmbH" is a name and a company.
+    if last.iter().filter(|w| !is(PARTICLES, w)).count() > 1 && !last[0].starts_with(char::is_lowercase) || last.is_empty() {
+        return words.join(" ");
     }
     let (first, more) = first.split_at(first.find(['(', ',']).unwrap_or(first.len()));
-    format!("{} {last} {}", first.trim(), more.trim_start_matches(',').trim()).trim().to_string()
+    [&titles.join(" "), first.trim(), &last.join(" "), more.trim_start_matches(',').trim()].iter().filter(|part| !part.is_empty()).map(|part| part.to_string()).collect::<Vec<_>>().join(" ")
 }
 
 /// The note without the suggestion for `label` (taken or dismissed).
@@ -261,7 +266,7 @@ mod tests {
         for not_a_person in ["Weekly sync", "Weekly Sync", "Teams-Gespräch", "Projekt Nord", "Jour Fixe", "Zoom Meeting", "Angebot Praxis Lindner", "Vertrieb", "1:1 mit Mia", "IT", ""] {
             assert_eq!(caller_name(not_a_person), None, "{not_a_person}");
         }
-        for (raw, name) in [("Müller, Anna", "Anna Müller"), ("Müller, Anna (Vertrieb)", "Anna Müller (Vertrieb)"), ("von der Heide, Eva", "Eva von der Heide"), ("Anna Müller, Contoso GmbH", "Anna Müller"), ("Anna \"Anni\" Müller", "Anna Anni Müller"), ("Mia [Extern]: *", "Mia (Extern)")] {
+        for (raw, name) in [("Müller, Anna", "Anna Müller"), ("Müller, Anna (Vertrieb)", "Anna Müller (Vertrieb)"), ("von der Heide, Eva", "Eva von der Heide"), ("Anna Müller, Contoso GmbH", "Anna Müller"), ("Dr. Schmidt, Eva", "Dr. Eva Schmidt"), ("Prof. Dr.-Ing. Schmidt, Eva (TU)", "Prof. Dr.-Ing. Eva Schmidt (TU)"), ("De Luca, Marco", "Marco De Luca"), ("Van den Berg, Lena", "Lena Van den Berg"), ("Dr. Anna Müller, Contoso", "Dr. Anna Müller"), ("Dr., Eva", "Dr."), ("Anna \"Anni\" Müller", "Anna Anni Müller"), ("Mia [Extern]: *", "Mia (Extern)")] {
             assert_eq!(tidy_name(raw), name);
         }
         let note = "---\ntitle: \"Mia Schulz\"\nsource: noforgetti\n---\n# Mia Schulz\n\n**[00:00:01] Ich:** Hallo.\n**[00:00:02] Teilnehmer:** Hallo zurück.\n";

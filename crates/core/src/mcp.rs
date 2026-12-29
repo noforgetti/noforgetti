@@ -7,23 +7,30 @@ use crate::history::History;
 use crate::{config::Config, note, paths};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const PROTOCOL: &str = "2025-06-18";
 
 /// Answers JSON-RPC lines from `input` until the client closes it, for the notes in the configured folder.
 pub fn serve(input: impl BufRead, output: impl Write) -> io::Result<()> {
-    serve_notes(input, output, &Config::load().notes_dir())
+    serve_notes(input, output, || Config::load().notes_dir())
 }
 
-/// The same for the notes in `notes_dir`.
-pub fn serve_notes(input: impl BufRead, mut output: impl Write, notes_dir: &Path) -> io::Result<()> {
+/// The same for the notes in the folder `notes_dir` names. It is asked at each request: the assistant keeps this running
+/// for days, and the user may have moved the notes elsewhere meanwhile.
+fn serve_notes(input: impl BufRead, mut output: impl Write, notes_dir: impl Fn() -> PathBuf) -> io::Result<()> {
     log::info!("MCP server started.");
-    let mut history = History::new(notes_dir, &paths::recordings_dir());
+    let mut folder = notes_dir();
+    let mut history = History::new(&folder, &paths::recordings_dir());
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
+        }
+        let now = notes_dir();
+        if now != folder {
+            history = History::new(&now, &paths::recordings_dir());
+            folder = now;
         }
         let reply = match serde_json::from_str::<Value>(&line) {
             Ok(request) => handle(&mut history, &request),
@@ -265,7 +272,7 @@ mod tests {
         let mut input: String = requests.iter().map(|r| format!("{r}\n")).collect();
         input.push_str("{not json\n");
         let mut output = Vec::new();
-        serve_notes(input.as_bytes(), &mut output, dir.path()).unwrap();
+        serve_notes(input.as_bytes(), &mut output, || dir.path().to_path_buf()).unwrap();
 
         let replies: Vec<Value> = String::from_utf8(output).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
         assert_eq!(replies.len(), 8, "the notification gets no answer");
