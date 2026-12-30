@@ -274,7 +274,8 @@ jobs:
     name: Test, build and pack (Mac)
     needs: detect
     if: needs.detect.outputs.release == 'true'
-    runs-on: macos-latest
+    # What macos-latest stands for too, but under that name GitHub often has none free, and the job ends after 15 minutes.
+    runs-on: macos-26
 
     steps:
       - name: Check out
