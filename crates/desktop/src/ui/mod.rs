@@ -27,7 +27,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::sidebar::SidebarMenuItem;
-use gpui_kit::component::text::TextView;
+use gpui_kit::component::text::{TextView, TextViewStyle};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, StyledExt as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -440,8 +440,13 @@ pub fn logo(size: f32) -> impl IntoElement {
 
 /// Markdown from a note or a model. Its links open pages and mails and nothing else: what somebody wrote or said must
 /// not start a program here or sign in at a stranger's file server.
+///
+/// A little smaller than the kit's own text. The headings inside are only as large as the words below them, and bold: the
+/// larger one belongs to the card around it.
 pub fn markdown(id: String, text: String) -> TextView {
-    TextView::markdown(SharedString::from(id), SharedString::from(text)).on_link_click(|url, event, _, cx| {
+    let scale = crate::theme::text_scale();
+    let style = TextViewStyle::default().paragraph_gap(rems(0.65)).heading_font_size(move |level, _| px(scale * if level < 3 { 17. } else { 15. }));
+    TextView::markdown(SharedString::from(id), SharedString::from(text)).style(style).text_size(crate::theme::scaled(15.)).on_link_click(|url, event, _, cx| {
         let right = matches!(event, ClickEvent::Mouse(click) if click.up.button == MouseButton::Right);
         let start = url.to_ascii_lowercase();
         if !right && ["https://", "http://", "mailto:"].iter().any(|kind| start.starts_with(kind)) {
@@ -478,19 +483,29 @@ pub fn kbd(combo: &str, cx: &App) -> impl IntoElement {
     div().px_2().py_0p5().rounded_sm().border_1().border_color(cx.theme().border).child(Label::new(text).text_sm())
 }
 
-/// A few exclusive choices side by side in a quiet trough; the chosen one lies on top.
+/// A few exclusive choices side by side in a trough; the chosen one lies on top.
 pub fn segments(choices: impl IntoIterator<Item = Button>, cx: &App) -> Div {
-    h_flex().flex_none().p(px(2.)).gap(px(2.)).rounded(cx.theme().radius).bg(cx.theme().muted).children(choices)
+    let trough = if cx.theme().mode.is_dark() { cx.theme().sidebar } else { cx.theme().accent };
+    h_flex().flex_none().p(px(3.)).gap(px(2.)).rounded(px(9.)).bg(trough).children(choices)
 }
 
 /// One choice of `segments`.
 pub fn segment(button: Button, chosen: bool, cx: &App) -> Button {
-    let button = button.small().rounded(px(6.)).toggled(chosen);
+    let button = button.small().rounded(px(6.)).px(px(12.)).toggled(chosen);
+    let clear = transparent_black().into();
     if !chosen {
-        return button.ghost();
+        let (still, near) = (cx.theme().muted_foreground, cx.theme().foreground.opacity(0.06));
+        return button.custom(ButtonCustomVariant::new(cx).color(clear).foreground(still).hover(near).active(near));
     }
+    // A sheet of paper on the trough, with a fine shadow instead of a frame. The kit tints a pressed button, so the colour is
+    // laid over it.
     let on = if cx.theme().mode.is_dark() { cx.theme().accent } else { cx.theme().group_box };
-    button.custom(ButtonCustomVariant::new(cx).color(on).foreground(cx.theme().foreground).hover(on).active(on)).border_1().border_color(cx.theme().input)
+    let shadow = |alpha, y, blur| BoxShadow { color: hsla(0., 0., 0., alpha), offset: point(px(0.), px(y)), blur_radius: px(blur), spread_radius: px(0.), inset: false };
+    button
+        .custom(ButtonCustomVariant::new(cx).color(on).foreground(cx.theme().foreground).hover(on).active(on))
+        .bg(on)
+        .font_medium()
+        .shadow(vec![shadow(0.12, 1., 2.), shadow(0.06, 0., 1.)])
 }
 
 /// A setting with a few exclusive choices.

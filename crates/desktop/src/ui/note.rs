@@ -1891,10 +1891,10 @@ impl NoteView {
                 .hover(|s| s.bg(cx.theme().list_hover))
                 .tooltip(|window, cx| Tooltip::new(t("Click to rename", "Klicken zum Umbenennen")).build(window, cx))
                 .on_click(cx.listener(|this, _, window, cx| this.start_rename(window, cx)))
-                .child(Label::new(self.title.clone()).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold())
+                .child(Label::new(self.title.clone()).text_size(scaled(22.)).line_height(scaled(30.)).font_semibold())
                 .into_any_element()
         } else {
-            Label::new(self.title.clone()).text_size(scaled(24.)).line_height(scaled(32.)).font_semibold().into_any_element()
+            Label::new(self.title.clone()).text_size(scaled(22.)).line_height(scaled(30.)).font_semibold().into_any_element()
         };
         v_flex()
             .gap(px(6.))
@@ -2070,7 +2070,7 @@ impl NoteView {
             .pb_1()
             .gap_1()
             .items_center()
-            .child(Label::new(t("Transcript", "Transkript")).flex_1().text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
+            .child(Label::new(t("Transcript", "Transkript")).flex_1().text_size(scaled(17.)).line_height(scaled(24.)).font_semibold())
             .child(
                 Button::new("find-transcript")
                     .ghost()
@@ -2192,7 +2192,7 @@ impl NoteView {
                     .items_center()
                     .justify_between()
                     .flex_wrap()
-                    .child(Label::new(heading.to_string()).text_size(scaled(18.)).line_height(scaled(26.)).font_semibold())
+                    .child(Label::new(heading.to_string()).text_size(scaled(17.)).line_height(scaled(24.)).font_semibold())
                     .when_some(mark, |el, m| el.child(muted(m, cx).text_xs())),
             )
             .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true))
@@ -2459,7 +2459,8 @@ impl NoteView {
             .id(("said", i))
             .role(Role::Label)
             .aria_value(text.to_string())
-            .line_height(rems(1.25))
+            .text_size(scaled(15.))
+            .line_height(scaled(22.))
             .when(playable, |el| el.cursor_pointer())
             .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                 let at = layout.index_for_position(ev.position()).unwrap_or_else(|near| near);
@@ -2477,7 +2478,7 @@ impl NoteView {
         }
         // Letters and line breaks stay where they were: the frame, with the field's own margins of 10 and 8, stands out
         // around the text instead of pushing it aside.
-        let field = Textarea::new(&self.line_input).field(cx).appearance(false).p_0().text_base().aria_label(t("Correct the line", "Zeile korrigieren"));
+        let field = Textarea::new(&self.line_input).field(cx).appearance(false).p_0().text_size(scaled(15.)).line_height(scaled(22.)).aria_label(t("Correct the line", "Zeile korrigieren"));
         let frame = div().mx(px(-11.)).mt(px(-9.)).rounded(cx.theme().radius).border_1().border_color(cx.theme().foreground).bg(cx.theme().background).child(field);
         v_flex().gap_1().child(frame).child(muted(keys, cx)).into_any_element()
     }

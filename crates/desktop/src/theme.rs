@@ -15,7 +15,7 @@ pub fn scaled(n: f32) -> Rems {
 
 /// How much larger the user wants text: Windows Settings → Accessibility → Text size, which only tells apps and scales
 /// nothing by itself. It goes up to 2.25; past 1.5 the rows would no longer fit the window.
-fn text_scale() -> f32 {
+pub fn text_scale() -> f32 {
     #[cfg(windows)]
     {
         use winreg::{RegKey, enums::HKEY_CURRENT_USER};
