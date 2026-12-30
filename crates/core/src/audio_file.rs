@@ -191,7 +191,7 @@ pub fn convert(path: &Path, wav: &Path) -> Result<f64> {
 /// [`convert`] for one channel alone (0 is the left one), or for all of them mixed.
 pub fn convert_channel(path: &Path, channel: Option<usize>, wav: &Path) -> Result<f64> {
     let spec = hound::WavSpec { channels: 1, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    let mut writer = hound::WavWriter::create(wav, spec).with_context(|| format!("create {}", wav.display()))?;
+    let mut writer = hound::WavWriter::create(wav, spec).with_context(|| format!("{} {}", t("Cannot write:", "Lässt sich nicht schreiben:"), wav.display()))?;
     let result = pump(path, channel, &mut |chunk| {
         chunk.iter().try_for_each(|&s| writer.write_sample(to_i16(s)))?;
         Ok(())

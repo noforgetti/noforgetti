@@ -470,7 +470,8 @@ fn did_not_start(cx: &mut App, dir: &std::path::Path, e: &anyhow::Error) {
     if !read(cx, |c| c.active.as_ref().is_some_and(|a| a.dir == dir)) {
         return;
     }
-    let text = format!("{} {e}", t("The recording could not start.", "Die Aufnahme ließ sich nicht starten."));
+    let why = noforgetti_core::note::no_room(e).map_or_else(|| e.to_string(), String::from);
+    let text = format!("{} {why}", t("The recording could not start.", "Die Aufnahme ließ sich nicht starten."));
     change(cx, |c| {
         c.active = None;
         c.problem = Some(text.clone());
@@ -636,8 +637,7 @@ fn tick(cx: &mut App) -> bool {
                 stop(cx);
                 alive = false;
             }
-            Follow::WriteFailed(e) => {
-                let text = format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz."));
+            Follow::WriteFailed(text) => {
                 change(cx, |c| c.problem = Some(text.clone()));
                 say(cx, app::Tone::Error, text.clone());
                 crate::notify::system(cx, "nf:live", t("Recording problem", "Problem bei der Aufnahme"), &text);

@@ -279,9 +279,7 @@ impl Render for LiveView {
                 let text = t("Your microphone is not being recorded. The others in the call still hear you.", "Dein Mikrofon wird gerade nicht aufgenommen. Die anderen im Gespräch hören dich trotzdem.");
                 el.child(notice(text.to_string(), Icon::new(gpui_kit::assets::IconName::MicOff), Some(("microphone-back", t("Record it again", "Wieder aufnehmen"), rec::microphone_off_or_on)), cx))
             })
-            .when_some(a.write_failed.clone(), |el, e| {
-                el.child(notice(format!("{} {e}", t("The recording cannot be saved. Is the disk full? Then free some space.", "Die Aufnahme lässt sich nicht speichern. Ist die Festplatte voll? Dann schaff etwas Platz.")), problem(), None, cx))
-            });
+            .when_some(a.write_failed.clone(), |el, text| el.child(notice(text, problem(), None, cx)));
         let device_notice = a.notice.clone().map(|text| {
             h_flex().gap_2().items_center().child(Icon::new(IconName::Info).small().text_color(Brand::accent(cx))).child(Label::new(text).text_sm()).into_any_element()
         });

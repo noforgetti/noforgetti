@@ -81,6 +81,15 @@ pub struct Tracks {
     pub pauses: Vec<Pause>,
 }
 
+/// Why nothing more can be written, in words. Only a reason nobody has words for is shown as the system says it.
+fn cannot_save(e: &std::io::Error) -> String {
+    use crate::i18n::t;
+    if crate::note::disk_full(e) {
+        return t("The disk is full, so the recording cannot be saved. Free some space.", "Die Festplatte ist voll, die Aufnahme lässt sich nicht speichern. Schaff etwas Platz.").to_string();
+    }
+    format!("{} ({e})", t("The recording cannot be saved. Is the drive still connected?", "Die Aufnahme lässt sich nicht speichern. Ist das Laufwerk noch verbunden?"))
+}
+
 #[derive(Clone, Debug)]
 pub enum Event {
     /// Audio really arrives now; until then the pill says "Starte …" and the clock does not run.
@@ -94,7 +103,7 @@ pub enum Event {
     DeviceSwitched { side: Side, name: String },
     /// The recording reached `max_hours` and finalised itself; `stop` hands over the tracks.
     MaxLength,
-    /// The disk refused audio (full, or the folder vanished). Said once; the recording keeps trying.
+    /// The disk refused audio (full, or the folder vanished): the sentence to show. Said once; the recording keeps trying.
     WriteFailed(String),
 }
 
@@ -414,7 +423,7 @@ struct Engine {
 
 impl Engine {
     fn new(dir: &Path, o: Options, clock: Arc<Clock>, mute: Arc<Mute>, events: Sender<Event>, receiving: Arc<AtomicBool>) -> Result<Self> {
-        let open = |name: &str| wav::WavWriter::create(&dir.join(name)).with_context(|| format!("create {name}"));
+        let open = |name: &str| wav::WavWriter::create(&dir.join(name)).with_context(|| format!("{} {}", crate::i18n::t("Cannot write:", "Lässt sich nicht schreiben:"), dir.join(name).display()));
         let (mut mic, mut system) = (Track::new(open("mic.wav")?), Track::new(open("system.wav")?));
         let session = Session::new(&o.title, o.app.clone(), o.decision, session::unix_now());
         session.save(dir)?;
@@ -612,7 +621,7 @@ impl Engine {
                 log::warn!("writing audio failed: {e}");
                 // Said once, and again when it had worked for a while in between.
                 if self.write_failed.replace(Instant::now()).is_none_or(|last| last.elapsed() > Duration::from_secs(60)) {
-                    let _ = self.events.send(Event::WriteFailed(e.to_string()));
+                    let _ = self.events.send(Event::WriteFailed(cannot_save(&e)));
                 }
             }
         }
@@ -681,7 +690,7 @@ impl Fake {
 
 /// Any PCM WAV (mono or stereo, 16-bit or float) as mono samples at its own rate.
 fn read_any_wav(path: &Path) -> Result<(u32, Vec<f32>)> {
-    let mut r = hound::WavReader::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut r = hound::WavReader::open(path).with_context(|| format!("{} {}", crate::i18n::t("Cannot read the recording:", "Die Aufnahme ist nicht zu lesen:"), path.display()))?;
     let spec = r.spec();
     let interleaved: Vec<f32> = match spec.sample_format {
         hound::SampleFormat::Float => r.samples::<f32>().map(|s| s.unwrap_or(0.0)).collect(),

@@ -461,7 +461,7 @@ mod tests {
         let (clock, mute) = (Arc::new(Clock::manual()), Arc::new(Mute::default()));
         let source = Source::with_mute(clock.clone(), RATE, mute.clone());
         // Half a second each; `late` as after a stall.
-        let mut half = |late: f64| {
+        let half = |late: f64| {
             clock.advance(0.5);
             source.push_late(&[0.5; RATE as usize / 2], late);
         };

@@ -49,22 +49,59 @@ pub struct Meeting {
 /// existing note is never overwritten.
 pub fn write(notes_dir: &Path, meeting: &Meeting, lines: &[Line]) -> Result<PathBuf> {
     let path = note_path(notes_dir, meeting.call_start, &meeting.title);
-    fs::create_dir_all(path.parent().unwrap_or(notes_dir)).with_context(|| format!("create {}", notes_dir.display()))?;
+    fs::create_dir_all(path.parent().unwrap_or(notes_dir)).map_err(|e| not_saved(e, notes_dir))?;
     let _lock = lock();
 
     if meeting.start > meeting.call_start && path.exists() {
         let nl = newline(&fs::read_to_string(&path)?);
         let section = with_newlines(&continued(meeting, lines), nl);
-        fs::OpenOptions::new().append(true).open(&path)?.write_all(section.as_bytes())?;
+        let mut file = fs::OpenOptions::new().append(true).open(&path).map_err(|e| not_saved(e, notes_dir))?;
+        let before = file.metadata()?.len();
+        // Half a section would be followed by a whole one at the next try.
+        file.write_all(section.as_bytes()).inspect_err(|_| drop(file.set_len(before))).map_err(|e| not_saved(e, notes_dir))?;
         log::info!("Note continued with the next part of the call.");
         return Ok(path);
     }
 
     let path = unique(path);
-    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path).with_context(|| format!("create {}", path.display()))?;
-    file.write_all(new_note(meeting, lines).as_bytes())?;
+    let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|e| not_saved(e, notes_dir))?;
+    if let Err(e) = file.write_all(new_note(meeting, lines).as_bytes()) {
+        // Half a note would stay in the list, with a whole one beside it after the next try.
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(not_saved(e, notes_dir));
+    }
     log::info!("Note written ({} lines).", lines.len());
     Ok(path)
+}
+
+/// Why a note could not be written, in words; what the system said goes along for the log.
+fn not_saved(e: std::io::Error, notes_dir: &Path) -> anyhow::Error {
+    let text = if disk_full(&e) {
+        disk_full_text().to_string()
+    } else {
+        format!("{} {}", t("The note cannot be saved. May Noforgetti write to this folder?", "Die Notiz lässt sich nicht speichern. Darf Noforgetti in diesen Ordner schreiben?"), notes_dir.display())
+    };
+    anyhow::Error::new(e).context(text)
+}
+
+fn disk_full_text() -> &'static str {
+    t("The disk is full. Free some space, then try again.", "Die Festplatte ist voll. Schaff etwas Platz, dann versuch es noch einmal.")
+}
+
+/// What to say when something failed because the room ran out, wherever that was; none for any other reason.
+pub fn no_room(e: &anyhow::Error) -> Option<&'static str> {
+    let full = e.chain().any(|e| match e.downcast_ref::<hound::Error>() {
+        Some(hound::Error::IoError(e)) => disk_full(e),
+        _ => e.downcast_ref::<std::io::Error>().is_some_and(disk_full),
+    });
+    full.then(disk_full_text)
+}
+
+/// Whether there is no room left, on the disk or in the share the user has of it.
+pub fn disk_full(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{QuotaExceeded, StorageFull, WriteZero};
+    matches!(e.kind(), StorageFull | QuotaExceeded | WriteZero)
 }
 
 /// `<notes>/Meetings/2026-03/2026-03-04 1430 <title>.md`: sorted by date in any file manager, and the time
@@ -1077,6 +1114,20 @@ mod tests {
 
     fn line(speaker: Speaker, start: f64, text: &str) -> Line {
         Line { start, end: start + 2.0, speaker, text: text.into() }
+    }
+
+    #[test]
+    fn says_in_words_why_a_note_is_not_saved() {
+        let said = |e: std::io::Error| not_saved(e, Path::new("Notizen"));
+        let full = said(std::io::ErrorKind::StorageFull.into());
+        assert!(full.to_string().contains(t("disk is full", "Festplatte ist voll")), "{full}");
+        // The folder is named, and only the log hears what the system said.
+        let locked = said(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+        assert!(locked.to_string().ends_with("Notizen") && !locked.to_string().contains("permission"), "{locked}");
+        assert!(format!("{locked:#}").contains("permission"), "{locked:#}");
+        // However deep it lies, and through the writer of sound files.
+        let sound = anyhow::Error::new(hound::Error::IoError(std::io::ErrorKind::StorageFull.into())).context("Cannot write").context("import");
+        assert!(no_room(&full).is_some() && no_room(&sound).is_some() && no_room(&locked).is_none());
     }
 
     #[test]

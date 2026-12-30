@@ -830,7 +830,7 @@ fn without_inventions(text: &str, starts: &mut Vec<f32>) -> Option<String> {
 
 /// A 16-bit 16 kHz mono WAV, as the recorder writes it; other files are converted before.
 pub fn read_wav(path: &Path) -> Result<Vec<f32>> {
-    let mut r = hound::WavReader::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut r = hound::WavReader::open(path).with_context(|| format!("{} {}", crate::i18n::t("Cannot read the recording:", "Die Aufnahme ist nicht zu lesen:"), path.display()))?;
     let spec = r.spec();
     if spec.sample_rate != RATE || spec.channels != 1 || spec.bits_per_sample != 16 || spec.sample_format != hound::SampleFormat::Int {
         bail!("{} is not 16-bit 16 kHz mono", path.display());

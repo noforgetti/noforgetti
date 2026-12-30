@@ -35,6 +35,15 @@ fn wait(ms: u64) {
 }
 
 #[test]
+fn a_full_disk_is_called_that() {
+    use std::io::ErrorKind::{NotFound, StorageFull};
+    let _english = crate::i18n::test_language(false);
+    assert_eq!(cannot_save(&StorageFull.into()), "The disk is full, so the recording cannot be saved. Free some space.");
+    let gone = cannot_save(&NotFound.into());
+    assert!(gone.starts_with("The recording cannot be saved. Is the drive still connected? ("), "{gone}");
+}
+
+#[test]
 fn plays_test_files_into_two_aligned_tracks() {
     let (src, out) = (fake_source("src1"), folder("out1"));
     let started = std::time::Instant::now();

@@ -989,7 +989,7 @@ fn file_time(path: &Path) -> PrimitiveDateTime {
 
 /// The message for the history line: the first sentence a person can act on, without the chain of causes.
 fn plain(e: &anyhow::Error) -> String {
-    e.to_string()
+    note::no_room(e).map_or_else(|| e.to_string(), String::from)
 }
 
 #[cfg(test)]
