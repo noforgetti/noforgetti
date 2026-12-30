@@ -683,7 +683,7 @@ fn pill(label: &'static str, switch: super::settings::Calm, cx: &App) -> AnyElem
         .border_1()
         .border_color(cx.theme().border)
         .bg(cx.theme().group_box)
-        .child(Label::new(label).text_sm().font_medium())
+        .child(Label::new(label).id(label).text_sm().font_medium())
         .child(switch.label(label))
         .into_any_element()
 }

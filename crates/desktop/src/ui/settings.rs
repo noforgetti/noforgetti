@@ -246,7 +246,7 @@ fn meter(id: &'static str, name: &str, level: f32, cx: &App) -> AnyElement {
     h_flex()
         .gap_3()
         .items_center()
-        .child(div().w(crate::theme::scaled(110.)).child(muted(name.to_string(), cx)))
+        .child(div().w(crate::theme::scaled(110.)).child(muted(name.to_string(), cx).id((id, 0usize))))
         .child(div().flex_1().rounded_full().bg(cx.theme().muted).child(Progress::new(id).value(value).h_2()))
         .into_any_element()
 }

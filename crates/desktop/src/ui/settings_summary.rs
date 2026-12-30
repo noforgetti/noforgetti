@@ -460,7 +460,7 @@ fn edit_template(draft: Custom, window: &mut Window, cx: &mut App) {
     let existing = !draft.id.is_empty();
     let title: SharedString = if existing { t("Edit template", "Vorlage bearbeiten") } else { t("New template", "Neue Vorlage") }.to_string().into();
     let id = draft.id.clone();
-    let field = |label: &str, input: AnyElement, cx: &App| v_flex().gap_1().child(Label::new(label.to_string()).text_sm().font_medium().text_color(cx.theme().foreground)).child(input);
+    let field = |label: &str, input: AnyElement, cx: &App| v_flex().gap_1().child(Label::new(label.to_string()).id(SharedString::from(label.to_string())).text_sm().font_medium().text_color(cx.theme().foreground)).child(input);
     let open_id = me.clone();
     let dialog = window.open_dialog(cx, move |dialog, _, cx| {
         let (name, words, text, id, me) = (name.clone(), words.clone(), text.clone(), id.clone(), open_id.clone());
