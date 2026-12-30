@@ -19,6 +19,9 @@ const NEEDED: usize = 2;
 
 type Paces = BTreeMap<String, Vec<f32>>;
 
+/// The model that has just turned out to be slow, for the app to say so.
+static NEWS: Mutex<Option<String>> = Mutex::new(None);
+
 /// What the file says; it is asked for with every picture of the settings.
 static KNOWN: Mutex<Option<Paces>> = Mutex::new(None);
 
@@ -33,9 +36,19 @@ fn read(file: &Path) -> Paces {
 /// Remembers that `model` took `seconds` for a call of `length` seconds.
 pub fn remember(model: &str, seconds: f32, length: f32) {
     if length >= LONG_ENOUGH {
-        let mut known = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-        *known = Some(note_down(&file(), model, seconds / length));
+        let before = slow(model);
+        let paces = note_down(&file(), model, seconds / length);
+        if !before && slow_in(&paces, model) {
+            log::info!("{model} is slow on this computer: {:?} of the call's length", paces.get(model));
+            *NEWS.lock().unwrap_or_else(|e| e.into_inner()) = Some(model.to_string());
+        }
+        *KNOWN.lock().unwrap_or_else(|e| e.into_inner()) = Some(paces);
     }
+}
+
+/// The model that has turned out to be slow since this was asked last.
+pub fn news() -> Option<String> {
+    NEWS.lock().unwrap_or_else(|e| e.into_inner()).take()
 }
 
 fn note_down(file: &Path, model: &str, pace: f32) -> Paces {

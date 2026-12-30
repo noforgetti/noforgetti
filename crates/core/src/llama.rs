@@ -2,7 +2,8 @@
 //! and Cohere's speech model (`cohere`), each in a server of its own. The download is pinned and checked against SHA-256.
 //! A server listens on 127.0.0.1 only and ends together with the app.
 //!
-//! Windows gets the Vulkan build, which uses any graphics chip and falls back to the processor; a Mac the Metal build.
+//! Windows gets the Vulkan build, which uses any graphics chip but Qualcomm's and falls back to the processor; a Mac the Metal
+//! build.
 
 use crate::i18n::t;
 use crate::models::ModelFile;
@@ -265,7 +266,7 @@ impl Server {
         }
         self.stop(); // another model was chosen meanwhile, or the server died
         unpack()?;
-        let cpu_first = self.cpu_only();
+        let cpu_first = self.cpu_only() || leaves_graphics_alone();
         if let Some(found) = self.launch(model, args, cpu_first, cancel)? {
             return Ok(found);
         }
@@ -358,6 +359,12 @@ impl Server {
         self.stop();
         bail!(t("The built-in model took too long to start.", "Das eingebaute Modell hat zu lange zum Starten gebraucht."))
     }
+}
+
+/// Windows on ARM has Qualcomm's graphics chip, and on it this release of llama.cpp may write nonsense without any error
+/// (ggml-org/llama.cpp#28290, mended after it in #30821). The processor there is a strong one.
+fn leaves_graphics_alone() -> bool {
+    cfg!(windows) && crate::arch::arm64()
 }
 
 fn last_lines(output: &Mutex<VecDeque<String>>) -> String {

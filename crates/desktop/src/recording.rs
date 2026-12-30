@@ -10,7 +10,7 @@ use crate::app::{self, JobState, JobView, Route, Section};
 use gpui_kit::*;
 use noforgetti_core::detect::{self, Attention};
 use noforgetti_core::i18n::{clock, t};
-use noforgetti_core::note;
+use noforgetti_core::{models, note};
 use noforgetti_core::pipeline::{CallMeta, Event as JobEvent, JobId, Source};
 use noforgetti_core::recorder::{self, Decision, Event, Options, Recording, Side, Warning};
 use std::collections::HashMap;
@@ -910,10 +910,24 @@ fn enqueue(cx: &mut App, dir: PathBuf, meta: CallMeta, rescued: bool) {
     }
 }
 
+/// Said once, when the speech model has turned out to be too much for this computer.
+fn suggest_a_quicker_model(cx: &mut App) {
+    let Some(slow) = noforgetti_core::pace::news().and_then(|id| models::get(&id)) else { return };
+    app::model(cx).update(cx, |m, cx| {
+        let best = models::recommended_here(&m.config.general.language).0;
+        if best.id != slow.id && m.config.transcription.model == slow.id && !m.policy.locked("transcription.model") {
+            m.say(app::Tone::Info, t("{slow} takes long on this computer. {best} is quicker, you can choose it under Settings → Transcription.", "{slow} braucht auf diesem Rechner lange. {best} ist schneller, wählen kannst du es unter Einstellungen → Transkription.")
+                .replace("{slow}", slow.name).replace("{best}", best.name));
+            cx.notify();
+        }
+    });
+}
+
 /// The pipeline's events: a note that is written ends the call's story (pill, Live page, notification).
 pub fn on_job(event: JobEvent, cx: &mut App) {
     match event {
         JobEvent::Done { id, note: path, title, seconds } => {
+            suggest_a_quicker_model(cx);
             let info = state(cx).update(cx, |c, _| c.jobs.remove(&id));
             // No entry: a file. Whoever looks at the window sees it there; for several files the last one says it.
             let Some(info) = info else {

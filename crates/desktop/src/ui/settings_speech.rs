@@ -142,6 +142,9 @@ pub fn render(m: &Model, cx: &App) -> Div {
         if ram > 0 && u64::from(model.ram_gb) > ram {
             facts.push(t("needs {} GB of memory, this computer has {}", "braucht {} GB Arbeitsspeicher, dieser Rechner hat {}").replacen("{}", &model.ram_gb.to_string(), 1).replacen("{}", &ram.to_string(), 1));
         }
+        if noforgetti_core::pace::slow(id) {
+            facts.push(t("was slow on this computer", "war auf diesem Rechner langsam").to_string());
+        }
         let head = Radio::new(SharedString::from(format!("speech-{id}")))
             .checked(checked)
             .disabled(locked_model || (pending.is_some() && pending != Some(id) && loading.is_none()))

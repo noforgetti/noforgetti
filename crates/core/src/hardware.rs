@@ -203,17 +203,30 @@ fn graphics() -> Graphics {
             let name = name.trim_end_matches('\0');
             let found = class(chip.VendorId, name, chip.DedicatedVideoMemory as u64);
             log::info!("graphics chip: {name}, {:.1} GB of its own: {found:?}", chip.DedicatedVideoMemory as f64 / 1e9);
-            found
+            (chip.VendorId, found)
         })
-        .max()
-        .unwrap_or_default()
+        .reduce(used)
+        .map_or(Graphics::None, |(_, found)| found)
+}
+
+#[cfg(any(windows, test))]
+const NVIDIA: u32 = 0x10DE;
+
+/// Which of two chips llama.cpp works on. A card of its own beats the chip in the processor, also where it is the weaker one.
+#[cfg(any(windows, test))]
+fn used(one: (u32, Graphics), two: (u32, Graphics)) -> (u32, Graphics) {
+    match (one.0 == NVIDIA, two.0 == NVIDIA) {
+        (true, false) => one,
+        (false, true) => two,
+        _ if two.1 > one.1 => two,
+        _ => one,
+    }
 }
 
 /// By maker, name and memory of its own in bytes. The names are the ones Windows shows: "NVIDIA GeForce RTX 4060 Laptop GPU",
 /// "AMD Radeon(TM) 780M", "Intel(R) Arc(TM) 140V GPU (16GB)", "Intel(R) UHD Graphics 620".
 #[cfg(any(windows, test))]
 fn class(maker: u32, name: &str, own: u64) -> Graphics {
-    const NVIDIA: u32 = 0x10DE;
     const AMD: u32 = 0x1002;
     const INTEL: u32 = 0x8086;
     let name = name.to_ascii_lowercase();
@@ -223,9 +236,9 @@ fn class(maker: u32, name: &str, own: u64) -> Graphics {
         NVIDIA | AMD if roomy => Graphics::Strong,
         // Part of the processor, with the computer's memory: "680M", "780M", "8060S" and what came after them.
         AMD if name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() >= 4 && w.ends_with(['m', 's']) && w[..w.len() - 1].parse::<u32>().is_ok_and(|n| n >= 600)) => Graphics::Strong,
-        INTEL if name.contains("arc") || name.contains("iris(r) xe") => Graphics::Strong,
+        INTEL if name.contains("arc") => Graphics::Strong,
         NVIDIA | AMD | INTEL => Graphics::Modest,
-        // Virtual ones, and Qualcomm's.
+        // Virtual ones, and Qualcomm's (`llama::leaves_graphics_alone`).
         _ => Graphics::None,
     }
 }
@@ -335,14 +348,16 @@ mod tests {
             (0x1002, "AMD Radeon(TM) Graphics", GB / 2, Graphics::Modest),
             (0x1002, "AMD Radeon(TM) Vega 8 Graphics", 2 * GB, Graphics::Modest),
             (0x8086, "Intel(R) Arc(TM) 140V GPU (16GB)", GB / 8, Graphics::Strong),
-            (0x8086, "Intel(R) Iris(R) Xe Graphics", GB / 8, Graphics::Strong),
+            (0x8086, "Intel(R) Iris(R) Xe Graphics", GB / 8, Graphics::Modest),
             (0x8086, "Intel(R) UHD Graphics 620", GB / 8, Graphics::Modest),
             (0x4D4F_4351, "Qualcomm(R) Adreno(TM) X1-85 GPU", 0, Graphics::None),
             (0x1414, "Microsoft Basic Render Driver", 0, Graphics::None),
         ] {
             assert_eq!(class(maker, name, own), class_, "{name}");
         }
-        assert!(Graphics::Strong > Graphics::Modest && Graphics::Modest > Graphics::None, "the best one counts");
+        let (small, good) = ((NVIDIA, Graphics::Modest), (0x1002, Graphics::Strong));
+        assert_eq!((used(small, good), used(good, small)), (small, small), "llama.cpp takes the card");
+        assert_eq!(used((0x8086, Graphics::Modest), good), good);
     }
 
     #[test]
