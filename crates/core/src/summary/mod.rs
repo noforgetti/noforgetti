@@ -8,11 +8,13 @@
 pub mod api;
 pub mod ask;
 pub mod chatgpt;
+pub mod evidence;
 pub mod local;
 mod note_text;
 pub mod ollama;
 pub mod secrets;
 pub mod service;
+mod steps;
 pub mod templates;
 mod titles;
 pub mod translate;
@@ -73,15 +75,47 @@ impl<'a> Ctl<'a> {
 
     /// One request; with `stream` the pieces go to `on_text` as they arrive, else only the status line moves.
     pub(crate) fn chat(&mut self, config: &Config, system: &str, user: &str, stream: bool) -> Result<Answer> {
+        self.talk(config, &[Message::system(system), Message::user(user)], stream)
+    }
+
+    /// The next answer in a conversation. More than one question only for a model on this computer: it remembers what it
+    /// has read, while a provider would be sent, and paid for, the whole call again.
+    pub(crate) fn talk(&mut self, config: &Config, messages: &[Message], stream: bool) -> Result<Answer> {
         self.check()?;
         let cancel = self.cancel;
-        let mut answer = if stream { chat(config, system, user, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, system, user, cancel, &mut |_| {}) }?;
+        let mut answer = if stream { chat(config, messages, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, messages, cancel, &mut |_| {}) }?;
         answer.text = note_text::bare(&answer.text);
         // Half an hour of a call must not be missing from its summary without a word.
         if answer.text.is_empty() {
             bail!(t("The model gave an empty answer. Please try again.", "Das Modell hat nichts geantwortet. Versuch es bitte noch einmal."));
         }
         Ok(answer)
+    }
+}
+
+/// One turn of a conversation with a model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Message {
+    pub role: &'static str,
+    pub text: String,
+}
+
+impl Message {
+    pub fn system(text: impl Into<String>) -> Self {
+        Self { role: "system", text: text.into() }
+    }
+
+    pub fn user(text: impl Into<String>) -> Self {
+        Self { role: "user", text: text.into() }
+    }
+
+    pub fn answer(text: impl Into<String>) -> Self {
+        Self { role: "assistant", text: text.into() }
+    }
+
+    /// As every kind of server expects them.
+    fn json(messages: &[Message]) -> serde_json::Value {
+        messages.iter().map(|m| serde_json::json!({"role": m.role, "content": m.text})).collect()
     }
 }
 
@@ -239,23 +273,25 @@ pub fn not_set_up() -> anyhow::Error {
     ))
 }
 
-/// One request to the chosen model. `on_text` gets the answer piece by piece while it streams in.
+/// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in.
 /// Fails with [`Offline`] before any work when offline mode is on and the provider is not on this computer,
 /// and with [`Cancelled`] when `cancel` is set.
-pub fn chat(config: &Config, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
+fn chat(config: &Config, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
     if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
         return Err(Offline.into());
     }
     let s = &config.summary;
+    // `Ctl::talk`: nobody else is asked twice in one conversation.
+    let (system, user) = (messages[0].text.as_str(), messages.last().map_or("", |m| m.text.as_str()));
     match provider(config) {
         Provider::NotSet => Err(not_set_up()),
         Provider::Local => {
             let model = local::model(&s.local_model);
-            let text = local::chat(model, system, user, cancel, on_text)?;
+            let text = local::chat(model, messages, cancel, on_text)?;
             Ok(Answer { text, source: t("{} on this computer", "{} auf diesem Rechner").replace("{}", model.name) })
         }
         Provider::Ollama => {
-            let text = ollama::chat(&s.ollama_url, &s.ollama_model, ollama::CONTEXT_TOKENS, system, user, cancel, on_text)?;
+            let text = ollama::chat(&s.ollama_url, &s.ollama_model, ollama::CONTEXT_TOKENS, messages, cancel, on_text)?;
             Ok(Answer { text, source: format!("Ollama ({})", s.ollama_model) })
         }
         Provider::ChatGpt => {
@@ -340,17 +376,17 @@ mod tests {
         let mut c = config("chatgpt");
         c.privacy.offline = true;
         let never = AtomicBool::new(false);
-        let e = chat(&c, "s", "u", &never, &mut |_| {}).unwrap_err();
+        let e = chat(&c, &[Message::system("s"), Message::user("u")], &never, &mut |_| {}).unwrap_err();
         assert!(e.is::<Offline>(), "{e:#}");
         assert!(test_connection(&c, &never).unwrap().contains("Offline"));
         c.summary.provider = "api".into();
-        assert!(chat(&c, "s", "u", &never, &mut |_| {}).unwrap_err().is::<Offline>());
+        assert!(chat(&c, &[Message::system("s"), Message::user("u")], &never, &mut |_| {}).unwrap_err().is::<Offline>());
     }
 
     #[test]
     fn nothing_is_chosen_nothing_is_sent() {
         let never = AtomicBool::new(false);
-        let e = chat(&config(""), "s", "u", &never, &mut |_| {}).unwrap_err();
+        let e = chat(&config(""), &[Message::user("u")], &never, &mut |_| {}).unwrap_err();
         assert!(e.to_string().contains("AI model"), "{e}");
     }
 }

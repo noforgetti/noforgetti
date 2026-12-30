@@ -158,8 +158,8 @@ pub fn render(m: &Model, cx: &App) -> Div {
         .child(super::widgets::hint(t("Also applies to “Ask” and “Translate”.", "Gilt auch für „Fragen“ und „Übersetzen“."), cx))));
 
     let mut p = page(t("Summary", "Zusammenfassung"),
-        Some(t("At the top of every note: a short version, decisions, action items. Marked as AI-generated.",
-               "Oben in jeder Notiz: Kurzfassung, Entscheidungen, Aufgaben. Als KI-erstellt gekennzeichnet.")), cx)
+        Some(t("At the top of every note: a short version, decisions, action items, and what was discussed by topic. Marked as AI-generated.",
+               "Oben in jeder Notiz: Kurzfassung, Entscheidungen, Aufgaben und alles Besprochene nach Themen. Als KI-erstellt gekennzeichnet.")), cx)
         .child(group(None, m.policy.locked("summary.auto"), vec![
             super::settings::switch_row(Lucide::Sparkles, t("Summarise every call", "Jedes Gespräch zusammenfassen"),
                 Some(t("Otherwise with “Summarise” in the note.", "Sonst über „Zusammenfassen“ in der Notiz.").into()),

@@ -519,7 +519,7 @@ pub fn find_all(haystack: &str, needle: &str) -> Vec<Range<usize>> {
 fn in_every_note(line: &str) -> bool {
     static OWN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(
-            r"^(?:> \[!info\]|_KI-Zusammenfassung von |_AI summary by |#{2,3} (?:Summary|Zusammenfassung|Transcript|Transkript|My notes|Meine Notizen|Short summary|Kurzfassung|Decisions|Entscheidungen|Action items|Aufgaben|Open questions|Offene Fragen)\s*$)",
+            r"^(?:> \[!info\]|_KI-Zusammenfassung von |_AI summary by |#{2,3} (?:Summary|Zusammenfassung|Transcript|Transkript|My notes|Meine Notizen|Short summary|Kurzfassung|Decisions|Entscheidungen|Action items|Aufgaben|Open questions|Offene Fragen|Discussed|Besprochen)\s*$)",
         )
         .unwrap()
     });

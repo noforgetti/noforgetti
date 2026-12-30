@@ -2,7 +2,7 @@
 //! and translations work without Ollama or an account. The server starts on first use and stops after a few idle minutes.
 
 use super::api::read_chat_stream;
-use super::{Cancelled, unreachable_or};
+use super::{Cancelled, Message, unreachable_or};
 use crate::download::{self, Progress};
 use crate::i18n::t;
 use crate::llama::{self, Server};
@@ -244,8 +244,8 @@ impl std::fmt::Display for TooLong {
 impl std::error::Error for TooLong {}
 
 /// One chat request; starts the server first if needed.
-pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
-    let answer = chat_somehow(model, system, user, cancel, on_text);
+pub fn chat(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let answer = chat_somehow(model, messages, cancel, on_text);
     // Stopped to make room for a call it fails as well, and then nobody has the time to read gigabytes.
     let failed = answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>() && !e.is::<http::Offline>());
     if failed && !cancel.load(Ordering::Relaxed) && remove_if_damaged(model) {
@@ -260,10 +260,10 @@ pub fn chat(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool
 /// A graphics driver can load the model and still fail or say
 /// nothing when it should answer: then the processor does it, now and until the app ends. Not while another answer is
 /// being written, which a restart would cut off.
-fn chat_somehow(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_somehow(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = SERVER.busy();
     let mut said = false;
-    let first = chat_once(model, system, user, cancel, &mut |text| {
+    let first = chat_once(model, messages, cancel, &mut |text| {
         said |= !text.trim().is_empty();
         on_text(text);
     });
@@ -277,7 +277,7 @@ fn chat_somehow(model: &'static Model, system: &str, user: &str, cancel: &Atomic
     log::warn!("The local model gave no answer on the graphics chip; trying the processor only. {}", first.err().map(|e| format!("{e:#}")).unwrap_or_default());
     SERVER.use_cpu_only(true);
     stop();
-    let second = chat_once(model, system, user, cancel, on_text);
+    let second = chat_once(model, messages, cancel, on_text);
     if second.as_ref().map_or(true, |answer| answer.trim().is_empty()) {
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
@@ -297,11 +297,11 @@ fn remove_if_damaged(model: &Model) -> bool {
 }
 
 /// The answer has no thinking part: `--reasoning off`, and the service strips a stray `<think>` block anyway.
-fn chat_once(model: &'static Model, system: &str, user: &str, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_once(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let (endpoint, key) = ensure_started(model, cancel)?;
     // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
     // The limit is twice the longest summary: a small model that starts to repeat itself would go on for an hour.
-    let body = json!({"model": "local", "temperature": 0.2, "max_tokens": 4096, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "stream": true});
+    let body = json!({"model": "local", "temperature": 0.2, "max_tokens": 4096, "messages": Message::json(messages), "stream": true});
     let auth = format!("Bearer {key}");
     let could_not = || t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string();
     let response = http::post_json(&format!("{endpoint}/v1/chat/completions"), &[("Authorization", &auth)], &body).map_err(|e| unreachable_or(e, could_not()))?;
@@ -317,9 +317,13 @@ fn chat_once(model: &'static Model, system: &str, user: &str, cancel: &AtomicBoo
     Ok(read_chat_stream(response, model.name, cancel, on_text)?.text)
 }
 
+fn ready() -> [Message; 2] {
+    [Message::system("Answer with the single word OK."), Message::user("Ready?")]
+}
+
 /// Starts the built-in model and asks it for one word, so a broken download or graphics driver shows up here.
 pub fn test(model: &'static Model, cancel: &AtomicBool) -> Option<String> {
-    match chat(model, "Answer with the single word OK.", "Ready?", cancel, &mut |_| {}) {
+    match chat(model, &ready(), cancel, &mut |_| {}) {
         Ok(answer) if !answer.trim().is_empty() => None,
         Ok(_) => Some(t("The built-in model gave no answer.", "Das eingebaute Modell hat nicht geantwortet.").into()),
         Err(e) => Some(e.to_string()),
@@ -345,7 +349,7 @@ mod tests {
         let never = AtomicBool::new(false);
         // Not installed in a fresh models folder: asking must say what to do and must not start anything.
         if !is_installed(&MODELS[0]) {
-            let e = chat(&MODELS[0], "s", "u", &never, &mut |_| {}).unwrap_err();
+            let e = chat(&MODELS[0], &ready(), &never, &mut |_| {}).unwrap_err();
             assert!(e.to_string().contains("Download the built-in model"), "{e}");
             assert_eq!(SERVER.users(), 0);
         }
@@ -370,7 +374,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let started = std::time::Instant::now();
         let mut pieces = 0;
-        let answer = chat(model, "Answer with the single word OK.", "Ready?", &cancel, &mut |_| pieces += 1).unwrap();
+        let answer = chat(model, &ready(), &cancel, &mut |_| pieces += 1).unwrap();
         eprintln!("answer {answer:?} in {:.1} s, {pieces} pieces", started.elapsed().as_secs_f32());
         assert!(!answer.trim().is_empty() && pieces > 0);
         assert!(SERVER.is_running(), "the server stays up for the next request");

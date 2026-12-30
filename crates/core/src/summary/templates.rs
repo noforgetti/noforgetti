@@ -120,8 +120,8 @@ pub fn instructions(template: &Template, german: bool) -> String {
     };
     let intro = intro.replace("{name}", &name);
     let form = match (template.built_in, german) {
-        (true, true) => "Antworte auf Deutsch in Markdown mit genau diesen Abschnitten. Gibt es zu einem Abschnitt nichts, lass auch seine Überschrift weg; schreib nie „Keine“ oder „Nicht erwähnt“. Schreib so knapp wie möglich und nichts doppelt:",
-        (true, false) => "Answer in English, in Markdown, with exactly these sections. If there is nothing for a section, leave out its heading too; never write \"None\" or \"Not mentioned\". Be as brief as possible and say nothing twice:",
+        (true, true) => "Antworte auf Deutsch in Markdown mit genau diesen Abschnitten. Gibt es zu einem Abschnitt nichts, lass auch seine Überschrift weg; schreib nie „Keine“ oder „Nicht erwähnt“. Ans Ende jedes Stichpunkts kommt in eckigen Klammern die Zeit der Zeile, in der es gesagt wurde, etwa [02:30]:",
+        (true, false) => "Answer in English, in Markdown, with exactly these sections. If there is nothing for a section, leave out its heading too; never write \"None\" or \"Not mentioned\". At the end of every bullet the time of the line in which it was said goes in square brackets, such as [02:30]:",
         (false, true) => "Antworte auf Deutsch in Markdown, Abschnitte als Überschriften mit ###. So soll die Zusammenfassung aussehen:",
         (false, false) => "Answer in English, in Markdown, with sections as ### headings. This is what the summary should look like:",
     };
@@ -132,20 +132,24 @@ pub fn instructions(template: &Template, german: bool) -> String {
 /// What several templates ask for in the same words. A small model names someone for every task when the form demands
 /// a name, and turns proposals into tasks, so both are ruled out here.
 fn common(sections: &str, german: bool) -> String {
-    let (short, decisions, tasks) = if german {
+    let (short, decisions, tasks, open, topics) = if german {
         (
-            "Höchstens 4 Sätze; bei einem kurzen Gespräch reicht einer.",
+            "Ein bis drei Sätze: worum es ging und was dabei herauskam.",
             "Ein Stichpunkt je Entscheidung, nur wenn jemand zugestimmt hat.",
             "Was jemand selbst übernommen hat („ich mache das“), was ihm aufgetragen wurde und er nicht abgelehnt hat, und was ausdrücklich noch jemand übernehmen muss. Eine Idee („man könnte mal …“) ist keine Aufgabe.\nForm: \"- [ ] Name: Was (bis wann)\". Name ist die Sprecherbezeichnung genau wie im Transkript; bei „ich mache das“ ist es der Sprecher dieser Zeile. Ist unklar, wer es macht, schreib \"- [ ] Offen: Was\". Ohne genannten Termin keine Klammer.",
+            "Nur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
+            "Was besprochen wurde, nach Themen geordnet: je Thema eine Überschrift mit #### und darunter Stichpunkte, eine Aussage je Stichpunkt als kurzer ganzer Satz. Nimm die Einzelheiten mit, die jemand später nachschlagen will: Zahlen, Namen, Termine, Gründe, Ergebnisse, Ratschläge. Das ganze Gespräch zählt, auch das Ende; Begrüßung und Technik lässt du weg. Bei einem kurzen Gespräch reichen ein, zwei Stichpunkte ohne Überschrift.",
         )
     } else {
         (
-            "At most 4 sentences; one is enough for a short call.",
+            "One to three sentences: what it was about and what came out of it.",
             "One bullet per decision, only where someone agreed.",
             "What someone took on (\"I'll do it\"), what someone was asked to do and did not refuse, and what was said to still need someone. An idea (\"we could …\") is no action item.\nFormat: \"- [ ] Name: What (by when)\". Name is the speaker label exactly as in the transcript; for \"I'll do it\" it is the speaker of that line. If it is unclear who does it, write \"- [ ] Open: What\". No brackets without a stated date.",
+            "Only what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
+            "What was talked about, by topic: a heading with #### for each topic and bullets under it, one statement per bullet as a short full sentence. Keep the details somebody will want to look up later: numbers, names, dates, reasons, results, advice. The whole call counts, the end too; leave out greetings and technical trouble. For a short call one or two bullets without a heading are enough.",
         )
     };
-    sections.replace("{short}", short).replace("{decisions}", decisions).replace("{tasks}", tasks)
+    [("{short}", short), ("{decisions}", decisions), ("{tasks}", tasks), ("{open}", open), ("{topics}", topics)].iter().fold(sections.to_string(), |text, (place, words)| text.replace(place, words))
 }
 
 fn built_in(german: bool) -> Vec<Template> {
@@ -155,8 +159,8 @@ fn built_in(german: bool) -> Vec<Template> {
             STANDARD,
             "Standard",
             "Standard",
-            "### Short summary\n{short}\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
-            "### Kurzfassung\n{short}\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
+            "### Short summary\n{short}\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\n{open}\n### Discussed\n{topics}",
+            "### Kurzfassung\n{short}\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\n{open}\n### Besprochen\n{topics}",
             "",
         ),
         (
@@ -171,32 +175,32 @@ fn built_in(german: bool) -> Vec<Template> {
             "customer",
             "Customer call",
             "Kundengespräch",
-            "### Short summary\n{short}\n### What the customer needs\nTheir request, problem or wishes, in their words where possible.\n### Agreed\nOffers, prices, dates and promises from both sides.\n### Action items\n{tasks}\n### Next contact\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
-            "### Kurzfassung\n{short}\n### Anliegen des Kunden\nWunsch, Problem oder Bedarf, möglichst in seinen Worten.\n### Vereinbart\nAngebote, Preise, Termine und Zusagen beider Seiten.\n### Aufgaben\n{tasks}\n### Nächster Kontakt\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
+            "### Short summary\n{short}\n### What the customer needs\nTheir request, problem or wishes, in their words where possible.\n### Agreed\nOffers, prices, dates and promises from both sides.\n### Action items\n{tasks}\n### Next contact\n### Open questions\n{open}\n### Discussed\n{topics}",
+            "### Kurzfassung\n{short}\n### Anliegen des Kunden\nWunsch, Problem oder Bedarf, möglichst in seinen Worten.\n### Vereinbart\nAngebote, Preise, Termine und Zusagen beider Seiten.\n### Aufgaben\n{tasks}\n### Nächster Kontakt\n### Offene Fragen\n{open}\n### Besprochen\n{topics}",
             "kunde, kundin, kundentermin, angebot, vertrieb, customer, client, sales, demo, prospect",
         ),
         (
             "interview",
             "Interview",
             "Bewerbungsgespräch",
-            "### Short summary\n{short}\n### Experience and skills\nWhat the candidate said about their background.\n### Questions from the candidate\n### Next steps\nOnly report what was said; do not rate the person.",
-            "### Kurzfassung\n{short}\n### Erfahrung und Kenntnisse\nWas die Person über ihren Werdegang gesagt hat.\n### Fragen der Person\n### Nächste Schritte\nGib nur wieder, was gesagt wurde; bewerte die Person nicht.",
+            "### Short summary\n{short}\n### Experience and skills\nWhat the candidate said about their background.\n### Questions from the candidate\n### Next steps\nOnly report what was said; do not rate the person.\n### Discussed\n{topics}",
+            "### Kurzfassung\n{short}\n### Erfahrung und Kenntnisse\nWas die Person über ihren Werdegang gesagt hat.\n### Fragen der Person\n### Nächste Schritte\nGib nur wieder, was gesagt wurde; bewerte die Person nicht.\n### Besprochen\n{topics}",
             "interview, bewerbung, bewerbungsgespräch, vorstellungsgespräch, kandidat, candidate, hiring",
         ),
         (
             "oneonone",
             "One-on-one",
             "Einzelgespräch",
-            "### Topics\n### Feedback\nGiven in both directions.\n### Agreed\n### Action items\n{tasks}\n### For next time",
-            "### Themen\n### Feedback\nIn beide Richtungen.\n### Vereinbart\n### Aufgaben\n{tasks}\n### Für das nächste Gespräch",
+            "### Feedback\nGiven in both directions.\n### Agreed\n### Action items\n{tasks}\n### For next time\n### Discussed\n{topics}",
+            "### Feedback\nIn beide Richtungen.\n### Vereinbart\n### Aufgaben\n{tasks}\n### Für das nächste Gespräch\n### Besprochen\n{topics}",
             "1:1, 1on1, one-on-one, jour fixe, mitarbeitergespräch, feedbackgespräch",
         ),
         (
             "workshop",
             "Workshop",
             "Workshop",
-            "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\nOnly what nobody could answer by the end of the call or what was explicitly left open; no questions of your own.",
-            "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\nNur was bis zum Ende des Gesprächs niemand beantworten konnte oder ausdrücklich offen blieb; keine eigenen Fragen.",
+            "### Goal\n### Ideas\nGrouped by topic, with who brought them up.\n### Decisions\n{decisions}\n### Action items\n{tasks}\n### Open questions\n{open}\n### Discussed\n{topics}",
+            "### Ziel\n### Ideen\nNach Thema gruppiert, mit wem sie kamen.\n### Entscheidungen\n{decisions}\n### Aufgaben\n{tasks}\n### Offene Fragen\n{open}\n### Besprochen\n{topics}",
             "workshop, brainstorming, retro, retrospektive, planning, kickoff, kick-off",
         ),
         // Never picked by a title: it is for "Summarise again" when a mail to the others is due.

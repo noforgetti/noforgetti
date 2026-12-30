@@ -5,7 +5,7 @@ title: Summary and questions in Noforgetti
 description: Who writes the summary, what leaves your computer for each choice, templates, automatic summaries, the AI marking, Ask and translation.
 kind: help
 order: 4
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Transcription always runs on your computer. A summary, a translation and an answer in **Ask** are different: they need a language model, and you choose where it runs. Without a choice, Noforgetti writes no summary and sends nothing anywhere.
@@ -34,13 +34,17 @@ The text is the title, date, times, your own notes, the transcript, your word li
 
 ## Templates and automatic summaries
 
-The summary follows a template. Under Settings → Summary → Templates you find seven built-in templates: Standard, Stand-up, Customer call, Interview, One-on-one, Workshop and Follow-up email, a draft to send to the others. Standard is the default and gives a short version, decisions, action items and open questions. **New template** makes your own, with the field "Use when the title contains", for example "client, offer". A call gets the first template whose word appears in its title, your own templates first, otherwise the default. In a note, **Summarise again** lets you pick another one.
+The summary follows a template. Under Settings → Summary → Templates you find seven built-in templates: Standard, Stand-up, Customer call, Interview, One-on-one, Workshop and Follow-up email, a draft to send to the others. Standard is the default. It begins with a short version, decisions, action items and open questions. Below, under "Discussed", stands what was said, by topic, with the numbers, names and reasons people look up later. **New template** makes your own, with the field "Use when the title contains", for example "client, offer". A call gets the first template whose word appears in its title, your own templates first, otherwise the default. In a note, **Summarise again** lets you pick another one.
 
 You decide on **Summarise every call** at the first start; on a computer that is strong enough the switch is already on there, and the summary is written on the computer. When it is off, you press **Summarise** in the note. If you switch it on while ChatGPT or an API key is chosen, a dialog asks once, because every call then goes to that provider in the background. **Allow** confirms it.
 
 ## How a summary looks in the note
 
 The summary sits at the top of the note, above the transcript. It is marked as AI-generated in three places: the card in the window, a line under the summary with the model, date and "Please review before sharing", and the frontmatter keys `ai-generated` and `ai-model`. Summarising again replaces only that section. If the title only names the app, such as "Teams meeting", the summary can replace it with a short title.
+
+Each point says when it was said, for example `[02:30]`. In the window that time is a link: one click leads to the place in the transcript and plays it, as long as the recording is still there. Noforgetti checks every time against the transcript. If no place fits the point, it leaves the time out, and you know where a second look is worth it. **Copy summary** leaves the times behind.
+
+The built-in model works in steps. First it writes down what was talked about. Then it goes through the call once more, line by line, and says what each line is: a promise, an agreement, a request, a tip, or just a story. Action items only come from promises and from what somebody still has to do, and they belong to whoever speaks in that line. It is not free of mistakes, hence the request to check it before you pass it on.
 
 ## Ask
 

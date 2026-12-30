@@ -447,14 +447,17 @@ pub fn logo(size: f32) -> impl IntoElement {
 /// larger one belongs to the card around it.
 pub fn markdown(id: String, text: String) -> TextView {
     let scale = crate::theme::text_scale();
-    let style = TextViewStyle::default().paragraph_gap(rems(0.65)).heading_font_size(move |level, _| px(scale * if level < 3 { 17. } else { 15. }));
-    TextView::markdown(SharedString::from(id), SharedString::from(text)).style(style).text_size(crate::theme::scaled(15.)).on_link_click(|url, event, _, cx| {
-        let right = matches!(event, ClickEvent::Mouse(click) if click.up.button == MouseButton::Right);
-        let start = url.to_ascii_lowercase();
-        if !right && ["https://", "http://", "mailto:"].iter().any(|kind| start.starts_with(kind)) {
-            cx.open_url(url);
-        }
-    })
+    let style = TextViewStyle::default().paragraph_gap(rems(0.65)).heading_font_size(move |level, _| px(scale * match level { 1 | 2 => 17., 3 => 16., _ => 15. }));
+    TextView::markdown(SharedString::from(id), SharedString::from(text)).style(style).text_size(crate::theme::scaled(15.)).on_link_click(|url, event, _, cx| open_link(url, event, cx))
+}
+
+/// Opens an address from a note. Nothing else a link may point to: what a caller dictates must not start programs.
+pub fn open_link(url: &str, event: &ClickEvent, cx: &mut App) {
+    let right = matches!(event, ClickEvent::Mouse(click) if click.up.button == MouseButton::Right);
+    let start = url.to_ascii_lowercase();
+    if !right && ["https://", "http://", "mailto:"].iter().any(|kind| start.starts_with(kind)) {
+        cx.open_url(url);
+    }
 }
 
 /// A small mark ("Kurzfassung"): lime on its dark tint, or ink on a pale lime in light mode.

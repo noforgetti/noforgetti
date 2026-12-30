@@ -30,7 +30,7 @@ use gpui_kit::*;
 use noforgetti_core::history::{self, Entry};
 use noforgetti_core::i18n::{duration, t};
 use noforgetti_core::speakers::VoiceLibrary;
-use noforgetti_core::summary::{self, templates, translate};
+use noforgetti_core::summary::{self, evidence, templates, translate};
 use noforgetti_core::{audio_file, export, names, note, spoken, transcript, vocabulary};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -514,6 +514,26 @@ impl NoteView {
         }
         self.follow(secs);
         self.start_ticking(cx);
+        cx.notify();
+    }
+
+    /// Goes to the line of the transcript that begins at `seconds`, as a point of the summary names it, and plays it.
+    fn show_place(&mut self, seconds: u32, cx: &mut Context<Self>) {
+        let clock = |stamp: &str| stamp.split(':').try_fold(0u32, |sum, part| Some(sum * 60 + part.parse::<u32>().ok()?));
+        let turn = self.doc.items.iter().find_map(|item| match item {
+            Item::Turn(turn) if clock(&turn.stamp) == Some(seconds) => Some(turn.secs),
+            _ => None,
+        });
+        let Some(secs) = turn else { return };
+        self.place = Some(secs);
+        self.follow(secs);
+        if let Some(row) = self.current.and_then(|i| self.row_of(i)) {
+            // With the line before it: an answer without its question says little.
+            self.list.scroll_to(ListOffset { item_ix: row.saturating_sub(1), offset_in_item: px(0.) });
+        }
+        if matches!(self.audio, Audio::Ready(_)) {
+            self.play_from(secs, cx);
+        }
         cx.notify();
     }
 
@@ -2122,7 +2142,7 @@ impl NoteView {
                         .primary()
                         .icon(if copied { IconName::Check } else { IconName::Copy })
                         .label(if copied { t("Copied", "Kopiert") } else { t("Copy summary", "Zusammenfassung kopieren") })
-                        .on_click(cx.listener(move |this, _, _, cx| this.copy("summary", text.clone(), cx))),
+                        .on_click(cx.listener(move |this, _, _, cx| this.copy("summary", evidence::without_times(&text), cx))),
                 )
                 .child(self.again_menu(view.clone(), cx))
                 .when(self.other_summary.is_some(), |el| {
@@ -2366,7 +2386,10 @@ impl NoteView {
 
     /// A card with a heading and Markdown below it.
     fn card(&self, heading: &str, mark: Option<String>, markdown: String, part: Option<Part>, id: &str, cx: &mut Context<Self>) -> Div {
-        let (view, shown) = (cx.entity().downgrade(), markdown.clone());
+        let (view, clicked, shown) = (cx.entity().downgrade(), cx.entity().downgrade(), markdown.clone());
+        // Every point of a summary leads to the place where it was said.
+        let markdown = if part == Some(Part::Summary) { evidence::with_links(&markdown) } else { markdown };
+        let linked = markdown.clone();
         v_flex()
             .gap_2()
             .px(px(20.))
@@ -2389,7 +2412,14 @@ impl NoteView {
             )
             .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true).when_some(part, |text, part| {
                 text.on_task_toggle(move |ev, _, cx| {
-                    let _ = view.update(cx, |this, cx| this.tick_task(part, ev.marker_range(), ev.checked(), &shown, cx));
+                    let Some(marker) = evidence::without_links(&shown, &linked, ev.marker_range()) else { return };
+                    let _ = view.update(cx, |this, cx| this.tick_task(part, marker, ev.checked(), &shown, cx));
+                })
+                .on_link_click(move |url, event, _, cx| match evidence::place_of(url) {
+                    Some(seconds) => {
+                        let _ = clicked.update(cx, |this, cx| this.show_place(seconds, cx));
+                    }
+                    None => super::open_link(url, event, cx),
                 })
             }))
     }

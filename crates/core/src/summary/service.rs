@@ -6,7 +6,7 @@
 
 use super::note_text as nt;
 use super::templates::{self, Custom, Template};
-use super::{Answer, Ctl, titles};
+use super::{Answer, Ctl, evidence, steps, titles};
 use crate::config::Config;
 use crate::i18n::t;
 use crate::{names, speakers};
@@ -43,6 +43,8 @@ pub(crate) struct Plan {
     pub language: Option<&'static str>,
     pub template: Template,
     pub instructions: String,
+    /// How names and terms are spelled, as a sentence for the model; empty without any.
+    pub spelling: String,
     pub transcript: String,
 }
 
@@ -59,7 +61,8 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
     }
     let all = templates::all(custom, german);
     let template = templates::pick(&all, &config.summary.default_template, &nt::title(note), options.template);
-    let mut instructions = with_vocabulary(&templates::instructions(&template, german), options.vocabulary, german);
+    let spelling = spelling(options.vocabulary, german);
+    let mut instructions = in_the_notes_words(templates::instructions(&template, german), note, german) + &spelling;
     if nt::my_notes_start(note).is_some() {
         instructions.push('\n');
         instructions.push_str(if german {
@@ -78,7 +81,7 @@ pub(crate) fn plan(note: &str, config: &Config, custom: &[Custom], options: &Opt
         });
     }
     let language = if german { None } else { spoken };
-    Ok(Plan { german, language, template, instructions: answer_in(&instructions, language), transcript })
+    Ok(Plan { german, language, template, instructions: answer_in(&instructions, language), spelling, transcript })
 }
 
 /// The language of the call when it is not English. The app speaks German and English, and a note in English may well
@@ -97,80 +100,44 @@ fn answer_in(instructions: &str, language: Option<&str>) -> String {
     }
 }
 
-fn with_vocabulary(instructions: &str, vocabulary: &[String], german: bool) -> String {
+/// A German call in an app that speaks English has German instructions and the labels of an English note.
+fn in_the_notes_words(instructions: String, note: &str, german: bool) -> String {
+    if !german || nt::is_german(note) {
+        return instructions;
+    }
+    [("\"Ich\"", "\"Me\""), ("„Ich“", "„Me“"), ("\"Andere\"", "\"Others\""), ("\"Teilnehmer\"", "\"Participants\""), ("\"Teilnehmer ", "\"Participant ")].iter().fold(instructions, |text, (from, to)| text.replace(from, to))
+}
+
+fn spelling(vocabulary: &[String], german: bool) -> String {
     let mut terms: Vec<&str> = vocabulary.iter().map(|w| w.trim()).filter(|w| !w.is_empty()).collect();
     terms.dedup();
     // Thousands of them would leave a small model no room for the call.
     terms.truncate(crate::vocabulary::MAX_TERMS);
     if terms.is_empty() {
-        return instructions.to_string();
+        return String::new();
     }
     let list = terms.join(", ");
-    format!(
-        "{instructions}\n{}",
-        if german {
-            format!("So werden Namen und Begriffe richtig geschrieben: {list}. Wenn das Transkript einen davon offensichtlich falsch erkannt hat, schreib ihn so.")
-        } else {
-            format!("This is how names and terms are spelled: {list}. Where the transcript clearly misheard one of them, write it this way.")
-        }
-    )
+    if german {
+        format!("\nSo werden Namen und Begriffe richtig geschrieben: {list}. Wenn das Transkript einen davon offensichtlich falsch erkannt hat, schreib ihn so.")
+    } else {
+        format!("\nThis is how names and terms are spelled: {list}. Where the transcript clearly misheard one of them, write it this way.")
+    }
 }
 
-fn part_instructions(german: bool, vocabulary: &[String]) -> String {
-    with_vocabulary(
-        if german {
-            "Das ist ein Teil eines längeren Transkripts aus automatischer Spracherkennung. Jede Zeile hat die Form „[Zeit] Sprecher: Text“. Notiere in Stichpunkten: Themen, Entscheidungen (nur klar Vereinbartes), Aufgaben (nur übernommene oder aufgetragene), offene Fragen. Nenne bei Entscheidungen und Aufgaben den Sprecher genau wie in der Zeile. Übernimm Namen, Zahlen und Termine wörtlich. Erfinde nichts. Keine Einleitung. Antworte auf Deutsch."
-        } else {
-            "This is one part of a longer transcript from automatic speech recognition. Each line reads \"[time] Speaker: text\". Note as bullets: topics, decisions (only what was clearly agreed), action items (only taken on or assigned), open questions. For decisions and action items name the speaker exactly as in the line. Copy names, numbers and dates word for word. Do not invent anything. No introduction. Answer in English."
-        },
-        vocabulary,
-        german,
-    )
-}
-
-/// One request, or for the models on this computer with their small context: summarise each part, then combine the
-/// part summaries, so long calls fit.
-fn summarize_in_parts(config: &Config, plan: &Plan, vocabulary: &[String], ctl: &mut Ctl) -> Result<Answer> {
-    let name = super::name(config);
-    let parts = match super::chunk_length(config) {
-        Some(length) => nt::split_transcript(&plan.transcript, length),
-        None => vec![plan.transcript.clone()],
-    };
-    if parts.len() == 1 {
-        ctl.status(&t("{} is summarising the call…", "{} fasst das Gespräch zusammen …").replace("{}", &name));
-        return ctl.chat(config, &plan.instructions, &plan.transcript, true);
-    }
-    log::info!("Summarising in {} parts", parts.len());
-    let mut summaries = Vec::new();
-    for (i, part) in parts.iter().enumerate() {
-        ctl.status(&t("Summarising part {} of {}…", "Teil {} von {} wird zusammengefasst …").replacen("{}", &(i + 1).to_string(), 1).replacen("{}", &parts.len().to_string(), 1));
-        let answer = ctl.chat(config, &answer_in(&part_instructions(plan.german, vocabulary), plan.language), part, false)?;
-        log::info!("Part {} of {}: {} characters", i + 1, parts.len(), answer.text.chars().count());
-        summaries.push(format!("{} {}:\n{}", if plan.german { "Teil" } else { "Part" }, i + 1, answer.text.trim()));
-    }
-    // The user's own points stand before the transcript, so only the first part had them: word for word once more.
-    summaries.extend(nt::my_notes(&plan.transcript).map(str::to_string));
-    ctl.status(t("Combining the parts…", "Teile werden zusammengeführt …"));
-    let instructions = format!(
-        "{}\n{}",
-        plan.instructions,
+fn title_question(plan: &Plan) -> String {
+    answer_in(
         if plan.german {
-            "Statt des Transkripts bekommst du Stichpunkte zu seinen Teilen, in zeitlicher Reihenfolge. Fasse Gleiches zusammen. Wurde etwas später geändert, gilt der spätere Stand."
+            "Gib dem Gespräch einen kurzen, sachlichen Titel. Antworte nur mit dem Titel: höchstens sechs Wörter, ohne Anführungszeichen, ohne Datum, auf Deutsch."
         } else {
-            "Instead of the transcript you get notes on its parts, in order of time. Merge what belongs together. Where something changed later, the later version counts."
-        }
-    );
-    ctl.chat(config, &instructions, &summaries.join("\n\n"), true)
+            "Give the call a short, factual title. Reply with the title only: at most six words, no quotes, no date. Answer in English."
+        },
+        plan.language,
+    )
 }
 
 /// A short title from the summary, or None when the model gives none that fits; never fails the summary.
 fn suggest_title(config: &Config, summary: &str, plan: &Plan, app_names: &[&str], ctl: &mut Ctl) -> Result<Option<String>> {
-    let system = if plan.german {
-        "Du gibst Gesprächen einen kurzen, sachlichen Titel. Antworte nur mit dem Titel: höchstens sechs Wörter, ohne Anführungszeichen, ohne Datum, auf Deutsch."
-    } else {
-        "You give calls a short, factual title. Reply with the title only: at most six words, no quotes, no date. Answer in English."
-    };
-    let system = &answer_in(system, plan.language);
+    let system = &title_question(plan);
     // Without the headings: a small model made a title of them ("Summary, decisions and tasks").
     let excerpt: String = summary.lines().filter(|l| !l.starts_with('#')).collect::<Vec<_>>().join("\n").chars().take(3000).collect();
     match ctl.chat(config, system, &excerpt, false) {
@@ -223,16 +190,34 @@ pub fn summarize_note(config: &Config, path: &Path, options: &Options, ctl: &mut
 fn summarize(config: &Config, path: &Path, text: &str, plan: Plan, options: &Options, ctl: &mut Ctl, now: &str) -> Result<Summarised> {
     let watch = Instant::now();
     log::info!("Summarising {} characters ({}) with {:?} using template {}", plan.transcript.chars().count(), if plan.german { "de" } else { plan.language.unwrap_or("en") }, super::provider(config), plan.template.id);
-    let Answer { text: raw, source } = summarize_in_parts(config, &plan, options.vocabulary, ctl)?;
+    let old_title = nt::title(text);
+    let title_wanted = titles::is_generic(&old_title, options.app_names);
+    let labels = names::unnamed_speakers(text);
+    let here = matches!(super::provider(config), super::Provider::Local | super::Provider::Ollama);
+    let (Answer { text: raw, source }, mut title, mut named) = if here {
+        let question = title_wanted.then(|| title_question(&plan));
+        let done = steps::write(config, &plan, text, &steps::Wanted { title: question.as_deref(), names: &labels }, ctl)?;
+        (done.answer, done.title, done.names)
+    } else {
+        ctl.status(&t("{} is summarising the call…", "{} fasst das Gespräch zusammen …").replace("{}", &super::name(config)));
+        let answer = ctl.chat(config, &plan.instructions, &plan.transcript, true)?;
+        (Answer { text: evidence::with_times(&answer.text, text), ..answer }, None, None)
+    };
     let summary = nt::clean(&raw, !plan.template.built_in);
     if summary.is_empty() {
         bail!(t("The model returned an empty summary.", "Das Modell hat eine leere Zusammenfassung geliefert."));
     }
 
-    let old_title = nt::title(text);
-    let new_title = if titles::is_generic(&old_title, options.app_names) { suggest_title(config, &summary, &plan, options.app_names, ctl)? } else { None };
-    let labels = names::unnamed_speakers(text);
-    let found_names = if labels.is_empty() { BTreeMap::new() } else { suggest_names(config, &plan.transcript, &labels, ctl)? };
+    let new_title = match title.take() {
+        Some(answer) => titles::clean(&answer, options.app_names),
+        None if title_wanted && !here => suggest_title(config, &summary, &plan, options.app_names, ctl)?,
+        None => None,
+    };
+    let found_names = match named.take() {
+        Some(answer) => names::parse_suggested_names(&answer, &labels, &plan.transcript),
+        None if !labels.is_empty() && !here => suggest_names(config, &plan.transcript, &labels, ctl)?,
+        None => BTreeMap::new(),
+    };
 
     ctl.check()?;
     ctl.status(t("Writing the summary into the note…", "Zusammenfassung wird in die Notiz geschrieben …"));
@@ -272,7 +257,7 @@ mod tests {
     fn note(lines: usize) -> String {
         let mut text = "---\ntitle: \"Teams Meeting\"\nsource: noforgetti\n---\n# Teams Meeting\n\n## Transcript\n\n".to_string();
         for i in 0..lines {
-            text.push_str(&format!("**[00:{:02}:{:02}] Me:** Line number {i} with some words to make it longer than a few characters.\n", i / 60, i % 60));
+            text.push_str(&format!("**[00:{:02}:{:02}] Me:** Line number {i} with some words I say to make it longer than a few characters.\n", i / 60, i % 60));
         }
         text
     }
@@ -285,21 +270,34 @@ mod tests {
         c
     }
 
-    fn fake_ollama(calls: Arc<Mutex<Vec<(String, String)>>>) -> String {
+    /// Answers every question the way a model does, and keeps the conversations.
+    fn fake_ollama(calls: Arc<Mutex<Vec<Vec<String>>>>) -> String {
         serve(move |r| {
             let body: serde_json::Value = serde_json::from_slice(&r.body).unwrap();
-            let (system, user) = (body["messages"][0]["content"].as_str().unwrap().to_string(), body["messages"][1]["content"].as_str().unwrap().to_string());
-            let answer = if system.contains("short, factual title") {
+            let messages: Vec<String> = body["messages"].as_array().unwrap().iter().map(|m| m["content"].as_str().unwrap().to_string()).collect();
+            let question = messages.last().unwrap();
+            let says = |en: &str, de: &str| question.contains(en) || question.contains(de);
+            let answer = if says("factual title", "sachlichen Titel") {
                 "\"Budget 2027\""
-            } else if system.contains("This is one part") {
-                "- part point"
-            } else if system.contains("only have a number") {
+            } else if says("only have a number", "nur eine Nummer") {
                 // Mia was introduced; "Eva" was never said, so that guess must not survive.
                 "{\"Participant 1\": \"Mia\", \"Participant 2\": \"Eva\"}"
+            } else if says("what was talked about, by topic", "was besprochen wurde, nach Themen") {
+                "#### Lines\n- Line number 2 has some words. [00:02]\n- Line number 3 has some words. [00:03]\n\n#### Length\n- The moon is made of cheese. [00:04]"
+            } else if says("sort every line", "ordne jede Zeile") {
+                "00:01 | Line one | STATUS\n00:02 | Makes it longer | PROMISE\n00:03 | Agreed | AGREED"
+            } else if says("only the promises", "nur die Zusagen") {
+                "00:02 | Makes it longer | PROMISE\n00:04 | Calls Mia | PROMISE"
+            } else if says("time | kind | what", "Zeit | Art | Was") {
+                "00:02 | PROMISE | make line number 2 longer (by Friday)\n00:03 | AGREED | –\n00:04 | PROMISE | call Mia"
+            } else if says("short summary", "Kurzfassung:") {
+                "They talked."
+            } else if says("holds at the end", "am Ende des Gesprächs gelten") || says("hold at the end", "gelten, mit Komma") {
+                "1, 2"
             } else {
-                "### Short summary\nThey talked."
+                "00:04 | Nothing | STATUS"
             };
-            calls.lock().unwrap().push((system, user));
+            calls.lock().unwrap().push(messages);
             let line = serde_json::json!({"message": {"content": answer}, "done": false}).to_string();
             respond("200 OK", "", format!("{line}\n{{\"done\":true}}\n").as_bytes())
         })
@@ -335,6 +333,7 @@ mod tests {
         let call = note(1).replace("Line number 0", "Guten Morgen zusammen, wir reden heute über das Angebot für die Kanzlei und über die Termine im Frühjahr. Ich glaube, der Preis ist ihnen noch zu hoch.");
         let plan = super::plan(&call, &c, &[], &Options::default()).unwrap();
         assert!(plan.german && plan.language.is_none() && plan.instructions.contains("### Kurzfassung"));
+        assert!(plan.instructions.contains("\"Me\" ist die Person") && !plan.instructions.contains("\"Ich\""), "in the words of the English note");
 
         let with_notes = note(2).replace("## Transcript", "## My notes\n\n- Preis\n\n## Transcript");
         assert!(super::plan(&with_notes, &c, &[], &Options::default()).unwrap().instructions.contains("take up every point"));
@@ -347,7 +346,7 @@ mod tests {
     }
 
     #[test]
-    fn a_short_call_is_one_request_and_the_note_gets_summary_label_and_title() {
+    fn a_short_call_is_one_conversation_and_the_note_gets_summary_label_and_title() {
         let calls = Arc::new(Mutex::new(vec![]));
         let url = fake_ollama(calls.clone());
         let dir = super::super::secrets::test_support::temp_dir("summarise-short");
@@ -361,15 +360,23 @@ mod tests {
 
         assert_eq!(done.source, "Ollama (qwen-test)");
         assert_eq!(done.title.as_deref(), Some("Budget 2027"));
-        assert!(statuses[0].contains("qwen-test is summarising the call"), "{statuses:?}");
-        assert!(streamed.contains("They talked."));
-        // Summary request, then the title request; no part requests for a short call.
-        assert_eq!(calls.lock().unwrap().len(), 2);
+        assert!(statuses.len() >= 3, "{statuses:?}");
+        assert!(streamed.contains("#### Lines") && !streamed.contains("PROMISE"), "only what can be read is shown while it grows");
+        {
+            // Topics, every line, those that were skipped, the promises once more, the wording, the short version, the title: one conversation, in
+            // which the call itself is sent once.
+            let calls = calls.lock().unwrap();
+            assert_eq!(calls.len(), 7, "{calls:#?}");
+            assert!(calls.windows(2).all(|c| c[1].starts_with(&c[0]) && c[1].len() == c[0].len() + 2));
+            assert_eq!(calls[6].iter().filter(|m| m.contains("Line number 4 with some words")).count(), 3, "in the call, among the skipped lines and for the wording");
+        }
 
         let out = std::fs::read_to_string(&path).unwrap();
         assert!(out.contains("title: \"Budget 2027\"\nrecorded-as: \"Teams Meeting\"") && out.contains("\n# Budget 2027\n"), "{out}");
         assert!(out.contains("ai-generated: summary\nai-model: \"Ollama (qwen-test)\"\n---"));
-        assert!(out.contains("## Summary\n\n### Short summary\nThey talked.\n\n_AI summary by Ollama (qwen-test) on "));
+        let summary = "## Summary\n\n### Short summary\nThey talked.\n\n### Action items\n- [ ] Me: Make line number 2 longer (by Friday) [00:02]\n- [ ] Me: Call Mia [00:04]\n\n### Discussed\n#### Lines\n\
+            - Line number 2 has some words. [00:02]\n- Line number 3 has some words. [00:03]\n\n#### Length\n- The moon is made of cheese.\n\n_AI summary by Ollama (qwen-test) on ";
+        assert!(out.contains(summary), "{out}");
         assert!(out.find("## Summary").unwrap() < out.find("## Transcript").unwrap());
 
         // Again: replaced, not doubled; the real title now stays.
@@ -377,7 +384,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         summarize_note(&config(&url), &path, &Options::default(), &mut Ctl::new(&cancel)).unwrap();
         let again = std::fs::read_to_string(&path).unwrap();
-        assert_eq!((again.matches("## Summary").count(), again.matches("ai-generated:").count(), calls.lock().unwrap().len()), (1, 1, 1));
+        assert_eq!((again.matches("## Summary").count(), again.matches("ai-generated:").count(), calls.lock().unwrap().len()), (1, 1, 6));
     }
 
     #[test]
@@ -391,8 +398,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         summarize_note(&config(&url), &path, &Options::default(), &mut Ctl::new(&cancel)).unwrap();
 
-        let (system, user) = calls.lock().unwrap().iter().find(|(s, _)| s.contains("only have a number")).cloned().unwrap();
-        assert!(!system.is_empty() && user.starts_with("Participant 1\nParticipant 2\n\n"), "{user}");
+        assert!(calls.lock().unwrap().last().unwrap().last().unwrap().ends_with("\n\nParticipant 1\nParticipant 2"));
         let out = std::fs::read_to_string(&path).unwrap();
         assert_eq!(names::suggested_names(&out), [("Participant 1".to_string(), "Mia".to_string())]);
         // Taking it renames the speaker and settles the suggestion.
@@ -401,12 +407,12 @@ mod tests {
     }
 
     #[test]
-    fn a_long_call_is_summarised_in_parts_and_then_combined() {
+    fn a_long_call_is_read_in_parts_and_then_put_together() {
         let calls = Arc::new(Mutex::new(vec![]));
         let url = fake_ollama(calls.clone());
         let dir = super::super::secrets::test_support::temp_dir("summarise-long");
         let path = dir.join("note.md");
-        // Over 100 000 characters: two parts of at most 58 982.
+        // Some 27 000 tokens: three parts.
         std::fs::write(&path, note(1000).replace("Teams Meeting", "Budget talk")).unwrap();
         let mut statuses = vec![];
         let cancel = AtomicBool::new(false);
@@ -415,15 +421,15 @@ mod tests {
         drop(ctl);
 
         let calls = calls.lock().unwrap();
-        let parts = calls.iter().filter(|(s, _)| s.contains("This is one part")).count();
-        assert!(parts >= 2, "{parts}");
-        let (system, user) = calls.last().unwrap();
-        // The i18n tests switch the app language while this runs, so either language counts.
-        assert!(system.contains("### Short summary") || system.contains("### Kurzfassung"), "the last request combines with the full instructions");
-        assert!(user.starts_with("Part 1:\n- part point") || user.starts_with("Teil 1:\n- part point"), "{user}");
+        let starts: Vec<&Vec<String>> = calls.iter().filter(|c| c.len() == 2).collect();
+        assert_eq!(starts.len(), 3, "each part begins a conversation of its own");
+        assert!(starts[0][1].contains("Line number 0 ") && !starts[0][1].contains("Line number 999 ") && starts[2][1].contains("Line number 999 "));
+        let last = calls.last().unwrap();
+        assert!(last[1].contains("#### Lines") && !last[1].contains("Line number 500 with"), "the end only knows what was written down");
         let said = |en: &str, de: &str| statuses.iter().any(|s| s.contains(en) || s.contains(de));
-        assert!(said("part 1 of", "Teil 1 von") && said("Combining", "zusammengeführt"), "{statuses:?}");
-        assert_eq!(calls.len(), parts + 1, "no title request: the title was a real one");
+        assert!(said("Part 1 of 3", "Teil 1 von 3") && said("Part 3 of 3", "Teil 3 von 3"), "{statuses:?}");
+        let out = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(out.matches("#### Lines").count(), 1, "the same topic of three parts stands there once");
     }
 
     #[test]
