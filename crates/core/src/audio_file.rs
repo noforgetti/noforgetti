@@ -960,7 +960,8 @@ mod tests {
         std::fs::write(&garbage, bytes).unwrap();
         let started = std::time::Instant::now();
         let error = convert(&garbage, &out).unwrap_err();
-        assert!(started.elapsed().as_secs() < 5, "took {:?}", started.elapsed());
+        // A moment on any computer; a busy one that loads Windows' decoders for the first time took five seconds.
+        assert!(started.elapsed().as_secs() < 30, "took {:?}", started.elapsed());
         // The file is named for the person (in either language, the i18n tests switch it meanwhile).
         assert!(error.to_string().contains("Call with Bob.mp3"), "{error}");
         assert!(format!("{error:#}").len() > error.to_string().len(), "the cause is lost: {error:#}");
