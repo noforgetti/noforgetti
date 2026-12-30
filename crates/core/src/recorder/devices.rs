@@ -225,9 +225,16 @@ impl Slot {
         let host = cpal::default_host();
         let began = Instant::now();
         let mut looked = None::<Instant>;
+        let mut default = None;
         loop {
             let now = began.elapsed().as_secs_f64();
-            if looked.is_none_or(|l| l.elapsed() >= CHECK_EVERY) || self.is_urgent(now) {
+            // Sound goes to a new default at once, and until it is recorded there, words go missing: up to a second at the
+            // regular check. Which device it is can be asked cheaply.
+            let moved = matches!(&self.want, Want::Output(name) if name.trim().is_empty()) && {
+                let is = host.default_output_device().and_then(|d| d.id().ok());
+                default.replace(is.clone()).is_some_and(|was| was != is)
+            };
+            if moved || looked.is_none_or(|l| l.elapsed() >= CHECK_EVERY) || self.is_urgent(now) {
                 // A driver that panics while its device comes or goes must not end the recording: this device is opened
                 // again.
                 let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.refresh(&host, now)));
