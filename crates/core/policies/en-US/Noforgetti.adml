@@ -42,6 +42,18 @@ Registry value: recording.keep_audio_days</string>
       <string id="recording_keep_audio_days_6">180 days</string>
       <string id="recording_keep_audio_days_7">365 days</string>
       <string id="recording_keep_audio_days_8">Keep for ever</string>
+      <string id="recording_keep_transcript_days">How long transcripts are kept</string>
+      <string id="recording_keep_transcript_days_Help">How long the words of a call stay in its note. After that the transcript and the audio are deleted. The summary, the user's own notes and who was there stay. A call without a summary keeps its transcript.
+
+Enabled: this value applies to everyone. Disabled or not configured: each user decides, the default is: keep for ever.
+
+Registry value: recording.keep_transcript_days</string>
+      <string id="recording_keep_transcript_days_0">7 days</string>
+      <string id="recording_keep_transcript_days_1">30 days</string>
+      <string id="recording_keep_transcript_days_2">90 days</string>
+      <string id="recording_keep_transcript_days_3">180 days</string>
+      <string id="recording_keep_transcript_days_4">365 days</string>
+      <string id="recording_keep_transcript_days_5">Keep for ever</string>
       <string id="recording_minimum_seconds">Discard recordings shorter than (seconds)</string>
       <string id="recording_minimum_seconds_Help">Shorter recordings are discarded without a note. 0 keeps every recording.
 
@@ -226,6 +238,9 @@ Registry value: general.autostart</string>
       </presentation>
       <presentation id="recording_keep_audio_days">
         <dropdownList refId="recording_keep_audio_days" noSort="true" defaultItem="4">How long audio is kept</dropdownList>
+      </presentation>
+      <presentation id="recording_keep_transcript_days">
+        <dropdownList refId="recording_keep_transcript_days" noSort="true" defaultItem="5">How long transcripts are kept</dropdownList>
       </presentation>
       <presentation id="recording_minimum_seconds">
         <decimalTextBox refId="recording_minimum_seconds" defaultValue="20">Discard recordings shorter than (seconds)</decimalTextBox>

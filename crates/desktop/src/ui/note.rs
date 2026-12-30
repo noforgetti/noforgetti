@@ -710,7 +710,7 @@ impl NoteView {
     // ---- Search in the transcript ------------------------------------------------------------------------------
 
     fn open_find(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.mode == Mode::Edit || !self.doc.has_transcript {
+        if self.mode == Mode::Edit || !self.has_words() {
             return cx.propagate(); // the search of all conversations
         }
         self.finding = true;
@@ -2097,6 +2097,10 @@ impl NoteView {
                     .gap_2()
                     .items_center()
                     .child(muted(meta, cx))
+                    .when(self.text.is_some() && !self.renaming, |el| {
+                        let project = self.text.as_deref().and_then(noforgetti_core::project::of);
+                        el.child(super::project::note_button(&self.path, &self.title, project))
+                    })
                     .when(entry.as_ref().is_some_and(|e| e.recovered), |el| el.child(super::badge(t("Recovered", "Wiederhergestellt"), cx))),
             )
     }
@@ -2144,7 +2148,8 @@ impl NoteView {
                         .label(if copied { t("Copied", "Kopiert") } else { t("Copy summary", "Zusammenfassung kopieren") })
                         .on_click(cx.listener(move |this, _, _, cx| this.copy("summary", evidence::without_times(&text), cx))),
                 )
-                .child(self.again_menu(view.clone(), cx))
+                // Without the words of the call there is nothing to summarise again.
+                .when(self.has_words(), |el| el.child(self.again_menu(view.clone(), cx)))
                 .when(self.other_summary.is_some(), |el| {
                     el.child(
                         Button::new("other-summary")
@@ -2155,7 +2160,7 @@ impl NoteView {
                     )
                 })
                 .into_any_element()
-        } else if !self.doc.has_transcript {
+        } else if !self.has_words() {
             muted(t("Nothing was said in this conversation.", "In diesem Gespräch wurde nichts gesagt."), cx).into_any_element()
         } else {
             Button::new("summarise")
@@ -2214,7 +2219,7 @@ impl NoteView {
                 let path = self.path.clone();
                 // Only while the audio is still kept.
                 let again = matches!(self.audio, Audio::Ready(_));
-                let transcript = self.doc.has_transcript;
+                let transcript = self.has_words();
                 Button::new("more")
                     .ghost()
                     .icon(IconName::Ellipsis)
@@ -2254,9 +2259,17 @@ impl NoteView {
         self.copy("transcript", transcript, cx);
     }
 
+    /// Whether the note holds words of the call: nothing may have been said, or they were deleted after a while.
+    fn has_words(&self) -> bool {
+        self.doc.items.iter().any(|item| matches!(item, Item::Turn(_)))
+    }
+
     /// "Transkript", and beside it what one does with it.
     fn transcript_head(&self, cx: &mut Context<Self>) -> Div {
         let copied = self.copied == Some("transcript");
+        if !self.has_words() {
+            return h_flex().pt_4().pb_1().child(Label::new(t("Transcript", "Transkript")).text_size(scaled(17.)).line_height(scaled(24.)).font_semibold());
+        }
         h_flex()
             .pt_4()
             .pb_1()

@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -22,7 +22,13 @@ The arrow keys select a row, Enter opens it, F2 renames it and Del moves it to t
 
 ## Search
 
-Type in the search field, or press `Ctrl + F`. Noforgetti searches titles, summaries, the whole transcript and the names of the people in it. The head of the list says, for example, "3 results for “budget”", and the hits are marked.
+Type in the search field, or press `Ctrl + F`. Noforgetti searches titles, projects, summaries, the whole transcript and the names of the people in it. The head of the list says, for example, "3 results for “budget”", and the hits are marked.
+
+## Projects
+
+You can sort conversations by client, project or topic. In a note, click **Project** beside the date and type a name, for example "Lindner". In the list a right-click and **Project…** does the same. From then on a row with your projects stands above the conversations. One click shows only the conversations of one project, **All** shows everything again. The search stays within the chosen project.
+
+If the last conversation with the same title has a project, a new one gets it by itself, as with a weekly call. To rename a project, right-click its name above the list. That changes all its notes.
 
 ## The note
 
@@ -72,7 +78,7 @@ Under **Edit** you write right in the summary and in your own notes, with button
 
 Notes are plain files, by default in Documents\Noforgetti. You change the folder under Settings → General → Notes folder. A note lies in `Meetings\2026-12\2026-12-18 1350 Weekly sync.md`. There is no database: the history reads the notes, so you can move, edit or delete them in any file manager or in Obsidian.
 
-The header (frontmatter) holds `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (the kept recording, or the file you transcribed) and `recovered: true` for a rescued recording. A summary adds `ai-generated: summary` and `ai-model`. Then follow the headings Summary, My notes and Transcript. Each transcript line starts with its time, such as `**[00:01:02] Mia:**`.
+The header (frontmatter) holds `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `project` (your project), `tags`, `audio` (the kept recording, or the file you transcribed) and `recovered: true` for a rescued recording. A summary adds `ai-generated: summary` and `ai-model`. Then follow the headings Summary, My notes and Transcript. Each transcript line starts with its time, such as `**[00:01:02] Mia:**`.
 
 You can bring your notes from Yogurt: put them into the `Meetings` folder and they are in your list. The steps are under [Switching from Yogurt](@yogurt-alternative).
 
@@ -87,6 +93,8 @@ For new recordings to be transcribed by themselves, such as those your phone put
 ## Deleting and the bin
 
 **Delete** asks first. The note and the audio Noforgetti recorded go to the Recycle Bin (on the Mac to the Trash), where you can restore them. For a transcribed file, only the note goes, and the file stays where it is.
+
+If the words should not stay for ever, set **Keep transcripts** under Settings → Recording to 7, 30, 90, 180 or 365 days. After that Noforgetti deletes transcript and audio for good. Title, summary, action items, your notes and who was there stay. A conversation without a summary keeps its transcript, or nothing would be left of it. Out of the box the setting is **Forever**.
 
 ## When the notes folder cannot be reached
 

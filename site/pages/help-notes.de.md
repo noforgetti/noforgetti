@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -22,7 +22,13 @@ Mit den Pfeiltasten wählst du eine Zeile, Enter öffnet sie, F2 benennt sie um,
 
 ## Suche
 
-Tipp ins Suchfeld oder drück `Strg + F`. Noforgetti durchsucht Titel, Zusammenfassungen, das ganze Transkript und die Namen der Beteiligten. Über der Liste steht zum Beispiel „3 Treffer für ‚Budget‘“, die Treffer sind markiert.
+Tipp ins Suchfeld oder drück `Strg + F`. Noforgetti durchsucht Titel, Projekte, Zusammenfassungen, das ganze Transkript und die Namen der Beteiligten. Über der Liste steht zum Beispiel „3 Treffer für ‚Budget‘“, die Treffer sind markiert.
+
+## Projekte
+
+Gespräche kannst du nach Kunde, Projekt oder Thema ordnen. Klick in einer Notiz neben dem Datum auf „Projekt“ und gib einen Namen ein, zum Beispiel „Lindner“. In der Liste geht das mit einem Rechtsklick und „Projekt…“. Ab dann steht über den Gesprächen eine Reihe mit deinen Projekten. Ein Klick zeigt nur die Gespräche von einem davon, „Alle“ zeigt wieder alle. Die Suche bleibt dabei im gewählten Projekt.
+
+Hat das letzte Gespräch mit demselben Titel ein Projekt, bekommt ein neues es von selbst, etwa bei einer wöchentlichen Runde. Umbenennen kannst du ein Projekt mit einem Rechtsklick auf seinen Namen über der Liste. Das ändert alle seine Notizen.
 
 ## Die Notiz
 
@@ -72,7 +78,7 @@ Unter „Bearbeiten“ schreibst du direkt in die Zusammenfassung und in deine e
 
 Notizen sind einfache Dateien, standardmäßig unter Dokumente\Noforgetti. Den Ordner änderst du unter Einstellungen → Allgemein → Notizen-Ordner. Eine Notiz liegt zum Beispiel unter `Meetings\2026-12\2026-12-18 1350 Wochenrunde.md`. Es gibt keine Datenbank: Die Gesprächsliste liest die Notizen. Du kannst sie in jedem Dateimanager oder in Obsidian verschieben, bearbeiten oder löschen.
 
-Der Kopf (Frontmatter) enthält `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `tags`, `audio` (die aufbewahrte Aufnahme oder die transkribierte Datei) und `recovered: true` bei einer geretteten Aufnahme. Eine Zusammenfassung ergänzt `ai-generated: summary` und `ai-model`. Danach folgen die Überschriften Zusammenfassung, Meine Notizen und Transkript. Jede Zeile des Transkripts beginnt mit ihrer Zeit, etwa `**[00:01:02] Mia:**`.
+Der Kopf (Frontmatter) enthält `type`, `title`, `date`, `start`, `end`, `duration`, `source: noforgetti`, `app`, `project` (dein Projekt), `tags`, `audio` (die aufbewahrte Aufnahme oder die transkribierte Datei) und `recovered: true` bei einer geretteten Aufnahme. Eine Zusammenfassung ergänzt `ai-generated: summary` und `ai-model`. Danach folgen die Überschriften Zusammenfassung, Meine Notizen und Transkript. Jede Zeile des Transkripts beginnt mit ihrer Zeit, etwa `**[00:01:02] Mia:**`.
 
 Notizen aus Yogurt kannst du mitnehmen: Leg sie in den Ordner `Meetings`, dann stehen sie in deiner Liste. Wie das geht, steht unter [Wechseln von Yogurt](@yogurt-alternative).
 
@@ -87,6 +93,8 @@ Damit neue Aufnahmen von selbst dran sind, etwa die, die dein Handy in einen Ord
 ## Löschen und der Papierkorb
 
 „Löschen“ fragt zuerst nach. Die Notiz und das Audio, das Noforgetti selbst aufgenommen hat, kommen in den Papierkorb, wo du sie wiederherstellen kannst. Bei einer transkribierten Datei kommt nur die Notiz hinein, die Datei bleibt, wo sie ist.
+
+Soll der Wortlaut nicht für immer bleiben, stell unter Einstellungen → Aufnahme „Transkripte aufbewahren“ auf 7, 30, 90, 180 oder 365 Tage. Danach löscht Noforgetti Transkript und Audio endgültig. Titel, Zusammenfassung, Aufgaben, deine Notizen und die Beteiligten bleiben. Ein Gespräch ohne Zusammenfassung behält sein Transkript, sonst bliebe nichts davon übrig. Ab Werk steht die Einstellung auf „Immer“.
 
 ## Wenn der Notizen-Ordner nicht erreichbar ist
 

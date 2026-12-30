@@ -189,6 +189,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `recording.start_mode` | `Ask`, `Always`, `Manual` | `Ask` | `Manual` records only when the user starts it. `Always` records every detected conversation without asking |
 | `recording.disabled_apps` | list of app IDs | none | Apps whose calls are not detected: `Teams`, `GoogleMeet`, `Zoom`, `Webex`, `GoTo`, `SkypeBusiness`, `Jitsi`, `Whereby`, `3CX`, `PhoneLink`, `WhatsApp`, `Slack`, `RingCentral`, `Dialpad`, `Aircall`, `Swyx`, `Cloudya`, `Jabber`, `Zoiper`, `MicroSIP`, `Linphone`, `Signal`, `Telegram`, `Discord`, on the Mac also `FaceTime` and `Browser` |
 | `recording.keep_audio_days` | `0`, number of days, `-1` | `30` | How long the audio stays after the note is written. `0` deletes it at once, `-1` keeps it for ever |
+| `recording.keep_transcript_days` | number of days, `-1` | `-1` | How long the words stay in the note. After that the transcript and the audio go, the summary and the user's own notes stay. A call without a summary keeps its transcript |
 | `recording.minimum_seconds` | seconds | `20` | Shorter detected calls are discarded without a note. `0` keeps them all. Recordings started by hand are kept from 3 seconds |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |

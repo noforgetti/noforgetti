@@ -4,7 +4,7 @@ slug: works-council-meeting-transcription
 title: "Works council and AI notes: what to settle first"
 description: Co-determination, no-go areas, deletion periods: a checklist for IT, data protection and works councils when calls are to be transcribed locally.
 kind: solution
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 In a company with a works council, a tool that records calls and separates the voices is not simply rolled out. This page is for IT, data protection, HR and works councils in Germany and other countries with co-determination. It says where the works council has a say, what Noforgetti stores and who can see it, and what belongs in a works agreement. It is not legal advice.
@@ -36,7 +36,7 @@ The German data protection association GDD has published an overall concept with
 | Name the no-go areas: works council meetings, personnel and reintegration (BEM) talks, conversations about health | Settle it in the agreement. With `Manual`, no recording starts by itself. |
 | Inform everyone beforehand and ask for consent | The menu at the icon has a ready-made sentence for the chat, and in the mode *Ask first* so does the card at the start; IT can set its wording centrally. **Discard** deletes everything at once. |
 | No monitoring of performance or behaviour | The app does not analyse people. The agreement should still say that notes are not used for it. |
-| Retention and deletion | `recording.keep_audio_days`: `0` deletes the audio as soon as the note is written, otherwise after that many days. Set a period for the notes as for other documents. |
+| Retention and deletion | `recording.keep_audio_days`: `0` deletes the audio as soon as the note is written, otherwise after that many days. `recording.keep_transcript_days` also deletes the words after a time and keeps the summary. For the notes themselves, set a period as for other documents. |
 | No voice profiles | `transcription.remember_voices` = `0` is the default; fix it by rule. |
 | Nothing goes to AI services | `summary.provider` = `local`: only the built-in model on the computer writes summaries. Or `privacy.offline` = `1`: the app opens no connection at all. |
 | Training and contact person | The help pages and the [privacy documents](@privacy-pack) with system description, technical measures and templates. |

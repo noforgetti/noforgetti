@@ -43,6 +43,7 @@ pub mod pace;
 pub mod paths;
 pub mod pipeline;
 pub mod policy;
+pub mod project;
 pub mod recorder;
 pub mod resample;
 pub mod retention;

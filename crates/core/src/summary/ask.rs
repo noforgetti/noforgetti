@@ -113,10 +113,10 @@ pub fn load_notes(dir: &Path) -> Vec<Doc> {
     docs
 }
 
-/// `None` for a file that cannot be read or in which nothing was said.
+/// `None` for a file that cannot be read, or that has neither the words of a call nor a summary of them.
 fn read_note(path: &Path) -> Option<Doc> {
     let text = crate::note::read(path).ok()?;
-    if !nt::has_transcript(&nt::extract_transcript(&text)) {
+    if !nt::has_transcript(&nt::extract_transcript(&text)) && !nt::has_summary(&text) {
         return None;
     }
     let front = &text[..nt::frontmatter_len(&text)];

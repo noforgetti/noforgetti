@@ -4,7 +4,7 @@ slug: datenschutz-unterlagen
 title: Für Datenschutzbeauftragte und Betriebsräte
 description: Systembeschreibung, TOM, Muster fürs Verarbeitungsverzeichnis, DSFA-Vorprüfung, Hinweistexte und Anlage zur Betriebsvereinbarung für Noforgetti.
 kind: privacy
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 0.9 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
@@ -38,7 +38,7 @@ Der Datenordner ist unter Windows `%APPDATA%\Noforgetti`. Der Notizen-Ordner ist
 | Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
 | Umgewandelte Kopie, während eine Datei transkribiert wird | Datenordner, `recordings\import-<Nummer>\audio.wav` | Gelöscht nach der Transkription. Die Originaldatei bleibt, wo sie ist |
 | Wortlisten-Zeichen beim Transkribieren, nur mit Wortliste | `%TEMP%\noforgetti-hotwords-*.txt` | Gelöscht gleich nach der Nutzung |
-| Notizen mit Titel, Datum, Uhrzeiten, Transkript mit Sprechern und Zeitstempeln, gegebenenfalls Zusammenfassung, eigenen Notizen und den laut Kalender Eingeladenen | Notizen-Ordner | Noforgetti löscht Notizen nie von selbst. Löscht ein Benutzer eine Notiz, kommt sie samt dem von Noforgetti aufgenommenen Audio in den Papierkorb. Die Frist legt ihr fest |
+| Notizen mit Titel, Datum, Uhrzeiten, Transkript mit Sprechern und Zeitstempeln, gegebenenfalls Zusammenfassung, eigenen Notizen und den laut Kalender Eingeladenen | Notizen-Ordner | Noforgetti löscht Notizen nie von selbst. Mit *Transkripte aufbewahren* entfernt es nach einer Frist den Wortlaut und behält die Zusammenfassung (ab Werk aus). Löscht ein Benutzer eine Notiz, kommt sie samt dem von Noforgetti aufgenommenen Audio in den Papierkorb. Die Frist legt ihr fest |
 | Einstellungen, darin die Titel gemerkter Gespräche („immer“ und „nie aufnehmen“), die Wortliste und der Pfad des Notizen-Ordners | `settings.json` im Datenordner | Bis der Datenordner gelöscht wird |
 | Wie lange die Sprachmodelle auf diesem Rechner brauchen: nur Zahlen, nichts über die Gespräche | `pace.json` im Datenordner | Bis der Datenordner gelöscht wird |
 | API-Schlüssel und die privaten Links verbundener Kalender, verschlüsselt für den Benutzer: unter Windows mit DPAPI, auf dem Mac mit einem Schlüssel im Anmelde-Schlüsselbund | `secrets.json` im Datenordner | Bis der Benutzer den Schlüssel entfernt oder den Kalender trennt |
@@ -117,7 +117,7 @@ Regeln legen Einstellungen fest, nicht, was mit den Dateien geschieht. Notizen u
 - Legt den Startmodus auf *Nur von Hand* fest (`recording.start_mode` auf `Manual`), wenn erst nach der Einwilligung aufgenommen werden soll. Im Standardmodus *Erst fragen* läuft die Aufnahme schon, während die Karte fragt, damit der Anfang nicht fehlt.
 - Lasst Zusammenfassungen auf dem Rechner entstehen, mit dem eingebauten Modell oder mit Ollama darauf (`summary.provider` auf `local`). Sollen Cloud-Anbieter erlaubt sein, dann nur mit einem betrieblichen Konto, für das ein Auftragsverarbeitungsvertrag besteht und das Eingaben nicht zum Training nutzt. Die Datenschutzkonferenz rät in ihrer [Orientierungshilfe zu KI](https://www.datenschutz-bayern.de/dsbk-ent/DSK_OH_KI_und_Datenschutz.pdf) zu betrieblichen statt privaten Konten. Mit festgelegtem `summary.provider` können Benutzer keinen anderen wählen; sperrt unerwünschte Anbieter zusätzlich am Proxy.
 - Lasst *Stimmen wiedererkennen* aus, oder legt es auf aus fest (`transcription.remember_voices` auf `0`).
-- Legt eine Löschfrist für Notizen fest. Noforgetti löscht sie nicht selbst.
+- Legt eine Löschfrist für Notizen fest. Den Wortlaut löscht Noforgetti selbst, wenn ihr `recording.keep_transcript_days` festlegt, etwa auf `90`: Danach gehen Transkript und Audio, die Zusammenfassung bleibt. Gespräche ohne Zusammenfassung und ganze Notizen löscht es nicht.
 - Haltet fest, wann aufgenommen werden darf und wann nie, etwa bei Betriebsratssitzungen oder Personalgesprächen.
 
 ## Muster für das Verzeichnis von Verarbeitungstätigkeiten
@@ -134,7 +134,7 @@ Ein Vorschlag für den Eintrag nach Art. 30 DSGVO. Was in eckigen Klammern steht
 | Datenkategorien | Tonaufnahme (vorübergehend); Transkript mit Sprecherbezeichnungen und Zeitstempeln; Titel, Datum, Uhrzeit und Dauer des Gesprächs; Namen, die Benutzer Sprechern geben oder die das Fenster des Gesprächs zeigt; Eingeladene laut verbundenem Kalender; Zusammenfassung und eigene Notizen; Protokolle, in denen der Titel eines Gesprächs in Dateinamen vorkommen kann. Gesprächsinhalte können zufällig besondere Kategorien nach Art. 9 DSGVO enthalten. Nur mit *Stimmen wiedererkennen*: Stimmabdrücke, also biometrische Daten nach Art. 9 DSGVO |
 | Empfänger | Intern die nutzende Person und alle, an die sie Notizen weitergibt. Der Hersteller von Noforgetti erhält keine Gesprächsdaten. Nur wenn freigegeben: der gewählte Anbieter für Zusammenfassungen als Auftragsverarbeiter [Name] |
 | Übermittlung in Drittländer | Durch Noforgetti keine. Bei einem Cloud-Anbieter für Zusammenfassungen [je nach Anbieter prüfen] |
-| Löschfristen | Audio [x Tage nach dem Schreiben der Notiz, Standard 30; 0 heißt gelöscht, sobald die Notiz geschrieben ist]. Notizen nach [Frist], gelöscht von der nutzenden Person. Protokolle: ab 5 MB rotiert. Stimmabdrücke mit *Vergessen* auf Verlangen, unbenannte nach 90 Tagen |
+| Löschfristen | Audio [x Tage nach dem Schreiben der Notiz, Standard 30; 0 heißt gelöscht, sobald die Notiz geschrieben ist]. Transkripte [x Tage, Standard: unbegrenzt], wo es eine Zusammenfassung gibt. Notizen nach [Frist], gelöscht von der nutzenden Person. Protokolle: ab 5 MB rotiert. Stimmabdrücke mit *Vergessen* auf Verlangen, unbenannte nach 90 Tagen |
 | Technische und organisatorische Maßnahmen | Siehe den Abschnitt „Technische und organisatorische Maßnahmen“ auf dieser Seite, dazu [eigene Maßnahmen wie BitLocker, Berechtigungen, Nutzungsrichtlinie] |
 
 ## Kein Auftragsverarbeitungsvertrag nötig
@@ -195,7 +195,7 @@ In vielen Betrieben treffen die Kriterien 4, 7 und 8 zu. Plant dann eine DSFA ei
 | Nutzung zur Leistungs- oder Verhaltenskontrolle | Betriebsvereinbarung, keine zentrale Ablage der Notizen |
 | Biometrische Daten | *Stimmen wiedererkennen* aus lassen |
 | Fehler in Transkript oder Zusammenfassung | Notizen vor dem Weitergeben prüfen. Jede Zusammenfassung endet mit einem Prüfhinweis |
-| Zu lange Aufbewahrung | *Audio aufbewahren* auf *Nie* festlegen, Löschfrist für Notizen festlegen |
+| Zu lange Aufbewahrung | *Audio aufbewahren* auf *Nie* festlegen, *Transkripte aufbewahren* begrenzen, Löschfrist für Notizen festlegen |
 
 ## Hinweistexte für Gesprächspartner
 

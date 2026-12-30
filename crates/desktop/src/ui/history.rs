@@ -21,7 +21,8 @@ use noforgetti_core::i18n::{duration, t};
 pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     let query = m.query.trim();
     let hits = m.hits.as_ref();
-    let count = hits.map_or(m.entries.len(), |h| h.len());
+    let listed = m.listed();
+    let count = hits.map_or(listed.len(), |h| h.len());
     // Nothing yet: no count, no search and no second "Transcribe a file" beside the one the empty page offers.
     let nothing_yet = query.is_empty() && m.entries.is_empty() && m.jobs.is_empty() && m.history_read;
     // One line on top: the page's name with its icon, how many there are, and the way to bring in a file.
@@ -77,13 +78,13 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
     // The keyboard's row, and the position of each row in the whole list ("3 von 6" for a screen reader).
     let selected = m.selected_note();
     let place = std::cell::Cell::new(0usize);
-    let list = Place { selected: selected.as_deref(), total: count, next: &place };
+    let list = Place { selected: selected.as_deref(), total: count, next: &place, one_project: m.project.is_some() };
     let mut body = v_flex().w_full().gap(px(28.));
     if let Some(problem) = crate::recording::read(cx, |c| c.problem.clone()) {
         let read = Button::new("problem-read").outline().small().label(t("OK", "OK")).on_click(|_, _, cx| crate::recording::problem_read(cx));
         body = body.child(super::widgets::notice_card(problem, read, cx));
     }
-    if hits.is_none() && let Some(next) = m.next_appointment() {
+    if hits.is_none() && m.project.is_none() && let Some(next) = m.next_appointment() {
         let people = next.people.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
         body = body.child(section(
             Some(t("Next conversation", "Nächstes Gespräch")),
@@ -136,7 +137,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         }
         None if nothing_yet => body = body.child(empty(cx)),
         None => {
-            let days = history::groups(&m.entries[..m.rows.min(count)], today, |e| e.start.date())
+            let days = history::groups(&listed[..m.rows.min(count)], today, |e| e.start.date())
                 .into_iter()
                 .map(|(label, items)| section(Some(&label), items.iter().map(|e| entry_row(e, None, today, &list, cx)).collect(), cx).into_any_element())
                 .collect();
@@ -152,7 +153,7 @@ pub fn render(m: &Model, search: &Entity<InputState>, cx: &App) -> AnyElement {
         .pt(px(28.))
         .pb(px(48.))
         .child(header)
-        .when(!nothing_yet, |el| el.child(field))
+        .when(!nothing_yet, |el| el.child(v_flex().w_full().gap(px(12.)).child(field).children(super::project::filter_row(m, cx))))
         .child(body)
         .into_any_element()
 }
@@ -169,7 +170,7 @@ fn rows(days: Vec<AnyElement>, m: &Model) -> impl IntoElement {
         .role(Role::ListBox)
         .aria_label(t("Conversations", "Gespräche"))
         .children(days)
-        .when(m.rows < m.hits.as_ref().map_or(m.entries.len(), Vec::len), |el| el.child(more()))
+        .when(m.rows < m.hits.as_ref().map_or_else(|| m.listed().len(), Vec::len), |el| el.child(more()))
 }
 
 /// The end of the rows drawn so far: once it comes near while scrolling, the next ones are drawn too.
@@ -320,6 +321,8 @@ struct Place<'a> {
     selected: Option<&'a std::path::Path>,
     total: usize,
     next: &'a std::cell::Cell<usize>,
+    /// All of them belong to the chosen project, which stands above the list.
+    one_project: bool,
 }
 
 fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: &App) -> AnyElement {
@@ -328,7 +331,7 @@ fn entry_row(e: &Entry, hit: Option<&Hit>, today: time::Date, list: &Place, cx: 
     list.next.set(position);
     let selected = list.selected == Some(e.path.as_path());
     let summary = e.has_summary.then(|| t("with summary", "mit Zusammenfassung").to_string());
-    let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64())), summary].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let meta = [e.app.clone(), Some(duration(e.duration.as_seconds_f64())), e.project.clone().filter(|_| !list.one_project), summary].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     // What was searched for stands out where it was found.
     let marked = |text: &str, marks: &[std::ops::Range<usize>]| {
         let style = HighlightStyle { color: Some(Brand::accent(cx).into()), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
@@ -416,6 +419,12 @@ fn row_menu(menu: PopupMenu, path: &std::path::Path, summary: bool, cx: &mut App
         menu
     };
     menu.item(entry(Lucide::Pencil, t("Rename", "Umbenennen")).on_click(to(|path, _, cx| app::model(cx).update(cx, |m, cx| m.rename_note(path.to_path_buf(), cx)))))
+        .item(entry(Lucide::Folder, t("Project…", "Projekt…")).on_click(to(|path, window, cx| {
+            let found = app::model(cx).read(cx).entries.iter().find(|e| e.path == path).map(|e| (e.title.clone(), e.project.clone()));
+            if let Some((title, project)) = found {
+                super::project::choose_dialog(path.to_path_buf(), title, project, window, cx);
+            }
+        })))
         .item(PopupMenuItem::separator())
         .item(entry(IconName::ExternalLink, t("Open in another app", "In anderem Programm öffnen")).on_click(to(|path, _, cx| cx.open_with_system(path))))
         .item(entry(IconName::FolderOpen, super::show_in_folder_label()).on_click(to(|path, _, cx| super::note::show_in_folder(path, cx))))

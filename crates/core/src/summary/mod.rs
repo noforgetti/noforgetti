@@ -26,6 +26,7 @@ use crate::paths;
 use anyhow::{Result, bail};
 use std::path::{Path, PathBuf};
 
+pub use titles::is_generic as is_generic_title;
 pub use note_text::{NOTE_LOCK, extract_transcript, has_summary, has_transcript, put_summary, read_note, summary_section, summary_text, write_note};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};

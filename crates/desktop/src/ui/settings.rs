@@ -278,6 +278,41 @@ fn names_switch(m: &Model, on: bool) -> Calm {
     switch(m, "recording.read_call_window", on, |c, v| c.recording.read_call_window = v)
 }
 
+/// How long the words of a call stay in its note. A shorter time asks first: what goes then is gone.
+fn keep_transcripts(m: &Model) -> impl IntoElement + use<> {
+    let now = m.config.recording.keep_transcript_days;
+    let label = |days: i32| if days <= 0 { t("Forever", "Immer").to_string() } else { i18n::count(days as u64, "day", "days", "Tag", "Tage") };
+    let set = |days: i32, cx: &mut App| {
+        app::model(cx).update(cx, |m, cx| {
+            m.set(cx, |c| c.recording.keep_transcript_days = days);
+            m.clean_up_audio(cx);
+        })
+    };
+    menu("keep-transcripts", label(now), m.policy.locked("recording.keep_transcript_days"), move || {
+        [7, 30, 90, 180, 365, -1]
+            .into_iter()
+            .map(|days| {
+                let pick: Pick = Rc::new(move |window: &mut Window, cx: &mut App| {
+                    if days <= 0 || days == now {
+                        return set(days, cx);
+                    }
+                    let model = app::model(cx).read(cx);
+                    let old = noforgetti_core::retention::old_transcripts(&model.entries, days, noforgetti_core::note::local_now().date()).count();
+                    let mut text = t(
+                        "Transcript and audio of a conversation are then deleted for good after {}. Summary, action items and your notes stay. A conversation without a summary stays as it is.",
+                        "Transkript und Audio eines Gesprächs werden dann nach {} endgültig gelöscht. Zusammenfassung, Aufgaben und deine Notizen bleiben. Ein Gespräch ohne Zusammenfassung bleibt, wie es ist.",
+                    ).replace("{}", &i18n::count(days as u64, "day", "days", "Tag", "Tagen"));
+                    if old > 0 {
+                        text += &format!(" {}", t("{} are older already: theirs go now.", "{} sind schon älter: Bei ihnen passiert das jetzt gleich.").replace("{}", &i18n::count(old as u64, "conversation", "conversations", "Gespräch", "Gespräche")));
+                    }
+                    confirm(window, cx, t("Delete old transcripts?", "Alte Transkripte löschen?").into(), text, t("Delete", "Löschen"), true, move |_, cx| set(days, cx));
+                });
+                (label(days), days == now || days <= 0 && now <= 0, pick)
+            })
+            .collect()
+    })
+}
+
 fn recording(m: &Model, cx: &App) -> Div {
     let c = &m.config.recording;
     page(t("Recording", "Aufnahme"), None, cx).child(group(Some(t("While recording", "Während der Aufnahme")), false, [
@@ -315,6 +350,10 @@ fn recording(m: &Model, cx: &App) -> Div {
                     c.keep_audio_days, m.policy.locked("recording.keep_audio_days"),
                     || vec![(0, t("Never", "Nie").into()), (7, t("7 days", "7 Tage").into()), (30, t("30 days", "30 Tage").into()), (90, t("90 days", "90 Tage").into()), (-1, t("Forever", "Immer").into())],
                     |c, v| c.recording.keep_audio_days = v),
+                cx),
+            row_i(Lucide::FileX, t("Keep transcripts", "Transkripte aufbewahren"),
+                Some(t("After that the words and the audio go. The summary and your notes stay.", "Danach gehen Wortlaut und Audio. Zusammenfassung und deine Notizen bleiben.").into()),
+                keep_transcripts(m),
                 cx),
             row_i(Lucide::Timer, t("Discard short recordings", "Kurze Aufnahmen verwerfen"),
                 Some(t("Test calls, for example.", "Zum Beispiel Testanrufe.").into()),

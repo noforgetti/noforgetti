@@ -186,7 +186,7 @@ impl Model {
     /// The notes the history shows now, in the order shown.
     pub fn visible_notes(&self) -> Vec<PathBuf> {
         match &self.hits {
-            None => self.entries.iter().map(|e| e.path.clone()).collect(),
+            None => self.listed().into_iter().map(|e| e.path.clone()).collect(),
             Some(hits) => hits.iter().map(|h| h.entry.path.clone()).collect(),
         }
     }
@@ -323,6 +323,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Recording), "Speakers or headset", "Lautsprecher oder Headset", "output ausgabe kopfhörer headphones"),
     (Page(Section::Recording), "Check sound", "Ton prüfen", "test levels pegel"),
     (Page(Section::Recording), "Keep audio", "Audio aufbewahren", "days delete storage tage löschen speicher"),
+    (Page(Section::Recording), "Keep transcripts", "Transkripte aufbewahren", "days delete words privacy retention tage löschen frist wortlaut datenschutz"),
     (Page(Section::Recording), "Discard short recordings", "Kurze Aufnahmen verwerfen", "test calls testanrufe seconds sekunden"),
     (Page(Section::Transcription), "Language of your calls", "Sprache der Gespräche", "automatic automatisch meetings"),
     (Page(Section::Transcription), "Speech model", "Sprachmodell", "parakeet whisper cohere download modell laden"),

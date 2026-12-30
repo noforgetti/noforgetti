@@ -5,7 +5,7 @@ title: Recording calls with Noforgetti
 description: What the card does when a call starts, the three modes, the small display, recording by hand, detected apps, devices and what is kept.
 kind: help
 order: 2
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Auto-record → When a call starts decides what happens next.
@@ -74,6 +74,7 @@ Under Settings → Recording you pick the **Microphone** (your voice) and the **
 
 - **Hide in screen shares** (Windows, off by default) keeps card and small display out of what others see when you share your screen.
 - **Keep audio** keeps the sound for 7, 30 or 90 days, or forever, packed without loss, about 100 MB per hour. The default is 30 days. The note always stays.
+- **Keep transcripts** also deletes the words after a time and keeps the summary. Out of the box they always stay. More under [Conversations and notes](@help-notes).
 - **Discard short recordings** deletes recordings under 20 seconds, such as test calls.
 
 ## Consent

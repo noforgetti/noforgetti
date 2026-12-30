@@ -29,6 +29,44 @@ pub fn delete_old_audio(entries: &[Entry], recordings: &Path, days: i32, now: Sy
     deleted
 }
 
+/// Takes the words of calls that are older than `days` out of their notes ("Keep transcripts"; 0 and less keep them), and
+/// their audio with it, from which they could be written down again. Only where a summary says what the call was about.
+/// Returns how many notes changed.
+pub fn delete_old_transcripts(entries: &[Entry], recordings: &Path, days: i32, today: time::Date) -> usize {
+    let mut changed = 0;
+    for entry in old_transcripts(entries, days, today) {
+        let mut gone = false;
+        let result = crate::note::update(&entry.path, |text| match crate::note::without_transcript(text, today) {
+            Some(bare) => {
+                gone = true;
+                bare
+            }
+            None => text.to_string(),
+        });
+        match result {
+            Ok(true) if gone => {
+                changed += 1;
+                for file in entry.parts.iter().flat_map(|p| &p.audio).filter(|f| inside(f, recordings)) {
+                    crate::spoken::forget(file);
+                    let _ = std::fs::remove_file(file);
+                    drop_without_audio(file, recordings);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => log::warn!("a transcript stays for now, its note could not be written: {e:#}"),
+        }
+    }
+    if changed > 0 {
+        log::info!("Transcript clean-up: {changed} transcripts older than {days} days deleted.");
+    }
+    changed
+}
+
+/// The calls `delete_old_transcripts` takes the words from.
+pub fn old_transcripts(entries: &[Entry], days: i32, today: time::Date) -> impl Iterator<Item = &Entry> {
+    entries.iter().filter(move |e| days > 0 && e.has_summary && !e.excerpt.is_empty() && (today - e.start.date()).whole_days() > i64::from(days))
+}
+
 fn has_audio(dir: &Path) -> bool {
     std::fs::read_dir(dir).is_ok_and(|mut items| items.any(|i| i.is_ok_and(|i| i.path().extension().is_some_and(|e| e == "wav" || e == "flac"))))
 }
@@ -108,6 +146,7 @@ mod tests {
             model: String::new(),
             has_summary: true,
             recovered: false,
+            project: None,
         }
     }
 
@@ -175,5 +214,41 @@ mod tests {
     fn a_path_with_dotdot_is_not_inside() {
         assert!(!inside(Path::new("/a/recordings/../secret.wav"), Path::new("/a/recordings")));
         assert!(inside(Path::new("/a/recordings/1/mic.wav"), Path::new("/a/recordings")));
+    }
+
+    #[test]
+    fn old_words_go_only_where_a_summary_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let recordings = dir.path().join("recordings");
+        let folder = dir.path().join("notes").join(crate::note::MEETINGS_FOLDER);
+        std::fs::create_dir_all(recordings.join("call")).unwrap();
+        std::fs::create_dir_all(&folder).unwrap();
+        let (own, foreign) = (recordings.join("call").join("mic.flac"), dir.path().join("voice message.flac"));
+        std::fs::write(&own, "x").unwrap();
+        std::fs::write(&foreign, "x").unwrap();
+        let summary = "## Summary\n\nWe agreed. [00:01]\n\n_AI summary by Qwen on 2026-10-01 10:10. Please review before sharing._\n\n";
+        let note = |name: &str, day: &str, summary: &str, audio: &Path| {
+            let text = format!("---\ntitle: \"{name}\"\ndate: {day}\nstart: 10:00\nsource: noforgetti\naudio:\n  - \"{}\"\ntags:\n  - meeting\n---\n\n# {name}\n\n> [!info] Recorded {day} 10:00–10:30 (30m)\n\n{summary}## Transcript\n\n**[00:00:01] Mia:** Secret.\n", audio.display().to_string().replace('\\', "\\\\"));
+            std::fs::write(folder.join(format!("{name}.md")), text).unwrap();
+        };
+        note("old", "2026-10-01", summary, &own);
+        note("foreign", "2026-10-01", summary, &foreign);
+        note("bare", "2026-10-01", "", &own);
+        note("new", "2026-12-20", summary, &own);
+        let mut history = crate::history::History::new(&dir.path().join("notes"), &recordings);
+        let today = time::macros::date!(2026 - 12 - 31);
+        let entries = history.entries();
+        assert_eq!(entries.len(), 4);
+        for days in [-1, 0, 91] {
+            assert_eq!(delete_old_transcripts(&entries, &recordings, days, today), 0, "{days}");
+        }
+        assert_eq!(old_transcripts(&entries, 90, today).count(), 2);
+        assert_eq!(delete_old_transcripts(&entries, &recordings, 90, today), 2);
+        let read = |name: &str| std::fs::read_to_string(folder.join(format!("{name}.md"))).unwrap();
+        assert!(!read("old").contains("Secret") && read("old").contains("We agreed.") && !read("foreign").contains("Secret"));
+        assert!(read("bare").contains("Secret") && read("new").contains("Secret"));
+        assert!(!own.exists() && foreign.exists(), "its own audio went, a file of the user's never does");
+        let entries = history.entries();
+        assert_eq!((entries.len(), delete_old_transcripts(&entries, &recordings, 90, today)), (4, 0), "they stay in the history and are done");
     }
 }

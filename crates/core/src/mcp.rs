@@ -153,7 +153,8 @@ fn call(history: &mut History, params: &Value) -> Result<String, String> {
                 .take(number("limit", 50, 500))
                 .map(|e| {
                     let summary = if e.has_summary { " (summary)" } else { "" };
-                    format!("- {} · {} min · {}{summary}\n  id: {}", when(e.start), e.duration.whole_minutes(), e.title, e.path.display())
+                    let project = e.project.as_ref().map(|p| format!(" · project: {p}")).unwrap_or_default();
+                    format!("- {} · {} min · {}{project}{summary}\n  id: {}", when(e.start), e.duration.whole_minutes(), e.title, e.path.display())
                 })
                 .collect();
             Ok(if lines.is_empty() { "No meetings in that period.".into() } else { lines.join("\n") })

@@ -273,7 +273,7 @@ gpui_kit::assets::icon_assets!(ExtraIcons, [
     Zap, Sparkles, MessageSquare, Keyboard, Timer, Headphones, AudioLines, Power, WifiOff, Cloud, Bug, KeyRound, BellRing,
     FlaskConical, ScrollText, FileCog, Scale, Library, Languages, Users, UserRound, Tags, Plug, LayoutTemplate, FileUp, Square,
     FolderInput, Pencil, Lock, CalendarDays, Quote, Captions, ShieldCheck, BadgeCheck, MessageCircleQuestionMark, Download, ClipboardCopy,
-    Trash, AppWindow, Circle, Mic, MicOff, ArrowUpToLine, ArrowDownToLine, Heading, Bold, List, ListTodo
+    Trash, AppWindow, Circle, Mic, MicOff, ArrowUpToLine, ArrowDownToLine, Heading, Bold, List, ListTodo, FileX, FolderPlus
 ]);
 
 struct AppAssets;

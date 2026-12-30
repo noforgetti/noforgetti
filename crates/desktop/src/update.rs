@@ -294,8 +294,10 @@ impl Model {
         }
     }
 
-    /// Deletes audio older than "Keep audio" says, in the background; then the history is read again.
-    fn clean_up_audio(&mut self, cx: &mut Context<Self>) {
+    /// Deletes audio and transcripts older than "Keep audio" and "Keep transcripts" say, in the background; then the history
+    /// is read again.
+    pub fn clean_up_audio(&mut self, cx: &mut Context<Self>) {
+        let words = self.config.recording.keep_transcript_days;
         let days = self.config.recording.keep_audio_days;
         let remember = self.config.transcription.remember_voices;
         let entries = self.entries.clone();
@@ -314,7 +316,9 @@ impl Model {
             if !entries.is_empty() {
                 noforgetti_core::spoken::sweep(&entries.iter().flat_map(|e| &e.parts).flat_map(|p| p.audio.clone()).collect::<Vec<_>>());
             }
-            if days <= 0 { 0 } else { noforgetti_core::retention::delete_old_audio(&entries, &recordings, days, std::time::SystemTime::now()) }
+            let today = noforgetti_core::note::local_now().date();
+            let changed = noforgetti_core::retention::delete_old_transcripts(&entries, &recordings, words, today);
+            changed + if days <= 0 { 0 } else { noforgetti_core::retention::delete_old_audio(&entries, &recordings, days, std::time::SystemTime::now()) }
         });
         cx.spawn(async move |this, cx| {
             if task.await > 0 {

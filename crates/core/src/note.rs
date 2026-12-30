@@ -299,6 +299,41 @@ pub fn retranscribed(text: &str, lines: &[Line], model: &str) -> Option<String> 
     Some(refresh_speakers(&format!("{head}{nl}{nl}{}{tail}", with_newlines(&transcript_markdown(&lines, &m), nl))))
 }
 
+/// The note without the words that were said, for "Keep transcripts". What was made of them stays: the summary, the user's
+/// own notes and sections, who was there and how long it took. None when there is no transcript any more, and when there is
+/// no summary: then nothing would be left of the call.
+pub fn without_transcript(text: &str, day: Date) -> Option<String> {
+    let heading = TRANSCRIPT_HEADING.find(text).filter(|_| has_summary(text))?;
+    let nl = newline(text);
+    let (mut parts, mut rest, mut said, mut inside) = (String::new(), String::new(), false, true);
+    for line in text[heading.end()..].split_inclusive('\n') {
+        let bare = line.trim_end();
+        // The next part of the call belongs to it ("## 15:30 — Title"), a section of the user's does not.
+        inside = if bare.starts_with("## ") { is_part_heading(&bare[3..]) } else { inside };
+        if !inside {
+            rest.push_str(line);
+        } else if bare.starts_with("## ") || crate::history::begins_part(bare) {
+            let _ = write!(parts, "{bare}{nl}{nl}");
+        } else {
+            said |= bare.starts_with("**[");
+        }
+    }
+    if !said {
+        return None;
+    }
+    // The times in the summary led to lines that are gone.
+    let bare = crate::summary::evidence::without_times(&summary_text(text)?);
+    let gone = if is_german(text) { format!("_(Das Transkript wurde am {:02}.{:02}.{} gelöscht, wie eingestellt.)_", day.day(), u8::from(day.month()), day.year()) } else { format!("_(The transcript was deleted on {}, as set.)_", date(day)) };
+    let head = set_summary_text(&text[..heading.end()], &bare);
+    Some(format!("{head}{nl}{nl}{gone}{nl}{}{parts}{rest}", if parts.is_empty() && rest.is_empty() { "" } else { nl }))
+}
+
+/// "15:30 — Title", as the heading of a later part of a call is written.
+pub fn is_part_heading(rest: &str) -> bool {
+    static PART: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d\d:\d\d — ").unwrap());
+    PART.is_match(rest)
+}
+
 fn keep_names(old: &str, lines: &[Line]) -> Vec<Line> {
     let names = kept_names(old, lines);
     let named = |l: &Line| names.get(&l.speaker.label()).map_or(l.speaker.clone(), |name| Speaker::Named(name.clone()));
@@ -1095,6 +1130,39 @@ fn split_command(command: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const OLD: &str = "---\ntitle: \"Weekly\"\nsource: noforgetti\nspeakers:\n  - \"Mia\"\ntags:\n  - meeting\n---\n\n# Weekly\n\n> [!info] Aufgenommen 2026-03-04 14:30–15:15 (45m) · lokal transkribiert mit `Parakeet`\n\n\
+        ## Zusammenfassung\n\n### Aufgaben\n- [ ] Mia: Angebot schicken (bis Mittwoch) [02:30]\n\n_KI-Zusammenfassung von Qwen am 2026-03-04 15:20. Bitte vor dem Weitergeben prüfen._\n\n\
+        ## Meine Notizen\n\n- Preis\n\n## Transkript\n\n**[00:00:01] Mia:** Geheim.\n\n_(Aufnahme pausiert 14:40–14:44)_\n\n**[00:02:30] Ich:** Auch geheim.\n\n";
+
+    #[test]
+    fn a_note_can_lose_its_words_and_keep_what_was_made_of_them() {
+        let day = time::macros::date!(2026 - 12 - 31);
+        let bare = without_transcript(OLD, day).unwrap();
+        assert!(!bare.to_lowercase().contains("geheim") && !bare.contains("pausiert") && !bare.contains("[02:30]"), "{bare}");
+        assert!(bare.ends_with("## Transkript\n\n_(Das Transkript wurde am 31.12.2026 gelöscht, wie eingestellt.)_\n"), "{bare}");
+        for kept in ["- [ ] Mia: Angebot schicken (bis Mittwoch)\n", "_KI-Zusammenfassung von Qwen", "## Meine Notizen\n\n- Preis\n", "  - \"Mia\"\n", "14:30–15:15 (45m)"] {
+            assert!(bare.contains(kept), "{kept}: {bare}");
+        }
+        assert_eq!(without_transcript(&bare, day), None, "once is enough");
+
+        // Without a summary nothing would be left; one the user wrote by hand is not known to be one.
+        let summary = summary_section_of(OLD);
+        assert_eq!(without_transcript(&OLD.replace(&summary, ""), day), None);
+        assert_eq!(without_transcript("# Einkaufsliste\n\n- Milch\n", day), None);
+
+        // A later part of the call goes too, with its place in the history kept; what the user wrote below stays.
+        let more = format!("{OLD}---\n\n## 16:10 — Weekly\n\n> [!info] Aufgenommen 2026-03-04 16:10–16:20 (10m)\n\n**[00:00:01] Mia:** Geheim.\n\n## Nachtrag\n\nAngerufen.\n");
+        let bare = without_transcript(&more, day).unwrap();
+        assert!(!bare.contains("Geheim") && bare.contains("16:10–16:20 (10m)") && bare.ends_with("## Nachtrag\n\nAngerufen.\n"), "{bare}");
+        let windows = without_transcript(&more.replace('\n', "\r\n"), day).unwrap();
+        assert_eq!(windows.replace("\r\n", "\n"), bare);
+        assert!(!windows.replace("\r\n", "").contains('\n'));
+    }
+
+    fn summary_section_of(text: &str) -> String {
+        text[find_summary(text).unwrap()].to_string()
+    }
     use time::macros::datetime;
 
     fn meeting(title: &str) -> Meeting {

@@ -95,6 +95,8 @@ pub struct Recording {
     pub playback: String,
     /// Days to keep audio after the note is written: 0 never, -1 forever.
     pub keep_audio_days: i32,
+    /// Days to keep the words of a call that has a summary; -1 forever.
+    pub keep_transcript_days: i32,
     /// Shorter recordings are discarded (test calls).
     pub minimum_seconds: u32,
     /// A recording stops by itself after this long (forgotten calls).
@@ -211,6 +213,7 @@ impl Default for Recording {
             playback: String::new(),
             read_call_window: true,
             keep_audio_days: 30,
+            keep_transcript_days: -1,
             minimum_seconds: 20,
             max_hours: 6.0,
             automation_paused_until: None,

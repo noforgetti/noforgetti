@@ -4,7 +4,7 @@ slug: betriebsrat-ki-protokoll
 title: "Betriebsrat und KI-Protokolle: was vorher zu klären ist"
 description: Mitbestimmung, Tabu-Zonen, Löschfristen: eine Checkliste für IT, Datenschutz und Betriebsrat, wenn Gespräche lokal transkribiert werden sollen.
 kind: solution
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 Ein Werkzeug, das Gespräche aufnimmt und die Stimmen trennt, führt man in einem Betrieb mit Betriebsrat nicht einfach ein. Diese Seite ist für IT, Datenschutz, Personalabteilung und Betriebsrat. Sie sagt, wo der Betriebsrat mitbestimmt, was Noforgetti speichert und wer es sehen kann, und was in eine Betriebsvereinbarung gehört. Sie ersetzt keine Rechtsberatung.
@@ -36,7 +36,7 @@ Die Gesellschaft für Datenschutz und Datensicherheit (GDD) hat ein Gesamtkonzep
 | Tabu-Zonen benennen: Betriebsratssitzungen, Personal- und BEM-Gespräche, Gespräche über Gesundheit | Organisatorisch regeln. Mit `Manual` gibt es keine Aufnahme, die von selbst beginnt. |
 | Alle Teilnehmenden vorher informieren, Einwilligung einholen | Das Menü am Symbol hat einen fertigen Satz für den Chat, im Modus *Erst fragen* auch die Karte zu Beginn; der Wortlaut lässt sich zentral vorgeben. **Verwerfen** löscht sofort alles. |
 | Keine Leistungs- oder Verhaltenskontrolle | Die App wertet keine Personen aus. In die Vereinbarung gehört trotzdem, dass Notizen nicht dafür genutzt werden. |
-| Speicherfristen und Löschung | `recording.keep_audio_days`: `0` löscht den Ton, sobald die Notiz geschrieben ist, sonst nach der Zahl der Tage. Für die Notizen legt ihr eine Frist fest wie für andere Dokumente. |
+| Speicherfristen und Löschung | `recording.keep_audio_days`: `0` löscht den Ton, sobald die Notiz geschrieben ist, sonst nach der Zahl der Tage. `recording.keep_transcript_days` löscht nach einer Frist auch den Wortlaut und behält die Zusammenfassung. Für die Notizen selbst legt ihr eine Frist fest wie für andere Dokumente. |
 | Keine Stimmprofile | `transcription.remember_voices` = `0` ist der Standard; per Regel festlegen. |
 | Keine Weitergabe an KI-Dienste | `summary.provider` = `local`: Zusammenfassungen schreibt nur das eingebaute Modell auf dem Rechner. Oder `privacy.offline` = `1`: die App öffnet gar keine Verbindung. |
 | Schulung und Ansprechpartner | Die Hilfeseiten und die [Datenschutz-Unterlagen](@privacy-pack) mit Systembeschreibung, TOM und Vorlagen. |

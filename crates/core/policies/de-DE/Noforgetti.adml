@@ -42,6 +42,18 @@ Registry-Wert: recording.keep_audio_days</string>
       <string id="recording_keep_audio_days_6">180 Tage</string>
       <string id="recording_keep_audio_days_7">365 Tage</string>
       <string id="recording_keep_audio_days_8">Für immer behalten</string>
+      <string id="recording_keep_transcript_days">Wie lange Transkripte bleiben</string>
+      <string id="recording_keep_transcript_days_Help">Wie lange der Wortlaut eines Gesprächs in der Notiz bleibt. Danach werden Transkript und Audio gelöscht. Zusammenfassung, eigene Notizen und Beteiligte bleiben. Ein Gespräch ohne Zusammenfassung behält sein Transkript.
+
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: für immer behalten.
+
+Registry-Wert: recording.keep_transcript_days</string>
+      <string id="recording_keep_transcript_days_0">7 Tage</string>
+      <string id="recording_keep_transcript_days_1">30 Tage</string>
+      <string id="recording_keep_transcript_days_2">90 Tage</string>
+      <string id="recording_keep_transcript_days_3">180 Tage</string>
+      <string id="recording_keep_transcript_days_4">365 Tage</string>
+      <string id="recording_keep_transcript_days_5">Für immer behalten</string>
       <string id="recording_minimum_seconds">Aufnahmen verwerfen, die kürzer sind als (Sekunden)</string>
       <string id="recording_minimum_seconds_Help">Kürzere Aufnahmen werden ohne Notiz verworfen. 0 behält jede Aufnahme.
 
@@ -226,6 +238,9 @@ Registry-Wert: general.autostart</string>
       </presentation>
       <presentation id="recording_keep_audio_days">
         <dropdownList refId="recording_keep_audio_days" noSort="true" defaultItem="4">Wie lange Audio bleibt</dropdownList>
+      </presentation>
+      <presentation id="recording_keep_transcript_days">
+        <dropdownList refId="recording_keep_transcript_days" noSort="true" defaultItem="5">Wie lange Transkripte bleiben</dropdownList>
       </presentation>
       <presentation id="recording_minimum_seconds">
         <decimalTextBox refId="recording_minimum_seconds" defaultValue="20">Aufnahmen verwerfen, die kürzer sind als (Sekunden)</decimalTextBox>

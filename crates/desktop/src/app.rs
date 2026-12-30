@@ -225,6 +225,8 @@ pub struct Model {
     /// clock costs.
     pub rows: usize,
     pub query: String,
+    /// Only the conversations of this project are shown (`ui/project.rs`).
+    pub project: Option<String>,
     /// What the search found, once it has, and for which words: `query` may be a letter further.
     pub hits: Option<Vec<Hit>>,
     pub hits_for: String,
@@ -262,7 +264,7 @@ pub const ROWS: usize = 100;
 impl Model {
     pub fn new(config: Config, pipeline: Pipeline, shared: Arc<Mutex<Config>>) -> Self {
         let history = Arc::new(Mutex::new(History::new(&config.notes_dir(), &noforgetti_core::paths::recordings_dir())));
-        Self { config, shared, policy: Policy::load(), settings_stamp: Config::stamp(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), by_hand: Vec::new(), replaced: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
+        Self { config, shared, policy: Policy::load(), settings_stamp: Config::stamp(), route: Route::History, pipeline, jobs: Vec::new(), watched: None, watched_jobs: Vec::new(), history, looks: Default::default(), history_read: false, reading: false, entries: Vec::new(), rows: ROWS, query: String::new(), project: None, hits: None, hits_for: String::new(), toast: None, toast_file: None, settings: Default::default(), lic: Default::default(), start: Default::default(), note_opened: 0, note_seek: None, note_work: Vec::new(), by_hand: Vec::new(), replaced: Vec::new(), ask: Default::default(), calendar: Default::default(), updates: Default::default(), shell: Default::default() }
     }
 
     /// Asks the notes something beside the window: there can be years of them, or the folder lies on a slow network drive.
@@ -299,13 +301,14 @@ impl Model {
     fn read_history(&mut self, again: bool, cx: &mut Context<Self>) {
         self.reading |= again;
         let known = (!self.reading).then(|| self.entries.clone());
-        let (looks, query) = (self.looks.clone(), self.query.trim().to_string());
+        let (looks, query, project) = (self.looks.clone(), self.query.trim().to_string(), self.project.clone());
         let this_one = looks.fetch_add(1, Ordering::Relaxed) + 1;
         let look = self.look(cx, move |history| {
             // Typed on meanwhile: the next one is already waiting.
             (looks.load(Ordering::Relaxed) == this_one).then(|| {
                 let entries = known.unwrap_or_else(|| history.entries());
-                let hits = (!query.is_empty()).then(|| history.search_in(entries.clone(), &query));
+                let within = |entries: &[Entry]| entries.iter().filter(|e| project.as_ref().is_none_or(|p| noforgetti_core::project::belongs(e, p))).cloned().collect();
+                let hits = (!query.is_empty()).then(|| history.search_in(within(&entries), &query));
                 (entries, hits, query)
             })
         });
@@ -314,6 +317,10 @@ impl Model {
             let _ = this.update(cx, |m, cx| {
                 if m.looks.load(Ordering::Relaxed) == this_one {
                     (m.entries, m.hits, m.hits_for, m.history_read, m.reading) = (entries, hits, query, true, false);
+                    // The last conversation of the chosen project has left it.
+                    if m.project.as_ref().is_some_and(|p| !m.entries.iter().any(|e| noforgetti_core::project::belongs(e, p))) {
+                        m.show_project(None, cx);
+                    }
                     cx.notify();
                 }
             });
@@ -345,6 +352,9 @@ impl Model {
         let for_call = event.clone();
         cx.defer(move |cx| crate::recording::on_job(for_call, cx));
         let finished = if let Event::Done { note, title, .. } = &event { Some((note.clone(), title.clone())) } else { None };
+        if let Some((note, _)) = &finished {
+            self.join_project(note.clone(), cx);
+        }
         match event {
             Event::Queued { id, title } => {
                 if !self.jobs.iter().any(|j| j.id == id) {

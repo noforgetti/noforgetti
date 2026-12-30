@@ -43,6 +43,8 @@ pub struct Entry {
     pub has_summary: bool,
     /// Rescued after a crash.
     pub recovered: bool,
+    /// What it belongs to (`project`).
+    pub project: Option<String>,
 }
 
 /// A call found by the history search, with where the words are, for marking them.
@@ -420,6 +422,7 @@ fn parse(path: &Path, text: &str, recordings: &Path, loose: &[PathBuf]) -> Optio
         model,
         has_summary: note::has_summary(text),
         recovered: note::front_value(text, "recovered").as_deref() == Some("true"),
+        project: crate::project::of(text),
         parts,
     })
 }
@@ -533,7 +536,8 @@ fn passage(title: &str, text: &str, terms: &[String]) -> Option<String> {
     let mut best: Option<(usize, String)> = None;
     let people = [note::front_list(text, "invited"), note::front_list(text, "speakers")].concat();
     let people = (!people.is_empty()).then(|| format!("{}: {}", t("People", "Beteiligte"), people.join(", ")));
-    for line in people.into_iter().chain(note::body(text).lines().filter(|l| !in_every_note(l)).map(plain)) {
+    let project = crate::project::of(text).map(|name| format!("{}: {name}", t("Project", "Projekt")));
+    for line in project.into_iter().chain(people).chain(note::body(text).lines().filter(|l| !in_every_note(l)).map(plain)) {
         let here = terms.iter().filter(|term| !find_all(&line, term).is_empty()).count();
         if here > 0 {
             missing.retain(|term| find_all(&line, term).is_empty());

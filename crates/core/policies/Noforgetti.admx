@@ -115,6 +115,44 @@
         </enum>
       </elements>
     </policy>
+    <policy name="recording_keep_transcript_days" class="Both" displayName="$(string.recording_keep_transcript_days)" explainText="$(string.recording_keep_transcript_days_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_keep_transcript_days)">
+      <parentCategory ref="Recording" />
+      <supportedOn ref="SUPPORTED_Noforgetti" />
+      <elements>
+        <enum id="recording_keep_transcript_days" valueName="recording.keep_transcript_days" required="true">
+          <item displayName="$(string.recording_keep_transcript_days_0)">
+            <value>
+              <string>7</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_transcript_days_1)">
+            <value>
+              <string>30</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_transcript_days_2)">
+            <value>
+              <string>90</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_transcript_days_3)">
+            <value>
+              <string>180</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_transcript_days_4)">
+            <value>
+              <string>365</string>
+            </value>
+          </item>
+          <item displayName="$(string.recording_keep_transcript_days_5)">
+            <value>
+              <string>-1</string>
+            </value>
+          </item>
+        </enum>
+      </elements>
+    </policy>
     <policy name="recording_minimum_seconds" class="Both" displayName="$(string.recording_minimum_seconds)" explainText="$(string.recording_minimum_seconds_Help)" key="SOFTWARE\Policies\Noforgetti" presentation="$(presentation.recording_minimum_seconds)">
       <parentCategory ref="Recording" />
       <supportedOn ref="SUPPORTED_Noforgetti" />

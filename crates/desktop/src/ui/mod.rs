@@ -12,6 +12,7 @@ pub mod note;
 pub mod note_doc;
 pub mod onboarding;
 pub mod palette;
+pub mod project;
 pub mod rich;
 pub mod rich_field;
 pub mod settings;

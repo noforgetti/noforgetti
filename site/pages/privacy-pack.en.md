@@ -4,7 +4,7 @@ slug: privacy-pack
 title: For data protection officers and works councils
 description: System description, technical and organisational measures, record of processing, DPIA check, participant notices and a works agreement annex.
 kind: privacy
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes notes as plain text files. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 0.9 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
@@ -38,7 +38,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
 | Converted copy while a file is transcribed | Data folder, `recordings\import-<number>\audio.wav` | Deleted after transcription. The original file stays where it is |
 | Word-list tokens during transcription, only with a word list | `%TEMP%\noforgetti-hotwords-*.txt` | Deleted right after use |
-| Notes with title, date, times, transcript with speakers and timestamps, and if present the summary, the user's own notes and who the calendar says was invited | Notes folder | Noforgetti never deletes notes by itself. If a user deletes a note, it goes to the recycle bin with the audio Noforgetti recorded. You set the retention period |
+| Notes with title, date, times, transcript with speakers and timestamps, and if present the summary, the user's own notes and who the calendar says was invited | Notes folder | Noforgetti never deletes notes by itself. With *Keep transcripts* it removes the words after a time and keeps the summary (off out of the box). If a user deletes a note, it goes to the recycle bin with the audio Noforgetti recorded. You set the retention period |
 | Settings, including the titles of remembered calls ("always" and "never record"), the word list and the notes folder's path | `settings.json` in the data folder | Until the data folder is deleted |
 | How long the speech models take on this computer: numbers only, nothing about the calls | `pace.json` in the data folder | Until the data folder is deleted |
 | API keys and the private links of connected calendars, encrypted for the user: on Windows with DPAPI, on a Mac with a key in the login keychain | `secrets.json` in the data folder | Until the user removes the key or disconnects the calendar |
@@ -117,7 +117,7 @@ Rules fix settings, not what happens to the files. Notes and kept audio are ordi
 - Fix the start mode to *Only by hand* (`recording.start_mode` set to `Manual`) if recording should begin only after consent. In the default mode *Ask first*, recording already runs while the card asks, so the beginning is not lost.
 - Have summaries written on the computer, with the built-in model or with Ollama on it (`summary.provider` set to `local`). If cloud providers are allowed, use only a business account covered by a data processing agreement that does not use inputs for training. The German data protection authorities recommend business accounts over private ones in their [guidance on AI](https://www.datenschutz-bayern.de/dsbk-ent/DSK_OH_KI_und_Datenschutz.pdf) (German). Fixing `summary.provider` stops users from picking another one; block unwanted providers at your proxy as well.
 - Leave *Recognise voices* off, or fix it off (`transcription.remember_voices` set to `0`).
-- Set a retention period for notes. Noforgetti does not delete them.
+- Set a retention period for notes. Noforgetti deletes the words itself if you fix `recording.keep_transcript_days`, for example to `90`: after that transcript and audio go, the summary stays. It does not delete calls without a summary or whole notes.
 - Write down when recording is allowed and when never, for example in works council meetings or HR conversations.
 
 ## Sample entry for the record of processing activities
@@ -134,7 +134,7 @@ A suggestion for the entry under Art. 30 GDPR. Fill in what is in square bracket
 | Categories of data | Audio recording (temporary); transcript with speaker labels and timestamps; call title, date, time, duration; names users give to speakers or the call window shows; people invited according to a connected calendar; summary and the user's own notes; logs, in which a call's title can appear in file names. Conversations may incidentally contain special categories of data under Art. 9 GDPR. Only with *Recognise voices*: voiceprints, which are biometric data under Art. 9 GDPR |
 | Recipients | Internally the user and anyone they pass notes to. The vendor of Noforgetti receives no call data. Only if allowed: the chosen summary provider as processor [name] |
 | Transfers to third countries | None by Noforgetti. With a cloud summary provider [check per provider] |
-| Retention | Audio [x days after the note is written, default 30; 0 means deleted when the note is written]. Notes after [period], deleted by the user. Logs: rotated at 5 MB. Voiceprints on request with *Forget*, unnamed ones after 90 days |
+| Retention | Audio [x days after the note is written, default 30; 0 means deleted when the note is written]. Transcripts [x days, default: unlimited] where there is a summary. Notes after [period], deleted by the user. Logs: rotated at 5 MB. Voiceprints on request with *Forget*, unnamed ones after 90 days |
 | Technical and organisational measures | See the section "Technical and organisational measures" on this page, plus [your own measures such as BitLocker, permissions, usage policy] |
 
 ## Why no data processing agreement is needed
@@ -195,7 +195,7 @@ In many organisations criteria 4, 7 and 8 apply. Then plan a DPIA, or record in 
 | Use for monitoring performance or behaviour | Works agreement, no central storage of notes |
 | Biometric data | Leave *Recognise voices* off |
 | Errors in transcript or summary | Check notes before passing them on. Every summary ends with a reminder to review it |
-| Keeping data too long | Fix *Keep audio* to *Never*, set a retention period for notes |
+| Keeping data too long | Fix *Keep audio* to *Never*, limit *Keep transcripts*, set a retention period for notes |
 
 ## Notices for participants
 

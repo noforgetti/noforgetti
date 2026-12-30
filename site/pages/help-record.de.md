@@ -5,7 +5,7 @@ title: Gespräche aufnehmen mit Noforgetti
 description: Was die Karte tut, wenn ein Gespräch beginnt, die drei Modi, die kleine Anzeige, Aufnehmen von Hand, erkannte Apps, Geräte und was gespeichert bleibt.
 kind: help
 order: 2
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter „Automatik“ in der Seitenleiste → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
@@ -74,6 +74,7 @@ Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) un
 
 - „In Bildschirmfreigaben verbergen“ (Windows, standardmäßig aus) hält Karte und kleine Anzeige aus dem Bild, das die anderen bei deiner Bildschirmfreigabe sehen.
 - „Audio aufbewahren“ hebt den Ton 7, 30 oder 90 Tage auf, oder für immer, verlustfrei verpackt etwa 100 MB pro Stunde. Standard sind 30 Tage. Die Notiz bleibt immer.
+- „Transkripte aufbewahren“ löscht nach einer Frist auch den Wortlaut und behält die Zusammenfassung. Ab Werk bleibt er immer. Mehr dazu unter [Gespräche und Notizen](@help-notes).
 - „Kurze Aufnahmen verwerfen“ löscht Aufnahmen unter 20 Sekunden, zum Beispiel Testanrufe.
 
 ## Einverständnis
