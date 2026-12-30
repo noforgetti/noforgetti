@@ -193,6 +193,8 @@ if ($Real) {
         $env:NOFORGETTI_DATA_DIR = ""
         $null = Run $app @("--uninstall", "--silent")
         Remove-NetFirewallRule -DisplayName "noforgetti-e2e"
+        # The rule that --offline laid down stays when the app goes, and would hold for whatever is tested next.
+        Remove-Item (Join-Path $env:ProgramData "Noforgetti") -Recurse -Force
     }
     foreach ($file in $away) { Rename-Item "$file.away" $file }
     if ($failed.Count) { "FAILED: " + ($failed -join "; "); exit 1 }
