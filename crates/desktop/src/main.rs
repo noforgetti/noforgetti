@@ -365,6 +365,12 @@ pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
 }
 impl Global for MainWindow {}
 
+/// Whether a test runs beside somebody who works on this computer: its windows and its icon are there for the test driver
+/// and for nobody else. Only in builds with the driver.
+pub fn unseen() -> bool {
+    cfg!(feature = "driver") && std::env::var_os("NOFORGETTI_UNSEEN").is_some_and(|v| v == "1")
+}
+
 /// Brings the window forward, or opens it. The view stays where it was: a click on the icon never takes
 /// away an open note or settings page.
 pub fn open_main(cx: &mut App) {
@@ -372,7 +378,7 @@ pub fn open_main(cx: &mut App) {
         if cx.windows().contains(&h) {
             let _ = h.update(cx, |_, window, _| window.activate_window());
             #[cfg(target_os = "macos")]
-            cx.activate(true);
+            cx.activate(!unseen());
             return;
         }
     }
@@ -397,6 +403,8 @@ pub fn open_main(cx: &mut App) {
             closing(window, cx);
             true
         });
+        #[cfg(target_os = "macos")]
+        overlay::leave_unseen(window);
         cx.new(|cx| ui::MainView::new(window, cx))
     });
     cx.spawn(async move |cx| {
@@ -404,7 +412,7 @@ pub fn open_main(cx: &mut App) {
             cx.update(|cx| {
                 cx.set_global(MainWindow(Some(h)));
                 #[cfg(target_os = "macos")]
-                cx.activate(true);
+                cx.activate(!unseen());
             });
         }
         OPENING.store(false, std::sync::atomic::Ordering::SeqCst);

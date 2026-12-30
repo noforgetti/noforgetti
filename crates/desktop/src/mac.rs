@@ -40,7 +40,7 @@ pub fn is_installed() -> bool {
 /// lives in the menu bar alone.
 pub fn show_in_dock(show: bool, cx: &mut App) {
     crate::install::WINDOW.store(show, std::sync::atomic::Ordering::Relaxed);
-    cx.set_activation_policy(if show { ActivationPolicy::Regular } else { ActivationPolicy::Accessory });
+    cx.set_activation_policy(if show && !crate::unseen() { ActivationPolicy::Regular } else { ActivationPolicy::Accessory });
 }
 
 /// The menus at the top of the screen. Called again when the language changes.

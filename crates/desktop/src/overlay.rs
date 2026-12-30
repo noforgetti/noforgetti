@@ -36,7 +36,8 @@ const PILL_RED: u32 = 0xFF615A;
 const PILL_AMBER: u32 = 0xFFC94D;
 const CARD_WIDTH: f32 = 350.0; // 330 plus room for the shadow
 
-/// The pill's states; each has its own width, so the window is opened again when one changes.
+/// The pill's states. Its width stays while a call is recorded, and while its note is written, so that it stands still and
+/// its buttons stay where they are; only a long warning makes it wider.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
     /// `hours`, here and below: the time needs room for them.
@@ -46,8 +47,7 @@ enum Mode {
     Paused { hours: bool },
     /// With what is wrong, in a few words.
     Warning { text: &'static str, hours: bool },
-    /// `percent`: how far the note is stands beside it.
-    Writing { percent: bool },
+    Writing,
     Done,
 }
 
@@ -60,15 +60,19 @@ impl Mode {
         // so that rounding never cuts the last letter.
         let holding = |texts: &[f32], buttons: f32| PILL_LEFT + PILL_ICON + texts.iter().map(|text| PILL_GAP + text).sum::<f32>() + PILL_GAP + buttons + PILL_RIGHT + 3.;
         let widest = |hours: bool| if hours { "00:00:00" } else { "00:00" };
-        match self {
+        let needed = match self {
             Mode::Asking { hours } => holding(&[bold(widest(hours)), plain(keep_question())], buttons(2.)),
-            Mode::Starting => if cfg!(target_os = "macos") { 200. } else { 210. },
-            Mode::Running => if cfg!(target_os = "macos") { 296. } else { 370. },
+            Mode::Starting | Mode::Running => 0.,
             Mode::Paused { hours } => holding(&[plain(&paused(widest(hours)))], buttons(2.)),
             Mode::Warning { text, hours } => holding(&[bold(widest(hours)), plain(text)], buttons(4.)),
-            Mode::Writing { percent } => holding(&[plain(&writing(percent.then_some(100)))], buttons(1.)),
-            Mode::Done => holding(&[plain(t("Note ready", "Notiz fertig"))], bold(t("Open", "Öffnen")) + 16.),
-        }
+            Mode::Writing | Mode::Done => holding(&[plain(&writing(Some(100)))], buttons(1.)).max(holding(&[plain(t("Note ready", "Notiz fertig"))], bold(t("Open", "Öffnen")) + 16.)),
+        };
+        // What a call needs, with its title. On the Mac that is about as much as the rest, so it is as wide all the time.
+        needed.max(match self {
+            _ if cfg!(target_os = "macos") => 296.,
+            Mode::Writing | Mode::Done => 0.,
+            _ => 370.,
+        })
     }
 }
 
@@ -129,6 +133,8 @@ struct Anchor {
 #[derive(Default)]
 struct Overlays {
     open: Option<(AnyWindowHandle, Key)>,
+    /// What stands in the open window, if that is the pill.
+    pill: Option<WeakEntity<Pill>>,
     /// How the open one treats screen shares.
     hidden: bool,
     /// A window is being opened; changes in the meantime are looked at when it is there.
@@ -159,7 +165,7 @@ fn wanted(cx: &App) -> Option<Key> {
             Mode::Running
         })),
         (None, After::Discarded) => Some(Key::Card { discarded: true, reminder: false, remember_box: false }),
-        (None, After::Writing { job, .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Writing { percent: written(cx, Some(*job)).is_some() })),
+        (None, After::Writing { .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Writing)),
         (None, After::Done { .. }) if pill && !c.pill_dismissed => Some(Key::Pill(Mode::Done)),
         _ => None,
     })
@@ -179,13 +185,93 @@ pub fn sync(cx: &mut App) {
     if cx.global::<Overlays>().open.map(|(_, k)| k) == want && (want.is_none() || cx.global::<Overlays>().hidden == hide) {
         return;
     }
+    // From one state of the pill to the next the window stays, and only what stands in it changes. A new one in its place
+    // would flicker.
+    if let (Some((window, Key::Pill(_))), Some(Key::Pill(mode)), Some(pill), true) =
+        (cx.global::<Overlays>().open, want, cx.global::<Overlays>().pill.as_ref().and_then(|p| p.upgrade()), cx.global::<Overlays>().hidden == hide)
+        && cx.windows().contains(&window)
+    {
+        cx.global_mut::<Overlays>().open = Some((window, Key::Pill(mode)));
+        pill.update(cx, |pill, cx| {
+            pill.mode = mode;
+            cx.notify();
+        });
+        return reshape(window, size_of(Key::Pill(mode), cx), cx);
+    }
     close(cx);
     if let Some(key) = want {
         open(key, cx);
     }
 }
 
+/// Gives the pill's window another width. The edge that is nearer to the side of the screen stays where it is.
+fn reshape(window: AnyWindowHandle, s: Size<Pixels>, cx: &mut App) {
+    let Some(bounds) = window.update(cx, |_, window, _| window.bounds()).ok().filter(|b| (b.size.width - s.width).abs() >= px(1.)) else { return };
+    let screen = cx.displays().into_iter().map(|d| d.bounds()).find(|d| d.contains(&bounds.center()));
+    let right = screen.is_none_or(|d| bounds.center().x > d.center().x);
+    // The system answers at once with "it has a new size", which the window can only hear when nobody else has hold of it.
+    cx.spawn(async move |cx| {
+        let native = cx.update(|cx| window.update(cx, |_, window, _| native(window)).ok().flatten());
+        if let Some(native) = native {
+            stretch(&native, s.width, right);
+        }
+    })
+    .detach();
+}
+
+#[cfg(target_os = "macos")]
+fn native(window: &Window) -> Option<objc2::rc::Retained<objc2_app_kit::NSWindow>> {
+    let mut found = None;
+    with_native(window, |native| found = Some(objc2::rc::Retained::from(native)));
+    found
+}
+
+#[cfg(target_os = "macos")]
+fn stretch(native: &objc2_app_kit::NSWindow, width: Pixels, right: bool) {
+    let mut frame = native.frame();
+    let more = f64::from(f32::from(width)) - frame.size.width;
+    frame.size.width += more;
+    if right {
+        frame.origin.x -= more;
+    }
+    native.setFrame_display(frame, true);
+}
+
+/// The window's handle and the scale of its screen.
+#[cfg(windows)]
+fn native(window: &Window) -> Option<(isize, f32)> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match HasWindowHandle::window_handle(window).ok()?.as_raw() {
+        RawWindowHandle::Win32(h) => Some((h.hwnd.get(), window.scale_factor())),
+        _ => None,
+    }
+}
+
+#[cfg(windows)]
+fn stretch(&(hwnd, scale): &(isize, f32), width: Pixels, right: bool) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos};
+    let mut at = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    let width = (f32::from(width) * scale).round() as i32;
+    // Safety: the system refuses a handle that is gone, and the structure outlives the call.
+    unsafe {
+        if GetWindowRect(hwnd as _, &mut at) != 0 {
+            let left = if right { at.right - width } else { at.left };
+            SetWindowPos(hwnd as _, std::ptr::null_mut(), left, at.top, width, at.bottom - at.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn native(_window: &Window) -> Option<()> {
+    None
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn stretch(_native: &(), _width: Pixels, _right: bool) {}
+
 fn close(cx: &mut App) {
+    cx.global_mut::<Overlays>().pill = None;
     let Some((handle, key)) = cx.global_mut::<Overlays>().open.take() else { return };
     // The pill remembers where it was put; the card always opens at the same place.
     if matches!(key, Key::Pill(_)) {
@@ -343,7 +429,11 @@ fn open(key: Key, cx: &mut App) {
         // Card and pill are different views; the window holds either behind one type.
         match key {
             Key::Card { .. } => cx.new(|cx| Root(cx.new(|cx| Card::new(key, cx)).into())),
-            Key::Pill(mode) => cx.new(|cx| Root(cx.new(|cx| Pill::new(mode, window, cx)).into())),
+            Key::Pill(mode) => {
+                let pill = cx.new(|cx| Pill::new(mode, window, cx));
+                cx.global_mut::<Overlays>().pill = Some(pill.downgrade());
+                cx.new(|_| Root(pill.into()))
+            }
         }
     });
     cx.spawn(async move |cx| {
@@ -359,6 +449,10 @@ fn open(key: Key, cx: &mut App) {
             };
             if opened.is_err() {
                 log::warn!("the card or pill window did not open");
+            }
+            // The test driver puts every new window where the main one would be.
+            if let (true, Ok((handle, _))) = (cfg!(feature = "driver"), &opened) {
+                let _ = handle.update(cx, |_, window, _| move_by(window, origin - window.bounds().origin));
             }
             // The state moved on while the window was opening.
             if again || opened.is_err() {
@@ -413,6 +507,18 @@ fn flatten_frame(window: &Window) {
         native.setStyleMask(NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel);
         native.setHasShadow(false);
     });
+    leave_unseen(window);
+}
+
+/// For `unseen`: the window is there, but clear as air and no obstacle for the mouse.
+#[cfg(target_os = "macos")]
+pub fn leave_unseen(window: &Window) {
+    if crate::unseen() {
+        with_native(window, |native| {
+            native.setAlphaValue(0.);
+            native.setIgnoresMouseEvents(true);
+        });
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -580,12 +686,7 @@ impl Pill {
         let call = rec::state(cx);
         cx.observe(&call, |_, _, cx| cx.notify()).detach();
         let model = app::model(cx);
-        cx.observe(&model, |_, _, cx| {
-            cx.notify();
-            // The first percent needs more room.
-            cx.defer(sync);
-        })
-        .detach();
+        cx.observe(&model, |_, _, cx| cx.notify()).detach();
         // The clock moves once a second even when nothing else changes. In between: whether it was dropped where nobody
         // can take hold of it any more, or its screen went away.
         let _tick = cx.spawn_in(window, async move |this, cx| {
@@ -713,10 +814,10 @@ impl Render for Pill {
                     pill_button("stop", crate::filled("square"), t("Stop", "Stopp"), cx, rec::stop).into_any_element(),
                 ]))
                 .into_any_element(),
-            Mode::Writing { percent } => shell
+            Mode::Writing => shell
                 // It turns as long as something is being done, also while the percentage stays the same for a while.
                 .child(Spinner::new().icon(IconName::LoaderCircle).with_size(px(PILL_ICON)).color(white).ease(|t| t))
-                .child(text(writing(job.and_then(|job| written(cx, Some(job))).filter(|_| percent)).into(), white))
+                .child(text(writing(job.and_then(|job| written(cx, Some(job)))).into(), white))
                 // A long call takes its time, and nobody needs to look at this meanwhile. "Note ready" comes all the same.
                 .child(group(vec![pill_button("hide", IconName::Minus, t("Hide", "Ausblenden"), cx, rec::dismiss_pill).into_any_element()]))
                 .into_any_element(),

@@ -79,6 +79,9 @@ pub fn setup(cx: &mut App) -> anyhow::Result<()> {
         .with_tooltip(format!("Noforgetti – {}", t("Ready", "Bereit")))
         .with_icon(draw(Look::Ready, false, icon_size()))
         .build()?;
+    if crate::unseen() {
+        let _ = tray.set_visible(false);
+    }
     cx.set_global(Tray {
         icon: tray,
         built: None,
@@ -540,18 +543,24 @@ fn animate(id: u64, cx: &mut App) {
 /// RGBA pixels with premultiplied alpha; shapes are given as "is this point inside" and get a soft edge from
 /// 4 x 4 samples per pixel. Shapes on whole pixels come out exactly crisp.
 struct Canvas {
+    /// The width; as wide as high (`n`) except in the menu bar of a Mac, where a mark has room beside the bars.
+    w: u32,
     n: u32,
     px: Vec<f32>,
 }
 
 impl Canvas {
     fn new(n: u32) -> Self {
-        Self { n, px: vec![0.0; (n * n * 4) as usize] }
+        Self::wide(n, n)
+    }
+
+    fn wide(w: u32, n: u32) -> Self {
+        Self { w, n, px: vec![0.0; (w * n * 4) as usize] }
     }
 
     fn each(&mut self, inside: &dyn Fn(f32, f32) -> bool, mut apply: impl FnMut(&mut [f32], f32)) {
         for y in 0..self.n {
-            for x in 0..self.n {
+            for x in 0..self.w {
                 let mut hit = 0;
                 for j in 0..4 {
                     for i in 0..4 {
@@ -559,7 +568,7 @@ impl Canvas {
                     }
                 }
                 if hit > 0 {
-                    let i = ((y * self.n + x) * 4) as usize;
+                    let i = ((y * self.w + x) * 4) as usize;
                     apply(&mut self.px[i..i + 4], hit as f32 / 16.0);
                 }
             }
@@ -590,9 +599,9 @@ impl Canvas {
             rgba.push((a * 255.0).round() as u8);
         }
         #[cfg(target_os = "macos")]
-        return tray_icon::Icon::from_rgba_with_scale(rgba, self.n, self.n, 2.0).expect("valid icon");
+        return tray_icon::Icon::from_rgba_with_scale(rgba, self.w, self.n, 2.0).expect("valid icon");
         #[cfg(not(target_os = "macos"))]
-        tray_icon::Icon::from_rgba(rgba, self.n, self.n).expect("valid icon")
+        tray_icon::Icon::from_rgba(rgba, self.w, self.n).expect("valid icon")
     }
 }
 
@@ -654,6 +663,26 @@ fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f
     }
 }
 
+/// The menu bar has room to the side: there the mark stands beside the four bars, and the logo stays whole. In the square
+/// that Windows gives an icon it has to sit on them.
+const BESIDE: bool = cfg!(target_os = "macos");
+
+/// The bars and a round mark: where it goes (centre x, centre y, radius). Below a badge the bars are cut out.
+fn marked(n: u32, ink: [u8; 3], heights: [f32; 4]) -> (Canvas, (f32, f32, f32)) {
+    if BESIDE {
+        let d = (n as f32 / 3.0).round();
+        let mut c = Canvas::wide(n + (n as f32 / 9.0).round() as u32 + d as u32, n);
+        bars(&mut c, ink, heights, None);
+        let mark = (c.w as f32 - d / 2.0, n as f32 / 2.0, d / 2.0);
+        return (c, mark);
+    }
+    let mut c = Canvas::new(n);
+    let (x, y, r, gap) = badge(n);
+    bars(&mut c, ink, heights, Some((x, y, r, gap)));
+    c.erase(&disc(x, y, r + gap));
+    (c, (x, y, r))
+}
+
 /// The round badge in the bottom right corner: (centre x, centre y, radius, clear ring around it).
 fn badge(n: u32) -> (f32, f32, f32, f32) {
     let d = (n as f32 * 0.5).round_ties_even().max(6.0);
@@ -674,9 +703,8 @@ fn canvas(look: Look, light: bool, n: u32) -> Canvas {
         Look::Ready => bars(&mut c, p.brand, LOGO, None),
         Look::Recording => return recording_canvas(0, light, n),
         Look::RecordingPaused => {
-            bars(&mut c, p.ink, LOGO, Some(badge(n)));
-            let (x, y, r, gap) = badge(n);
-            c.erase(&disc(x, y, r + gap));
+            let (x, y, r);
+            (c, (x, y, r)) = marked(n, p.ink, LOGO);
             c.paint(p.amber, &disc(x, y, r));
         }
         Look::AutomaticPaused => {
@@ -690,10 +718,9 @@ fn canvas(look: Look, light: bool, n: u32) -> Canvas {
         }
         Look::Working => {
             // Neutral bars with an open ring in the brand colour: a circle without its top left quarter.
-            bars(&mut c, p.ink, LOGO, Some(badge(n)));
-            let (x, y, r, gap) = badge(n);
-            c.erase(&disc(x, y, r + gap));
-            let stroke = (nf / 10.0).max(1.5);
+            let (x, y, r);
+            (c, (x, y, r)) = marked(n, p.ink, LOGO);
+            let stroke = (nf / if BESIDE { 16.0 } else { 10.0 }).max(1.5);
             let mid = r - stroke / 2.0;
             c.paint(p.brand, &move |px, py| {
                 let (dx, dy) = (px - x, py - y);
@@ -713,15 +740,14 @@ fn canvas(look: Look, light: bool, n: u32) -> Canvas {
     c
 }
 
-/// One frame of the recording loop: neutral bars rising and falling a little out of step, a red dot that stays.
+/// One frame of the recording loop: neutral bars rising and falling a little out of step, a red dot that stays. Beside the
+/// dot they breathe and stay the logo; under a badge they are all about as high, or two of them would vanish.
 fn recording_canvas(frame: usize, light: bool, n: u32) -> Canvas {
     let p = palette(light);
     let t = frame as f32 * std::f32::consts::TAU / FRAMES as f32;
-    let heights = std::array::from_fn(|bar| 0.76 + 0.24 * (t - bar as f32 * 1.1).sin());
-    let mut c = Canvas::new(n);
-    bars(&mut c, p.ink, heights, Some(badge(n)));
-    let (x, y, r, gap) = badge(n);
-    c.erase(&disc(x, y, r + gap));
+    let wave = |bar: usize| (t - bar as f32 * 1.1).sin();
+    let heights = std::array::from_fn(|bar| if BESIDE { LOGO[bar] * (0.84 + 0.16 * wave(bar)) } else { 0.76 + 0.24 * wave(bar) });
+    let (mut c, (x, y, r)) = marked(n, p.ink, heights);
     c.paint(p.red, &disc(x, y, r));
     c
 }
@@ -733,20 +759,40 @@ fn recording_frames(light: bool, n: u32) -> Vec<tray_icon::Icon> {
 #[cfg(test)]
 mod tests {
     // Not `use super::*`: that brings in GPUI Kit's own `test` attribute in place of the standard one.
-    use super::{Canvas, FRAMES, Look, canvas, recording_canvas};
+    use super::{BESIDE, Canvas, FRAMES, Look, canvas, recording_canvas};
 
-    /// Share of the square the drawn pixels span, per axis, in percent.
+    /// Share of the square the drawn pixels span, per axis, in percent; more where a mark stands beside the bars.
     fn span(c: &Canvas) -> (u32, u32) {
         let n = c.n;
-        let (mut x0, mut x1, mut y0, mut y1) = (n, 0, n, 0);
+        let (mut x0, mut x1, mut y0, mut y1) = (c.w, 0, n, 0);
         for y in 0..n {
-            for x in 0..n {
-                if c.px[((y * n + x) * 4 + 3) as usize] > 0.0 {
+            for x in 0..c.w {
+                if c.px[((y * c.w + x) * 4 + 3) as usize] > 0.0 {
                     (x0, x1, y0, y1) = (x0.min(x), x1.max(x + 1), y0.min(y), y1.max(y + 1));
                 }
             }
         }
         ((x1 - x0) * 100 / n, (y1 - y0) * 100 / n)
+    }
+
+    /// The pictures as SVG, to look at: `NOFORGETTI_ICONS=<file> cargo test -p noforgetti icons_to_look_at -- --ignored`
+    #[test]
+    #[ignore = "writes a file"]
+    fn icons_to_look_at() {
+        let mut all = String::new();
+        for (row, (light, back)) in [(false, "#107D7F"), (true, "#F0F0F0")].into_iter().enumerate() {
+            let looks = [Look::Ready, Look::RecordingPaused, Look::Working, Look::AutomaticPaused, Look::Problem];
+            let shown = looks.map(|look| canvas(look, light, 36)).into_iter().chain((0..FRAMES).step_by(3).map(|f| recording_canvas(f, light, 36)));
+            all += &format!("<rect y='{}' width='760' height='56' fill='{back}'/>", row * 56);
+            for (i, c) in shown.enumerate() {
+                for (at, p) in c.px.chunks(4).enumerate().filter(|(_, p)| p[3] > 0.0) {
+                    let (x, y) = (at as u32 % c.w + 10 + i as u32 * 68, at as u32 / c.w + 10 + row as u32 * 56);
+                    let [r, g, b] = [p[0], p[1], p[2]].map(|v| (v / p[3] * 255.0).round());
+                    all += &format!("<rect x='{x}' y='{y}' width='1' height='1' fill='rgb({r},{g},{b})' fill-opacity='{}'/>", p[3]);
+                }
+            }
+        }
+        std::fs::write(std::env::var("NOFORGETTI_ICONS").unwrap(), format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 112' shape-rendering='crispEdges'>{all}</svg>")).unwrap();
     }
 
     /// The glyph fills the square like the system's own icons, at every size Windows asks for (a 32 px picture
@@ -759,7 +805,7 @@ mod tests {
             for f in 0..FRAMES {
                 let (w, h) = span(&recording_canvas(f, false, n));
                 // The bars move, so a frame may be a little lower.
-                assert!(w >= 85 && h >= 65, "recording frame {f} at {n}: {w} x {h} %");
+                assert!(w >= 85 && h >= if BESIDE { 58 } else { 65 }, "recording frame {f} at {n}: {w} x {h} %");
             }
             for look in [Look::RecordingPaused, Look::AutomaticPaused, Look::Working, Look::Problem] {
                 let (w, h) = span(&canvas(look, true, n));
