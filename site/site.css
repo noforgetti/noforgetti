@@ -405,6 +405,13 @@ img { max-width: 100%; height: auto; display: block; }
 /* ---- pricing ---- */
 .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .plan { display: flex; flex-direction: column; padding: 36px; border-radius: var(--r); background: var(--band); }
+/* The two cards side by side share their rows, so that the prices, the lists and the buttons stand level. */
+@media (min-width: 721px) {
+  .plans:not(.three) > .plan { display: grid; grid-template-rows: subgrid; grid-row: span 6; row-gap: 0; align-content: start; }
+  .plans:not(.three) > .plan > * { align-self: start; }
+  .plans:not(.three) > .plan > .btn { align-self: start; justify-self: stretch; }
+  .plans:not(.three) .cta .btn { flex: 1 1 0; }
+}
 /* The free plan stands out: dark like the app and the header, the lime button glows on it. */
 .plan:not(.biz) { background: #292929; color: #F6F6F2; box-shadow: 0 30px 60px -36px rgba(31, 31, 28, .55); }
 .plan:not(.biz) .name { color: #B9B9B2; }
