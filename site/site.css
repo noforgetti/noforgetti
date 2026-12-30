@@ -427,7 +427,6 @@ img { max-width: 100%; height: auto; display: block; }
 .plan .desc { margin: 18px 0 28px; color: var(--ink2); font-size: 16px; }
 .plan .cta { margin: auto 0 0; justify-content: flex-start; }
 .plan > .btn { margin-top: auto; align-self: flex-start; }
-.plan .cost + .btn { margin-top: 32px; }
 .plans.three { grid-template-columns: repeat(3, 1fr); }
 .plan:not(.biz) .cost small { color: #B9B9B2; }
 .plan-list { margin: 22px 0 28px; padding: 0; list-style: none; color: var(--ink2); font-size: 16px; line-height: 1.45; }
