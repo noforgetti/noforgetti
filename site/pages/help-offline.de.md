@@ -5,7 +5,7 @@ title: Komplett offline nutzen
 description: Noforgetti ganz ohne Internet: Offline-Paket mit App und Modellen auf den Stick, oder die Modelle woanders laden und einlesen. Schritt für Schritt.
 kind: help
 order: 8
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti kommt ohne Internet aus: Aufnehmen, Transkribieren, Sprecher unterscheiden, Zusammenfassen und „Fragen“ laufen auf dem Rechner. Nur die Modelle müssen einmal dorthin. Dafür gibt es drei Wege, und bei den ersten beiden geht der Rechner kein einziges Mal ins Internet.
@@ -51,7 +51,7 @@ Schalte auf der ersten Seite „Komplett offline“ ein und klick auf „Los geh
 
 ## Was im Offline-Modus gilt
 
-Links unten im Fenster steht „Offline“. Noforgetti sucht nicht nach Updates, liest keinen Kalender, sendet kein Feedback und keine Absturzberichte, verlängert keine Lizenz und benutzt keinen Online-Dienst. Klickst du später selbst auf ein weiteres Modell, fragt es, ob es dafür einmal ins Internet darf. Wer den Offline-Modus ausschalten will, wird ebenfalls gefragt.
+Links unten im Fenster steht „Offline“. Noforgetti sucht nicht nach Updates, holt keinen Kalender aus dem Internet (die Kalender, die dein Mac selbst kennt, liest es weiter), sendet kein Feedback und keine Absturzberichte, verlängert keine Lizenz und benutzt keinen Online-Dienst. Klickst du später selbst auf ein weiteres Modell, fragt es, ob es dafür einmal ins Internet darf. Wer den Offline-Modus ausschalten will, wird ebenfalls gefragt.
 
 Legt eure IT den Offline-Modus per Regel fest, geht auch das nicht mehr: Dann kommen Modelle nur aus einem Ordner. Wie das für alle Rechner geht, steht unter [Noforgetti im Unternehmen verteilen](/de/verteilen/#ganz-ohne-internet).
 

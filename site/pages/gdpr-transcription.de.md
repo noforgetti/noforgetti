@@ -4,10 +4,10 @@ slug: meeting-transkription-dsgvo
 title: KI-Meetingprotokoll und DSGVO: was lokal bleibt
 description: Was bei lokaler Transkription auf dem Rechner bleibt, was ihn verlassen kann und was Einwilligung, Art. 13 DSGVO und Betriebsrat bedeuten.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-30
 ---
 
-Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Modelle, für die tägliche Frage nach einer neuen Version und, mit einer Lizenz mit Enddatum, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Dazu kommt der Kalender, wenn jemand seinen verbindet. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
+Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribiert sie dort. Audio verlässt den Rechner von sich aus nie. Es gibt keinen Noforgetti-Server für Gespräche und kein Konto, der Herausgeber bekommt also weder Aufnahmen noch Transkripte zu sehen. Von sich aus geht Noforgetti nur für drei Dinge ins Internet: für den einmaligen Download der Modelle, für die tägliche Frage nach einer neuen Version und, mit einer Lizenz mit Enddatum, für die Verlängerung kurz vor Ablauf, bei der nur die Lizenz-ID übertragen wird. Dazu kommt der Kalender, wenn jemand seinen per Link verbindet. Wer gar keine Verbindung will, schaltet den Offline-Modus ein. Ein Transkript verlässt den Rechner nur in einem Fall: wenn jemand für Zusammenfassungen ChatGPT oder einen anderen Cloud-Anbieter wählt. Was das für den Datenschutz nach DSGVO heißt, steht auf dieser Seite. Sie ist eine Information und keine Rechtsberatung.
 
 ## Was auf dem Rechner bleibt
 
@@ -30,7 +30,7 @@ Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt n
 | Beim ersten Start, bei einem anderen Modell oder wenn der Benutzer das eingebaute Zusammenfassungs-Modell lädt | `huggingface.co`, `github.com` | Nichts über den Benutzer, die Modelldateien werden heruntergeladen |
 | Einmal täglich, abschaltbar | `github.com` | Nichts über den Benutzer, gelesen wird eine kleine Versionsangabe |
 | Kurz bevor eine Lizenz mit Enddatum abläuft | `license.noforgetti.com` | Die Lizenz-ID |
-| Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Server im Kalender-Link | Der Abruf des Links, sonst nichts |
+| Nur mit einem per Link verbundenen Kalender: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Server im Kalender-Link | Der Abruf des Links, sonst nichts |
 | Nur bei einer Zusammenfassung mit ChatGPT oder einem Anbieter per API-Schlüssel | OpenAI oder der gewählte Anbieter | Titel, Uhrzeiten, eigene Notizen, Transkript, Wortliste, der eigene Name und die Namen der Eingeladenen aus dem Kalender |
 | Nur wenn der Benutzer im Feedback-Fenster auf **Senden** klickt | Sentry, gehostet in der EU | Die Nachricht und die Angaben, die vor dem Senden angezeigt werden |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus) | Sentry, gehostet in der EU | Ein Absturzbericht ohne Namen, Aufnahmen und Transkripte |

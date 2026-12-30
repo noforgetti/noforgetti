@@ -4,10 +4,10 @@ slug: gdpr-meeting-transcription
 title: AI meeting minutes and the GDPR: what stays local
 description: What stays on your computer with local transcription, what can leave it, and what consent, Art. 13 GDPR and the works council mean.
 kind: solution
-updated: 2026-12-18
+updated: 2026-12-30
 ---
 
-Noforgetti records and transcribes calls on the user's own computer ({{os}}). On its own, audio never leaves the computer. There is no Noforgetti server for calls and no account, so the publisher never receives recordings or transcripts. On its own, Noforgetti goes online for three things: the one-time download of the speech models, the daily check for a new version, and, with a licence that has an end date, the renewal shortly before it runs out, which sends nothing but the licence ID. The calendar joins them if someone connects theirs. Whoever wants no connection at all switches on offline mode. A transcript leaves the computer in one case only: when the user picks ChatGPT or another cloud provider for summaries. This page explains what that means for data protection under the GDPR. It is information, not legal advice.
+Noforgetti records and transcribes calls on the user's own computer ({{os}}). On its own, audio never leaves the computer. There is no Noforgetti server for calls and no account, so the publisher never receives recordings or transcripts. On its own, Noforgetti goes online for three things: the one-time download of the speech models, the daily check for a new version, and, with a licence that has an end date, the renewal shortly before it runs out, which sends nothing but the licence ID. The calendar joins them if someone connects theirs with a link. Whoever wants no connection at all switches on offline mode. A transcript leaves the computer in one case only: when the user picks ChatGPT or another cloud provider for summaries. This page explains what that means for data protection under the GDPR. It is information, not legal advice.
 
 ## What stays on the computer
 
@@ -30,7 +30,7 @@ Noforgetti's window is part of the program, not a web page. It loads nothing fro
 | First start, when another model is chosen, or when the user downloads the built-in summary model | `huggingface.co`, `github.com` | Nothing about the user; the model files are downloaded |
 | Once a day, can be switched off | `github.com` | Nothing about the user; a small piece of version information is read |
 | Shortly before a licence with an end date runs out | `license.noforgetti.com` | The licence ID |
-| Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the calendar link | The request for the link, nothing else |
+| Only with a calendar connected by link: at the start, every 15 minutes and when a recording starts | The server in the calendar link | The request for the link, nothing else |
 | Only when a summary runs with ChatGPT or an API-key provider | OpenAI, or the provider the user chose | Title, times, the user's own notes, the transcript, the word list, the user's name and the names of the people the calendar says were invited |
 | Only when the user clicks **Send** in the feedback window | Sentry, hosted in the EU | The message and the facts shown before sending |
 | Only when the user has switched on *Send crash reports* (off by default) | Sentry, hosted in the EU | A crash report without names, recordings or transcripts |

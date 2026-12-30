@@ -28,6 +28,8 @@ pub struct State {
     pub links: Vec<String>,
     /// Of all calendars together.
     appointments: Vec<Appointment>,
+    /// Of those that lie on this computer: they also count in offline mode.
+    here: Vec<Appointment>,
     /// What each link gave last, and why its latest reading failed.
     read: HashMap<String, (Vec<Appointment>, Option<String>)>,
     read_at: Option<f64>,
@@ -36,6 +38,9 @@ pub struct State {
     pub connecting: bool,
     /// Why the pasted link was not connected.
     problem: Option<String>,
+    /// macOS keeps the calendars of this Mac to itself: only the system settings change that.
+    #[cfg(target_os = "macos")]
+    refused: bool,
     /// Start and title of the next conversation as last shown; the page is drawn again when it changes.
     shown: Option<(i64, String)>,
 }
@@ -76,9 +81,19 @@ fn read_links(links: &[String]) -> Read {
 }
 
 impl Model {
-    /// The appointments of all calendars. None in offline mode, which promises that no calendar is used.
+    /// The appointments of all calendars. In offline mode only those on this computer: nothing is fetched then.
     pub fn appointments(&self) -> &[Appointment] {
-        if self.config.privacy.offline { &[] } else { &self.calendar.appointments }
+        if self.config.privacy.offline { &self.calendar.here } else { &self.calendar.appointments }
+    }
+
+    /// Whether a calendar is fetched from the internet, and not only read on this computer.
+    pub fn fetches_calendar(&self) -> bool {
+        self.calendar.links.iter().any(|link| link != calendar::THIS_MAC)
+    }
+
+    /// Whether this calendar is not read now, because it would have to be fetched.
+    fn calendar_waits(&self, link: &str) -> bool {
+        self.config.privacy.offline && link != calendar::THIS_MAC
     }
 
     /// The next conversation in the calendar, today or tomorrow.
@@ -88,10 +103,10 @@ impl Model {
 
     /// Reads the calendars again. The old appointments stay until the new ones are there.
     fn read_calendar(&mut self, cx: &mut Context<Self>) {
-        if self.calendar.links.is_empty() || self.calendar.reading || self.config.privacy.offline {
+        let links: Vec<String> = self.calendar.links.iter().filter(|link| !self.calendar_waits(link)).cloned().collect();
+        if links.is_empty() || self.calendar.reading {
             return;
         }
-        let links = self.calendar.links.clone();
         self.calendar.reading = true;
         settings_state::run_job(cx, move |_: &dyn Fn(())| read_links(&links), |m, ev, cx| {
             let settings_state::Ev::Done(read) = ev else { return };
@@ -116,6 +131,7 @@ impl Model {
         s.read.retain(|link, _| s.links.contains(link));
         s.appointments = s.read.values().flat_map(|(a, _)| a.clone()).collect();
         calendar::in_order(&mut s.appointments);
+        s.here = s.read.get(calendar::THIS_MAC).map(|(a, _)| a.clone()).unwrap_or_default();
         cx.notify();
         cx.defer(recording::name_after_appointment);
     }
@@ -185,6 +201,31 @@ impl Model {
         });
     }
 
+    /// The calendars of this Mac: macOS asks the user once, then they are read like any other.
+    #[cfg(target_os = "macos")]
+    fn connect_this_mac(&mut self, cx: &mut Context<Self>) {
+        use noforgetti_core::calendar_mac;
+        if self.calendar.connecting {
+            return;
+        }
+        (self.calendar.problem, self.calendar.refused, self.calendar.connecting) = (None, false, true);
+        cx.notify();
+        let work = move |_: &dyn Fn(())| calendar_mac::allowed().unwrap_or_else(calendar_mac::ask).then(|| read_links(&[calendar::THIS_MAC.to_string()]));
+        settings_state::run_job(cx, work, |m, ev, cx| {
+            let settings_state::Ev::Done(read) = ev else { return };
+            m.calendar.connecting = false;
+            cx.notify();
+            let Some(read) = read else { return m.calendar.refused = true };
+            let mut links = m.calendar.links.clone();
+            links.insert(0, calendar::THIS_MAC.to_string());
+            if let Err(e) = calendar::keep_links(&links) {
+                return m.calendar.problem = Some(format!("{e:#}"));
+            }
+            m.calendar.links = links;
+            m.take_appointments(read, cx);
+        });
+    }
+
     fn disconnect_calendar(&mut self, link: &str, cx: &mut Context<Self>) {
         let links: Vec<String> = self.calendar.links.iter().filter(|l| *l != link).cloned().collect();
         if let Err(e) = calendar::keep_links(&links) {
@@ -233,13 +274,13 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
         .map(|(i, link)| {
             let read = s.read.get(link);
             let (of_link, failed) = read.map_or((&[][..], None), |(a, e)| (&a[..], e.as_ref()));
-            let state = if m.config.privacy.offline {
+            let state = if m.calendar_waits(link) {
                 t("Offline mode is on: the calendar is not read.", "Der Offline-Modus ist an: Der Kalender wird nicht gelesen.").to_string()
             } else if read.is_none() {
                 t("Reading …", "Wird gelesen …").to_string()
             } else if let Some(why) = failed {
                 if of_link.is_empty() { why.clone() } else { format!("{why} {}", t("Showing what was read last.", "Gezeigt wird, was zuletzt gelesen wurde.")) }
-            } else if calendar::only_busy(of_link) {
+            } else if link != calendar::THIS_MAC && calendar::only_busy(of_link) {
                 t("Connected, but this link only says when you are busy. When you create it, choose “Can view all details”.", "Verbunden, aber dieser Link verrät nur, wann du beschäftigt bist. Wähl beim Erstellen „Kann alle Details anzeigen“.").to_string()
             } else {
                 match calendar::next(of_link, now()) {
@@ -250,7 +291,7 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
             let gone = link.clone();
             row_i(
                 Lucide::CalendarDays,
-                calendar::host(link).to_string(),
+                if link == calendar::THIS_MAC { t("The calendars of this Mac", "Die Kalender auf diesem Mac").to_string() } else { calendar::host(link).to_string() },
                 Some(state.into()),
                 Button::new(("calendar-off", i)).label(t("Disconnect", "Trennen")).small().outline().on_click(move |_, _, cx| {
                     app::model(cx).update(cx, |m, cx| m.disconnect_calendar(&gone, cx))
@@ -259,6 +300,37 @@ pub fn rows(m: &Model, cx: &App) -> Vec<AnyElement> {
             )
         })
         .collect();
+    // One click instead of a link, where the computer knows the calendars itself.
+    #[cfg(target_os = "macos")]
+    if !s.links.iter().any(|link| link == calendar::THIS_MAC) {
+        let (says, button) = if s.refused {
+            let open = Button::new("calendar-allow").label(t("Open settings", "Einstellungen öffnen"));
+            (
+                t("macOS does not let Noforgetti read the calendar. You can allow it under Privacy & Security → Calendars.", "macOS lässt Noforgetti den Kalender nicht lesen. Erlauben kannst du es unter Datenschutz & Sicherheit → Kalender."),
+                open.on_click(|_, _, cx| {
+                    cx.open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars");
+                    app::model(cx).update(cx, |m, cx| { m.calendar.refused = false; cx.notify() })
+                }),
+            )
+        } else {
+            let connect = Button::new("calendar-mac").label(t("Use", "Verwenden")).loading(s.connecting);
+            (
+                t("Conversations are then called like your appointments, and the note knows who was invited. macOS asks you once, nothing goes online.", "Gespräche heißen dann wie deine Termine, und die Notiz weiß, wer eingeladen war. macOS fragt dich einmal, nichts geht ins Internet."),
+                connect.on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.connect_this_mac(cx))),
+            )
+        };
+        rows.push(row_i(Lucide::CalendarDays, t("The calendars of this Mac", "Die Kalender auf diesem Mac"), Some(says.into()), button.small().outline(), cx));
+    }
+    // The link is for a calendar the Mac does not know, so it stays out of the way there.
+    if cfg!(target_os = "macos") && !m.fetches_calendar() && (m.config.privacy.offline || !m.settings.is_open("calendar-link")) {
+        // Offline it could not be fetched.
+        if m.config.privacy.offline {
+            return rows;
+        }
+        let more = Button::new("calendar-link").link().small().label(t("Connect another calendar with a link", "Anderen Kalender per Link verbinden"));
+        rows.push(wide_row(h_flex().child(more.on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.toggle_open("calendar-link", cx))))));
+        return rows;
+    }
     let open = m.settings.is_open("calendar-help");
     let field = settings_state::ui(cx).calendar.clone();
     let empty = field.read(cx).value().trim().is_empty();

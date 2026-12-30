@@ -4,7 +4,7 @@ slug: datenschutz-unterlagen
 title: Für Datenschutzbeauftragte und Betriebsräte
 description: Systembeschreibung, TOM, Muster fürs Verarbeitungsverzeichnis, DSFA-Vorprüfung, Hinweistexte und Anlage zur Betriebsvereinbarung für Noforgetti.
 kind: privacy
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti läuft unter {{os}}. Es nimmt Gespräche auf dem Rechner des Benutzers auf, wandelt sie dort in Text um und schreibt daraus Notizen als Textdateien. Hier steht, was Datenschutzbeauftragte und Betriebsräte vor der Einführung brauchen, Abschnitt für Abschnitt zum Übernehmen in eure eigenen Unterlagen. Die Angaben gelten für Noforgetti 0.9 (Stand Dezember 2026) und stammen aus dem Quellcode, der öffentlich ist und sich prüfen lässt. Noch mehr Einzelheiten stehen in der [Datenschutzerklärung der App](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md#deutsch).
@@ -70,7 +70,7 @@ Ist der Ordner *Dokumente* per OneDrive umgeleitet, liegt auch der Standard-Noti
 | Nur nach Klick auf **Senden** im Feedback | Sentry, `ingest.de.sentry.io` (EU) | Die Nachricht, die Version der App, Windows-Version und Build, die Architektur, das Sprachmodell und die App-Sprache. Bei einem Problem die letzten 300 Protokollzeilen nur, wenn der Benutzer das Häkchen setzt; sie werden vorher bereinigt |
 | Nur wenn der Benutzer *Absturzberichte senden* eingeschaltet hat (standardmäßig aus): beim nächsten Start nach einem Absturz | Sentry, `ingest.de.sentry.io` (EU) | Der bereinigte Fehler mit seiner Stelle im Programm, dieselben Angaben wie oben und die bereinigten letzten 300 Protokollzeilen |
 | Nur wenn der Benutzer für Zusammenfassungen ChatGPT oder einen Anbieter per API-Schlüssel wählt | Dieser Anbieter, etwa OpenAI, Google, Mistral oder OpenRouter | Für jede zusammengefasste Notiz der Text der Notiz (Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript), dazu die Wortliste, der Name des Benutzers, die Namen der Eingeladenen aus dem Kalender und die eigene Vorlage, falls eine benutzt wird. *Fragen* sendet Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), Zusammenfassung und Auszüge der passenden Notizen, bei einer Frage zu einem einzelnen Gespräch dessen ganzen Text. *Übersetzen* sendet den zu übersetzenden Text. Beide nutzen denselben Anbieter |
-| Nur mit einem verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den der Benutzer eingetragen hat, etwa `calendar.google.com` | Der Abruf des Links, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
+| Nur mit einem per Link verbundenen Kalender: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Server in dem Link, den der Benutzer eingetragen hat, etwa `calendar.google.com` | Der Abruf des Links, sonst nichts. Die Termine bleiben im Arbeitsspeicher |
 
 Wie jeder Webserver sehen GitHub, Hugging Face, der Lizenz-Server und ein Cloud-Anbieter bei diesen Abrufen die IP-Adresse. Im Offline-Modus (**Einstellungen → Datenschutz**) findet keine dieser Anfragen statt. Ollama und ein eigener Server werden unter der eingestellten Adresse erreicht, Ollama standardmäßig auf diesem Rechner. Ein Ollama oder eigener Server auf einem anderen Rechner gilt als Empfänger wie ein Cloud-Anbieter, und die App sagt das auch. Eine Liste aller Adressen für Proxy und Firewall steht unter [Noforgetti im Unternehmen verteilen](/de/verteilen/).
 

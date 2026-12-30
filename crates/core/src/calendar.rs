@@ -1,6 +1,8 @@
 //! The user's appointments from the private link every calendar offers (.ics): so a conversation is called what the
 //! appointment is called, and the note knows who was invited. No sign-in and no account: the app only fetches the
 //! link. Whoever has it can read the calendar, so it is kept like a key and never written to a log.
+//!
+//! On a Mac the calendars of the Mac itself can be read, too, once the user allows it (`calendar_mac.rs`).
 
 use crate::i18n::t;
 use crate::summary::secrets::Secrets;
@@ -15,6 +17,8 @@ use std::io::Read as _;
 
 /// What the connection log shows instead of the link's path, which is the secret.
 pub const SHOWN: &str = "/(your private calendar link)";
+/// Stands among the links for the calendars of this Mac.
+pub const THIS_MAC: &str = "mac:";
 /// The name the links are kept under among the keys, one per line.
 const KEPT: &str = "calendar";
 /// No calendar anybody uses is larger; an answer without end must not fill the memory.
@@ -65,6 +69,10 @@ pub fn host(link: &str) -> &str {
 
 /// Fetches a link and reads its appointments between the two moments (Unix seconds).
 pub fn fetch(link: &str, from: i64, to: i64) -> Result<Vec<Appointment>> {
+    #[cfg(target_os = "macos")]
+    if link == THIS_MAC {
+        return crate::calendar_mac::appointments(from, to);
+    }
     fetch_link(link, from, to).map_err(|e| {
         // The address may stand in the error of a proxy or a parser.
         let said = format!("{e:#}").replace(link, host(link));
@@ -324,38 +332,70 @@ fn appointment(event: &ICalendarComponent, owner: Option<&str>, start: i64, end:
     }
     let text = |what: Prop| event.property(&what).and_then(|p| p.values.first()?.as_text()).unwrap_or_default().trim();
     let title = text(Prop::Summary);
-    // Outlook puts the state into the title of an appointment someone else called off.
-    if ["Canceled:", "Cancelled:", "Abgesagt:"].iter().any(|c| title.starts_with(c)) {
+    if called_off(title) {
         return None;
     }
-    let mut people: Vec<String> = Vec::new();
-    for who in event.entries.iter().filter(|e| matches!(e.name, Prop::Attendee | Prop::Organizer)) {
+    let invited = event.entries.iter().filter(|e| matches!(e.name, Prop::Attendee | Prop::Organizer)).map(|who| {
         let said = |p: Param| who.parameter(&p).and_then(|v| v.as_text()).unwrap_or_default().to_string();
-        if owner.is_some() && who.calendar_address().map(str::to_lowercase).as_deref() == owner {
-            if said(Param::Partstat).eq_ignore_ascii_case("DECLINED") {
+        let address = who.calendar_address().unwrap_or_default().to_lowercase();
+        Invited {
+            me: owner.is_some_and(|owner| address == owner),
+            declined: said(Param::Partstat).eq_ignore_ascii_case("DECLINED"),
+            thing: ["ROOM", "RESOURCE", "GROUP"].contains(&said(Param::Cutype).to_ascii_uppercase().as_str()),
+            called: said(Param::Cn),
+            address,
+        }
+    });
+    let conference = event.entries.iter().any(|e| matches!(&e.name, Prop::Conference) || matches!(&e.name, Prop::Other(n) if n.eq_ignore_ascii_case("X-GOOGLE-CONFERENCE")));
+    let everywhere = [text(Prop::Location), text(Prop::Description), text(Prop::Url)].join(" ");
+    Some(Appointment { title: title.to_string(), start, end, people: others(invited, owner.is_some())?, online: conference || is_online(&everywhere) })
+}
+
+/// Somebody or something an appointment lists, whatever kind of calendar it comes from.
+pub(crate) struct Invited {
+    pub address: String,
+    pub called: String,
+    pub me: bool,
+    pub declined: bool,
+    /// A room, a projector, a mailing list.
+    pub thing: bool,
+}
+
+/// Everyone invited but the user, each once. None when the user declined. `known`: the calendar says which one the user is.
+pub(crate) fn others(invited: impl Iterator<Item = Invited>, known: bool) -> Option<Vec<String>> {
+    let mut people: Vec<String> = Vec::new();
+    for who in invited {
+        if who.me {
+            if who.declined {
                 return None;
             }
             continue;
         }
-        let address = who.calendar_address().unwrap_or_default().to_lowercase();
-        let called = said(Param::Cn).trim().trim_matches('"').to_string();
-        let name = if called.is_empty() || called.contains('@') { name_in(&address) } else { crate::names::tidy_name(&called) };
+        let address = who.address.to_lowercase();
+        let called = who.called.trim().trim_matches('"');
+        let name = if called.is_empty() || called.contains('@') { name_in(&address) } else { crate::names::tidy_name(called) };
         // Google's shared calendars and rooms have addresses of their own.
-        let thing = address.ends_with(".calendar.google.com") || ["ROOM", "RESOURCE", "GROUP"].contains(&said(Param::Cutype).to_ascii_uppercase().as_str());
+        let thing = who.thing || address.ends_with(".calendar.google.com");
         if !thing && !name.is_empty() && !transcript::is_me(&name) && !people.contains(&name) {
             people.push(name);
         }
     }
     // Where nothing says whose calendar it is: with "Paul" in the settings, the only Paul who is invited is the user.
-    if owner.is_none() && let Some(me) = transcript::my_name() {
+    if !known && let Some(me) = transcript::my_name() {
         without_me(&mut people, &me);
     }
-    let everywhere = [text(Prop::Location), text(Prop::Description), text(Prop::Url)].join(" ").to_lowercase();
-    let online = ["teams.microsoft.com", "teams.live.com", "zoom.us/", "meet.google.com", "webex.com", "whereby.com", "meet.jit.si", "gotomeeting.com", "microsoft teams"]
-        .iter()
-        .any(|m| everywhere.contains(m))
-        || event.entries.iter().any(|e| matches!(&e.name, Prop::Conference) || matches!(&e.name, Prop::Other(n) if n.eq_ignore_ascii_case("X-GOOGLE-CONFERENCE")));
-    Some(Appointment { title: title.to_string(), start, end, people, online })
+    Some(people)
+}
+
+/// Whether the place, the text or the link of an appointment leads to an online meeting.
+pub(crate) fn is_online(text: &str) -> bool {
+    let text = text.to_lowercase();
+    ["teams.microsoft.com", "teams.live.com", "zoom.us/", "meet.google.com", "webex.com", "whereby.com", "meet.jit.si", "gotomeeting.com", "microsoft teams"].iter().any(|m| text.contains(m))
+}
+
+/// Whether the title says that somebody called the appointment off: Outlook puts it there.
+pub(crate) fn called_off(title: &str) -> bool {
+    ["Canceled:", "Cancelled:", "Abgesagt:"].iter().any(|c| title.starts_with(c))
 }
 
 fn without_me(people: &mut Vec<String>, me: &str) {
@@ -450,6 +490,16 @@ BEGIN:VEVENT\r\nUID:one\r\nSUMMARY:Angebot Müller\\, Runde 2\r\nDTSTART:2026031
 BEGIN:VEVENT\r\nUID:no\r\nSUMMARY:Declined\r\nDTSTART:20260318T130000Z\r\nDTEND:20260318T140000Z\r\nATTENDEE;PARTSTAT=DECLINED:mailto:me@example.com\r\nEND:VEVENT\r\n\
 BEGIN:VEVENT\r\nUID:day\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20260318\r\nDTEND;VALUE=DATE:20260319\r\nEND:VEVENT\r\n\
 BEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Old\r\nDTSTART:20190318T130000Z\r\nDTEND:20190318T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+
+    #[test]
+    fn knows_the_user_among_the_invited() {
+        let who = |called: &str, address: &str| Invited { called: called.into(), address: address.into(), me: false, declined: false, thing: false };
+        let all = |mine: Invited| [who("Mia Schulz", "mia@example.com"), mine, who("", "ben.vogt@example.com"), Invited { thing: true, ..who("Room 3", "") }, who("Mia Schulz", "mia@example.com")];
+        let me = Invited { me: true, ..who("Paul", "paul@example.com") };
+        assert_eq!(others(all(me).into_iter(), true).unwrap(), ["Mia Schulz", "Ben Vogt"], "each once, no rooms, a name from the address");
+        assert!(others(all(Invited { me: true, declined: true, ..who("Paul", "paul@example.com") }).into_iter(), true).is_none(), "declined");
+        assert!(is_online("Join: https://meet.google.com/abc") && !is_online("Room 3"));
+    }
 
     #[test]
     fn series_exceptions_and_clock_change_come_out_right() {

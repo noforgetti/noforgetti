@@ -5,7 +5,7 @@ title: Was ins Internet geht
 description: Jede Netzwerkverbindung von Noforgetti mit Adresse, Zeitpunkt, Inhalt und Abschaltmöglichkeit. Audio verlässt den Rechner nie.
 kind: help
 order: 7
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Audio, Transkripte und Notizen bleiben auf deinem Rechner. Die einzige Ausnahme ist der Text einer Notiz, der an den Anbieter für Zusammenfassungen geht, wenn du selbst einen Online-Anbieter wählst. Diese Seite nennt jede Verbindung, die Noforgetti öffnet. Andere gibt es nicht, auch keine Telemetrie und keine Analyse, und niemand zählt deine Nutzer. Dieselbe Liste in Kurzform steht unter Einstellungen → Datenschutz → „Was ins Internet geht“.
@@ -29,7 +29,9 @@ Jede Verbindung zeigt dem Server, den sie erreicht, deine IP-Adresse, wie jede V
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur, wenn du „API-Schlüssel“ und diesen Anbieter gewählt hast | Der Text der Notiz und dein Schlüssel | Genauso |
 | Die Adresse, die du für einen eigenen Server einträgst | Nur, wenn du „API-Schlüssel“ mit einem eigenen Server gewählt hast | Der Text der Notiz | Genauso |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434` | Nur mit Ollama | Der Text der Notiz | Genauso |
-| Der Server in deinem Kalender-Link, zum Beispiel `calendar.google.com` | Nur, wenn du einen Kalender verbunden hast: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Abruf des Links, sonst nichts | „Trennen“ unter Einstellungen → Allgemein, oder Offline-Modus |
+| Der Server in deinem Kalender-Link, zum Beispiel `calendar.google.com` | Nur, wenn du einen Kalender per Link verbunden hast: beim Start, alle 15 Minuten und wenn eine Aufnahme beginnt | Der Abruf des Links, sonst nichts | „Trennen“ unter Einstellungen → Allgemein, oder Offline-Modus |
+
+Die Kalender, die dein Mac selbst kennt, liest Noforgetti ohne Verbindung ins Internet, auch im Offline-Modus.
 
 Der Text der Notiz besteht bei einer Zusammenfassung oder Übersetzung aus Titel, Datum, Zeiten, deinen eigenen Notizen, dem Transkript, deiner Wortliste, deinem Namen, den Namen der Eingeladenen aus dem Kalender und deiner eigenen Vorlage, wenn du eine benutzt. Bei „Fragen“ gehen von den Notizen, die zu deiner Frage passen, Titel, Datum, Beteiligte (wie im Kalender, auch als E-Mail-Adresse), die Zusammenfassung und Auszüge. Fragst du ein einzelnes Gespräch, geht dessen Text ganz mit, soweit er passt. Für einen neuen Titel enthält eine zweite Anfrage nur die Zusammenfassung. Der API-Schlüssel geht nur an seinen Anbieter und wird verschlüsselt für dein Benutzerkonto gespeichert.
 

@@ -5,7 +5,7 @@ title: Use it completely offline
 description: Noforgetti without any internet: a package with app and models on a USB stick, or models downloaded elsewhere and brought in. Step by step.
 kind: help
 order: 8
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti works without the internet: recording, transcribing, telling speakers apart, summarising and "Ask" all run on the computer. Only the models have to get there once. There are three ways, and with the first two the computer never goes online at all.
@@ -51,7 +51,7 @@ Switch on "Completely offline" on the first page and click "Let's go". Noforgett
 
 ## What offline mode means
 
-The window says "Offline" at the bottom left. Noforgetti does not look for updates, read a calendar, send feedback or crash reports, renew a licence or use an online service. If you click on another model later, it asks whether it may go online once for that. Turning offline mode off asks first, too.
+The window says "Offline" at the bottom left. Noforgetti does not look for updates, fetch a calendar from the internet (it still reads the ones your Mac keeps itself), send feedback or crash reports, renew a licence or use an online service. If you click on another model later, it asks whether it may go online once for that. Turning offline mode off asks first, too.
 
 If your IT fixes offline mode by rule, even that is closed: models then come from a folder only. How to do this for all computers is described under [Deploying Noforgetti](/deploy/#fully-offline).
 

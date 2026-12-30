@@ -4,7 +4,7 @@ slug: verteilen
 title: Noforgetti im Unternehmen verteilen
 description: Ein Befehl für Intune, RMM oder Gruppenrichtlinie, ADMX-Vorlagen, Modelle einmal pro Rechner, Updates, Offline-Modus und alle Netzwerkadressen von Noforgetti.
 kind: business
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti läuft unter {{os}} und braucht weder einen Dienst noch einen Treiber. Diese Seite ist für die IT. Zum Ausrollen reicht der erste Abschnitt, der Rest ist zum Nachschlagen. Sie beschreibt Noforgetti 0.9 (Stand Dezember 2026).
@@ -263,7 +263,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 | `api.openai.com`, `auth.openai.com` | Nur wenn ein Benutzer ChatGPT für Zusammenfassungen wählt: Zusammenfassen, *Fragen*, Übersetzen, Anmelden, Laden der Modelle | Beim Zusammenfassen der Text der Notiz: Titel, Datum, Uhrzeiten, eigene Notizen des Benutzers und Transkript, dazu die Wortliste, der Name des Benutzers, die Namen der Eingeladenen aus dem Kalender und die eigene Vorlage, falls eine benutzt wird | `summary.provider` festlegen oder am Proxy sperren |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Nur wenn ein Benutzer diesen Anbieter mit einem API-Schlüssel wählt | Wie oben, dazu der API-Schlüssel des Benutzers | `summary.provider` festlegen oder am Proxy sperren |
 | Die Ollama-Adresse, standardmäßig `http://localhost:11434`, oder die Adresse eures eigenen Servers | Nur mit diesen Anbietern | Wie oben, an diese Adresse | |
-| Der Server im Kalender-Link eines Benutzers, etwa `calendar.google.com` oder `outlook.office365.com` | Nur wenn ein Benutzer seinen Kalender verbindet: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Abruf des Links | Am Proxy sperren oder Offline-Modus |
+| Der Server im Kalender-Link eines Benutzers, etwa `calendar.google.com` oder `outlook.office365.com` | Nur wenn ein Benutzer seinen Kalender per Link verbindet: beim Start, alle 15 Minuten und bei Aufnahmebeginn | Der Abruf des Links | Am Proxy sperren oder Offline-Modus |
 
 Einen Ollama oder eigenen Server auf einem anderen Rechner behandelt Noforgetti wie einen Cloud-Anbieter. Im Offline-Modus erreicht es nur Adressen auf diesem Rechner.
 

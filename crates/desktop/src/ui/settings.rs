@@ -645,12 +645,12 @@ fn privacy(m: &Model, cx: &App) -> Div {
                 .child(if online.is_some() && !offline { state(t("On", "An")) } else { off() })
                 .child(Button::new("change-summary").label(t("Change", "Ändern")).small().outline().on_click(|_, _, cx| app::model(cx).update(cx, |m, cx| m.open_settings(Section::Summary, cx)))), cx),
         row_i(Lucide::CalendarDays, t("Read your calendar", "Deinen Kalender lesen"),
-            Some(if m.calendar.links.is_empty() {
-                t("Not set up.", "Nicht eingerichtet.").into()
+            Some(if !m.fetches_calendar() {
+                if m.calendar.links.is_empty() { t("Not set up.", "Nicht eingerichtet.") } else { t("Only on this Mac.", "Nur auf diesem Mac.") }.into()
             } else {
                 t("Fetched from your calendar at start, with each recording and every quarter of an hour. Nothing from your conversations is sent.", "Wird beim Start, bei jeder Aufnahme und jede Viertelstunde von deinem Kalender geholt. Aus deinen Gesprächen wird nichts gesendet.").into()
             }),
-            if m.calendar.links.is_empty() || offline { off() } else { state(t("On", "An")) }, cx),
+            if !m.fetches_calendar() || offline { off() } else { state(t("On", "An")) }, cx),
         row_i(Lucide::MessageSquare, t("Send feedback", "Feedback senden"),
             Some(t("Only when you click “Send”.", "Nur, wenn du auf „Senden“ klickst.").into()),
             if offline { off() } else { state(t("On click", "Auf Klick")) }, cx),

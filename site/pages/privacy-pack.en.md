@@ -4,7 +4,7 @@ slug: privacy-pack
 title: For data protection officers and works councils
 description: System description, technical and organisational measures, record of processing, DPIA check, participant notices and a works agreement annex.
 kind: privacy
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti runs on {{os}}. It records calls on the user's computer, turns them into text there and writes notes as plain text files. This page collects what data protection officers and works councils need before a rollout, one section at a time, ready to copy into your own documents. It describes Noforgetti 0.9 (December 2026) and is taken from the source code, which is public and can be checked. The [app's privacy policy](https://github.com/noforgetti/noforgetti/blob/main/docs/PRIVACY.md) has even more detail. The legal references are German and EU law; a [German version](/de/datenschutz-unterlagen/) of this page exists too.
@@ -70,7 +70,7 @@ If the *Documents* folder is redirected to OneDrive, the default notes folder is
 | Only after clicking **Send** in the feedback window | Sentry, `ingest.de.sentry.io` (EU) | The message, the version of the app, Windows version and build, the architecture, the speech model and the app language. For a problem, the last 300 log lines only if the user ticks the box; they are cleaned first |
 | Only if the user switched on *Send crash reports* (off by default): at the next start after a crash | Sentry, `ingest.de.sentry.io` (EU) | The cleaned error with its place in the program, the same facts as above and the cleaned last 300 log lines |
 | Only if the user picks ChatGPT or an API-key provider for summaries | That provider, for example OpenAI, Google, Mistral or OpenRouter | For each note summarised: the note's text (title, date, times, the user's own notes and the transcript), plus the word list, the user's name, the names of the people the calendar says were invited and the user's own template if one is used. *Ask* sends the title, date, people (as in the calendar, sometimes an email address), summary and excerpts of the matching notes, for a question about a single conversation its whole text. *Translate* sends the text to translate. Both use the same provider |
-| Only with a connected calendar: at the start, every 15 minutes and when a recording starts | The server in the link the user entered, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
+| Only with a calendar connected by link: at the start, every 15 minutes and when a recording starts | The server in the link the user entered, for example `calendar.google.com` | The request for the link, nothing else. The appointments stay in memory |
 
 Like any web server, GitHub, Hugging Face, the licence server and a cloud provider see the IP address of these requests. In Offline mode (**Settings → Privacy**) none of these requests is made. Ollama and your own server are reached at the address set, Ollama on this computer by default. An Ollama or own server on another computer counts as a recipient like a cloud provider, and the app says so. A list of every address for proxies and firewalls is in [Deploying Noforgetti](/deploy/).
 

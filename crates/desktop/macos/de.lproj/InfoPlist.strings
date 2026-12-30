@@ -1,3 +1,4 @@
 "NSMicrophoneUsageDescription" = "Noforgetti nimmt dein Mikrofon auf, damit deine Worte in der Notiz stehen.";
 "NSAudioCaptureUsageDescription" = "Noforgetti nimmt auf, was die anderen im Gespräch sagen.";
+"NSCalendarsFullAccessUsageDescription" = "Noforgetti benennt deine Gespräche nach deinen Terminen und merkt sich, wer eingeladen war. An deinem Kalender ändert es nichts.";
 "NSDocumentsFolderUsageDescription" = "Noforgetti legt deine Notizen in „Dokumente“ ab.";

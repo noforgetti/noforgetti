@@ -4,7 +4,7 @@
 //! at the same step. Rules from the organisation skip the steps they already answer.
 
 use super::widgets::Field as _;
-use super::widgets::{group, muted, row, wide_row};
+use super::widgets::{group, muted, row, row_i, wide_row};
 use crate::app::{self, Model, Route, Tone};
 use crate::theme::{Brand, scaled};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -690,14 +690,15 @@ fn pill(label: &'static str, switch: super::settings::Calm, cx: &App) -> AnyElem
 
 /// What makes the notes personal: the user's name and calendar. Both can stay empty.
 fn you(m: &Model, cx: &App) -> AnyElement {
-    let mut rows = vec![row(
+    let mut rows = vec![row_i(
+        Lucide::UserRound,
         t("Your name", "Dein Name"),
         Some(t("Appears in the note instead of “Me”.", "Steht in der Notiz statt „Ich“.").into()),
         div().w(scaled(208.)).child(Input::new(&super::settings_state::ui(cx).name).field(cx).aria_label(t("Your name", "Dein Name"))),
         cx,
     )];
-    // A calendar is read online.
-    if !m.config.privacy.offline {
+    // Without going online there is only the calendar a Mac keeps itself.
+    if cfg!(target_os = "macos") || !m.config.privacy.offline {
         rows.extend(crate::calendar::rows(m, cx));
     }
     v_flex()

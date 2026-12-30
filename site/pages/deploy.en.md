@@ -4,7 +4,7 @@ slug: deploy
 title: Deploying Noforgetti
 description: One command for Intune, RMM or Group Policy, ADMX templates, models once per computer, updates, offline mode and every network address Noforgetti contacts.
 kind: business
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti runs on {{os}} and needs no service and no driver. This page is for IT. The first section is enough to roll it out, the rest is there to look things up. It describes Noforgetti 0.9 (December 2026).
@@ -263,7 +263,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 | `api.openai.com`, `auth.openai.com` | Only if a user picks ChatGPT for summaries: summarising, *Ask*, translating, sign-in, loading models | The note's text when summarising: title, date, times, the user's own notes and the transcript, plus the word list, the user's name, the names of the people the calendar says were invited and the user's own template if one is used | Fix `summary.provider`, or block at the proxy |
 | `api.anthropic.com`, `openrouter.ai`, `api.openai.com`, `generativelanguage.googleapis.com`, `api.mistral.ai`, `api.groq.com`, `api.deepseek.com`, `api.x.ai` | Only if a user picks that provider with an API key | As above, plus the user's API key | Fix `summary.provider`, or block at the proxy |
 | The Ollama address, `http://localhost:11434` by default, or your own server's address | Only with these providers | As above, to that address | |
-| The server in a user's calendar link, for example `calendar.google.com` or `outlook.office365.com` | Only if a user connects their calendar: at the start, every 15 minutes and when a recording starts | The request for the link | Block it at the proxy, or offline mode |
+| The server in a user's calendar link, for example `calendar.google.com` or `outlook.office365.com` | Only if a user connects their calendar with a link: at the start, every 15 minutes and when a recording starts | The request for the link | Block it at the proxy, or offline mode |
 
 Noforgetti treats an Ollama or own server on another computer like a cloud provider. In offline mode it reaches only addresses on this computer.
 

@@ -4,7 +4,7 @@ slug: granola-alternative
 title: "Granola alternative: recordings stay on your computer"
 description: Noforgetti transcribes on your own computer, no bot, no account; by default only downloads and the update check go online. Compared with Granola, with sources.
 kind: solution
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti records your calls, transcribes them on your own computer and writes notes as plain text files, and by default nothing but the model downloads and the daily update check leaves your computer, no bot joins the call and you need no account. Granola also works without a bot, but it sends audio to transcription providers and runs with a Google or Microsoft account, and it has apps for the phones, shared notes and integrations that Noforgetti does not have.
@@ -28,7 +28,7 @@ Every statement about Granola comes from Granola's own pages, listed under Sourc
 
 - **Apps on more devices.** Besides Windows and Mac, Granola has apps for iOS, Android and Apple Watch [1][8]. Noforgetti runs on {{os}} and cannot record from a phone.
 - **Any meeting app.** Granola says it works with any meeting app [1] and captures the combined sound of your computer [6]. Noforgetti starts by itself only for the apps it knows. For other apps you start a recording by hand.
-- **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads your calendar only if you give it the private link, and then names calls after the appointment.
+- **Calendar.** Granola connects to your calendar and detects upcoming meetings by itself [2]. Noforgetti reads your calendar if you connect it: with one click on a Mac, with its private link on Windows. Calls are then named after the appointment, and the note lists who was invited.
 - **Names in the transcript.** In Google Meet, Zoom and Microsoft Teams, Granola can label speakers with the participants' display names [6]. Noforgetti takes the names from the window in Teams only. Elsewhere the others are Participant 1, Participant 2 and so on, and you type the real names.
 - **Sharing and workspaces.** Granola's help has pages on sharing notes, Spaces and Folders, and User Groups [10]. Noforgetti creates notes on one computer, and sharing a note means sending a file.
 - **Integrations.** Granola lists connections to Slack, Notion, Salesforce, HubSpot, Attio, Affinity, Pipedrive and Zapier, plus an API, webhooks and an MCP connector [10]. Noforgetti has no ready-made connections to these tools.

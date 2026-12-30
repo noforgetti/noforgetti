@@ -8,6 +8,8 @@ pub mod ahead;
 pub mod arch;
 pub mod audio_file;
 pub mod calendar;
+#[cfg(target_os = "macos")]
+pub mod calendar_mac;
 pub mod callnames;
 pub mod carry;
 mod cancel;

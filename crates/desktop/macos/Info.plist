@@ -23,6 +23,7 @@
 	<!-- The questions macOS asks; in German in de.lproj/InfoPlist.strings. -->
 	<key>NSMicrophoneUsageDescription</key><string>Noforgetti records your microphone, so that your words are in the note.</string>
 	<key>NSAudioCaptureUsageDescription</key><string>Noforgetti records what the others say in the call.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>Noforgetti names your conversations after your appointments and notes who was invited. It changes nothing in your calendar.</string>
 	<key>NSDocumentsFolderUsageDescription</key><string>Noforgetti keeps your notes in Documents.</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
