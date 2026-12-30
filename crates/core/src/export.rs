@@ -436,6 +436,9 @@ fn plain(text: &str) -> String {
 /// The brand's typefaces, built into the program (SIL Open Font License; the licences lie next to the
 /// files): Hanken Grotesk for the text, its semibold for speaker labels and bold words, Besley for the
 /// title and headings, as on the website.
+/// The app's window is set in the same one, so it looks the same on every system.
+pub const TYPEFACE: &str = "Hanken Grotesk";
+pub const TYPEFACE_FILES: [&[u8]; 4] = [TEXT, include_bytes!("../brand/hanken-grotesk-medium.ttf"), include_bytes!("../brand/hanken-grotesk-semibold.ttf"), TEXT_BOLD];
 const TEXT: &[u8] = include_bytes!("../brand/hanken-grotesk-regular.ttf");
 const TEXT_BOLD: &[u8] = include_bytes!("../brand/hanken-grotesk-bold.ttf");
 const HEADING: &[u8] = include_bytes!("../brand/besley-regular.ttf");

@@ -94,6 +94,10 @@ fn main() {
         (application.with_windowing(WindowingRequest::Headless), opened)
     };
     application.run(move |cx: &mut App| {
+        // Before the first window measures its text.
+        if let Err(e) = cx.text_system().add_fonts(noforgetti_core::export::TYPEFACE_FILES.map(std::borrow::Cow::Borrowed).to_vec()) {
+            log::warn!("the app's typeface could not be loaded, the system's is used: {e:#}");
+        }
         gpui_kit::init(cx);
         #[cfg(target_os = "macos")]
         {

@@ -5,7 +5,7 @@ with their licences, copyright notices and the changes we know of, so that the l
 in the app under Settings, About, "List of licences", and is the same file as `THIRD-PARTY-NOTICES.md` in the repository.
 
 Contents: 1. models and native libraries; 2. Rust libraries (generated from the dependency tree of the program for Windows x64,
-Windows ARM64 and macOS ARM64: 696 packages); 3. the licence texts. Generated from the dependency lists of the release builds;
+Windows ARM64 and macOS ARM64: 697 packages); 3. the licence texts. Generated from the dependency lists of the release builds;
 status of the dependency tree: Cargo.lock of this version.
 
 ## Speech, voice and language models
@@ -62,9 +62,10 @@ detection and the two-track recording are derived from it. Copyright (c) 2026 Ed
 their code for the speaker model, rewritten in Rust.
 
 **Icons.** The interface icons come from Lucide (ISC licence, https://lucide.dev) through GPUI Kit; the licence text is
-reproduced below with the Rust libraries. The app draws its windows with the fonts of your operating system.
+reproduced below with the Rust libraries.
 
-**Fonts.** The program contains two typefaces for the PDF files it writes, reduced to the weights it needs:
+**Fonts.** The program contains two typefaces, reduced to the weights it needs: Hanken Grotesk for its windows and for
+PDF files, with a rounder bullet, and Besley for PDF files.
 
 - Besley: Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley)
 - Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
@@ -540,6 +541,7 @@ carry them. Copyright lines are those of the texts.
 | objc2-core-text | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-core-video | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-encode | 4.1.0 | MIT |
+| objc2-event-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-foundation | 0.2.2 | MIT |
 | objc2-foundation | 0.3.2 | MIT |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
@@ -21579,6 +21581,7 @@ licence (below) and of the Apache-2.0 licence (in the texts above) apply.
 - objc2-core-text 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-core-text authors; https://github.com/madsmtm/objc2
 - objc2-core-video 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-core-video authors; https://github.com/madsmtm/objc2
 - objc2-encode 4.1.0: MIT; Copyright (c) Mads Marquart; https://github.com/madsmtm/objc2
+- objc2-event-kit 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-event-kit authors; https://github.com/madsmtm/objc2
 - objc2-foundation 0.2.2: MIT; Copyright (c) the objc2-foundation authors; https://github.com/madsmtm/objc2
 - objc2-foundation 0.3.2: MIT; Copyright (c) the objc2-foundation authors; https://github.com/madsmtm/objc2
 - objc2-io-surface 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-io-surface authors; https://github.com/madsmtm/objc2

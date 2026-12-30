@@ -19,10 +19,10 @@ use noforgetti_core::pipeline::JobId;
 use std::time::{Duration, Instant};
 
 const MARGIN: f32 = 16.0;
-/// On the Mac it stands under the menu bar, where everything is smaller than in the Windows taskbar.
-const PILL_HEIGHT: f32 = if cfg!(target_os = "macos") { 32.0 } else { 40.0 };
+/// The pill is the same on every system.
+const PILL_HEIGHT: f32 = 36.0;
 /// The side of a button on the pill. No target is smaller than 24 px.
-const PILL_BUTTON: f32 = if cfg!(target_os = "macos") { 24.0 } else { 28.0 };
+const PILL_BUTTON: f32 = 26.0;
 /// Room around the pill's shape inside its window, for the soft shadow (the window is transparent).
 const SHADOW: f32 = 10.0;
 
@@ -67,19 +67,15 @@ impl Mode {
             Mode::Warning { text, hours } => holding(&[bold(widest(hours)), plain(text)], buttons(4.)),
             Mode::Writing | Mode::Done => holding(&[plain(&writing(Some(100)))], buttons(1.)).max(holding(&[plain(t("Note ready", "Notiz fertig"))], bold(t("Open", "Öffnen")) + 16.)),
         };
-        // What a call needs, with its title. On the Mac that is about as much as the rest, so it is as wide all the time.
-        needed.max(match self {
-            _ if cfg!(target_os = "macos") => 296.,
-            Mode::Writing | Mode::Done => 0.,
-            _ => 370.,
-        })
+        // What a call needs, with its title: about as much as the rest, so it is as wide all the time.
+        needed.max(320.)
     }
 }
 
 /// The room before, between and after what stands on the pill.
-const PILL_LEFT: f32 = if cfg!(target_os = "macos") { 12.0 } else { 18.0 };
-const PILL_GAP: f32 = if cfg!(target_os = "macos") { 8.0 } else { 12.0 };
-const PILL_RIGHT: f32 = if cfg!(target_os = "macos") { 4.0 } else { 6.0 };
+const PILL_LEFT: f32 = 14.0;
+const PILL_GAP: f32 = 10.0;
+const PILL_RIGHT: f32 = 5.0;
 const BETWEEN_BUTTONS: f32 = 2.0;
 /// The side of the dot and of an icon.
 const PILL_ICON: f32 = 14.0;
@@ -715,9 +711,9 @@ fn pill_button(id: &'static str, icon: impl Into<Icon>, label: &'static str, cx:
         .icon(icon.into().small())
         .rounded_full()
         .compact()
-        .min_w(px(PILL_BUTTON))
-        .min_h(px(PILL_BUTTON))
-        .when(cfg!(target_os = "macos"), |b| b.w(px(PILL_BUTTON)).h(px(PILL_BUTTON)).p_0())
+        .w(px(PILL_BUTTON))
+        .h(px(PILL_BUTTON))
+        .p_0()
         .accessibility_label(label)
         .tooltip(label)
         .on_click(move |_, _, cx| on(cx))

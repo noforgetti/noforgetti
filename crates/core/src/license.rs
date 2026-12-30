@@ -375,7 +375,7 @@ impl Status {
         matches!(self, Status::Free | Status::Supporter(_)).then(|| Card {
             warn: false,
             kicker: t("Support packages", "Support-Pakete").into(),
-            title: t("Help for your company", "Hilfe für deine Firma").into(),
+            title: t("Support for your company", "Support für deine Firma").into(),
             body: t(
                 "Support by email straight from the developer, with rollout, rules and bugs. The package also pays for the further \
                  development of Noforgetti. One flat price a year for the whole company, paid by invoice.",

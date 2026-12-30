@@ -80,6 +80,8 @@ fn brand_colors(dark: bool, t: &mut Theme) {
     t.radius = px(8.);
     t.radius_lg = px(12.);
     t.font_size = px(16. * text_scale());
+    // The same on Windows and on the Mac. Letters it lacks (Cyrillic, Greek, Chinese …) come from the system.
+    t.font_family = noforgetti_core::export::TYPEFACE.into();
     let c = &mut t.colors;
     if dark {
         c.background = hex(0x292929);
