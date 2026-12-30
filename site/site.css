@@ -262,7 +262,7 @@ img { max-width: 100%; height: auto; display: block; }
 .lines .ico svg { width: 44px; height: 44px; }
 .lines .ico svg [opacity] { fill: var(--lime); opacity: 1; }
 
-/* "+17 more" inside the line about the apps */
+/* The button with further apps inside the line about them */
 .apps-more { position: relative; display: inline; }
 .apps-btn { display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--lime); text-decoration-thickness: 3px; text-underline-offset: 4px; cursor: pointer; }
 .apps-btn:hover, .apps-more[data-open] .apps-btn { text-decoration-color: var(--ink); }

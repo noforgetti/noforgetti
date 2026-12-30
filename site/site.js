@@ -73,7 +73,7 @@
   // visitor's IP address to GitHub before they clicked anything. The buttons point at the release page
   // (releases/latest) and GitHub serves the files only after the click.
 
-  // ---- "+17 more": a click or tap opens the list, a second click, Esc or a click elsewhere closes it ----
+  // ---- The list of further apps: a click or tap opens the list, a second click, Esc or a click elsewhere closes it ----
   const closeApps = (except) => $$(".apps-more[data-open]").forEach((w) => { if (w !== except) { w.toggleAttribute("data-open", false); w.querySelector("button").setAttribute("aria-expanded", "false"); } });
   $$(".apps-more").forEach((w) => {
     const b = w.querySelector("button");

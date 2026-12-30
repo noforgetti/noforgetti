@@ -15,7 +15,7 @@ export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url
 // about the download says so. The release sets the version, and with it they all change by themselves.
 export const RELEASED = !APP_VERSION.includes("-");
 // Content date shown on every page and in its structured data. Bump when the texts change.
-export const UPDATED = "2026-12-29";
+export const UPDATED = "2026-12-30";
 
 export const T = (lang, en, de) => (lang === "de" ? de : en);
 export const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -23,7 +23,7 @@ export const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").repl
 export const stripTags = (s) => unesc(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
 
 // The apps Noforgetti notices by itself. Mirrors crates/core/src/detect/apps.rs, same order: change both together.
-// The first four are named on the page; the count of the rest ("17 more") is computed from this list.
+// The first four are named on the page; the count of the rest is computed from this list.
 export const CALL_APPS = {
   featured: ["Teams", "Zoom", "Google Meet", "Webex"],
   meetings: ["Teams", "Google Meet", "Zoom", "Webex", "GoTo", "Skype for Business", "Jitsi Meet", "Whereby"],
