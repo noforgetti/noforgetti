@@ -5,7 +5,7 @@ with their licences, copyright notices and the changes we know of, so that the l
 in the app under Settings, About, "List of licences", and is the same file as `THIRD-PARTY-NOTICES.md` in the repository.
 
 Contents: 1. models and native libraries; 2. Rust libraries (generated from the dependency tree of the program for Windows x64,
-Windows ARM64 and macOS ARM64: 685 packages); 3. the licence texts. Generated from the dependency lists of the release builds;
+Windows ARM64 and macOS ARM64: 696 packages); 3. the licence texts. Generated from the dependency lists of the release builds;
 status of the dependency tree: Cargo.lock of this version.
 
 ## Speech, voice and language models
@@ -62,7 +62,107 @@ detection and the two-track recording are derived from it. Copyright (c) 2026 Ed
 their code for the speaker model, rewritten in Rust.
 
 **Icons.** The interface icons come from Lucide (ISC licence, https://lucide.dev) through GPUI Kit; the licence text is
-reproduced below with the Rust libraries. The app draws all text with the fonts of your operating system and ships no font file.
+reproduced below with the Rust libraries. The app draws its windows with the fonts of your operating system.
+
+**Fonts.** The program contains two typefaces for the PDF files it writes, reduced to the weights it needs:
+
+- Besley: Copyright 2020 The Besley Project Authors (https://github.com/indestructible-type/Besley)
+- Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+
+Both are under this licence:
+
+```text
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
 
 ## Libraries under the Mozilla Public License 2.0
 
@@ -89,6 +189,7 @@ carry them. Copyright lines are those of the texts.
 | accesskit_windows | 0.35.3 | MIT OR Apache-2.0 |
 | addr2line | 0.27.1 | Apache-2.0 OR MIT |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
+| aead | 0.5.2 | MIT OR Apache-2.0 |
 | aes | 0.9.4 | MIT OR Apache-2.0 |
 | ahash | 0.8.17 | MIT OR Apache-2.0 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
@@ -151,8 +252,11 @@ carry them. Copyright lines are those of the texts.
 | calcard | 0.3.14 | Apache-2.0 OR MIT |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 |
+| chacha20 | 0.9.1 | Apache-2.0 OR MIT |
+| chacha20poly1305 | 0.10.1 | Apache-2.0 OR MIT |
 | chrono | 0.4.46 | MIT OR Apache-2.0 |
 | chrono-tz | 0.10.4 | MIT OR Apache-2.0 |
+| cipher | 0.4.4 | MIT OR Apache-2.0 |
 | cipher | 0.5.2 | MIT OR Apache-2.0 |
 | cmov | 0.5.4 | Apache-2.0 OR MIT |
 | color_quant | 1.1.0 | MIT |
@@ -269,14 +373,14 @@ carry them. Copyright lines are those of the texts.
 | gpui-base | 1.0.0 | Apache-2.0 |
 | gpui-component | 1.0.0 | Apache-2.0 |
 | gpui-component-macros | 1.0.0 | Apache-2.0 |
-| gpui-fast | 0.1.23 | Apache-2.0 |
-| gpui-fast-apple | 0.1.23 | Apache-2.0 |
-| gpui-fast-d3d11 | 0.1.23 | Apache-2.0 |
-| gpui-fast-macos | 0.1.23 | Apache-2.0 |
-| gpui-fast-macros | 0.1.23 | Apache-2.0 |
-| gpui-fast-platform | 0.1.23 | Apache-2.0 |
-| gpui-fast-scheduler | 0.1.23 | Apache-2.0 |
-| gpui-fast-windows | 0.1.23 | Apache-2.0 |
+| gpui-fast | 0.1.24 | Apache-2.0 |
+| gpui-fast-apple | 0.1.24 | Apache-2.0 |
+| gpui-fast-d3d11 | 0.1.24 | Apache-2.0 |
+| gpui-fast-macos | 0.1.24 | Apache-2.0 |
+| gpui-fast-macros | 0.1.24 | Apache-2.0 |
+| gpui-fast-platform | 0.1.24 | Apache-2.0 |
+| gpui-fast-scheduler | 0.1.24 | Apache-2.0 |
+| gpui-fast-windows | 0.1.24 | Apache-2.0 |
 | gpui-kit | 1.0.0 | Apache-2.0 |
 | gpui-kit-assets | 1.0.0 | Apache-2.0 |
 | gpui-macros | 0.3.0 | Apache-2.0 |
@@ -337,6 +441,7 @@ carry them. Copyright lines are those of the texts.
 | imagesize | 0.15.0 | MIT |
 | imgref | 1.12.3 | CC0-1.0 OR Apache-2.0 |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT |
+| inout | 0.1.4 | MIT OR Apache-2.0 |
 | inout | 0.2.6 | MIT OR Apache-2.0 |
 | interprocess | 2.4.11 | 0BSD OR Apache-2.0 |
 | inventory | 0.3.27 | MIT OR Apache-2.0 |
@@ -421,6 +526,7 @@ carry them. Copyright lines are those of the texts.
 | objc2-app-kit | 0.2.2 | MIT |
 | objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-audio-toolbox | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-av-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-cloud-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-core-audio | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-core-audio-types | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
@@ -442,10 +548,12 @@ carry them. Copyright lines are those of the texts.
 | objc2-quartz-core | 0.2.2 | MIT |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-security | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-service-management | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-uniform-type-identifiers | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-user-notifications | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | object | 0.40.0 | Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
+| opaque-debug | 0.3.1 | MIT OR Apache-2.0 |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ort | 2.0.0-rc.15 | MIT OR Apache-2.0 |
 | ort-sys | 2.0.0-rc.15 | MIT OR Apache-2.0 |
@@ -475,6 +583,7 @@ carry them. Copyright lines are those of the texts.
 | polling | 3.12.0 | Apache-2.0 OR MIT |
 | pollster | 0.4.0 | Apache-2.0/MIT |
 | pollster | 1.0.3 | MIT OR Apache-2.0 |
+| poly1305 | 0.8.0 | Apache-2.0 OR MIT |
 | polycool | 0.4.0 | MIT OR Apache-2.0 |
 | potential_utf | 0.1.6 | Unicode-3.0 |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 |
@@ -499,6 +608,7 @@ carry them. Copyright lines are those of the texts.
 | rand | 0.9.5 | MIT OR Apache-2.0 |
 | rand_chacha | 0.9.0 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
+| rand_core | 0.6.4 | MIT OR Apache-2.0 |
 | rand_core | 0.9.5 | MIT OR Apache-2.0 |
 | rand_pcg | 0.10.3 | MIT OR Apache-2.0 |
 | rav1e | 0.8.1 | BSD-2-Clause |
@@ -672,6 +782,7 @@ carry them. Copyright lines are those of the texts.
 | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 |
 | unicode-vo | 0.1.0 | MIT/Apache-2.0 |
 | unicode-width | 0.2.3 | MIT OR Apache-2.0 |
+| universal-hash | 0.5.1 | MIT OR Apache-2.0 |
 | untrusted | 0.9.0 | ISC |
 | url | 2.5.9 | MIT OR Apache-2.0 |
 | usvg | 0.49.0 | Apache-2.0 OR MIT |
@@ -769,7 +880,7 @@ carry them. Copyright lines are those of the texts.
 
 ### Text 1 (Apache-2.0)
 
-Applies to: addr2line 0.27.1, aes 0.9.4, ahash 0.8.17, aligned 0.4.3, amr-nb 0.2.4, arc-swap 1.9.5, arrayvec 0.7.9, as-slice 0.2.1, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-io 2.6.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, audioadapter 5.0.0, audioadapter-buffers 5.2.0, audioadapter-sample 5.2.0, backtrace 0.3.77, base16ct 1.0.0, base64 0.22.1, base64 0.23.1, base64ct 1.8.3, bitflags 1.3.2, bitflags 2.13.2, bitstream-io 4.10.0, block-buffer 0.10.4, block-buffer 0.12.2, block-padding 0.4.2, blocking 1.7.0, bstr 1.14.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, bzip2 0.6.1, cfg-if 1.0.5, chacha20 0.10.2, cipher 0.5.2, cmov 0.5.4, concurrent-queue 2.5.0, const-oid 0.10.3, const-random 0.1.20, const-random-macro 0.1.18, core-foundation 0.10.1, core-foundation-sys 0.8.7, core-graphics 0.24.0, core-graphics-types 0.2.0, core-text 21.0.0, core_detect 1.0.0, coreaudio-rs 0.14.2, cpal 0.18.2, cpubits 0.1.1, cpufeatures 0.3.2, crossbeam-channel 0.5.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-bigint 0.7.12, crypto-common 0.1.7, crypto-common 0.2.2, ctutils 0.4.9, data-url 0.3.2, der 0.8.3, digest 0.10.7, digest 0.11.3, displaydoc 0.2.7, either 1.19.0, elliptic-curve 0.14.3, encoding_rs 0.8.44, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, ff 0.14.0, filetime 0.2.30, flacenc 0.5.1, flate2 1.1.11, flume 0.12.0, fnv 1.0.7, form_urlencoded 1.2.3, futf 0.1.5, futures-lite 2.7.0, gif 0.14.2, gimli 0.34.1, glob 0.3.4, global-hotkey 0.11.0, group 0.14.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.8.0, heapless 0.9.4, heck 0.5.0, hmac 0.13.0, hound 3.5.1, html5ever 0.27.0, httparse 1.10.1, hybrid-array 0.4.16, hyper-rustls 0.27.11, idna 1.1.0, idna_adapter 1.2.2, imgref 1.12.3, indexmap 2.15.0, inout 0.2.6, itertools 0.11.0, itertools 0.14.0, keyboard-types 0.8.3, kurbo 0.13.2, lazy_static 1.5.1, lock_api 0.4.14, log 0.4.35, lru-slab 0.1.3, lzma-rust2 0.25.0, markup5ever 0.12.1, markup5ever_rcdom 0.3.0, matrixmultiply 0.3.11, md-5 0.10.6, mime 0.3.18, muda 0.22.3, multiversion 0.8.1, multiversion-macros 0.8.1, multiversion_no_op 1.0.0, ndarray 0.17.2, nohash-hasher 0.2.0, ntapi 0.4.3, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, num_cpus 1.17.0, object 0.40.0, once_cell 1.21.4, ort 2.0.0-rc.15, ort-sys 2.0.0-rc.15, p256 0.14.0, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, pbkdf2 0.13.0, pem-rfc7468 1.0.0, percent-encoding 2.3.2, piper 0.2.5, pkcs8 0.11.0, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, polycool 0.4.0, primal-check 0.3.4, primefield 0.14.0, primeorder 0.14.0, qoi 0.4.1, quinn 0.11.12, quinn-proto 0.11.19, quinn-udp 0.5.16, rawpointer 0.2.1, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12, roxmltree 0.21.3, rubato 5.1.1, rustc-demangle 0.1.28, rustix 1.1.6, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, scopeguard 1.2.0, sec1 0.8.1, security-framework 3.7.0, security-framework-sys 2.17.0, sha1 0.11.0, sha2 0.11.3, shellexpand 3.1.2, sherpa-onnx 2.0.4, sherpa-onnx-sys 2.0.4, signal-hook-registry 1.4.9, signature 3.0.0, similar 2.7.0, simplecss 0.2.2, siphasher 1.0.5, smallvec 1.16.6, smol 2.0.2, smol_str 0.3.7, socket2 0.6.7, spki 0.8.1, stable_deref_trait 1.2.1, static_assertions 1.1.0, string_cache 0.8.9, svgtypes 0.16.2, sys-locale 0.3.2, system-configuration 0.8.0, system-configuration-sys 0.6.0, tar 0.4.47, target-features 0.1.6, tendril 0.4.3, tinyvec 1.13.3, tray-icon 0.28.0, triomphe 0.1.17, ttf-parser 0.25.1, unicase 2.10.0, unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-vo 0.1.0, unicode-width 0.2.3, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.29.3, waker-fn 1.2.0, wasm-bindgen 0.2.130, wasm-bindgen-macro 0.2.130, wasm-bindgen-macro-support 0.2.130, wasm-bindgen-shared 0.2.130, weezl 0.1.12, wnaf 0.14.1, xattr 1.7.0, xml5ever 0.18.1, zed-font-kit 0.14.1-zed, zed-font-kit 0.3.0, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.5.17
+Applies to: addr2line 0.27.1, aead 0.5.2, aes 0.9.4, ahash 0.8.17, aligned 0.4.3, amr-nb 0.2.4, arc-swap 1.9.5, arrayvec 0.7.9, as-slice 0.2.1, async-channel 2.5.0, async-executor 1.14.1, async-fs 2.3.0, async-io 2.6.0, async-lock 3.5.0, async-net 2.0.0, async-process 2.6.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, audioadapter 5.0.0, audioadapter-buffers 5.2.0, audioadapter-sample 5.2.0, backtrace 0.3.77, base16ct 1.0.0, base64 0.22.1, base64 0.23.1, base64ct 1.8.3, bitflags 1.3.2, bitflags 2.13.2, bitstream-io 4.10.0, block-buffer 0.10.4, block-buffer 0.12.2, block-padding 0.4.2, blocking 1.7.0, bstr 1.14.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, bzip2 0.6.1, cfg-if 1.0.5, chacha20 0.10.2, chacha20 0.9.1, chacha20poly1305 0.10.1, cipher 0.4.4, cipher 0.5.2, cmov 0.5.4, concurrent-queue 2.5.0, const-oid 0.10.3, const-random 0.1.20, const-random-macro 0.1.18, core-foundation 0.10.1, core-foundation-sys 0.8.7, core-graphics 0.24.0, core-graphics-types 0.2.0, core-text 21.0.0, core_detect 1.0.0, coreaudio-rs 0.14.2, cpal 0.18.2, cpubits 0.1.1, cpufeatures 0.3.2, crossbeam-channel 0.5.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-bigint 0.7.12, crypto-common 0.1.7, crypto-common 0.2.2, ctutils 0.4.9, data-url 0.3.2, der 0.8.3, digest 0.10.7, digest 0.11.3, displaydoc 0.2.7, either 1.19.0, elliptic-curve 0.14.3, encoding_rs 0.8.44, encoding_rs_io 0.1.8, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, ff 0.14.0, filetime 0.2.30, flacenc 0.5.1, flate2 1.1.11, flume 0.12.0, fnv 1.0.7, form_urlencoded 1.2.3, futf 0.1.5, futures-lite 2.7.0, gif 0.14.2, gimli 0.34.1, glob 0.3.4, global-hotkey 0.11.0, group 0.14.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.8.0, heapless 0.9.4, heck 0.5.0, hmac 0.13.0, hound 3.5.1, html5ever 0.27.0, httparse 1.10.1, hybrid-array 0.4.16, hyper-rustls 0.27.11, idna 1.1.0, idna_adapter 1.2.2, imgref 1.12.3, indexmap 2.15.0, inout 0.1.4, inout 0.2.6, itertools 0.11.0, itertools 0.14.0, keyboard-types 0.8.3, kurbo 0.13.2, lazy_static 1.5.1, lock_api 0.4.14, log 0.4.35, lru-slab 0.1.3, lzma-rust2 0.25.0, markup5ever 0.12.1, markup5ever_rcdom 0.3.0, matrixmultiply 0.3.11, md-5 0.10.6, mime 0.3.18, muda 0.22.3, multiversion 0.8.1, multiversion-macros 0.8.1, multiversion_no_op 1.0.0, ndarray 0.17.2, nohash-hasher 0.2.0, ntapi 0.4.3, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, num_cpus 1.17.0, object 0.40.0, once_cell 1.21.4, opaque-debug 0.3.1, ort 2.0.0-rc.15, ort-sys 2.0.0-rc.15, p256 0.14.0, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, pbkdf2 0.13.0, pem-rfc7468 1.0.0, percent-encoding 2.3.2, piper 0.2.5, pkcs8 0.11.0, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, poly1305 0.8.0, polycool 0.4.0, primal-check 0.3.4, primefield 0.14.0, primeorder 0.14.0, qoi 0.4.1, quinn 0.11.12, quinn-proto 0.11.19, quinn-udp 0.5.16, rawpointer 0.2.1, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12, roxmltree 0.21.3, rubato 5.1.1, rustc-demangle 0.1.28, rustix 1.1.6, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, scopeguard 1.2.0, sec1 0.8.1, security-framework 3.7.0, security-framework-sys 2.17.0, sha1 0.11.0, sha2 0.11.3, shellexpand 3.1.2, sherpa-onnx 2.0.4, sherpa-onnx-sys 2.0.4, signal-hook-registry 1.4.9, signature 3.0.0, similar 2.7.0, simplecss 0.2.2, siphasher 1.0.5, smallvec 1.16.6, smol 2.0.2, smol_str 0.3.7, socket2 0.6.7, spki 0.8.1, stable_deref_trait 1.2.1, static_assertions 1.1.0, string_cache 0.8.9, svgtypes 0.16.2, sys-locale 0.3.2, system-configuration 0.8.0, system-configuration-sys 0.6.0, tar 0.4.47, target-features 0.1.6, tendril 0.4.3, tinyvec 1.13.3, tray-icon 0.28.0, triomphe 0.1.17, ttf-parser 0.25.1, unicase 2.10.0, unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-vo 0.1.0, unicode-width 0.2.3, universal-hash 0.5.1, url 2.5.9, utf8_iter 1.1.0, utf_types 1.0.0, uuid 1.29.3, waker-fn 1.2.0, wasm-bindgen 0.2.130, wasm-bindgen-macro 0.2.130, wasm-bindgen-macro-support 0.2.130, wasm-bindgen-shared 0.2.130, weezl 0.1.12, wnaf 0.14.1, xattr 1.7.0, xml5ever 0.18.1, zed-font-kit 0.14.1-zed, zed-font-kit 0.3.0, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.5.17
 
 ```text
                               Apache License
@@ -4651,7 +4762,7 @@ END OF TERMS AND CONDITIONS
 
 ### Text 27 (Apache-2.0)
 
-Applies to: gpui-fast 0.1.23, gpui-fast-apple 0.1.23, gpui-fast-d3d11 0.1.23, gpui-fast-macos 0.1.23, gpui-fast-macros 0.1.23, gpui-fast-platform 0.1.23, gpui-fast-scheduler 0.1.23, gpui-fast-windows 0.1.23
+Applies to: gpui-fast 0.1.24, gpui-fast-apple 0.1.24, gpui-fast-d3d11 0.1.24, gpui-fast-macos 0.1.24, gpui-fast-macros 0.1.24, gpui-fast-platform 0.1.24, gpui-fast-scheduler 0.1.24, gpui-fast-windows 0.1.24
 
 ```text
 Copyright 2022 - 2025 Zed Industries, Inc.
@@ -7722,7 +7833,7 @@ END OF TERMS AND CONDITIONS
 
 ### Text 46 (Apache-2.0)
 
-Applies to: rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5, rand_pcg 0.10.3
+Applies to: rand 0.9.5, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5, rand_pcg 0.10.3
 
 ```text
 Copyrights in the Rand project are retained by their contributors. No
@@ -7757,7 +7868,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 
 ### Text 48 (Apache-2.0)
 
-Applies to: rand_core 0.10.1, rand_core 0.9.5, rand_pcg 0.10.3
+Applies to: rand_core 0.10.1, rand_core 0.6.4, rand_core 0.9.5, rand_pcg 0.10.3
 
 ```text
                               Apache License
@@ -12720,6 +12831,39 @@ DEALINGS IN THE SOFTWARE.
 
 ### Text 103 (MIT)
 
+Applies to: aead 0.5.2
+
+```text
+Copyright (c) 2019 The RustCrypto Project Developers
+Copyright (c) 2019 MobileCoin, LLC
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 104 (MIT)
+
 Applies to: aes 0.9.4
 
 ```text
@@ -12751,7 +12895,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 104 (MIT)
+### Text 105 (MIT)
 
 Applies to: ahash 0.8.17
 
@@ -12783,7 +12927,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 105 (MIT)
+### Text 106 (MIT)
 
 Applies to: aho-corasick 1.1.5, byteorder 1.5.1, byteorder-lite 0.1.0, encoding_rs_io 0.1.8, globset 0.4.22, ignore 0.4.35, jiff 0.2.46, jiff 1.1.1, jiff-core 0.1.8, jiff-core 1.1.1, jiff-static 0.2.46, jiff-static 1.1.1, jiff-tzdb 0.1.10, jiff-tzdb 1.0.0, jiff-tzdb-platform 0.1.3, jiff-tzdb-platform 1.0.0, memchr 2.8.4, walkdir 2.5.1
 
@@ -12811,7 +12955,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 106 (MIT)
+### Text 107 (MIT)
 
 Applies to: aligned 0.4.3, heapless 0.8.0, heapless 0.9.4
 
@@ -12843,7 +12987,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 107 (MIT)
+### Text 108 (MIT)
 
 Applies to: aligned-vec 0.6.4
 
@@ -12871,7 +13015,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 108 (MIT)
+### Text 109 (MIT)
 
 Applies to: annotate-snippets 0.12.18, anstyle 1.0.15, serde_spanned 0.6.9, toml 0.8.23, toml_datetime 0.6.11, toml_datetime 1.1.3+spec-1.1.0, toml_edit 0.22.27, toml_edit 0.25.22+spec-1.1.0, toml_parser 1.1.7+spec-1.1.0, toml_write 0.1.2
 
@@ -12897,7 +13041,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 109 (MIT)
+### Text 110 (MIT)
 
 Applies to: arc-swap 1.9.5
 
@@ -12929,7 +13073,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 110 (MIT)
+### Text 111 (MIT)
 
 Applies to: arg_enum_proc_macro 0.3.4
 
@@ -12957,7 +13101,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 111 (MIT)
+### Text 112 (MIT)
 
 Applies to: arraydeque 0.5.1
 
@@ -12985,7 +13129,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 112 (MIT)
+### Text 113 (MIT)
 
 Applies to: arrayvec 0.7.9
 
@@ -13017,7 +13161,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 113 (MIT)
+### Text 114 (MIT)
 
 Applies to: as-slice 0.2.1, hash32 0.3.1
 
@@ -13049,7 +13193,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 114 (MIT)
+### Text 115 (MIT)
 
 Applies to: audioadapter 5.0.0, audioadapter-buffers 5.2.0, audioadapter-sample 5.2.0
 
@@ -13075,7 +13219,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 115 (MIT)
+### Text 116 (MIT)
 
 Applies to: av-scenechange 0.14.1
 
@@ -13103,7 +13247,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 116 (MIT)
+### Text 117 (MIT)
 
 Applies to: backtrace 0.3.77, cfg-if 1.0.5, filetime 0.2.30, rustc-demangle 0.1.28, socket2 0.6.7, wasm-bindgen 0.2.130, wasm-bindgen-macro 0.2.130, wasm-bindgen-macro-support 0.2.130, wasm-bindgen-shared 0.2.130
 
@@ -13135,7 +13279,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 117 (MIT)
+### Text 118 (MIT)
 
 Applies to: base16ct 1.0.0
 
@@ -13168,7 +13312,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 118 (MIT)
+### Text 119 (MIT)
 
 Applies to: base62 2.2.6
 
@@ -13194,7 +13338,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 119 (MIT)
+### Text 120 (MIT)
 
 Applies to: base64 0.22.1
 
@@ -13222,7 +13366,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 120 (MIT)
+### Text 121 (MIT)
 
 Applies to: base64 0.23.1
 
@@ -13250,7 +13394,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 121 (MIT)
+### Text 122 (MIT)
 
 Applies to: base64ct 1.8.3
 
@@ -13283,7 +13427,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 122 (MIT)
+### Text 123 (MIT)
 
 Applies to: bit_field 0.10.4
 
@@ -13311,7 +13455,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 123 (MIT)
+### Text 124 (MIT)
 
 Applies to: bitflags 1.3.2, bitflags 2.13.2, glob 0.3.4, log 0.4.35, num-bigint 0.4.8, num-complex 0.4.6, num-derive 0.4.2, num-integer 0.1.47, num-rational 0.4.2, num-traits 0.2.19, regex 1.13.2, regex-automata 0.4.19, regex-lite 0.1.9, regex-syntax 0.8.12
 
@@ -13343,7 +13487,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 124 (MIT)
+### Text 125 (MIT)
 
 Applies to: bitstream-io 4.10.0
 
@@ -13375,7 +13519,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 125 (MIT)
+### Text 126 (MIT)
 
 Applies to: block-buffer 0.10.4
 
@@ -13407,7 +13551,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 126 (MIT)
+### Text 127 (MIT)
 
 Applies to: block-buffer 0.12.2, block-padding 0.4.2
 
@@ -13439,7 +13583,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 127 (MIT)
+### Text 128 (MIT)
 
 Applies to: bstr 1.14.0
 
@@ -13467,7 +13611,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 128 (MIT)
+### Text 129 (MIT)
 
 Applies to: bumpalo 3.20.4
 
@@ -13499,7 +13643,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 129 (MIT)
+### Text 130 (MIT)
 
 Applies to: bytemuck 1.25.2, bytemuck_derive 1.12.1
 
@@ -13515,7 +13659,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 130 (MIT)
+### Text 131 (MIT)
 
 Applies to: bytes 1.12.2
 
@@ -13547,7 +13691,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 131 (MIT)
+### Text 132 (MIT)
 
 Applies to: bzip2 0.6.1
 
@@ -13579,7 +13723,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 132 (MIT)
+### Text 133 (MIT)
 
 Applies to: chacha20 0.10.2, zeroize_derive 1.5.0
 
@@ -13611,7 +13755,103 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 133 (MIT)
+### Text 134 (MIT)
+
+Applies to: chacha20 0.9.1
+
+```text
+Copyright (c) 2019-2023 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 135 (MIT)
+
+Applies to: chacha20poly1305 0.10.1
+
+```text
+Copyright (c) 2019 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 136 (MIT)
+
+Applies to: cipher 0.4.4
+
+```text
+Copyright (c) 2016-2020 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 137 (MIT)
 
 Applies to: cipher 0.5.2
 
@@ -13643,7 +13883,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 134 (MIT)
+### Text 138 (MIT)
 
 Applies to: cmov 0.5.4, hybrid-array 0.4.16
 
@@ -13675,7 +13915,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 135 (MIT)
+### Text 139 (MIT)
 
 Applies to: color_quant 1.1.0
 
@@ -13703,7 +13943,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 136 (MIT)
+### Text 140 (MIT)
 
 Applies to: const-oid 0.10.3, cpufeatures 0.3.2, der 0.8.3, pkcs8 0.11.0
 
@@ -13735,7 +13975,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 137 (MIT)
+### Text 141 (MIT)
 
 Applies to: const-random 0.1.20, const-random-macro 0.1.18, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2
 
@@ -13767,7 +14007,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 138 (MIT)
+### Text 142 (MIT)
 
 Applies to: constant_time_eq 0.6.2
 
@@ -13788,7 +14028,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 139 (MIT)
+### Text 143 (MIT)
 
 Applies to: convert_case 0.10.0
 
@@ -13816,7 +14056,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 140 (MIT)
+### Text 144 (MIT)
 
 Applies to: core-foundation 0.10.1, core-foundation-sys 0.8.7, core-graphics 0.24.0, core-graphics-types 0.2.0, core-text 21.0.0, euclid 0.22.14, string_cache 0.8.9
 
@@ -13848,7 +14088,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 141 (MIT)
+### Text 145 (MIT)
 
 Applies to: core_detect 1.0.0
 
@@ -13880,7 +14120,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 142 (MIT)
+### Text 146 (MIT)
 
 Applies to: core_maths 0.1.1
 
@@ -13908,7 +14148,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 143 (MIT)
+### Text 147 (MIT)
 
 Applies to: coreaudio-rs 0.14.2, either 1.19.0, itertools 0.11.0, itertools 0.14.0, rawpointer 0.2.1
 
@@ -13940,7 +14180,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 144 (MIT)
+### Text 148 (MIT)
 
 Applies to: cpubits 0.1.1
 
@@ -13972,7 +14212,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 145 (MIT)
+### Text 149 (MIT)
 
 Applies to: crc 3.4.0
 
@@ -14000,7 +14240,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 146 (MIT)
+### Text 150 (MIT)
 
 Applies to: crc32fast 1.5.6
 
@@ -14028,7 +14268,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 147 (MIT)
+### Text 151 (MIT)
 
 Applies to: crossbeam-channel 0.5.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23
 
@@ -14062,7 +14302,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 148 (MIT)
+### Text 152 (MIT)
 
 Applies to: crunchy 0.2.4
 
@@ -14090,7 +14330,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 149 (MIT)
+### Text 153 (MIT)
 
 Applies to: crypto-bigint 0.7.12, sec1 0.8.1, spki 0.8.1
 
@@ -14122,7 +14362,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 150 (MIT)
+### Text 154 (MIT)
 
 Applies to: crypto-common 0.1.7
 
@@ -14154,7 +14394,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 151 (MIT)
+### Text 155 (MIT)
 
 Applies to: crypto-common 0.2.2
 
@@ -14186,7 +14426,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 152 (MIT)
+### Text 156 (MIT)
 
 Applies to: ctutils 0.4.9
 
@@ -14218,7 +14458,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 153 (MIT)
+### Text 157 (MIT)
 
 Applies to: data-url 0.3.2, idna 1.1.0, percent-encoding 2.3.2, url 2.5.9
 
@@ -14250,7 +14490,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 154 (MIT)
+### Text 158 (MIT)
 
 Applies to: deflate64 0.1.12
 
@@ -14281,7 +14521,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 155 (MIT)
+### Text 159 (MIT)
 
 Applies to: deranged 0.5.9
 
@@ -14307,7 +14547,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 156 (MIT)
+### Text 160 (MIT)
 
 Applies to: derive_more 2.1.1, derive_more-impl 2.1.1
 
@@ -14335,7 +14575,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 157 (MIT)
+### Text 161 (MIT)
 
 Applies to: digest 0.10.7, hmac 0.13.0
 
@@ -14367,7 +14607,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 158 (MIT)
+### Text 162 (MIT)
 
 Applies to: digest 0.11.3
 
@@ -14400,7 +14640,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 159 (MIT)
+### Text 163 (MIT)
 
 Applies to: dirs 5.0.1, dirs 6.0.0, dirs-sys 0.4.1, dirs-sys 0.5.0
 
@@ -14426,7 +14666,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 160 (MIT)
+### Text 164 (MIT)
 
 Applies to: dpi 0.1.2
 
@@ -14484,7 +14724,7 @@ have been licensed under extremely permissive terms.
 ------------------------------------------------------------------------------
 ```
 
-### Text 161 (MIT)
+### Text 165 (MIT)
 
 Applies to: ecdsa 0.17.1, rfc6979 0.6.0, signature 3.0.0
 
@@ -14516,7 +14756,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 162 (MIT)
+### Text 166 (MIT)
 
 Applies to: elliptic-curve 0.14.3, p256 0.14.0
 
@@ -14548,7 +14788,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 163 (MIT)
+### Text 167 (MIT)
 
 Applies to: encoding_rs 0.8.44, multiversion_no_op 1.0.0, utf8_iter 1.1.0, utf_types 1.0.0
 
@@ -14580,7 +14820,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 164 (MIT)
+### Text 168 (MIT)
 
 Applies to: equator 0.4.2, equator-macro 0.4.2
 
@@ -14608,7 +14848,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 165 (MIT)
+### Text 169 (MIT)
 
 Applies to: equivalent 1.0.3
 
@@ -14640,7 +14880,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 166 (MIT)
+### Text 170 (MIT)
 
 Applies to: errno 0.3.15
 
@@ -14672,7 +14912,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 167 (MIT)
+### Text 171 (MIT)
 
 Applies to: etagere 0.2.15, etagere 0.3.1
 
@@ -14699,7 +14939,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 168 (MIT)
+### Text 172 (MIT)
 
 Applies to: extended 0.1.0
 
@@ -14725,7 +14965,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 169 (MIT)
+### Text 173 (MIT)
 
 Applies to: fax 0.2.7
 
@@ -14739,7 +14979,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 170 (MIT)
+### Text 174 (MIT)
 
 Applies to: fdeflate 0.3.7, half 2.7.1, image 0.25.10, image-webp 0.2.5, pdf-writer 0.16.0, simdutf8 0.1.5, str_indices 0.4.4, subsetter 0.2.6, widestring 1.2.1
 
@@ -14771,7 +15011,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 171 (MIT)
+### Text 175 (MIT)
 
 Applies to: ff 0.14.0
 
@@ -14799,7 +15039,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 172 (MIT)
+### Text 176 (MIT)
 
 Applies to: flate2 1.1.11
 
@@ -14831,7 +15071,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 173 (MIT)
+### Text 177 (MIT)
 
 Applies to: float-cmp 0.9.0
 
@@ -14857,7 +15097,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 IN THE SOFTWARE.
 ```
 
-### Text 174 (MIT)
+### Text 178 (MIT)
 
 Applies to: float-ord 0.3.2
 
@@ -14883,7 +15123,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 175 (MIT)
+### Text 179 (MIT)
 
 Applies to: fluent-uri 0.1.4
 
@@ -14911,7 +15151,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 176 (MIT)
+### Text 180 (MIT)
 
 Applies to: fnv 1.0.7
 
@@ -14943,7 +15183,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 177 (MIT)
+### Text 181 (MIT)
 
 Applies to: font-types 0.12.7, read-fonts 0.41.0, skrifa 0.44.0
 
@@ -14975,7 +15215,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 178 (MIT)
+### Text 182 (MIT)
 
 Applies to: fontdb 0.24.0
 
@@ -15003,7 +15243,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 179 (MIT)
+### Text 183 (MIT)
 
 Applies to: foreign-types 0.5.0, foreign-types-macros 0.2.4, foreign-types-shared 0.3.1
 
@@ -15029,7 +15269,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 180 (MIT)
+### Text 184 (MIT)
 
 Applies to: form_urlencoded 1.2.3
 
@@ -15061,7 +15301,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 181 (MIT)
+### Text 185 (MIT)
 
 Applies to: futf 0.1.5, tendril 0.4.3
 
@@ -15093,7 +15333,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 182 (MIT)
+### Text 186 (MIT)
 
 Applies to: futures 0.3.34, futures-channel 0.3.34, futures-core 0.3.34, futures-executor 0.3.34, futures-io 0.3.34, futures-macro 0.3.34, futures-sink 0.3.34, futures-task 0.3.34, futures-util 0.3.34
 
@@ -15126,7 +15366,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 183 (MIT)
+### Text 187 (MIT)
 
 Applies to: generic-array 0.14.7
 
@@ -15154,7 +15394,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 184 (MIT)
+### Text 188 (MIT)
 
 Applies to: getrandom 0.2.17
 
@@ -15187,7 +15427,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 185 (MIT)
+### Text 189 (MIT)
 
 Applies to: getrandom 0.3.4
 
@@ -15220,7 +15460,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 186 (MIT)
+### Text 190 (MIT)
 
 Applies to: getrandom 0.4.4
 
@@ -15253,7 +15493,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 187 (MIT)
+### Text 191 (MIT)
 
 Applies to: gif 0.14.2
 
@@ -15281,7 +15521,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 188 (MIT)
+### Text 192 (MIT)
 
 Applies to: gimli 0.34.1, heck 0.5.0, unicode-bidi 0.3.18, unicode-id 0.3.7, unicode-segmentation 1.14.0, unicode-width 0.2.3
 
@@ -15313,7 +15553,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 189 (MIT)
+### Text 193 (MIT)
 
 Applies to: global-hotkey 0.11.0, muda 0.22.3, tray-icon 0.28.0
 
@@ -15341,7 +15581,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 190 (MIT)
+### Text 194 (MIT)
 
 Applies to: globwalk 0.8.1
 
@@ -15367,7 +15607,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 191 (MIT)
+### Text 195 (MIT)
 
 Applies to: gpui-kit-assets 1.0.0
 
@@ -15417,7 +15657,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 192 (MIT)
+### Text 196 (MIT)
 
 Applies to: h2 0.4.21
 
@@ -15449,7 +15689,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 193 (MIT)
+### Text 197 (MIT)
 
 Applies to: harfrust 0.12.0
 
@@ -15478,7 +15718,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 194 (MIT)
+### Text 198 (MIT)
 
 Applies to: html5ever 0.27.0, markup5ever 0.12.1, markup5ever_rcdom 0.3.0, xml5ever 0.18.1
 
@@ -15510,7 +15750,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 195 (MIT)
+### Text 199 (MIT)
 
 Applies to: http 1.6.0
 
@@ -15542,7 +15782,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 196 (MIT)
+### Text 200 (MIT)
 
 Applies to: http-body 1.1.0, http-body-util 0.1.5
 
@@ -15574,7 +15814,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 197 (MIT)
+### Text 201 (MIT)
 
 Applies to: httparse 1.10.1, num_cpus 1.17.0
 
@@ -15600,7 +15840,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 198 (MIT)
+### Text 202 (MIT)
 
 Applies to: hyper 1.13.1, unicase 2.10.0
 
@@ -15626,7 +15866,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 199 (MIT)
+### Text 203 (MIT)
 
 Applies to: hyper-rustls 0.27.11, rustls 0.23.49, rustls-native-certs 0.8.5
 
@@ -15658,7 +15898,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 200 (MIT)
+### Text 204 (MIT)
 
 Applies to: hyper-util 0.1.22
 
@@ -15684,7 +15924,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 201 (MIT)
+### Text 205 (MIT)
 
 Applies to: iana-time-zone 0.1.65
 
@@ -15716,7 +15956,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 202 (MIT)
+### Text 206 (MIT)
 
 Applies to: icu_collections 2.4.0, icu_locale_core 2.4.0, icu_locale_fallback 2.4.0, icu_locale_fallback_data 2.4.0, icu_normalizer 2.4.0, icu_normalizer_data 2.4.0, icu_properties 2.4.0, icu_properties_data 2.4.0, icu_provider 2.4.0, icu_segmenter 2.4.0, icu_segmenter_data 2.4.0, litemap 0.8.3, potential_utf 0.1.6, tinystr 0.8.5, writeable 0.6.4, yoke 0.8.4, yoke-derive 0.8.4, zerofrom 0.1.8, zerofrom-derive 0.1.8, zerotrie 0.2.5, zerovec 0.11.9, zerovec-derive 0.11.7
 
@@ -15769,7 +16009,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 ```
 
-### Text 203 (MIT)
+### Text 207 (MIT)
 
 Applies to: idna_adapter 1.2.2
 
@@ -15801,7 +16041,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 204 (MIT)
+### Text 208 (MIT)
 
 Applies to: imagesize 0.15.0
 
@@ -15829,7 +16069,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 205 (MIT)
+### Text 209 (MIT)
 
 Applies to: indexmap 2.15.0
 
@@ -15861,7 +16101,40 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 206 (MIT)
+### Text 210 (MIT)
+
+Applies to: inout 0.1.4
+
+```text
+Copyright (c) 2022 The RustCrypto Project Developers
+Copyright (c) 2022 Artyom Pavlov
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 211 (MIT)
 
 Applies to: inout 0.2.6
 
@@ -15894,7 +16167,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 207 (MIT)
+### Text 212 (MIT)
 
 Applies to: ipnet 2.12.3
 
@@ -15908,7 +16181,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 208 (MIT)
+### Text 213 (MIT)
 
 Applies to: keyboard-types 0.8.3
 
@@ -15934,7 +16207,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 209 (MIT)
+### Text 214 (MIT)
 
 Applies to: kurbo 0.13.2, polycool 0.4.0
 
@@ -15966,7 +16239,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 210 (MIT)
+### Text 215 (MIT)
 
 Applies to: libc 0.2.191
 
@@ -15998,7 +16271,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 211 (MIT)
+### Text 216 (MIT)
 
 Applies to: lock_api 0.4.14, parking_lot 0.12.5, parking_lot_core 0.9.12
 
@@ -16030,7 +16303,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 212 (MIT)
+### Text 217 (MIT)
 
 Applies to: loop9 0.1.5
 
@@ -16044,7 +16317,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 213 (MIT)
+### Text 218 (MIT)
 
 Applies to: lru-slab 0.1.3
 
@@ -16058,7 +16331,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 214 (MIT)
+### Text 219 (MIT)
 
 Applies to: lsp-types 0.97.0
 
@@ -16086,7 +16359,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 215 (MIT)
+### Text 220 (MIT)
 
 Applies to: mach2 0.6.0, mach2 0.8.1
 
@@ -16118,7 +16391,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 216 (MIT)
+### Text 221 (MIT)
 
 Applies to: markdown 1.0.0
 
@@ -16147,7 +16420,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 217 (MIT)
+### Text 222 (MIT)
 
 Applies to: matrixmultiply 0.3.11
 
@@ -16181,7 +16454,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 218 (MIT)
+### Text 223 (MIT)
 
 Applies to: maybe-rayon 0.1.1
 
@@ -16209,7 +16482,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 219 (MIT)
+### Text 224 (MIT)
 
 Applies to: md-5 0.10.6
 
@@ -16243,7 +16516,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 220 (MIT)
+### Text 225 (MIT)
 
 Applies to: memmap2 0.9.12
 
@@ -16276,7 +16549,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 221 (MIT)
+### Text 226 (MIT)
 
 Applies to: mime 0.3.18
 
@@ -16302,7 +16575,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 222 (MIT)
+### Text 227 (MIT)
 
 Applies to: mime_guess 2.0.5
 
@@ -16330,7 +16603,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 223 (MIT)
+### Text 228 (MIT)
 
 Applies to: miniz_oxide 0.8.9, miniz_oxide 0.8.9, miniz_oxide 0.9.1, miniz_oxide 0.9.1
 
@@ -16361,7 +16634,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 224 (MIT)
+### Text 229 (MIT)
 
 Applies to: mio 1.2.6
 
@@ -16387,7 +16660,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 225 (MIT)
+### Text 230 (MIT)
 
 Applies to: multiversion 0.8.1, multiversion-macros 0.8.1
 
@@ -16401,7 +16674,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 226 (MIT)
+### Text 231 (MIT)
 
 Applies to: ndarray 0.17.2
 
@@ -16435,7 +16708,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 227 (MIT)
+### Text 232 (MIT)
 
 Applies to: new_debug_unreachable 1.0.6
 
@@ -16467,7 +16740,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 228 (MIT)
+### Text 233 (MIT)
 
 Applies to: nix 0.32.0
 
@@ -16495,7 +16768,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 229 (MIT)
+### Text 234 (MIT)
 
 Applies to: no_std_io2 0.9.4
 
@@ -16521,7 +16794,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 230 (MIT)
+### Text 235 (MIT)
 
 Applies to: nohash-hasher 0.2.0
 
@@ -16546,7 +16819,7 @@ WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 231 (MIT)
+### Text 236 (MIT)
 
 Applies to: nom 8.0.0
 
@@ -16573,7 +16846,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 232 (MIT)
+### Text 237 (MIT)
 
 Applies to: noop_proc_macro 0.3.0
 
@@ -16601,7 +16874,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 233 (MIT)
+### Text 238 (MIT)
 
 Applies to: normpath 1.5.2
 
@@ -16629,7 +16902,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 234 (MIT)
+### Text 239 (MIT)
 
 Applies to: notify-types 2.3.1
 
@@ -16661,7 +16934,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 235 (MIT)
+### Text 240 (MIT)
 
 Applies to: ntapi 0.4.3
 
@@ -16685,7 +16958,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 236 (MIT)
+### Text 241 (MIT)
 
 Applies to: num-conv 0.2.2
 
@@ -16711,7 +16984,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 237 (MIT)
+### Text 242 (MIT)
 
 Applies to: num_threads 0.1.8
 
@@ -16737,7 +17010,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 238 (MIT)
+### Text 243 (MIT)
 
 Applies to: object 0.40.0
 
@@ -16769,7 +17042,39 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 239 (MIT)
+### Text 244 (MIT)
+
+Applies to: opaque-debug 0.3.1
+
+```text
+Copyright (c) 2018-2024 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 245 (MIT)
 
 Applies to: ort 2.0.0-rc.15, ort-sys 2.0.0-rc.15
 
@@ -16798,7 +17103,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 240 (MIT)
+### Text 246 (MIT)
 
 Applies to: pbkdf2 0.13.0
 
@@ -16831,7 +17136,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 241 (MIT)
+### Text 247 (MIT)
 
 Applies to: pem-rfc7468 1.0.0
 
@@ -16863,7 +17168,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 242 (MIT)
+### Text 248 (MIT)
 
 Applies to: phf 0.11.3, phf 0.12.1, phf_shared 0.11.3, phf_shared 0.12.1
 
@@ -16890,7 +17195,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 243 (MIT)
+### Text 249 (MIT)
 
 Applies to: pico-args 0.5.0
 
@@ -16916,7 +17221,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 244 (MIT)
+### Text 250 (MIT)
 
 Applies to: png 0.18.1
 
@@ -16948,7 +17253,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 245 (MIT)
+### Text 251 (MIT)
 
 Applies to: pollster 0.4.0, pollster 1.0.3
 
@@ -16980,7 +17285,39 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 246 (MIT)
+### Text 252 (MIT)
+
+Applies to: poly1305 0.8.0
+
+```text
+Copyright (c) 2015-2019 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 253 (MIT)
 
 Applies to: powerfmt 0.2.1
 
@@ -17006,7 +17343,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 247 (MIT)
+### Text 254 (MIT)
 
 Applies to: ppmd-rust 1.6.0
 
@@ -17029,7 +17366,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 248 (MIT)
+### Text 255 (MIT)
 
 Applies to: ppv-lite86 0.2.21
 
@@ -17061,7 +17398,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 249 (MIT)
+### Text 256 (MIT)
 
 Applies to: precomputed-hash 0.1.1
 
@@ -17089,7 +17426,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 250 (MIT)
+### Text 257 (MIT)
 
 Applies to: primal-check 0.3.4
 
@@ -17121,7 +17458,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 251 (MIT)
+### Text 258 (MIT)
 
 Applies to: primefield 0.14.0
 
@@ -17153,7 +17490,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 252 (MIT)
+### Text 259 (MIT)
 
 Applies to: primeorder 0.14.0
 
@@ -17185,7 +17522,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 253 (MIT)
+### Text 260 (MIT)
 
 Applies to: qoi 0.4.1
 
@@ -17217,7 +17554,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 254 (MIT)
+### Text 261 (MIT)
 
 Applies to: quick-error 2.0.1
 
@@ -17243,7 +17580,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 255 (MIT)
+### Text 262 (MIT)
 
 Applies to: quinn 0.11.12, quinn-proto 0.11.19, quinn-udp 0.5.16
 
@@ -17257,9 +17594,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 256 (MIT)
+### Text 263 (MIT)
 
-Applies to: rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.9.5
+Applies to: rand 0.10.5, rand 0.9.5, rand_chacha 0.9.0, rand_core 0.6.4, rand_core 0.9.5
 
 ```text
 Copyright 2018 Developers of the Rand project
@@ -17290,7 +17627,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 257 (MIT)
+### Text 264 (MIT)
 
 Applies to: rand_core 0.10.1
 
@@ -17322,7 +17659,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 258 (MIT)
+### Text 265 (MIT)
 
 Applies to: rand_pcg 0.10.3
 
@@ -17355,7 +17692,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 259 (MIT)
+### Text 266 (MIT)
 
 Applies to: raw-window-handle 0.6.2
 
@@ -17383,7 +17720,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 260 (MIT)
+### Text 267 (MIT)
 
 Applies to: rayon 1.12.0, rayon-core 1.13.0
 
@@ -17415,7 +17752,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 261 (MIT)
+### Text 268 (MIT)
 
 Applies to: realfft 3.5.1
 
@@ -17443,7 +17780,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 262 (MIT)
+### Text 269 (MIT)
 
 Applies to: reqwest 0.13.5
 
@@ -17469,7 +17806,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 263 (MIT)
+### Text 270 (MIT)
 
 Applies to: resvg 0.49.0, usvg 0.49.0
 
@@ -17501,7 +17838,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 264 (MIT)
+### Text 271 (MIT)
 
 Applies to: rgb 0.8.53
 
@@ -17529,7 +17866,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 265 (MIT)
+### Text 272 (MIT)
 
 Applies to: ropey 2.0.0-beta.1
 
@@ -17557,7 +17894,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 266 (MIT)
+### Text 273 (MIT)
 
 Applies to: roxmltree 0.21.3
 
@@ -17585,7 +17922,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 267 (MIT)
+### Text 274 (MIT)
 
 Applies to: rubato 5.1.1
 
@@ -17611,7 +17948,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 268 (MIT)
+### Text 275 (MIT)
 
 Applies to: rust-embed 8.14.0, rust-embed-impl 8.14.0, rust-embed-utils 8.14.0
 
@@ -17639,7 +17976,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 269 (MIT)
+### Text 276 (MIT)
 
 Applies to: rust-i18n 4.2.4
 
@@ -17667,7 +18004,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 270 (MIT)
+### Text 277 (MIT)
 
 Applies to: rustfft 6.4.1, strength_reduce 0.2.4
 
@@ -17693,7 +18030,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 271 (MIT)
+### Text 278 (MIT)
 
 Applies to: rustls-pki-types 1.16.0
 
@@ -17725,7 +18062,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 272 (MIT)
+### Text 279 (MIT)
 
 Applies to: rustls-platform-verifier 0.7.1
 
@@ -17753,7 +18090,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 273 (MIT)
+### Text 280 (MIT)
 
 Applies to: ryu 1.0.23, xxhash-rust 0.8.21
 
@@ -17783,7 +18120,7 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 274 (MIT)
+### Text 281 (MIT)
 
 Applies to: same-file 1.0.6, winapi-util 0.1.11
 
@@ -17811,7 +18148,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 275 (MIT)
+### Text 282 (MIT)
 
 Applies to: schemars 1.2.3, schemars_derive 1.2.3
 
@@ -17839,7 +18176,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 276 (MIT)
+### Text 283 (MIT)
 
 Applies to: scopeguard 1.2.0
 
@@ -17871,7 +18208,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 277 (MIT)
+### Text 284 (MIT)
 
 Applies to: security-framework 3.7.0, security-framework-sys 2.17.0
 
@@ -17898,7 +18235,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 278 (MIT)
+### Text 285 (MIT)
 
 Applies to: serde_urlencoded 0.7.1
 
@@ -17930,7 +18267,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 279 (MIT)
+### Text 286 (MIT)
 
 Applies to: sha1 0.11.0, sha2 0.11.3
 
@@ -17965,7 +18302,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 280 (MIT)
+### Text 287 (MIT)
 
 Applies to: sha1_smol 1.0.1
 
@@ -18032,7 +18369,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 281 (MIT)
+### Text 288 (MIT)
 
 Applies to: shellexpand 3.1.2
 
@@ -18060,7 +18397,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 282 (MIT)
+### Text 289 (MIT)
 
 Applies to: signal-hook-registry 1.4.9
 
@@ -18092,7 +18429,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 283 (MIT)
+### Text 290 (MIT)
 
 Applies to: simd-adler32 0.3.10
 
@@ -18120,7 +18457,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 284 (MIT)
+### Text 291 (MIT)
 
 Applies to: simd_helpers 0.1.1
 
@@ -18165,7 +18502,7 @@ with no additional terms or restrictions, including for commercial use and
 redistribution in downstream crates and applications.
 ```
 
-### Text 285 (MIT)
+### Text 292 (MIT)
 
 Applies to: simplecss 0.2.2, unicode-vo 0.1.0
 
@@ -18193,7 +18530,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 286 (MIT)
+### Text 293 (MIT)
 
 Applies to: slab 0.4.12
 
@@ -18225,7 +18562,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 287 (MIT)
+### Text 294 (MIT)
 
 Applies to: smallvec 1.16.6
 
@@ -18257,7 +18594,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 288 (MIT)
+### Text 295 (MIT)
 
 Applies to: spin 0.10.1, spin 0.9.9, zip 9.9.0
 
@@ -18285,7 +18622,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 289 (MIT)
+### Text 296 (MIT)
 
 Applies to: stable_deref_trait 1.2.1
 
@@ -18317,7 +18654,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 290 (MIT)
+### Text 297 (MIT)
 
 Applies to: static_assertions 1.1.0
 
@@ -18345,7 +18682,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 291 (MIT)
+### Text 298 (MIT)
 
 Applies to: strict-num 0.1.1
 
@@ -18371,7 +18708,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 292 (MIT)
+### Text 299 (MIT)
 
 Applies to: strum 0.28.0, strum_macros 0.28.0
 
@@ -18399,7 +18736,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 293 (MIT)
+### Text 300 (MIT)
 
 Applies to: subsetter 0.2.6
 
@@ -18937,7 +19274,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 294 (MIT)
+### Text 301 (MIT)
 
 Applies to: svgtypes 0.16.2, ttf-parser 0.25.1
 
@@ -18963,7 +19300,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 295 (MIT)
+### Text 302 (MIT)
 
 Applies to: synstructure 0.14.0
 
@@ -18977,7 +19314,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 296 (MIT)
+### Text 303 (MIT)
 
 Applies to: sys-locale 0.3.2
 
@@ -19005,7 +19342,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 297 (MIT)
+### Text 304 (MIT)
 
 Applies to: sysinfo 0.31.4
 
@@ -19033,7 +19370,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 298 (MIT)
+### Text 305 (MIT)
 
 Applies to: system-configuration 0.8.0, system-configuration-sys 0.6.0
 
@@ -19065,7 +19402,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 299 (MIT)
+### Text 306 (MIT)
 
 Applies to: tar 0.4.47
 
@@ -19097,7 +19434,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 300 (MIT)
+### Text 307 (MIT)
 
 Applies to: target-features 0.1.6
 
@@ -19111,7 +19448,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 301 (MIT)
+### Text 308 (MIT)
 
 Applies to: tiff 0.11.3
 
@@ -19139,7 +19476,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 302 (MIT)
+### Text 309 (MIT)
 
 Applies to: time 0.3.55, time-core 0.1.9, time-macros 0.2.32
 
@@ -19165,7 +19502,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 303 (MIT)
+### Text 310 (MIT)
 
 Applies to: tokio 1.54.2, tokio-util 0.7.20
 
@@ -19193,7 +19530,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 304 (MIT)
+### Text 311 (MIT)
 
 Applies to: tokio-rustls 0.26.6
 
@@ -19225,7 +19562,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 305 (MIT)
+### Text 312 (MIT)
 
 Applies to: tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
 
@@ -19257,7 +19594,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 306 (MIT)
+### Text 313 (MIT)
 
 Applies to: tower-http 0.6.11
 
@@ -19289,7 +19626,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 307 (MIT)
+### Text 314 (MIT)
 
 Applies to: tracing 0.1.45, tracing-attributes 0.1.32, tracing-core 0.1.37
 
@@ -19321,7 +19658,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 308 (MIT)
+### Text 315 (MIT)
 
 Applies to: transpose 0.2.3
 
@@ -19353,7 +19690,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 309 (MIT)
+### Text 316 (MIT)
 
 Applies to: trash 5.4.2
 
@@ -19376,7 +19713,7 @@ DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 310 (MIT)
+### Text 317 (MIT)
 
 Applies to: triomphe 0.1.17, unicode-script 0.5.9
 
@@ -19410,7 +19747,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 311 (MIT)
+### Text 318 (MIT)
 
 Applies to: try-lock 0.2.5
 
@@ -19437,7 +19774,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 312 (MIT)
+### Text 319 (MIT)
 
 Applies to: typenum 1.20.1
 
@@ -19465,7 +19802,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 313 (MIT)
+### Text 320 (MIT)
 
 Applies to: unicode-ident 1.0.27
 
@@ -19511,7 +19848,39 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
-### Text 314 (MIT)
+### Text 321 (MIT)
+
+Applies to: universal-hash 0.5.1
+
+```text
+Copyright (c) 2019-2020 RustCrypto Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### Text 322 (MIT)
 
 Applies to: uuid 1.29.3
 
@@ -19544,7 +19913,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 315 (MIT)
+### Text 323 (MIT)
 
 Applies to: visibility 0.1.1
 
@@ -19572,7 +19941,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 316 (MIT)
+### Text 324 (MIT)
 
 Applies to: want 0.3.2
 
@@ -19598,7 +19967,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 317 (MIT)
+### Text 325 (MIT)
 
 Applies to: web-time 1.1.0
 
@@ -19626,7 +19995,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 318 (MIT)
+### Text 326 (MIT)
 
 Applies to: weezl 0.1.12
 
@@ -19654,7 +20023,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 319 (MIT)
+### Text 327 (MIT)
 
 Applies to: which 8.0.7
 
@@ -19680,7 +20049,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 320 (MIT)
+### Text 328 (MIT)
 
 Applies to: winapi 0.3.9
 
@@ -19706,7 +20075,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 321 (MIT)
+### Text 329 (MIT)
 
 Applies to: windowfunctions 0.1.1
 
@@ -19732,7 +20101,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 322 (MIT)
+### Text 330 (MIT)
 
 Applies to: windows 0.57.0, windows 0.61.3, windows 0.62.2, windows-collections 0.2.0, windows-collections 0.3.2, windows-core 0.57.0, windows-core 0.61.2, windows-core 0.62.2, windows-future 0.2.1, windows-future 0.3.2, windows-implement 0.57.0, windows-implement 0.60.2, windows-interface 0.57.0, windows-interface 0.59.3, windows-link 0.1.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.2.0, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.1.2, windows-result 0.3.4, windows-result 0.4.1, windows-strings 0.4.2, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.59.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.1.0, windows-threading 0.2.1, windows_aarch64_msvc 0.52.6, windows_x86_64_msvc 0.52.6
 
@@ -19760,7 +20129,7 @@ Applies to: windows 0.57.0, windows 0.61.3, windows 0.62.2, windows-collections 
     SOFTWARE
 ```
 
-### Text 323 (MIT)
+### Text 331 (MIT)
 
 Applies to: windows-capture 1.5.0
 
@@ -19788,7 +20157,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 324 (MIT)
+### Text 332 (MIT)
 
 Applies to: winreg 0.56.0
 
@@ -19814,7 +20183,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### Text 325 (MIT)
+### Text 333 (MIT)
 
 Applies to: wnaf 0.14.1
 
@@ -19847,7 +20216,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 326 (MIT)
+### Text 334 (MIT)
 
 Applies to: xattr 1.7.0
 
@@ -19879,7 +20248,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 327 (MIT)
+### Text 335 (MIT)
 
 Applies to: xmlwriter 0.1.0
 
@@ -19907,7 +20276,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 328 (MIT)
+### Text 336 (MIT)
 
 Applies to: y4m 0.8.0
 
@@ -19936,7 +20305,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 329 (MIT)
+### Text 337 (MIT)
 
 Applies to: zed-scap 0.3.0
 
@@ -19965,7 +20334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 330 (MIT)
+### Text 338 (MIT)
 
 Applies to: zerocopy 0.8.66, zerocopy-derive 0.8.66
 
@@ -19997,7 +20366,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 331 (MIT)
+### Text 339 (MIT)
 
 Applies to: zeroize 1.9.2
 
@@ -20029,7 +20398,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### Text 332 (MIT)
+### Text 340 (MIT)
 
 Applies to: zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.5.17
 
@@ -20057,7 +20426,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### Text 333 (MPL-2.0)
+### Text 341 (MPL-2.0)
 
 Applies to: option-ext 0.2.0
 
@@ -20437,7 +20806,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ```
 
-### Text 334 (MPL-2.0)
+### Text 342 (MPL-2.0)
 
 Applies to: symphonia 0.6.1, symphonia-bundle-flac 0.6.1, symphonia-bundle-mp3 0.6.1, symphonia-codec-aac 0.6.1, symphonia-codec-adpcm 0.6.1, symphonia-codec-alac 0.6.1, symphonia-codec-pcm 0.6.1, symphonia-codec-vorbis 0.6.1, symphonia-common 0.6.1, symphonia-core 0.6.1, symphonia-format-caf 0.6.1, symphonia-format-isomp4 0.6.1, symphonia-format-mkv 0.6.1, symphonia-format-ogg 0.6.1, symphonia-format-riff 0.6.1, symphonia-metadata 0.6.1, symphonia-opus 0.1.3
 
@@ -20817,7 +21186,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 ```
 
-### Text 335 (Other)
+### Text 343 (Other)
 
 Applies to: aho-corasick 1.1.5, byteorder 1.5.1, globset 0.4.22, ignore 0.4.35, jiff 0.2.46, jiff 1.1.1, jiff-core 0.1.8, jiff-core 1.1.1, jiff-static 0.2.46, jiff-static 1.1.1, jiff-tzdb 0.1.10, jiff-tzdb 1.0.0, jiff-tzdb-platform 0.1.3, jiff-tzdb-platform 1.0.0, memchr 2.8.4, same-file 1.0.6, walkdir 2.5.1, winapi-util 0.1.11
 
@@ -20827,7 +21196,7 @@ This project is dual-licensed under the Unlicense and MIT licenses.
 You may use this code under the terms of either license.
 ```
 
-### Text 336 (Other)
+### Text 344 (Other)
 
 Applies to: global-hotkey 0.11.0
 
@@ -20853,7 +21222,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/global-hotkey.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-### Text 337 (Other)
+### Text 345 (Other)
 
 Applies to: muda 0.22.3
 
@@ -20879,7 +21248,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-### Text 338 (Other)
+### Text 346 (Other)
 
 Applies to: ring 0.17.14
 
@@ -20895,7 +21264,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 ```
 
-### Text 339 (Other)
+### Text 347 (Other)
 
 Applies to: tray-icon 0.28.0
 
@@ -20921,7 +21290,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 ```
 
-### Text 340 (Unlicense)
+### Text 348 (Unlicense)
 
 Applies to: aho-corasick 1.1.5, byteorder 1.5.1, byteorder-lite 0.1.0, globset 0.4.22, ignore 0.4.35, jiff 0.2.46, jiff 1.1.1, jiff-core 0.1.8, jiff-core 1.1.1, jiff-static 0.2.46, jiff-static 1.1.1, jiff-tzdb 0.1.10, jiff-tzdb 1.0.0, jiff-tzdb-platform 0.1.3, jiff-tzdb-platform 1.0.0, memchr 2.8.4, same-file 1.0.6, walkdir 2.5.1, winapi-util 0.1.11
 
@@ -20952,7 +21321,7 @@ OTHER DEALINGS IN THE SOFTWARE.
 For more information, please refer to <http://unlicense.org/>
 ```
 
-### Text 341 (Zlib)
+### Text 349 (Zlib)
 
 Applies to: bytemuck 1.25.2, bytemuck_derive 1.12.1, tinyvec 1.13.3
 
@@ -20970,7 +21339,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 342 (Zlib)
+### Text 350 (Zlib)
 
 Applies to: foldhash 0.1.5, foldhash 0.2.0
 
@@ -20996,7 +21365,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 343 (Zlib)
+### Text 351 (Zlib)
 
 Applies to: lru-slab 0.1.3
 
@@ -21022,7 +21391,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 344 (Zlib)
+### Text 352 (Zlib)
 
 Applies to: miniz_oxide 0.8.9, miniz_oxide 0.9.1
 
@@ -21043,7 +21412,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 345 (Zlib)
+### Text 353 (Zlib)
 
 Applies to: raw-window-handle 0.6.2
 
@@ -21061,7 +21430,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 346 (Zlib)
+### Text 354 (Zlib)
 
 Applies to: slotmap 1.1.1
 
@@ -21087,7 +21456,7 @@ the following restrictions:
  3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 347 (Zlib)
+### Text 355 (Zlib)
 
 Applies to: visibility 0.1.1
 
@@ -21113,7 +21482,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 348 (Zlib)
+### Text 356 (Zlib)
 
 Applies to: zlib-rs 0.6.10
 
@@ -21139,7 +21508,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 ```
 
-### Text 349 (Zlib)
+### Text 357 (Zlib)
 
 Applies to: zune-core 0.5.5, zune-inflate 0.2.55, zune-jpeg 0.5.17
 
@@ -21196,6 +21565,7 @@ licence (below) and of the Apache-2.0 licence (in the texts above) apply.
 - objc2-app-kit 0.2.2: MIT; Copyright (c) the objc2-app-kit authors; https://github.com/madsmtm/objc2
 - objc2-app-kit 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-app-kit authors; https://github.com/madsmtm/objc2
 - objc2-audio-toolbox 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-audio-toolbox authors; https://github.com/madsmtm/objc2
+- objc2-av-foundation 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-av-foundation authors; https://github.com/madsmtm/objc2
 - objc2-cloud-kit 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-cloud-kit authors; https://github.com/madsmtm/objc2
 - objc2-core-audio 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-core-audio authors; https://github.com/madsmtm/objc2
 - objc2-core-audio-types 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-core-audio-types authors; https://github.com/madsmtm/objc2
@@ -21217,6 +21587,7 @@ licence (below) and of the Apache-2.0 licence (in the texts above) apply.
 - objc2-quartz-core 0.2.2: MIT; Copyright (c) the objc2-quartz-core authors; https://github.com/madsmtm/objc2
 - objc2-quartz-core 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-quartz-core authors; https://github.com/madsmtm/objc2
 - objc2-security 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-security authors; https://github.com/madsmtm/objc2
+- objc2-service-management 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-service-management authors; https://github.com/madsmtm/objc2
 - objc2-uniform-type-identifiers 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-uniform-type-identifiers authors; https://github.com/madsmtm/objc2
 - objc2-user-notifications 0.3.2: Zlib OR Apache-2.0 OR MIT; Copyright (c) the objc2-user-notifications authors; https://github.com/madsmtm/objc2
 - pathfinder_geometry 0.5.1: MIT/Apache-2.0; Copyright (c) Patrick Walton; https://github.com/servo/pathfinder
