@@ -48,7 +48,7 @@ Noforgetti merkt, wenn ein Gespräch beginnt, schreibt auf, wer was gesagt hat, 
     </td>
     <td width="50%" valign="top">
       <h3>Für Firmen</h3>
-      <p>Auch kostenlos, für beliebig viele Leute. Hilfe per E-Mail gibt es auf Wunsch ab 490 € im Jahr.</p>
+      <p>Auch kostenlos, für beliebig viele Leute. Support gibt es auf Wunsch ab 490 € im Jahr.</p>
       <p>
         <a href="https://noforgetti.com/de/firmen/">Überblick</a><br>
         <a href="https://noforgetti.com/de/verteilen/">Auf allen Rechnern installieren</a><br>

@@ -48,7 +48,7 @@ Noforgetti notices when a call begins, writes down who said what and, if you lik
     </td>
     <td width="50%" valign="top">
       <h3>For companies</h3>
-      <p>Free, too, for any number of people. Help by email if you want it, from €490 a year.</p>
+      <p>Free, too, for any number of people. Support is there if you want it, from €490 a year.</p>
       <p>
         <a href="https://noforgetti.com/business/">Overview</a><br>
         <a href="https://noforgetti.com/deploy/">Install it on every computer</a><br>
