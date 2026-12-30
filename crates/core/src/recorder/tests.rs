@@ -99,10 +99,10 @@ fn without_the_microphone_the_recording_goes_on_and_holds_nothing_of_it() {
 #[test]
 fn pause_keeps_its_times_and_leaves_the_gap_out_of_the_audio() {
     let (src, out) = (fake_source("src2"), folder("out2"));
-    let rec = Recording::start_with(&out, fake(&src)).unwrap();
     // The expected lengths come from the clock, not from the sleeps: on a busy machine a sleep of 600 ms can take
-    // much longer, and the recording rightly counts what really passed.
+    // much longer, and the recording rightly counts what really passed, from the moment it was asked for.
     let started = std::time::Instant::now();
+    let rec = Recording::start_with(&out, fake(&src)).unwrap();
     wait(600);
     rec.pause();
     let first = started.elapsed().as_secs_f64();
