@@ -20,7 +20,7 @@ pub enum Look {
     Ready,
     Recording,
     RecordingPaused,
-    /// A recording is being turned into a note.
+    /// A recording is being turned into a note, or a note gets its summary.
     Working,
     AutomaticPaused,
     Problem,
@@ -33,10 +33,10 @@ struct Tray {
     #[cfg(not(windows))]
     status: Option<MenuItem>,
     tooltip: String,
-    /// The recording loop for the current size and colours, and the frame shown now.
+    /// The loop for what is going on, in the current size and colours, and the frame shown now. Empty where nothing moves.
     frames: Vec<tray_icon::Icon>,
     frame: usize,
-    /// The animation task that is allowed to run (see `animate`); `None` while nothing is recording.
+    /// The animation task that is allowed to run (see `animate`); `None` while nothing is going on.
     anim: Option<u64>,
     anim_count: u64,
 }
@@ -46,6 +46,8 @@ impl Global for Tray {}
 struct Built {
     look: Look,
     light: bool,
+    /// Whoever switched animations off in the system gets an icon standing still.
+    moves: bool,
     /// Pixels per side Windows draws the icon at; changes with the display scale.
     size: u32,
     /// The texts of the system's own menu. On Windows the menu is made when it opens.
@@ -240,7 +242,7 @@ fn automatic_paused_until(c: &Config) -> Option<u64> {
 fn look_of(cx: &App) -> Look {
     let model = app::model(cx).read(cx);
     let paused_automatic = automatic_paused_until(&model.config).is_some();
-    let working = model.jobs.iter().any(|j| !j.state.over());
+    let working = writing_note(model) || writing_summary(model);
     let failed = model.jobs.iter().any(|j| matches!(j.state, app::JobState::Failed(_)));
     rec::read(cx, |c| match &c.active {
         Some(a) if !a.warnings.is_empty() || a.write_failed.is_some() => Look::Problem,
@@ -254,6 +256,15 @@ fn look_of(cx: &App) -> Look {
     })
 }
 
+fn writing_note(model: &app::Model) -> bool {
+    model.jobs.iter().any(|j| !j.state.over())
+}
+
+/// A summary somebody asked for in a note.
+fn writing_summary(model: &app::Model) -> bool {
+    model.by_hand.iter().any(|job| job.ended.is_none())
+}
+
 /// Looks at the state and updates icon, tooltip and menu where something changed. Cheap enough to call often.
 pub fn refresh(cx: &mut App) {
     if cx.try_global::<Tray>().is_none() {
@@ -264,13 +275,14 @@ pub fn refresh(cx: &mut App) {
     let light = menu_bar_is_light(&cx.global::<Tray>().icon);
     #[cfg(not(target_os = "macos"))]
     let light = taskbar_is_light();
-    let size = icon_size();
+    let (size, moves) = (icon_size(), is_busy(look) && !cx.reduce_motion());
     let tooltip = format!("Noforgetti – {}", status(cx));
     #[cfg(not(windows))]
     let (lines, status) = (lines(cx), status(cx));
     let built = Built {
         look,
         light,
+        moves,
         size,
         #[cfg(not(windows))]
         menu: lines.iter().map(Line::words).chain(next(cx)).collect::<Vec<_>>().join("\n"),
@@ -280,14 +292,10 @@ pub fn refresh(cx: &mut App) {
 
     let tray = cx.global_mut::<Tray>();
     if tray.built.as_ref() != Some(&built) {
-        if tray.built.as_ref().is_none_or(|b| (b.look, b.light, b.size) != (look, light, size)) {
-            if look == Look::Recording {
-                tray.frames = recording_frames(light, size);
-                show(&tray.icon, tray.frames[tray.frame % FRAMES].clone(), false);
-            } else {
-                tray.frames.clear();
-                show(&tray.icon, draw(look, light, size), is_plain(look));
-            }
+        if tray.built.as_ref().is_none_or(|b| (b.look, b.light, b.moves, b.size) != (look, light, moves, size)) {
+            tray.frames = if moves { (0..FRAMES).map(|f| moving(look, f, light, size).into_icon()).collect() } else { Vec::new() };
+            tray.frame = 0;
+            show(&tray.icon, tray.frames.first().cloned().unwrap_or_else(|| draw(look, light, size)), is_plain(look));
         }
         #[cfg(not(windows))]
         {
@@ -305,8 +313,8 @@ pub fn refresh(cx: &mut App) {
         let _ = tray.icon.set_tooltip(Some(&tooltip));
         tray.tooltip = tooltip;
     }
-    // The bars move only while recording; the task ends with the recording.
-    if look != Look::Recording {
+    // The task ends with what is going on.
+    if !is_busy(look) {
         tray.anim = None;
     } else if tray.anim.is_none() {
         tray.anim_count += 1;
@@ -328,6 +336,7 @@ pub fn status(cx: &App) -> String {
         (_, Some((s, false))) => format!("{} · {}", t("Recording", "Aufnahme läuft"), clock(s)),
         (_, Some((s, true))) => format!("{} · {}", t("Paused", "Pausiert"), clock(s)),
         (Look::Problem, None) => t("Please have a look", "Bitte kurz nachsehen").to_string(),
+        (Look::Working, None) if !writing_note(app::model(cx).read(cx)) => t("Writing the summary …", "Zusammenfassung wird geschrieben …").to_string(),
         (Look::Working, None) => crate::overlay::writing(crate::overlay::written(cx, None)),
         (Look::AutomaticPaused, None) => match until.filter(|u| *u != u64::MAX) {
             Some(until) => format!("{} {}", t("Auto-record paused until", "Automatik pausiert bis"), until_text(until)),
@@ -498,11 +507,17 @@ fn menu_bar_is_light(tray: &TrayIcon) -> bool {
     button.is_some_and(|b| !b.effectiveAppearance().name().to_string().contains("Dark"))
 }
 
-/// How long one frame of the recording animation shows, and how many there are in one loop (about 9 frames a second).
-const FRAME: std::time::Duration = std::time::Duration::from_millis(110);
-const FRAMES: usize = 16;
+/// The states in which something is going on: the icon moves.
+fn is_busy(look: Look) -> bool {
+    matches!(look, Look::Recording | Look::Working)
+}
 
-/// While recording the bars move: a task swaps the icon every frame and ends by itself when the recording does,
+/// How long one frame shows, and how many there are in one loop of not quite two seconds. The menu bar of a Mac shows a
+/// movement this fine; the few pixels in the taskbar of Windows would only jump more often.
+const FRAME: std::time::Duration = std::time::Duration::from_millis(if BESIDE { 60 } else { 110 });
+const FRAMES: usize = if BESIDE { 30 } else { 16 };
+
+/// While something is going on the icon moves: a task swaps the picture every frame and ends by itself afterwards,
 /// so nothing runs when idle. `id` tells a stale task (one from an earlier recording) to stop.
 fn animate(id: u64, cx: &mut App) {
     cx.spawn(async move |cx| {
@@ -514,18 +529,16 @@ fn animate(id: u64, cx: &mut App) {
                 if !cx.has_global::<Tray>() {
                     return false;
                 }
-                let still = cx.reduce_motion();
                 let tray = cx.global_mut::<Tray>();
-                if tray.anim != Some(id) || tray.frames.is_empty() {
+                if tray.anim != Some(id) {
                     return false;
                 }
-                // Whoever switched animations off in the system gets the recording icon standing still.
-                if n == 1 || !still {
-                    tray.frame = tray.frame.wrapping_add(1);
-                    show(&tray.icon, tray.frames[tray.frame % tray.frames.len()].clone(), false);
+                if !tray.frames.is_empty() {
+                    tray.frame = (tray.frame + 1) % tray.frames.len();
+                    show(&tray.icon, tray.frames[tray.frame].clone(), tray.built.as_ref().is_some_and(|b| is_plain(b.look)));
                 }
                 // About once a second: the running time in the tooltip.
-                if n % 9 == 0 {
+                if n % (FRAMES as u32 / 2) == 0 {
                     refresh(cx);
                 }
                 cx.global::<Tray>().anim == Some(id)
@@ -589,6 +602,14 @@ impl Canvas {
         self.each(inside, |p, a| p.iter_mut().for_each(|v| *v *= 1.0 - a));
     }
 
+    /// Lets the shape show through: `alpha` says how much of it stays, from the left edge (0) to the right (1).
+    fn fade(&mut self, alpha: impl Fn(f32) -> f32) {
+        for (i, p) in self.px.chunks_mut(4).enumerate() {
+            let stays = alpha(((i as u32 % self.w) as f32 + 0.5) / self.w as f32);
+            p.iter_mut().for_each(|v| *v *= stays);
+        }
+    }
+
     fn into_icon(self) -> tray_icon::Icon {
         let mut rgba = Vec::with_capacity(self.px.len());
         for p in self.px.chunks(4) {
@@ -640,7 +661,8 @@ const LOGO: [f32; 4] = [0.45, 0.78, 1.0, 0.45];
 
 /// Four bars on whole pixels, the tallest nearly the full height of the square, like the system's own glyphs.
 /// With a badge in the corner, a bar behind it always shows a good piece above it: a two-pixel speck next to the dot
-/// reads as dirt, and a bar that comes and goes makes the moving icon flicker.
+/// reads as dirt, and a bar that comes and goes makes the moving icon flicker. Beside the mark a bar in motion may end
+/// between two pixels: there are enough of them, and it glides instead of jumping.
 fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f32, f32, f32)>) {
     let n = c.n as i32;
     let w = ((n as f32 * 0.14).round_ties_even() as i32).max(2);
@@ -650,9 +672,10 @@ fn bars(c: &mut Canvas, color: [u8; 3], heights: [f32; 4], badge: Option<(f32, f
     // Bars narrower than 3 px stay square: a round end would only blur them.
     let r = if w >= 3 { w as f32 / 2.0 } else { 0.0 };
     for (i, f) in heights.iter().enumerate() {
-        let h = (((tallest * f / 2.0).round_ties_even() as i32) * 2).max(w);
-        let (x, mut top) = ((x0 + i as i32 * (w + gap)) as f32, ((n - h) / 2) as f32);
-        let bottom = top + h as f32;
+        let still = !BESIDE || LOGO.contains(f);
+        let h = if still { (tallest * f / 2.0).round_ties_even() * 2.0 } else { tallest * f }.max(w as f32);
+        let (x, mut top) = ((x0 + i as i32 * (w + gap)) as f32, (n as f32 - h) / 2.0);
+        let bottom = top + h;
         if let Some((bx, by, br, bgap)) = badge {
             let (left, cut) = (bx - br - bgap, by - br - bgap);
             if x + w as f32 > left && bottom > cut {
@@ -694,7 +717,7 @@ fn draw(look: Look, light: bool, n: u32) -> tray_icon::Icon {
     canvas(look, light, n).into_icon()
 }
 
-/// Recording is drawn by `recording_canvas`; frame 0 stands in for it.
+/// The state standing still. `moving` draws the two in which something is going on.
 fn canvas(look: Look, light: bool, n: u32) -> Canvas {
     let p = palette(light);
     let mut c = Canvas::new(n);
@@ -752,14 +775,23 @@ fn recording_canvas(frame: usize, light: bool, n: u32) -> Canvas {
     c
 }
 
-fn recording_frames(light: bool, n: u32) -> Vec<tray_icon::Icon> {
-    (0..FRAMES).map(|f| recording_canvas(f, light, n).into_icon()).collect()
+/// One frame while a note is written: the logo stands, and a light passes through its bars from left to right.
+fn working_canvas(frame: usize, light: bool, n: u32) -> Canvas {
+    let mut c = Canvas::new(n);
+    bars(&mut c, palette(light).brand, LOGO, None);
+    let t = frame as f32 / FRAMES as f32;
+    c.fade(|x| 0.65 + 0.35 * ((t - 0.8 * x) * std::f32::consts::TAU).cos());
+    c
+}
+
+fn moving(look: Look, frame: usize, light: bool, n: u32) -> Canvas {
+    if look == Look::Recording { recording_canvas(frame, light, n) } else { working_canvas(frame, light, n) }
 }
 
 #[cfg(test)]
 mod tests {
     // Not `use super::*`: that brings in GPUI Kit's own `test` attribute in place of the standard one.
-    use super::{BESIDE, Canvas, FRAMES, Look, canvas, recording_canvas};
+    use super::{BESIDE, Canvas, FRAMES, Look, canvas, moving};
 
     /// Share of the square the drawn pixels span, per axis, in percent; more where a mark stands beside the bars.
     fn span(c: &Canvas) -> (u32, u32) {
@@ -782,8 +814,8 @@ mod tests {
         let mut all = String::new();
         for (row, (light, back)) in [(false, "#107D7F"), (true, "#F0F0F0")].into_iter().enumerate() {
             let looks = [Look::Ready, Look::RecordingPaused, Look::Working, Look::AutomaticPaused, Look::Problem];
-            let shown = looks.map(|look| canvas(look, light, 36)).into_iter().chain((0..FRAMES).step_by(3).map(|f| recording_canvas(f, light, 36)));
-            all += &format!("<rect y='{}' width='760' height='56' fill='{back}'/>", row * 56);
+            let shown = looks.map(|look| canvas(look, light, 36)).into_iter().chain([Look::Recording, Look::Working].into_iter().flat_map(|look| (0..FRAMES).step_by(FRAMES / 5).map(move |f| moving(look, f, light, 36))));
+            all += &format!("<rect y='{}' width='1120' height='56' fill='{back}'/>", row * 56);
             for (i, c) in shown.enumerate() {
                 for (at, p) in c.px.chunks(4).enumerate().filter(|(_, p)| p[3] > 0.0) {
                     let (x, y) = (at as u32 % c.w + 10 + i as u32 * 68, at as u32 / c.w + 10 + row as u32 * 56);
@@ -792,7 +824,7 @@ mod tests {
                 }
             }
         }
-        std::fs::write(std::env::var("NOFORGETTI_ICONS").unwrap(), format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 112' shape-rendering='crispEdges'>{all}</svg>")).unwrap();
+        std::fs::write(std::env::var("NOFORGETTI_ICONS").unwrap(), format!("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1120 112' shape-rendering='crispEdges'>{all}</svg>")).unwrap();
     }
 
     /// The glyph fills the square like the system's own icons, at every size Windows asks for (a 32 px picture
@@ -803,9 +835,11 @@ mod tests {
             let (w, h) = span(&canvas(Look::Ready, false, n));
             assert!(w >= 75 && h >= 85, "ready at {n}: {w} x {h} %");
             for f in 0..FRAMES {
-                let (w, h) = span(&recording_canvas(f, false, n));
+                let (w, h) = span(&moving(Look::Recording, f, false, n));
                 // The bars move, so a frame may be a little lower.
                 assert!(w >= 85 && h >= if BESIDE { 58 } else { 65 }, "recording frame {f} at {n}: {w} x {h} %");
+                let (w, h) = span(&moving(Look::Working, f, false, n));
+                assert!(w >= 75 && h >= 85, "working frame {f} at {n}: {w} x {h} %");
             }
             for look in [Look::RecordingPaused, Look::AutomaticPaused, Look::Working, Look::Problem] {
                 let (w, h) = span(&canvas(look, true, n));

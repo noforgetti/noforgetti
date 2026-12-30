@@ -24,6 +24,9 @@ pub enum Progress<T> {
 pub fn spawn<T: Send + 'static>(cancel: Arc<AtomicBool>, work: impl FnOnce(&mut Ctl) -> Result<T> + Send + 'static) -> async_channel::Receiver<Progress<T>> {
     let (tx, rx) = async_channel::unbounded();
     std::thread::spawn(move || {
+        // A Mac slows down an app whose window is closed, and goes to sleep while nobody touches it.
+        #[cfg(target_os = "macos")]
+        let _awake = noforgetti_core::mac::KeepAwake::new("Noforgetti writes a summary");
         let (status, text) = (tx.clone(), tx.clone());
         let mut ctl = Ctl::new(&cancel)
             .on_status(move |s| {
