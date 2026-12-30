@@ -7,7 +7,9 @@
 
 use super::widgets::Field as _;
 use super::job::{self, Progress};
-use super::note_doc::{self, Doc, Item};
+use super::note_doc::{self, Doc, Item, Part};
+use super::rich::{BULLET, DONE, TODO};
+use super::rich_field::{FieldEvent, RichField};
 use super::widgets::{entry, entry_danger, muted};
 use crate::app::{self, Model, Route, Tone};
 use crate::player::{self, Player};
@@ -16,7 +18,7 @@ use crate::theme::{Brand, scaled};
 use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::DialogButtonProps;
-use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::live_region::LiveRegion;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
@@ -79,10 +81,21 @@ enum Row {
     MyNotes,
     /// A section the user added in the text.
     Own(usize),
+    /// A piece that is being edited.
+    Field(usize),
     TranscriptHead,
     Item(usize),
     Empty,
     End,
+}
+
+/// A piece of the note while it is edited.
+struct Piece {
+    part: Part,
+    field: Entity<RichField>,
+    /// Its Markdown in `origin`.
+    before: String,
+    _sub: Subscription,
 }
 
 pub struct NoteView {
@@ -102,12 +115,15 @@ pub struct NoteView {
     rows: Vec<Row>,
     list: ListState,
     mode: Mode,
-    editor: Entity<EditorState>,
-    /// The file's own head (its frontmatter), which the editor does not show: nobody needs to read it, and a note
-    /// without it would drop out of the list.
-    head: String,
-    /// The file as the editor got it, plus what was saved from the editor since: what others changed is told by it.
+    /// What can be typed in while the note is edited, and which of them had the cursor last.
+    pieces: Vec<Piece>,
+    active: usize,
+    /// The file the pieces were taken from.
+    origin: String,
+    /// The same with what was saved from the pieces since: what others changed is told by it.
     base: String,
+    /// The piece somebody types in is not what the file says: others have changed it, and it is shown once the cursor leaves.
+    behind: bool,
     /// The note as it was before most of it was deleted in this editor went to the bin.
     binned: bool,
     /// Where typed text lies that could not go into the note.
@@ -173,7 +189,6 @@ impl NoteView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let editor = cx.new(|cx| EditorState::new(window, cx).language("markdown"));
         let title_input = cx.new(|cx| InputState::new(window, cx));
         let slider = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(1.0));
         let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(find_hint()));
@@ -184,11 +199,6 @@ impl NoteView {
                 // Another window or a menu over it is no reason to close the line.
                 InputEvent::Blur if window.is_window_active() => this.save_line(cx),
                 _ => {}
-            }),
-            cx.subscribe(&editor, |this, _, ev: &InputEvent, cx| {
-                if matches!(ev, InputEvent::Change) {
-                    this.edited(cx);
-                }
             }),
             cx.subscribe_in(&title_input, window, |this, _, ev: &InputEvent, window, cx| match ev {
                 InputEvent::PressEnter { .. } => {
@@ -248,8 +258,10 @@ impl NoteView {
             rows: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(600.)),
             mode: Mode::Read,
-            editor,
-            head: String::new(),
+            pieces: Vec::new(),
+            active: 0,
+            origin: String::new(),
+            behind: false,
             base: String::new(),
             binned: false,
             beside: None,
@@ -334,6 +346,8 @@ impl NoteView {
             self.focus.focus(window, cx);
         } else if self.mode == Mode::Read && !self.renaming && self.line.is_none() && !matches!(self.summary, SummaryJob::Running { .. }) && self.stamp != stamp(path) {
             self.reload_keeping_place(cx);
+        } else if self.mode == Mode::Edit && self.saved && !self.renaming && self.line.is_none() && (self.stamp != stamp(path) || self.behind && !self.typing(window, cx)) {
+            self.take_over(window, cx);
         }
         let coming = app::model(cx).read(cx).pipeline.summarises(path);
         if coming != self.coming {
@@ -426,6 +440,9 @@ impl NoteView {
         let mut rows = vec![Row::Title, Row::Tools];
         if self.text.is_none() {
             rows = vec![Row::Title, Row::Missing];
+        } else if self.mode == Mode::Edit {
+            rows.truncate(1);
+            rows.extend((0..self.pieces.len()).map(Row::Field));
         } else {
             if matches!(self.summary, SummaryJob::Failed { .. }) {
                 rows.push(Row::Notice);
@@ -444,6 +461,8 @@ impl NoteView {
                 rows.push(Row::MyNotes);
             }
             rows.extend((0..self.doc.own.len()).map(Row::Own));
+        }
+        if self.text.is_some() {
             if self.doc.has_transcript {
                 rows.push(Row::TranscriptHead);
             }
@@ -635,9 +654,10 @@ impl NoteView {
         let (pos, playing) = (p.position(), p.playing());
         let before = self.current;
         self.follow(pos);
-        // The transcript follows the player while the line just heard is in sight; who scrolled away or corrects a line
-        // stays there.
+        // The transcript follows the player while the line just heard is in sight; who scrolled away, corrects a line or
+        // writes stays there.
         if playing
+            && self.mode == Mode::Read
             && self.line.is_none()
             && self.current != before
             && let (Some(old), Some(new)) = (before.and_then(|i| self.row_of(i)), self.current.and_then(|i| self.row_of(i)))
@@ -1509,34 +1529,183 @@ impl NoteView {
         if self.mode == mode || self.text.is_none() {
             return;
         }
+        self.save_line(cx);
+        // The line could not be saved and is still open.
+        if self.line.is_some() || mode == Mode::Edit && note::read(&self.path).is_err() {
+            return;
+        }
+        // The line at the top of the page stays there: only what stands above the transcript looks different then.
+        let top = self.list.logical_scroll_top();
+        let item = if let Some(Row::Item(i)) = self.rows.get(top.item_ix) { Some(*i) } else { None };
         if mode == Mode::Edit {
-            let Ok(text) = note::read(&self.path) else { return };
-            let body = text[note::frontmatter(&text).len()..].trim_start_matches(['\r', '\n']).to_string();
-            self.head = text[..text.len() - body.len()].to_string();
-            self.base = text;
             self.beside = None;
             self.binned = false;
             self.saved = true;
-            // The cursor stands where the page was listened to or clicked last.
-            let at = self.current.and_then(|i| if let Item::Turn(turn) = self.doc.items.get(i)? { body.find(&format!("**[{}] {}:**", turn.stamp, turn.who)) } else { None });
-            self.editor.update(cx, |e, cx| {
-                e.set_value(body, window, cx);
-                if let Some(at) = at {
-                    e.set_selected_range(at..at, cx);
-                }
-            });
-            self.editor.focus_handle(cx).focus(window, cx);
+            self.pieces.clear();
+            self.active = 0;
+            self.finding = false;
+            self.mode = mode;
+            self.take_over(window, cx);
         } else {
             self.save(cx);
+            self.mode = mode;
             self.load(cx);
+            self.pieces.clear();
             if let Some(now) = self.now() {
                 self.follow(now);
-                self.current.and_then(|i| self.row_of(i)).into_iter().for_each(|row| self.reveal(row));
             }
-            self.focus.focus(window, cx);
         }
-        self.mode = mode;
+        let (at, offset) = (item.and_then(|i| self.row_of(i)), top.offset_in_item);
+        self.list.scroll_to(ListOffset { item_ix: at.unwrap_or(0), offset_in_item: if at.is_some() { offset } else { px(0.) } });
+        match self.pieces.first().filter(|_| at.is_none()) {
+            Some(piece) => piece.field.focus_handle(cx).focus(window, cx),
+            None => self.focus.focus(window, cx),
+        }
         cx.notify();
+    }
+
+    /// Reads the file for editing: at the start, and when somebody else has changed it since (a summary has arrived, another
+    /// program). A piece in which nothing is new keeps its cursor and what can be undone.
+    fn take_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(text) = note::read(&self.path) else { return };
+        let parts = note_doc::parts(&text);
+        let same = |piece: &Piece, cx: &App| parts.iter().any(|(part, markdown)| *part == piece.part && piece.field.read(cx).write(markdown) == *markdown);
+        self.stamp = stamp(&self.path);
+        // Somebody types at the very place that changed. Saving puts both together, as long as `base` stays what it is.
+        self.behind = self.pieces.iter().any(|piece| piece.field.focus_handle(cx).contains_focused(window, cx) && !same(piece, cx));
+        if self.behind {
+            return;
+        }
+        let mut old = std::mem::take(&mut self.pieces);
+        for (part, markdown) in parts {
+            if let Some(at) = old.iter().position(|piece| piece.part == part) {
+                let mut piece = old.swap_remove(at);
+                if piece.field.read(cx).write(&markdown) != markdown {
+                    piece.field.update(cx, |field, cx| field.show(&markdown, window, cx));
+                }
+                piece.before = markdown;
+                self.pieces.push(piece);
+                continue;
+            }
+            let (label, hint) = match part {
+                Part::Summary => (t("Edit the summary", "Zusammenfassung bearbeiten"), ""),
+                Part::MyNotes => (t("Edit my notes", "Meine Notizen bearbeiten"), t("Write down what matters to you …", "Schreib auf, was dir wichtig ist …")),
+                Part::Own(_) => (t("Edit the section", "Abschnitt bearbeiten"), ""),
+            };
+            let field = cx.new(|cx| RichField::new(&markdown, label, hint, window, cx));
+            let sub = cx.subscribe_in(&field, window, |this, field, ev, window, cx| {
+                if matches!(ev, FieldEvent::Changed) {
+                    this.edited(cx);
+                }
+                // Where the cursor is now is known once it has been drawn.
+                let field = field.downgrade();
+                cx.on_next_frame(window, move |_, window, cx| {
+                    cx.on_next_frame(window, move |this, window, cx| {
+                        if let Some(field) = field.upgrade() {
+                            this.keep_in_sight(&field, window, cx);
+                        }
+                    });
+                    cx.notify();
+                });
+            });
+            self.pieces.push(Piece { part, field, before: markdown, _sub: sub });
+        }
+        self.active = self.active.min(self.pieces.len().saturating_sub(1));
+        self.origin = text.clone();
+        self.base = text;
+        self.reload_keeping_place(cx);
+    }
+
+    fn typing(&self, window: &Window, cx: &App) -> bool {
+        self.pieces.iter().any(|piece| piece.field.focus_handle(cx).contains_focused(window, cx))
+    }
+
+    /// Scrolls the page when the cursor leaves it.
+    fn keep_in_sight(&mut self, field: &Entity<RichField>, window: &mut Window, cx: &mut Context<Self>) {
+        let (page, Some(cursor)) = (self.list.viewport_bounds(), field.read(cx).cursor(cx)) else { return };
+        if !field.focus_handle(cx).contains_focused(window, cx) || page.size.height < px(80.) {
+            return;
+        }
+        let room = px(24.);
+        let by = if cursor.bottom() + room > page.bottom() {
+            cursor.bottom() + room - page.bottom()
+        } else if cursor.top() - room < page.top() {
+            cursor.top() - room - page.top()
+        } else {
+            return;
+        };
+        self.list.scroll_by(by);
+        cx.notify();
+    }
+
+    /// The note with what stands in the pieces now.
+    fn typed(&self, cx: &App) -> String {
+        let new = self.pieces.iter().filter_map(|piece| {
+            let markdown = piece.field.read(cx).write(&piece.before);
+            (markdown != piece.before).then_some((piece.part, markdown))
+        });
+        note_doc::with_parts(&self.origin, &new.collect::<Vec<_>>())
+    }
+
+    /// Does something to the piece with the cursor, for a button above the page.
+    fn on_piece(&mut self, window: &mut Window, cx: &mut Context<Self>, change: impl FnOnce(&mut RichField, &mut Window, &mut Context<RichField>)) {
+        if let Some(piece) = self.pieces.get(self.active) {
+            piece.field.update(cx, |field, cx| change(field, window, cx));
+            piece.field.focus_handle(cx).focus(window, cx);
+        }
+    }
+
+    /// The buttons while the note is edited, and whether everything is saved.
+    fn edit_bar(&self, cx: &mut Context<Self>) -> AnyElement {
+        let field = self.pieces.get(self.active).map(|piece| piece.field.read(cx));
+        let (heading, bold, sign) = field.map_or((false, false, None), |field| (field.is_heading(cx), field.is_bold(cx), field.list_sign(cx)));
+        let button = |id: &'static str, icon: Lucide, text: &'static str, on: bool| Button::new(id).ghost().small().icon(Icon::new(icon)).toggled(on).tooltip(text).accessibility_label(text);
+        column(
+            h_flex()
+                .pb_2()
+                .gap_1()
+                .items_center()
+                .child(button("edit-heading", Lucide::Heading, t("Heading", "Überschrift"), heading).on_click(cx.listener(|this, _, window, cx| this.on_piece(window, cx, |field, window, cx| field.heading(window, cx)))))
+                .child(button("edit-bold", Lucide::Bold, if cfg!(target_os = "macos") { t("Bold (⌘B)", "Fett (⌘B)") } else { t("Bold (Ctrl+B)", "Fett (Strg+B)") }, bold).on_click(cx.listener(|this, _, window, cx| this.on_piece(window, cx, |field, window, cx| field.bold(window, cx)))))
+                .child(button("edit-list", Lucide::List, t("List", "Liste"), sign == Some(BULLET)).on_click(cx.listener(|this, _, window, cx| this.on_piece(window, cx, |field, window, cx| field.list(BULLET, window, cx)))))
+                .child(button("edit-task", Lucide::ListTodo, t("Task", "Aufgabe"), matches!(sign, Some(TODO | DONE))).on_click(cx.listener(|this, _, window, cx| this.on_piece(window, cx, |field, window, cx| field.list(TODO, window, cx)))))
+                .child(div().flex_1())
+                .child(muted(if self.saved { t("Saved", "Gespeichert") } else { t("Not saved", "Nicht gespeichert") }, cx).text_xs()),
+        )
+    }
+
+    /// A piece as a card like the ones one reads, with an edge that says one can write in it.
+    fn piece(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let Some(piece) = self.pieces.get(i) else { return div() };
+        let heading = match piece.part {
+            Part::Summary => Some(t("Summary", "Zusammenfassung")),
+            Part::MyNotes => Some(t("My notes", "Meine Notizen")),
+            // Its heading is part of the text.
+            Part::Own(_) => None,
+        };
+        let here = piece.field.focus_handle(cx).contains_focused(window, cx);
+        let focus = piece.field.focus_handle(cx);
+        div().child(
+            v_flex()
+                .id(("piece", i))
+                .gap_2()
+                .px(px(20.))
+                .py(px(16.))
+                .my_2()
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if here { Brand::field_edge(cx) } else { cx.theme().input })
+                .bg(cx.theme().group_box)
+                .cursor_text()
+                // Also beside the words, a click means the text.
+                .on_click(move |_, window, cx| {
+                    if !focus.contains_focused(window, cx) {
+                        focus.focus(window, cx);
+                    }
+                })
+                .when_some(heading, |el, heading| el.child(Label::new(heading).text_size(scaled(17.)).line_height(scaled(24.)).font_semibold()))
+                .child(piece.field.clone()),
+        )
     }
 
     /// Typing: saved a moment after the last key.
@@ -1570,10 +1739,11 @@ impl NoteView {
         if self.saved || self.mode != Mode::Edit {
             return;
         }
-        let new = format!("{}{}", self.head, self.editor.read(cx).value());
+        let new = self.typed(cx);
         let base = self.base.clone();
+        let head = note::frontmatter(&base).len();
         // "Select all" and one key empties a note, and leaving the editor ends "undo".
-        if !self.binned && (new.len() - self.head.len()) * 2 < base.len() - self.head.len() {
+        if !self.binned && (new.len().saturating_sub(head)) * 2 < base.len() - head {
             self.binned = true;
             match bin_copy(&self.path, &base) {
                 Ok(()) => toast(cx, Tone::Info, super::in_bin("A lot was deleted. The note as it was before is in the {}.", "Hier wurde viel gelöscht. Die Notiz von vorher liegt im Papierkorb.").to_string()),
@@ -1582,10 +1752,10 @@ impl NoteView {
         }
         // A summary may have arrived while the user typed: both changes go in when they touch different places.
         // `base` stays what the editor shows plus its saved typing, so the next save merges against that again.
-        let mut merged = false;
-        let result = note::update(&self.path, |cur| match note::merge(&base, &new, cur) {
+        let (mut merged, mut alone) = (false, false);
+        let result = note::update(&self.path, |cur| match note_doc::merge(&base, &new, cur) {
             Some(both) => {
-                merged = true;
+                (merged, alone) = (true, cur == base || cur == new);
                 both
             }
             None => cur.to_string(),
@@ -1593,6 +1763,10 @@ impl NoteView {
         match result {
             Ok(_) if merged => {
                 self.base = new;
+                // Nobody else had a hand in it: the page knows what the file says.
+                if alone {
+                    self.stamp = stamp(&self.path);
+                }
                 self.saved = true;
                 if let Some(file) = self.beside.take() {
                     let _ = std::fs::remove_file(file);
@@ -1725,27 +1899,21 @@ impl Render for NoteView {
                 el.child(super::segments([read, edit], cx))
             });
 
-        let body = if editing {
-            v_flex()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .px_6()
-                .pb_4()
-                .gap_2()
-                .child(self.title_block(window, cx))
-                .child(muted(if self.saved { t("Saved", "Gespeichert") } else { t("Not saved", "Nicht gespeichert") }, cx))
-                .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).field(cx).h_full().aria_label(t("Edit note", "Notiz bearbeiten"))))
-                .into_any_element()
+        let bar = if editing {
+            // The buttons belong to the piece somebody writes in.
+            if let Some(at) = self.pieces.iter().position(|piece| piece.field.focus_handle(cx).contains_focused(window, cx)) {
+                self.active = at;
+            }
+            Some(self.edit_bar(cx))
         } else {
-            let rows_view = view.clone();
-            div()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .child(list(self.list.clone(), move |ix, window, cx| rows_view.update(cx, |this, cx| this.row(ix, window, cx))).size_full())
-                .into_any_element()
+            None
         };
+        let rows_view = view.clone();
+        let page = div()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(list(self.list.clone(), move |ix, window, cx| rows_view.update(cx, |this, cx| this.row(ix, window, cx))).size_full());
 
         v_flex()
             .id("note-view")
@@ -1756,8 +1924,9 @@ impl Render for NoteView {
             .on_action(cx.listener(|this, _: &FocusSearch, window, cx| this.open_find(window, cx)))
             .child(top)
             .when(self.finding && !editing, |el| el.child(self.find_bar(cx)))
-            .children(if editing { None } else { self.misheard_bar(cx) })
-            .child(body)
+            .children(bar)
+            .children(self.misheard_bar(cx))
+            .child(page)
             .child(self.player_bar(cx))
             .child(div().absolute().size_0().overflow_hidden().child(LiveRegion::new("note-live", self.announce.clone())))
     }
@@ -1783,9 +1952,11 @@ impl NoteView {
             "space" if k.modifiers.control && !cfg!(target_os = "macos") => self.toggle_play(cx),
             "p" if k.modifiers.platform && cfg!(target_os = "macos") => self.toggle_play(cx),
             "escape" if self.finding => self.close_find(window, cx),
+            "escape" if self.mode == Mode::Edit => self.set_mode(Mode::Read, window, cx),
+            "b" if self.mode == Mode::Edit && self.line.is_none() && !self.renaming && (k.modifiers.control || k.modifiers.platform) && !k.modifiers.alt => self.on_piece(window, cx, |field, window, cx| field.bold(window, cx)),
             "escape" => app::model(cx).update(cx, |m, cx| m.back(cx)),
             _ if self.finding && self.find_input.focus_handle(cx).is_focused(window) => {}
-            _ if self.renaming || self.line.is_some() || self.mode == Mode::Edit && !((k.modifiers.control || k.modifiers.platform) && k.key == "e") => {}
+            _ if self.renaming || self.line.is_some() || (self.mode == Mode::Edit) && !((k.modifiers.control || k.modifiers.platform) && k.key == "e") => {}
             "enter" if plain && !on_control && self.current.is_some() => {
                 let i = self.current.unwrap_or_default();
                 let at = self.word().and_then(|word| note_doc::word(self.said(i), word)).map_or(0, |word| word.start);
@@ -1862,11 +2033,12 @@ impl NoteView {
             Row::Summary => column(self.summary_card(cx)),
             Row::Translation => column(self.translation_card(cx)),
             Row::Shares => column(self.shares(cx)),
-            Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), "my-notes", cx)),
+            Row::MyNotes => column(self.card(t("My notes", "Meine Notizen"), None, self.doc.my_notes.clone().unwrap_or_default(), Some(Part::MyNotes), "my-notes", cx)),
+            Row::Field(i) => column(self.piece(i, window, cx)),
             Row::Own(i) => {
                 let (heading, text) = &self.doc.own[i];
                 let heading = if heading.is_empty() { t("Added", "Ergänzt") } else { heading };
-                column(self.card(heading, None, text.trim().to_string(), &format!("own-{i}"), cx))
+                column(self.card(heading, None, text.trim().to_string(), Some(Part::Own(i)), &format!("own-{i}"), cx))
             }
             Row::TranscriptHead => column(self.transcript_head(cx)),
             Row::Empty => column(muted(t("No speech was detected in this recording.", "In dieser Aufnahme wurde keine Sprache erkannt."), cx)),
@@ -2173,8 +2345,28 @@ impl NoteView {
             .child(Button::new(("drop-name", i)).small().ghost().label(t("No", "Nein")).on_click(cx.listener(move |this, _, _, cx| this.dismiss_suggestion(i, cx))))
     }
 
+    /// The box of a task on the page was clicked.
+    fn tick_task(&mut self, part: Part, marker: std::ops::Range<usize>, done: bool, shown: &str, cx: &mut Context<Self>) {
+        let changed = self.change(
+            |text| {
+                let Some((_, old)) = note_doc::parts(text).into_iter().find(|(p, markdown)| *p == part && markdown.contains(shown)) else { return text.to_string() };
+                let mut new = shown.to_string();
+                if new.get(marker.clone()).is_none_or(|marker| !marker.starts_with('[')) {
+                    return text.to_string();
+                }
+                new.replace_range(marker, if done { "[x]" } else { "[ ]" });
+                note_doc::with_parts(text, &[(part, old.replacen(shown, &new, 1))])
+            },
+            cx,
+        );
+        if changed {
+            self.reload_keeping_place(cx);
+        }
+    }
+
     /// A card with a heading and Markdown below it.
-    fn card(&self, heading: &str, mark: Option<String>, markdown: String, id: &str, cx: &App) -> Div {
+    fn card(&self, heading: &str, mark: Option<String>, markdown: String, part: Option<Part>, id: &str, cx: &mut Context<Self>) -> Div {
+        let (view, shown) = (cx.entity().downgrade(), markdown.clone());
         v_flex()
             .gap_2()
             .px(px(20.))
@@ -2195,7 +2387,11 @@ impl NoteView {
                     .child(Label::new(heading.to_string()).text_size(scaled(17.)).line_height(scaled(24.)).font_semibold())
                     .when_some(mark, |el, m| el.child(muted(m, cx).text_xs())),
             )
-            .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true))
+            .child(super::markdown(format!("{id}-{}", self.path.display()), markdown).selectable(true).when_some(part, |text, part| {
+                text.on_task_toggle(move |ev, _, cx| {
+                    let _ = view.update(cx, |this, cx| this.tick_task(part, ev.marker_range(), ev.checked(), &shown, cx));
+                })
+            }))
     }
 
     fn summary_card(&mut self, cx: &mut Context<Self>) -> Div {
@@ -2229,7 +2425,7 @@ impl NoteView {
                     Some(m) => format!("{} · {m}", t("AI-generated", "KI-erstellt")),
                     None => t("AI-generated", "KI-erstellt").to_string(),
                 };
-                let card = self.card(t("Summary", "Zusammenfassung"), Some(mark), self.doc.summary.clone().unwrap_or_default(), "summary", cx);
+                let card = self.card(t("Summary", "Zusammenfassung"), Some(mark), self.doc.summary.clone().unwrap_or_default(), Some(Part::Summary), "summary", cx);
                 card.when(self.old_speakers, |el| {
                     el.child(
                         h_flex()
@@ -2275,7 +2471,7 @@ impl NoteView {
             Translation::Done { language, text } => {
                 let (h, text) = (heading(language), text.clone());
                 let copy_text = text.clone();
-                self.card(&h, Some(t("AI-generated", "KI-erstellt").to_string()), text, "translation", cx).child(
+                self.card(&h, Some(t("AI-generated", "KI-erstellt").to_string()), text, None, "translation", cx).child(
                     h_flex()
                         .gap_2()
                         .child(Button::new("copy-translation").small().outline().label(t("Copy", "Kopieren")).on_click(cx.listener(move |this, _, _, cx| this.copy("translation", copy_text.clone(), cx))))
@@ -2447,7 +2643,8 @@ impl NoteView {
             })
     }
 
-    /// What was said in line `i`. A click goes to a word, a double-click corrects the line.
+    /// What was said in line `i`. A click goes to a word, a double-click corrects the line. While the note is edited, one
+    /// click is enough for that.
     fn words(&self, i: usize, text: &str, find: &str, playable: bool, cx: &mut Context<Self>) -> AnyElement {
         let found = HighlightStyle { color: Some(cx.theme().blue), ..Default::default() };
         let heard = HighlightStyle { background_color: Some(Brand::switch_on(cx).opacity(0.45)), ..Default::default() };
@@ -2462,9 +2659,10 @@ impl NoteView {
             .text_size(scaled(15.))
             .line_height(scaled(22.))
             .when(playable, |el| el.cursor_pointer())
+            .when(self.mode == Mode::Edit, |el| el.cursor_text())
             .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
                 let at = layout.index_for_position(ev.position()).unwrap_or_else(|near| near);
-                if ev.click_count() > 1 { this.edit_line(i, at, window, cx) } else { this.go_to_word(i, at, cx) }
+                if ev.click_count() > 1 || this.mode == Mode::Edit { this.edit_line(i, at, window, cx) } else { this.go_to_word(i, at, cx) }
             }))
             .child(said)
             .into_any_element()

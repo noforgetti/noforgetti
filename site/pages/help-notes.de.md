@@ -64,7 +64,9 @@ Hast du einen Namen oder Fachbegriff berichtigt, der in der Notiz noch öfter fa
 
 ## Bearbeiten, übersetzen und exportieren
 
-„Bearbeiten“ zeigt den reinen Text, darüber steht „Gespeichert“ oder „Nicht gespeichert“. „Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF, Untertitel (.srt, .vtt) oder ein Interview-Transkript (.docx): ein Absatz je Beitrag, vorn der Name, hinten die Zeit, so wie es Auswertungsprogramme wie MAXQDA einlesen. Auch die aufbewahrte Aufnahme speicherst du dort als Tondatei (.wav).
+Unter „Bearbeiten“ schreibst du direkt in die Zusammenfassung und in deine eigenen Notizen, mit Knöpfen für Überschrift, Fett, Liste und Aufgabe. Ein Klick auf eine Zeile des Transkripts reicht dann, um sie zu ändern. Gespeichert wird von selbst, `Esc` führt zurück zum Lesen. Aufgaben hakst du auch beim Lesen ab.
+
+„Übersetzen“ bietet 14 Sprachen an. Das Ergebnis erscheint im Fenster, als KI-erstellt gekennzeichnet, und ändert die Notiz nicht. „Exportieren“ schreibt ein Word-Dokument (.docx), ein PDF, Untertitel (.srt, .vtt) oder ein Interview-Transkript (.docx): ein Absatz je Beitrag, vorn der Name, hinten die Zeit, so wie es Auswertungsprogramme wie MAXQDA einlesen. Auch die aufbewahrte Aufnahme speicherst du dort als Tondatei (.wav).
 
 ## Dein Notizen-Ordner und die Textdatei
 

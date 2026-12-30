@@ -609,6 +609,33 @@ pub fn summary_text(text: &str) -> Option<String> {
     Some(lines.join("\n").trim().to_string())
 }
 
+/// The note with `markdown` as the words of its summary; heading and footer stay. Empty, the whole section goes.
+pub fn set_summary_text(text: &str, markdown: &str) -> String {
+    let Some(old) = find_summary(text) else { return text.to_string() };
+    if markdown.trim().is_empty() {
+        return format!("{}{}", &text[..old.start], text[old.end..].trim_start_matches(['\r', '\n']));
+    }
+    let nl = newline(text);
+    let section = &text[old.clone()];
+    let heading = section.lines().next().unwrap_or_default().trim_end();
+    let footer = SUMMARY_FOOTER.find(section).map_or("", |footer| footer.as_str());
+    let words = with_newlines(below_a_section(markdown.trim_matches(['\r', '\n'])).trim_end(), nl);
+    format!("{}{heading}{nl}{nl}{words}{nl}{nl}{footer}{}", &text[..old.start], &text[old.end..])
+}
+
+/// Headings as large as those of the sections would cut the section they stand in short, so they go down to the third level.
+fn below_a_section(markdown: &str) -> String {
+    let mut code = false;
+    let lines = markdown.lines().map(|line| {
+        code ^= line.trim_start().starts_with("```");
+        match line.strip_prefix("## ").or_else(|| line.strip_prefix("# ")).filter(|_| !code) {
+            Some(rest) => format!("### {rest}"),
+            None => line.to_string(),
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// The note with `summary` in it: replacing Noforgetti's earlier summary, else on top of the user's own
 /// notes, else before the transcript. `source` names the model ("Qwen 3.5, on this computer"), `template`
 /// the summary template when it is not the standard one. The EU AI Act (Art. 50) wants AI-generated text
@@ -663,15 +690,26 @@ pub fn has_my_notes(text: &str) -> bool {
     my_notes_range(text).is_some()
 }
 
+/// The user's own notes without their heading.
+pub fn my_notes(text: &str) -> Option<&str> {
+    let section = &text[my_notes_range(text)?];
+    Some(section.split_once('\n').map_or("", |(_, notes)| notes).trim_matches(['\r', '\n']))
+}
+
 /// The note with the notes the user typed during the call as their own section between summary and
 /// transcript: replaced when there is one, removed when `notes` is empty. The summary builds on them.
 pub fn apply_my_notes(text: &str, notes: &str) -> String {
+    set_my_notes(text, &notes.trim().lines().map(my_notes_line).collect::<Vec<_>>().join("\n"))
+}
+
+/// The same with notes that are Markdown already.
+pub fn set_my_notes(text: &str, markdown: &str) -> String {
     let nl = newline(text);
-    let block = if notes.trim().is_empty() {
+    let block = if markdown.trim().is_empty() {
         String::new()
     } else {
-        let lines: Vec<String> = with_newlines(notes.trim(), nl).split(nl).map(my_notes_line).collect();
-        [if is_german(text) { "## Meine Notizen" } else { "## My notes" }, "", &lines.join(nl), "", ""].join(nl)
+        let words = with_newlines(below_a_section(markdown.trim_matches(['\r', '\n'])).trim_end(), nl);
+        [if is_german(text) { "## Meine Notizen" } else { "## My notes" }, "", &words, "", ""].join(nl)
     };
 
     if let Some(old) = my_notes_range(text) {
@@ -1325,6 +1363,22 @@ mod tests {
         let summarised = apply_summary(&crlf, "Gut.\nSehr gut.", "Qwen", now, None);
         assert!(!summarised.replace("\r\n", "").contains('\n'));
         assert_eq!(summary_text(&summarised).as_deref(), Some("Gut.\nSehr gut."));
+    }
+
+    #[test]
+    fn summary_and_own_notes_change_without_touching_the_rest() {
+        let note = "# T\r\n\r\n## Zusammenfassung\r\n\r\nAlt.\r\n\r\n_KI-Zusammenfassung von Q am 2026-12-18 10:00. Bitte vor dem Weitergeben prüfen._\r\n\r\n## Transkript\r\n\r\n**[00:00:01] Ich:** Hallo.\r\n";
+        let new = set_summary_text(note, "Neu.\n\n## Groß\n\n- Punkt\n");
+        assert_eq!(new, note.replace("Alt.", "Neu.\r\n\r\n### Groß\r\n\r\n- Punkt"));
+        assert_eq!(set_summary_text(&new, "Alt."), note);
+        let gone = set_summary_text(note, " \n");
+        assert!(!has_summary(&gone) && gone.starts_with("# T\r\n\r\n## Transkript"), "{gone}");
+        assert_eq!(set_summary_text(&gone, "Neu."), gone, "there is no place for it");
+
+        assert_eq!(my_notes(note), None);
+        let mine = set_my_notes(note, "Ein Satz.\n\n- [ ] Punkt");
+        assert_eq!(my_notes(&mine), Some("Ein Satz.\r\n\r\n- [ ] Punkt"));
+        assert_eq!(set_my_notes(&mine, ""), note);
     }
 
     #[test]

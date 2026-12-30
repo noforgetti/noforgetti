@@ -64,7 +64,9 @@ If you corrected a name or a term that is wrong in more places of the note, Nofo
 
 ## Editing, translating and exporting
 
-**Edit** switches to the plain text, with "Saved" or "Not saved" above it. **Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF, subtitles (.srt, .vtt) or an interview transcript (.docx): one paragraph per turn, the name first and the time last, the way programs such as MAXQDA read it. You also save the kept recording there as a sound file (.wav).
+Under **Edit** you write right in the summary and in your own notes, with buttons for heading, bold, list and task. One click on a line of the transcript is then enough to change it. Everything saves itself, and `Esc` takes you back to reading. You can tick tasks off while reading, too.
+
+**Translate** offers 14 languages, and the result appears in the window, marked as AI-generated, without changing the note. **Export** writes a Word document (.docx), a PDF, subtitles (.srt, .vtt) or an interview transcript (.docx): one paragraph per turn, the name first and the time last, the way programs such as MAXQDA read it. You also save the kept recording there as a sound file (.wav).
 
 ## Your notes folder and the text file
 

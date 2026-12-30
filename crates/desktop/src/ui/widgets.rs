@@ -4,7 +4,7 @@
 
 use crate::theme::{Brand, scaled};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Copy, Cut, Editor, Input, Paste, SelectAll, Textarea};
+use gpui_kit::component::input::{Copy, Cut, Input, Paste, SelectAll, Textarea};
 use gpui_kit::component::label::Label;
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::native_menu::NativeMenu;
@@ -57,7 +57,7 @@ macro_rules! fields {
         })*
     };
 }
-fields!(Input, Textarea, Editor);
+fields!(Input, Textarea);
 
 /// The column of the settings and the other pages; the history and "Fragen" are a little wider.
 pub const PAGE_WIDTH: f32 = 704.;
