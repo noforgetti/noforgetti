@@ -133,7 +133,7 @@ test("whatever does not work automatically arrives as an email, and the order is
     if (setup) setup();
     await send(env, change);
     const html = await (await at(env, "/order/place", { t: tokenIn(env) })).text();
-    assert.match(html, /zwei Werktagen/, name);
+    assert.match(html, /Die Rechnung schicken wir an/, name);
     assert.match(env.mails.at(-1).subject, /^Bitte Rechnung schicken: Klein, Muster GmbH/, name);
     assert.equal(env.mails.at(-1).replyTo, "Einkauf@Example.com");
     assert.ok(!calls.some((c) => c.path.endsWith("/finalize")), name);

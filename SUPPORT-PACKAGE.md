@@ -1,6 +1,6 @@
 # Noforgetti Support-Paket
 
-Stand 29. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
+Stand 30. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
 
 Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kostenlos, auch in Firmen jeder Größe. Nichts wird gesperrt. Mit einem Support-Paket bekommen Firmen und Organisationen Support per E-Mail und eine Rechnung, und sie bezahlen die Weiterentwicklung von Noforgetti. Kaufen muss es niemand.
 
@@ -8,44 +8,38 @@ Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kosten
 |---|---|---|---|
 | Preis im Jahr | 490 € | 990 € | 2.900 € |
 | gedacht für | bis 50 Personen | bis 250 Personen | mehr als 250 Personen |
-| erste Antwort in der Regel | in 3 Werktagen | in 2 Werktagen | in 2 Werktagen, vor allen anderen |
-| Anfragen im Jahr | 5 | 10 | 20 |
-| Videotermine zu je einer Stunde | – | 1 zur Einführung | 2 im Jahr |
-| Fragebögen von IT, Datenschutz und Einkauf | – | 1 im Jahr | 2 im Jahr |
 
-Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu, wo sie anfällt.
+In jedem Paket steckt dasselbe. Der Preis gilt für die ganze Firma, nicht pro Person. Umsatzsteuer kommt hinzu, wo sie anfällt.
 
 ## 1. Vertragspartner und Bestellung
 
 (1) Vertragspartner ist der Betreiber von Noforgetti, der im [Impressum](https://noforgetti.com/de/#imprint) mit Namen und Anschrift genannt ist („wir“). Kontakt: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) Du bestellst über das Formular auf der Website und bestätigst die Bestellung mit dem Link, den wir dir mailen, oder du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Rechnung schicken oder die Bestellung per E-Mail bestätigen. Machen wir dir ein eigenes Angebot, gehen dessen Preis und Leistungen der Tabelle vor.
+(2) Du bestellst über das Formular auf der Website und bestätigst die Bestellung mit dem Link, den wir dir mailen, oder du bestellst per E-Mail. Der Vertrag kommt zustande, wenn wir die Rechnung schicken oder die Bestellung per E-Mail bestätigen. Machen wir dir ein eigenes Angebot, gehen dessen Preis und Leistungen vor.
 
 (3) Das Paket richtet sich an Unternehmer, Selbstständige und Organisationen (auch Behörden, Vereine, Stiftungen, Schulen und Hochschulen), nicht an Verbraucher (§ 13 BGB).
 
 ## 2. Was du bekommst
 
-(1) Hilfe per E-Mail in dem Umfang, der in der Tabelle steht: zu Einführung, Verteilung, Richtlinien, Bedienung und Fehlern, auf Deutsch oder Englisch.
+(1) Hilfe per E-Mail zu Einführung, Verteilung, Richtlinien, Bedienung und Fehlern, auf Deutsch oder Englisch. Auch Fragen aus IT, Datenschutz und Einkauf zu Noforgetti beantworten wir.
 
-(2) Eine **Anfrage** ist eine Frage oder ein Problem, samt allen Rückfragen dazu. Meldungen über Fehler in Noforgetti und die Fragebögen aus der Tabelle zählen nicht mit. Nicht genutzte Anfragen, Termine und Fragebögen verfallen am Ende des Jahres.
+(2) Eine feste Zahl von Anfragen gibt es nicht. Wir helfen in dem Umfang, der für den Einsatz von Noforgetti in einer Organisation deiner Größe üblich ist. Wir antworten, so bald wir können; bestimmte Antwortzeiten sagen wir nicht zu.
 
 (3) Fehler, die du meldest, bearbeiten wir vor anderen Dingen. Die Korrektur erscheint in der freien Version für alle. Ob und bis wann sich ein Fehler beheben lässt, können wir nicht zusagen.
 
 (4) Wir entwickeln Noforgetti während der Laufzeit weiter: Wir arbeiten an Fehlern und passen es an neue Versionen von Windows und macOS an. Neue Versionen sind frei für alle. Bestimmte Funktionen und Termine sagen wir nicht zu.
 
-(5) Werktage sind Montag bis Freitag ohne die gesetzlichen Feiertage in Berlin. Urlaub kündigen wir mindestens zwei Wochen vorher an, zusammen höchstens sechs Wochen im Jahr. In dieser Zeit ruhen die Antwortzeiten.
+(5) Nach dem Bezahlen eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
 
-(6) Nach dem Bezahlen eine Lizenzdatei (`.nflicense`) mit dem Namen deiner Firma. Die App zeigt sie unter Einstellungen → Lizenz ([Anleitung für die IT](https://noforgetti.com/de/verteilen/)). Sie ist ein Nachweis und schaltet nichts frei.
-
-(7) Die Software selbst bleibt unter der GPL 3.0, mit oder ohne Paket.
+(6) Die Software selbst bleibt unter der GPL 3.0, mit oder ohne Paket.
 
 ## 3. Was nicht dazugehört
 
-Telefon, Fernzugriff, Termine vor Ort, Bereitschaft nachts und am Wochenende, Programmieren auf Bestellung, Probleme mit fremden Programmen und Rechtsberatung, auch zu Datenschutz und Mitbestimmung.
+Telefon, Videotermine, Fernzugriff, Schulungen, Termine vor Ort, Bereitschaft nachts und am Wochenende, das Ausfüllen von Fragebögen und Formularen, Programmieren auf Bestellung, Probleme mit fremden Programmen und Rechtsberatung, auch zu Datenschutz und Mitbestimmung.
 
 ## 4. Keine Aufnahmen schicken
 
-Bitte schick uns keine Aufnahmen, Transkripte oder Notizen und zeig in Videoterminen nur Beispieldaten. Zum Helfen brauchen wir sie nicht. So bekommen wir keine Daten aus euren Gesprächen.
+Bitte schick uns keine Aufnahmen, Transkripte oder Notizen. Zum Helfen brauchen wir sie nicht. So bekommen wir keine Daten aus euren Gesprächen.
 
 ## 5. Preis, Laufzeit, Kündigung
 
@@ -87,7 +81,7 @@ Während einer Laufzeit ändern wir diese Bedingungen nicht zu deinem Nachteil. 
 
 # Noforgetti support package (English translation)
 
-As of 29 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
+As of 30 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
 
 Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone, in companies of any size too. Nothing is locked. With a support package, companies and organisations get support by email and an invoice, and they pay for the further development of Noforgetti. Nobody has to buy it.
 
@@ -95,44 +89,38 @@ Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone
 |---|---|---|---|
 | Price a year | €490 | €990 | €2,900 |
 | meant for | up to 50 people | up to 250 people | more than 250 people |
-| first answer usually | within 3 working days | within 2 working days | within 2 working days, before everyone else |
-| requests a year | 5 | 10 | 20 |
-| video calls of one hour | – | 1 as an introduction | 2 a year |
-| questionnaires of IT, data protection and purchasing | – | 1 a year | 2 a year |
 
-The price covers the whole company, not each person. VAT is added where it applies.
+Every package contains the same. The price covers the whole company, not each person. VAT is added where it applies.
 
 ## 1. Parties and ordering
 
 (1) Your contract partner is the operator of Noforgetti, named with address in the [legal notice](https://noforgetti.com/#imprint) ("we"). Contact: [hello@noforgetti.com](mailto:hello@noforgetti.com).
 
-(2) You order with the form on the website and confirm the order with the link we email you, or you order by email. The contract is made when we send the invoice or confirm the order by email. If we make you an individual offer, its price and services take precedence over the table.
+(2) You order with the form on the website and confirm the order with the link we email you, or you order by email. The contract is made when we send the invoice or confirm the order by email. If we make you an individual offer, its price and services take precedence.
 
 (3) The package is for businesses, the self-employed and organisations (including authorities, associations, foundations, schools and universities), not for consumers (§ 13 BGB).
 
 ## 2. What you get
 
-(1) Help by email to the extent shown in the table: on rollout, deployment, policies, use and bugs, in German or English.
+(1) Help by email on rollout, deployment, policies, use and bugs, in German or English. We also answer questions about Noforgetti from IT, data protection and purchasing.
 
-(2) A **request** is one question or one problem, including everything you ask back about it. Reports of bugs in Noforgetti and the questionnaires in the table do not count. Unused requests, calls and questionnaires expire at the end of the year.
+(2) There is no fixed number of requests. We help to the extent that is usual for running Noforgetti in an organisation of your size. We answer as soon as we can; we do not guarantee particular answer times.
 
 (3) Bugs you report are worked on before other things. The fix is published in the free version for everyone. We cannot promise whether or by when a bug can be fixed.
 
 (4) We keep developing Noforgetti during the term: we work on bugs and adapt it to new versions of Windows and macOS. New versions are free for everyone. We do not promise particular features or dates.
 
-(5) Working days are Monday to Friday except public holidays in Berlin. We announce holidays at least two weeks ahead, six weeks a year at most. The answer times pause during that time.
+(5) Once you have paid, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
 
-(6) Once you have paid, a licence file (`.nflicense`) with the name of your company. The app shows it under Settings → Licence ([guide for IT](https://noforgetti.com/deploy/)). It is a proof and unlocks nothing.
-
-(7) The software itself stays under the GPL 3.0, with or without a package.
+(6) The software itself stays under the GPL 3.0, with or without a package.
 
 ## 3. What is not included
 
-Phone support, remote access, visits, standby at night and at weekends, custom development, problems with other programs, and legal advice, including data protection and co-determination.
+Phone support, video calls, remote access, training, visits, standby at night and at weekends, filling in questionnaires and forms, custom development, problems with other programs, and legal advice, including data protection and co-determination.
 
 ## 4. Do not send recordings
 
-Please do not send us recordings, transcripts or notes, and show only sample data in video calls. We do not need them to help you. This way we receive no data from your calls.
+Please do not send us recordings, transcripts or notes. We do not need them to help you. This way we receive no data from your calls.
 
 ## 5. Price, term, cancellation
 

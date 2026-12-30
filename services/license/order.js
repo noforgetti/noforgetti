@@ -247,7 +247,7 @@ function ordered(o) {
     o.url
       ? `<p>${T(`The invoice is on its way to <b>${esc(o.email)}</b>. You can also open it here:`, `Die Rechnung ist unterwegs an <b>${esc(o.email)}</b>. Ihr könnt sie auch hier öffnen:`)}</p><p><a class="button" href="${esc(o.url)}">${T("Open the invoice", "Rechnung öffnen")}</a></p>
          <p>${T("Your support starts now: just write to", "Euer Support beginnt jetzt: Schreibt einfach an")} <a href="mailto:${US}">${US}</a>. ${T("Once the money has arrived, the licence file with your company's name comes by email.", "Sobald das Geld da ist, kommt die Lizenzdatei mit eurem Firmennamen per E-Mail.")}</p>`
-      : `<p>${T(`Your order has arrived. The invoice comes to <b>${esc(o.email)}</b> within two working days.`, `Eure Bestellung ist da. Die Rechnung kommt innerhalb von zwei Werktagen an <b>${esc(o.email)}</b>.`)}</p>`,
+      : `<p>${T(`Your order has arrived. We send the invoice to <b>${esc(o.email)}</b>.`, `Eure Bestellung ist da. Die Rechnung schicken wir an <b>${esc(o.email)}</b>.`)}</p>`,
     "",
     o.lang,
   );
@@ -276,7 +276,7 @@ export async function orderPlace(request, env) {
     lang: "de",
     subject: made ? `Bestellt: ${p.de}, ${o.company}` : `Bitte Rechnung schicken: ${p.de}, ${o.company}`,
     title: made ? "Neue Bestellung" : "Bitte Rechnung schicken",
-    lead: made ? "Die Rechnung ist raus. Du musst nichts tun." : "Eine Bestellung ist da, aber die Rechnung ging nicht von allein raus. Zugesagt sind zwei Werktage.",
+    lead: made ? "Die Rechnung ist raus. Du musst nichts tun." : "Eine Bestellung ist da, aber die Rechnung ging nicht von allein raus.",
     facts: [
       ["Grund", problem],
       ["Paket", `${p.de}, ${euro(totalCents(o) / 100, "de")} mit Steuer`],
