@@ -340,6 +340,12 @@ fn is_plain_wav(path: &Path) -> bool {
         && &head[36..40] == b"data"
 }
 
+/// What to read when the speakers fail. The system's own words, always English and meant for programmers, go to the log.
+fn no_sound(e: impl std::fmt::Display) -> anyhow::Error {
+    log::warn!("playback device: {e}");
+    anyhow!(noforgetti_core::i18n::t("The speakers stopped responding. Press play again.", "Der Lautsprecher reagiert nicht mehr. Drück noch einmal auf Abspielen."))
+}
+
 fn run(shared: &Arc<Shared>, parts: Vec<Part>, mine: &[(f64, f64)]) -> Result<()> {
     let mut mixer = Mixer::open(&parts)?;
     mixer.hear(mine);
@@ -347,15 +353,14 @@ fn run(shared: &Arc<Shared>, parts: Vec<Part>, mine: &[(f64, f64)]) -> Result<()
     let device = cpal::default_host()
         .default_output_device()
         .ok_or_else(|| anyhow!(noforgetti_core::i18n::t("No speakers or headset found.", "Kein Lautsprecher und kein Headset gefunden.")))?;
-    let cfg = device.default_output_config()?;
+    let cfg = device.default_output_config().map_err(no_sound)?;
     let channels = cfg.channels() as usize;
     let step = RATE as f64 / cfg.sample_rate() as f64;
     let errored = shared.clone();
     let on_error = move |e: cpal::Error| {
         // A glitch while the computer is busy is over the next moment.
         if noforgetti_core::recorder::breaks_stream(e.kind()) {
-            log::warn!("playback stream: {e}");
-            *errored.error.lock().unwrap() = Some(e.to_string());
+            *errored.error.lock().unwrap() = Some(no_sound(e).to_string());
         }
     };
     play_stream(shared, mixer, &device, cfg, channels, step, on_error)
@@ -408,7 +413,7 @@ fn play_stream(
             move |data: &mut [f32], _: &_| next(&mut data.chunks_mut(channels)),
             on_error,
             None,
-        )?,
+        ),
         cpal::SampleFormat::I16 => {
             let mut buf: Vec<f32> = Vec::new();
             device.build_output_stream(
@@ -422,16 +427,17 @@ fn play_stream(
                 },
                 on_error,
                 None,
-            )?
+            )
         }
-        f => return Err(anyhow!("unsupported sample format {f:?}")),
+        f => return Err(no_sound(format!("unsupported sample format {f:?}"))),
     };
+    let stream = stream.map_err(no_sound)?;
     // The stream runs only while something plays: Windows does not go to sleep over a running one, however silent.
     let mut runs = false;
     while !shared.stop.load(Relaxed) {
         let plays = shared.playing.load(Relaxed);
         if plays && !runs {
-            stream.play()?;
+            stream.play().map_err(no_sound)?;
         } else if runs && !plays {
             let _ = stream.pause();
         }

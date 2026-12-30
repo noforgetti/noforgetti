@@ -9,7 +9,8 @@
 #
 # The microphone stays off, so nobody in the room is recorded. A voice counts, so quietly that nobody hears it, and the app
 # listens to that program alone. In the middle the Mac "goes over" to other headphones, twice: the app has to follow
-# without losing more than a moment. The words have to be in the note, on the side of the others. Exit code 0 = passed.
+# without losing more than a moment. The words have to be in the note, on the side of the others. Nothing of it shows on the
+# screen (in a release build, the icon does). Exit code 0 = passed.
 set -euo pipefail
 app="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 models="${2:-$HOME/Library/Caches/noforgetti-e2e/models}"
@@ -17,14 +18,14 @@ exe="$app/Contents/MacOS/noforgetti"
 out="${TMPDIR:-/tmp}/noforgetti-e2e-audio"
 rm -rf "${out:?}"; mkdir -p "$out/data"
 export NOFORGETTI_DATA_DIR="$out/data"
-echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual"},"transcription":{"model":"parakeet"},"onboarding":{"done":true}}' > "$out/data/settings.json"
+echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual","show_pill":false},"transcription":{"model":"parakeet"},"onboarding":{"done":true}}' > "$out/data/settings.json"
 
 say -v Anna -o "$out/voice.wav" --file-format=WAVE --data-format=LEI16@24000 "[[slnc 9000]] Guten Morgen zusammen. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr. \
 Der erste Termin ist am Dienstag um zehn Uhr. Der zweite Termin ist am Freitag um vierzehn Uhr. Danach schicken wir das Angebot an die Kanzlei Müller in Hamburg. Vielen Dank und auf Wiederhören."
 began=$SECONDS
 afplay -v 0.03 "$out/voice.wav" & voice=$! # silent for nine seconds, until the app records
 echo "MacBook" > "$out/output"
-open -n -g --env NOFORGETTI_DATA_DIR="$NOFORGETTI_DATA_DIR" --env NOFORGETTI_MODELS_DIR="$models" --env NOFORGETTI_NO_MICROPHONE=1 \
+open -n -g --env NOFORGETTI_DATA_DIR="$NOFORGETTI_DATA_DIR" --env NOFORGETTI_MODELS_DIR="$models" --env NOFORGETTI_NO_MICROPHONE=1 --env NOFORGETTI_UNSEEN=1 \
   --env NOFORGETTI_HEAR_ONLY=$voice --env NOFORGETTI_FAKE_OUTPUT="$out/output" --stderr "$out/app.log" "$app" --args --tray
 pid=""
 for _ in $(seq 50); do pid="$(pgrep -nf "^$exe" || true)"; [ -z "$pid" ] || break; sleep 0.2; done

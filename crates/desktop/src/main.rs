@@ -366,9 +366,9 @@ pub fn main_window(cx: &App) -> Option<AnyWindowHandle> {
 impl Global for MainWindow {}
 
 /// Whether a test runs beside somebody who works on this computer: its windows and its icon are there for the test driver
-/// and for nobody else. Only in builds with the driver.
+/// and for nobody else. Never in a release.
 pub fn unseen() -> bool {
-    cfg!(feature = "driver") && std::env::var_os("NOFORGETTI_UNSEEN").is_some_and(|v| v == "1")
+    cfg!(any(feature = "driver", debug_assertions)) && std::env::var_os("NOFORGETTI_UNSEEN").is_some_and(|v| v == "1")
 }
 
 /// Brings the window forward, or opens it. The view stays where it was: a click on the icon never takes
