@@ -42,7 +42,6 @@ The e2e scripts need no microphone and no person: two text-to-speech voices are 
 | `NOFORGETTI_FAKE_AUDIO` | Two WAV files that play as the microphone and the call |
 | `NOFORGETTI_INSTALL_DIR`, `NOFORGETTI_START_MENU_DIR`, `NOFORGETTI_TEST_REGISTRY` | A throwaway installation (debug builds) |
 | `NOFORGETTI_UPDATE_BASE`, `NOFORGETTI_UPDATE_PUBKEY_FILE` | A local update server and key (debug builds only; release builds ignore them) |
-
 | `NOFORGETTI_NO_MICROPHONE` | Leaves the microphone alone, so a test of what the computer plays records nobody in the room |
 
 ## On the Mac
