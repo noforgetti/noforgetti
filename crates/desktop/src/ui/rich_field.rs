@@ -83,12 +83,13 @@ impl RichField {
 
     fn selected(&self, cx: &App) -> Range<usize> {
         let selected = self.input.read(cx).selected_range();
-        let end = self.rich.text.len();
-        selected.start.min(end)..selected.end.min(end)
+        // A letter just typed is in the field before it is in `rich`: the same place may be past its end, or inside an "ü".
+        let at = |at: usize| self.rich.text.floor_char_boundary(at);
+        at(selected.start)..at(selected.end)
     }
 
     fn changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (text, cursor) = self.input.read_with(cx, |input, _| (input.value(), input.cursor()));
+        let (text, cursor, composing) = self.input.read_with(cx, |input, _| (input.value(), input.cursor(), input.is_composing()));
         if text.as_ref() == self.rich.text {
             return;
         }
@@ -111,6 +112,11 @@ impl RichField {
                 return self.take_sign(range, what, window, cx);
             }
             let mut new = self.rich.clone();
+            // Not between the keys of one Chinese word: the field still has to replace what it shows.
+            if typed && !composing && let Some(at) = new.sign_first(cursor) {
+                self.draw(cx);
+                return self.put(new, at..at, window, cx);
+            }
             if typed && text[..cursor].ends_with("**") && let Some(at) = new.take_stars(cursor) {
                 self.draw(cx);
                 self.put(new, at..at, window, cx);

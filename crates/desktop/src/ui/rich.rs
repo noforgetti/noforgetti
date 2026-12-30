@@ -406,6 +406,16 @@ impl Rich {
         Some((line.start..line.start, next))
     }
 
+    /// Words typed in front of the sign of a point, as after the Home key, belong to the point: the sign goes back to the
+    /// front. `at` is the cursor behind them; returns where it is then.
+    pub fn sign_first(&mut self, at: usize) -> Option<usize> {
+        let typed = self.text[self.line_at(at).start..at].trim_start_matches([' ', '\t']).len();
+        let sign = [BULLET, TODO, DONE].into_iter().find(|sign| typed > 0 && self.text[at..].starts_with(sign))?;
+        self.splice(at..at + sign.len(), "", Some(false));
+        self.splice(at - typed..at - typed, sign, Some(false));
+        Some(at + sign.len())
+    }
+
     /// What is written like Markdown at the start of the line at `at` becomes what it stands for. The range that goes, and
     /// what the line is then.
     pub fn typed_sign(&self, at: usize) -> Option<(Range<usize>, Typed)> {
@@ -822,6 +832,19 @@ mod tests {
         assert_eq!(rich.write(""), "- zu **Montag** da");
         assert_eq!(Rich { text: "2 ** 3 **".into(), marks: vec![] }.take_stars(9), None);
         assert!(looks_like_markdown("Hallo\n- eins\n- zwei") && looks_like_markdown("**So** geht es") && !looks_like_markdown("2 * 3\n---\nEin Satz - mit Strich."));
+    }
+
+    #[test]
+    fn words_typed_in_front_of_a_point_belong_to_it() {
+        let typed = |text: &str, with: &str| {
+            let mut rich = Rich { text: text.into(), marks: vec![] };
+            let at = rich.text.find(with).unwrap() + with.len();
+            rich.sign_first(at).map(|at| (format!("{}|{}", &rich.text[..at], &rich.text[at..]), rich.write("")))
+        };
+        assert_eq!(typed("a\nü• alt", "ü"), Some(("a\n• ü|alt".into(), "a\n- üalt".into())));
+        assert_eq!(typed("  Neu ☐ Mia", "Neu "), Some(("  ☐ Neu |Mia".into(), "  - [ ] Neu Mia".into())));
+        assert_eq!(typed("a\n  • alt", "\n  "), None, "moved in, nothing typed");
+        assert_eq!(typed("• alt", "• a"), None);
     }
 
     /// Random edits: whatever is typed and marked, the file says the same when it is read again.
