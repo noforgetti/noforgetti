@@ -1,6 +1,8 @@
 <p align="center">
   <a href="https://noforgetti.com">
     <picture>
+      <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/hero-phone-dark-en.webp">
+      <source media="(max-width: 600px)" srcset="docs/images/readme/hero-phone-light-en.webp">
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark-en.webp">
       <img src="docs/images/readme/hero-light-en.webp" width="100%" alt="Noforgetti. You talk. Noforgetti takes notes. The app window shows the note of a weekly planning: a short summary, two decisions and the action items.">
     </picture>
