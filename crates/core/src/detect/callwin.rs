@@ -4,6 +4,7 @@
 
 use crate::callnames::{self, App, Eyes, Keeper, Kind, Node};
 use ::windows::Win32::Foundation::{HWND, LPARAM, TRUE};
+use ::windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
 use ::windows::Win32::UI::Accessibility::{
@@ -11,8 +12,8 @@ use ::windows::Win32::UI::Accessibility::{
     UIA_ButtonControlTypeId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_MenuBarControlTypeId, UIA_MenuControlTypeId, UIA_MenuItemControlTypeId,
     UIA_NamePropertyId, UIA_TextControlTypeId, UIA_TitleBarControlTypeId, UIA_ToolBarControlTypeId,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
-use ::windows::core::BOOL;
+use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowExW, GetClassNameW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
+use ::windows::core::{BOOL, PWSTR, w};
 use std::path::Path;
 use std::time::Instant;
 
@@ -62,14 +63,33 @@ impl Reader {
     }
 
     fn tree(&self, window: HWND) -> Option<Node> {
-        let root = unsafe { self.automation.ElementFromHandleBuildCache(window, &self.wanted) }.ok()?;
         let mut left = MOST_ELEMENTS;
-        Some(node(&root, 0, &mut left))
+        let mut read = |window| Some(node(&unsafe { self.automation.ElementFromHandleBuildCache(window, &self.wanted) }.ok()?, 0, &mut left));
+        let mut tree = read(window)?;
+        // Chrome and Edge leave the page out until somebody asks the page's own window for it. From then on it stands in
+        // the tree of the whole window, too.
+        if !has_page(&tree) {
+            let mut page = None;
+            while let Ok(next) = unsafe { FindWindowExW(Some(window), page, w!("Chrome_RenderWidgetHostHWND"), None) } {
+                tree.kids.extend(read(next));
+                page = Some(next);
+            }
+        }
+        Some(tree)
     }
 }
 
 impl Eyes for Reader {
     type Window = (App, HWND);
+
+    /// The full name of a Microsoft, work or school account. A local account has none.
+    fn account(&self) -> Option<String> {
+        let mut name = [0u16; 256];
+        let mut len = name.len() as u32;
+        // SAFETY: the buffer is as long as `len` says; on success `len` is the length without the closing zero.
+        let known = unsafe { GetUserNameExW(NameDisplay, Some(PWSTR(name.as_mut_ptr())), &raw mut len) };
+        known.then(|| String::from_utf16_lossy(&name[..len as usize]).trim().to_string()).filter(|name| !name.is_empty())
+    }
 
     fn windows(&self) -> Vec<(App, HWND)> {
         let mut found = call_windows();
@@ -84,6 +104,10 @@ impl Eyes for Reader {
         }
         callnames::look(*app, &self.tree(*window)?)
     }
+}
+
+fn has_page(node: &Node) -> bool {
+    node.kind == Kind::Page || node.kids.iter().any(has_page)
 }
 
 fn node(element: &IUIAutomationElement, depth: usize, left: &mut usize) -> Node {
@@ -183,4 +207,77 @@ pub fn describe() -> String {
         unsafe { CoUninitialize() };
     }
     if out.is_empty() { "no window of a call\n".into() } else { out }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::windows::Win32::Foundation::WPARAM;
+    use ::windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    use std::time::Duration;
+
+    /// A page with the classes of a call in Google Meet, the names made up: Mia speaks, Ben listens, Jan is the user. The
+    /// boxes can be clicked as they can there: a browser leaves out those that mean nothing.
+    const MEET: &str = r#"<!doctype html><meta charset="utf-8"><title>Meet - xyz-test-abc</title><body>
+        <div class="axUSnc P9KVBf">
+        <div class="dkjMxf i8wGAe iPFm3e kssMZb"><div class="oZRSLe"><div class="tC2Wod iPFm3e kssMZb v5h6Xc">&nbsp;</div>
+          <button aria-label="Pin Mia Schulz to your main screen">p</button><button aria-label="Mute Mia Schulz's microphone">m</button>
+          <button aria-label="More options for Mia Schulz">o</button><div class="XEazBc adnwBd"><div><span>Mia Schulz</span></div></div></div></div>
+        <div class="dkjMxf i8wGAe iPFm3e"><div class="oZRSLe"><div class="tC2Wod">&nbsp;</div>
+          <button aria-label="Pin Ben Vogt to your main screen">p</button><button aria-label="Mute Ben Vogt's microphone">m</button>
+          <button aria-label="More options for Ben Vogt">o</button><div class="XEazBc adnwBd"><div><span>Ben Vogt</span></div></div></div></div>
+        <div class="dkjMxf i8wGAe iPFm3e"><div class="oZRSLe"><button aria-label="More options for Jan Holm">o</button>
+          <div class="XEazBc adnwBd"><div><span>Jan Holm</span></div></div></div></div>
+        </div><button aria-label="Turn on microphone (ctrl + d)">d</button></body>"#;
+
+    #[test]
+    fn the_account_gives_a_name_or_nothing() {
+        // Which of the two depends on the computer; never an empty name, which would fit nobody and everybody.
+        let name = Reader::new(&[App::Zoom]).ok().and_then(|reader| reader.account());
+        assert!(name.is_none_or(|name| !name.trim().is_empty() && !name.contains('\0')));
+    }
+
+    /// Reads that page in a real browser, without a call and without sound. `NOFORGETTI_TEST_BROWSER` is its exe; it gets
+    /// a profile of its own.
+    #[test]
+    #[ignore = "opens a browser"]
+    fn a_real_browser_is_read() {
+        let browser = std::env::var("NOFORGETTI_TEST_BROWSER").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let page = dir.path().join("meet.html");
+        std::fs::write(&page, MEET.replace("<div class=", "<div onclick=\"1\" class=")).unwrap();
+        let profile = format!("--user-data-dir={}", dir.path().join("profile").display());
+        let mut running = std::process::Command::new(browser).args([&profile, "--no-first-run", "--no-default-browser-check", "--window-size=900,700"]).arg(&page).spawn().unwrap();
+        let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+        let (reader, began, mut last, mut seen) = (Reader::new(&[App::Meet]).unwrap(), Instant::now(), None, None);
+        while began.elapsed() < Duration::from_secs(20) && last.is_none() {
+            std::thread::sleep(Duration::from_millis(500));
+            for window in reader.windows() {
+                seen = Some(window.1);
+                let asked = Instant::now();
+                last = reader.look(&window);
+                println!("after {:.1} s, read in {} ms: {last:?}", began.elapsed().as_secs_f32(), asked.elapsed().as_millis());
+                if last.is_none() && began.elapsed() > Duration::from_secs(15) {
+                    let mut out = String::new();
+                    callnames::outline(&reader.tree(window.1).unwrap(), 0, &mut out);
+                    println!("{out}");
+                }
+            }
+        }
+        drop(reader);
+        // Edge hands the window over to another process: closing it ends them all.
+        if let Some(window) = seen {
+            let _ = unsafe { PostMessageW(Some(window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        let _ = running.kill();
+        let _ = running.wait();
+        if com {
+            unsafe { CoUninitialize() };
+        }
+        let look = last.expect("the page was not read");
+        let people: Vec<_> = look.people.iter().map(|p| (p.name.as_str(), p.speaking, p.me)).collect();
+        assert_eq!(people, [("Mia Schulz", true, false), ("Ben Vogt", false, false), ("Jan Holm", false, true)]);
+        assert_eq!(look.muted, Some(true));
+    }
 }
