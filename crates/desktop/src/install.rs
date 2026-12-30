@@ -283,7 +283,7 @@ mod imp {
         noforgetti_core::http::set_offline(false);
         let mut config = noforgetti_core::config::Config::load();
         if !policy::Policy::load().locked("transcription.model") {
-            config.transcription.model = models::recommended_here(&config.general.language).0.id.into();
+            config.transcription.model = models::best_for_download(&config.general.language).0.id.into();
         }
         pipeline::ensure_models(&config, &go, &mut |_, _| {})?;
         if config.summary.provider == "local" {

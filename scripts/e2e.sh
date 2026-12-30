@@ -21,7 +21,7 @@ rm -rf "${out:?}"; mkdir -p "$out/call"
 # German texts, light theme (the labels below are the German ones); short calls count, the test calls are brief;
 # past the first start, which has its own view.
 # Without the small display: the driver would open it on the screen, as large as the main window.
-settings='{"general":{"language":"de","appearance":"Light"},"recording":{"minimum_seconds":5,"show_pill":false},"onboarding":{"done":true}}'
+settings='{"general":{"language":"de","appearance":"Light"},"recording":{"minimum_seconds":5,"show_pill":false},"transcription":{"model":"parakeet"},"onboarding":{"done":true}}'
 
 # --- the speech model, downloaded once from the commit Noforgetti pins; the app mends it when it needs it
 parakeet="$models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8"

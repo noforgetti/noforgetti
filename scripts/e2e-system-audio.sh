@@ -17,7 +17,7 @@ exe="$app/Contents/MacOS/noforgetti"
 out="${TMPDIR:-/tmp}/noforgetti-e2e-audio"
 rm -rf "${out:?}"; mkdir -p "$out/data"
 export NOFORGETTI_DATA_DIR="$out/data"
-echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual"},"onboarding":{"done":true}}' > "$out/data/settings.json"
+echo '{"general":{"language":"de"},"recording":{"minimum_seconds":5,"start_mode":"Manual"},"transcription":{"model":"parakeet"},"onboarding":{"done":true}}' > "$out/data/settings.json"
 
 say -v Anna -o "$out/voice.wav" --file-format=WAVE --data-format=LEI16@24000 "[[slnc 9000]] Guten Morgen zusammen. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr. \
 Der erste Termin ist am Dienstag um zehn Uhr. Der zweite Termin ist am Freitag um vierzehn Uhr. Danach schicken wir das Angebot an die Kanzlei Müller in Hamburg. Vielen Dank und auf Wiederhören."

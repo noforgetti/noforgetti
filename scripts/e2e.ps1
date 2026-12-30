@@ -30,7 +30,7 @@ New-Item -ItemType Directory $call, $data -Force | Out-Null
 # German texts, light theme (the labels below are the German ones); short calls count, the test calls are brief;
 # past the first start, which has its own view.
 # (No BOM: Windows PowerShell 5's utf8 writes one and the app would refuse the file.)
-[IO.File]::WriteAllText((Join-Path $data "settings.json"), '{"general":{"language":"de","appearance":"Light"},"recording":{"minimum_seconds":5},"onboarding":{"done":true}}', (New-Object Text.UTF8Encoding $false))
+[IO.File]::WriteAllText((Join-Path $data "settings.json"), '{"general":{"language":"de","appearance":"Light"},"recording":{"minimum_seconds":5},"transcription":{"model":"parakeet"},"onboarding":{"done":true}}', (New-Object Text.UTF8Encoding $false))
 
 # --- a synthetic call: "me" on the microphone, "the others" on the speakers
 Add-Type -AssemblyName System.Speech

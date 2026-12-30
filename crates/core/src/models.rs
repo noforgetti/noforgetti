@@ -556,21 +556,26 @@ fn best(languages: &[String], pc: &Machine, get: &dyn Fn(&str) -> Option<&'stati
     if parakeet_knows(first) { (&SPEECH[0], auto) } else { (get("whisper").unwrap_or(&SPEECH[0]), first.clone()) }
 }
 
-/// `recommended` for this computer. `app_language` is the one set for the app, if any: its user speaks it, too. Where the
-/// IT has put models on the computer for everyone, one of those: nobody has to wait for a download.
+/// `recommended` for this computer, and where the IT has put models on it for everyone, the best of those: nobody has to
+/// wait for a download.
 pub fn recommended_here(app_language: &str) -> (&'static SpeechModel, String) {
+    let there = |m: &SpeechModel| m.for_everyone();
+    (offered().any(there)).then(|| best_here(app_language, &there)).flatten().unwrap_or_else(|| best_for_download(app_language))
+}
+
+/// `recommended` for this computer, whatever is on it. `app_language` is the one set for the app, if any: its user speaks it,
+/// too.
+pub fn best_for_download(app_language: &str) -> (&'static SpeechModel, String) {
+    best_here(app_language, &|_| true).unwrap_or((&SPEECH[0], "auto".into()))
+}
+
+fn best_here(app_language: &str, there: &dyn Fn(&SpeechModel) -> bool) -> Option<(&'static SpeechModel, String)> {
     let mut languages = i18n::system_languages();
     if matches!(app_language, "de" | "en") {
         languages.retain(|l| l != app_language);
         languages.insert(0, app_language.into());
     }
-    let pc = crate::hardware::machine();
-    let quick = |m: &SpeechModel| !crate::pace::slow(m.id);
-    (offered().any(SpeechModel::for_everyone))
-        .then(|| recommended_among(&languages, pc, &|m| m.for_everyone() && quick(m)))
-        .flatten()
-        .or_else(|| recommended_among(&languages, pc, &quick))
-        .unwrap_or((&SPEECH[0], "auto".into()))
+    recommended_among(&languages, crate::hardware::machine(), &|m| there(m) && !crate::pace::slow(m.id))
 }
 
 /// What is still missing for transcribing with `model`, for the downloader: the model and what runs it, and,

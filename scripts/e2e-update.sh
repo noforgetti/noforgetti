@@ -20,7 +20,7 @@ marker="$installed/Contents/Resources/new"
 port=$((18000 + RANDOM % 1000))
 export NOFORGETTI_INSTALL_DIR="$out/apps" NOFORGETTI_DATA_DIR="$out/data" NOFORGETTI_MODELS_DIR="${2:-$HOME/Library/Caches/noforgetti-e2e/models}"
 export NOFORGETTI_UPDATE_PUBKEY_FILE="$out/good.pub.pem" NOFORGETTI_NO_MICROPHONE=1 NOFORGETTI_UPDATE_OFTEN=1
-echo '{"general":{"language":"en","autostart":false},"recording":{"start_mode":"Manual"},"transcription":{"separate_speakers":false},"updates":{"auto":false},"onboarding":{"done":true}}' > "$out/data/settings.json"
+echo '{"general":{"language":"en","autostart":false},"recording":{"start_mode":"Manual"},"transcription":{"model":"parakeet","separate_speakers":false},"updates":{"auto":false},"onboarding":{"done":true}}' > "$out/data/settings.json"
 
 check() { local what="$1"; shift; if "$@"; then echo "  ok   $what"; else echo "  FAIL $what (see $out)"; exit 1; fi; }
 not() { ! "$@"; }

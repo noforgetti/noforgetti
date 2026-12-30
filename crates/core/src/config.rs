@@ -254,6 +254,12 @@ impl Default for Updates {
     }
 }
 
+/// Whether the settings file says anything about `setting`.
+fn names(file: &Path, setting: &str) -> bool {
+    let json = paths::read_text(file).ok().and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    json.is_some_and(|json| json.pointer(setting).is_some())
+}
+
 impl Config {
     pub fn notes_dir(&self) -> PathBuf {
         if self.general.notes_folder.trim().is_empty() { paths::default_notes_dir() } else { PathBuf::from(&self.general.notes_folder) }
@@ -269,7 +275,17 @@ impl Config {
     /// unknown, and a default of 30 days must not delete what they meant to keep for ever.
     pub fn load() -> Self {
         let mut config = Self::read(&paths::settings_file());
-        policy::Policy::load().apply(&mut config);
+        let policy = policy::Policy::load();
+        policy.apply(&mut config);
+        // Where nobody has chosen a speech model it is the best one for this computer, also for a file transcribed from the
+        // command line before the first start, and with settings of the IT that leave it out.
+        if !policy.locked("transcription.model") && !names(&paths::settings_file(), "/transcription/model") {
+            let (model, language) = crate::models::recommended_here(&config.general.language);
+            config.transcription.model = model.id.into();
+            if !policy.locked("transcription.language") && !names(&paths::settings_file(), "/transcription/language") {
+                config.transcription.language = language;
+            }
+        }
         config
     }
 
@@ -378,6 +394,20 @@ mod tests {
         assert!(config.damaged && config.onboarding.done);
         let _ = std::fs::remove_dir_all(&dir);
     }
+    #[test]
+    fn a_model_counts_as_chosen_only_when_the_file_names_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let chosen = |text: &str| {
+            std::fs::write(&file, text).unwrap();
+            names(&file, "/transcription/model")
+        };
+        assert!(!names(&file, "/transcription/model"), "no settings yet");
+        assert!(!chosen(r#"{"general":{"language":"de"},"transcription":{"separate_speakers":false}}"#));
+        assert!(!chosen("{ broken"));
+        assert!(chosen(r#"{"transcription":{"model":"parakeet"}}"#));
+    }
+
     #[test]
     fn round_trips() {
         let mut c = Config::default();
