@@ -23,7 +23,7 @@ try {
     if (-not $env:NOFORGETTI_MODELS_DIR) { $env:NOFORGETTI_MODELS_DIR = Join-Path $work "models" }
     # A window program does not hold up the script: waited for through the process.
     $said = Join-Path $work "said.txt"; $complaints = Join-Path $work "complaints.txt"
-    $run = Start-Process (Resolve-Path $Exe).Path -ArgumentList "--offline-package", "`"$(Join-Path $work 'stick')`"", ($Model | ForEach-Object { "--model $_" }) -PassThru -RedirectStandardOutput $said -RedirectStandardError $complaints
+    $run = Start-Process (Resolve-Path $Exe).Path -ArgumentList (@("--offline-package", "`"$(Join-Path $work 'stick')`"") + @($Model | ForEach-Object { "--model", $_ })) -PassThru -RedirectStandardOutput $said -RedirectStandardError $complaints
     $null = $run.Handle; $run.WaitForExit()
     Get-Content $said, $complaints -ErrorAction SilentlyContinue | Write-Host
     if ($run.ExitCode -ne 0) { throw "Packing failed with exit code $($run.ExitCode)." }

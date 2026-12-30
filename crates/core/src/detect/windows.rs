@@ -8,7 +8,7 @@
 //!   (`HKCU\...\CapabilityAccessManager\ConsentStore\microphone`): `LastUsedTimeStop = 0` means "in use now".
 //!   They catch apps whose session the engine does not show as active, e.g. some Store apps.
 
-use super::{Attention, apps};
+use super::{Attention, apps, made_up};
 use ::windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, TRUE};
 use ::windows::Win32::Media::Audio::{
     AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eRender,
@@ -52,6 +52,9 @@ impl Probe {
     /// Calls `tell` (on another thread) as soon as a program begins or ends using the microphone. Tells whether Windows
     /// does that here; `watch_on` asks for the next change after each call.
     pub fn watch(&mut self, tell: impl Fn() + Send + Sync + 'static) -> bool {
+        if made_up().is_some() {
+            return false; // Windows knows nothing of it
+        }
         self.markers = MarkerWatch::new(Box::new(tell));
         self.watch_on()
     }
@@ -63,6 +66,9 @@ impl Probe {
     /// Names of the programs using a microphone now (exe name without ".exe"), Noforgetti itself left out,
     /// capture sessions first. Costs some 30 ms of processor time.
     pub fn mic_users(&mut self) -> Vec<String> {
+        if let Some(apps) = made_up() {
+            return apps;
+        }
         let pids: Vec<u32> = match self.capture_pids() {
             Ok(pids) => {
                 self.failing = false;
@@ -97,12 +103,18 @@ impl Probe {
     /// Whether this program, or a helper it started, plays something that can be heard now. Several looks, because
     /// between two words there is a moment of nothing.
     pub fn is_heard(&mut self, process: &str) -> bool {
+        if let Some(apps) = made_up() {
+            return apps.iter().any(|app| app == process) && crate::recorder::others_heard_within(std::time::Duration::from_secs(2));
+        }
         self.loudest(process) > AUDIBLE
     }
 
     /// Whether this program, or a helper it started, has a playback running, silent or not: a call has one as soon as
     /// it rings, dictation and a voice message do not.
     pub fn plays(&mut self, process: &str) -> bool {
+        if let Some(apps) = made_up() {
+            return apps.iter().any(|app| app == process);
+        }
         let Some(devices) = self.devices.clone() else { return true };
         let running = Processes::now();
         meters(&devices, |pid| running.call_app(pid).is_some_and(|name| name.eq_ignore_ascii_case(process))).map_or(true, |m| !m.is_empty())

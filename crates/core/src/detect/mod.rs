@@ -39,6 +39,13 @@ pub use platform::{ask_for_microphone, microphone_unasked, report, system_audio_
 #[cfg(windows)]
 pub(crate) use platform::{Processes, active_sessions};
 
+/// For tests of what follows a call (development builds): the app named in this file is on the microphone, none if it is
+/// empty, and what really goes on on this computer does not count.
+fn made_up() -> Option<Vec<String>> {
+    let file = std::env::var_os("NOFORGETTI_FAKE_CALL").filter(|_| cfg!(debug_assertions))?;
+    Some(std::fs::read_to_string(file).unwrap_or_default().split_whitespace().map(String::from).collect())
+}
+
 /// Whether the system keeps this app from hearing the others.
 pub fn system_audio_blocked() -> bool {
     #[cfg(target_os = "macos")]

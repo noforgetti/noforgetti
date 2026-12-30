@@ -15,18 +15,20 @@
     Run it with PowerShell 7: pwsh -File scripts\e2e.ps1
 
     Needs the Parakeet model (taken from the normal model folder, or
-    -Models <folder>), Rust, and the MSVC build tools. Exit code 0 = passed.
+    -Models <folder>), Rust, and the MSVC build tools. Exit code 0 = passed. A Windows without German voices needs
+    -Call <folder> with mic.wav and system.wav, in which the two sentences below are spoken.
     The build goes to $env:CARGO_TARGET_DIR when it is set.
 #>
 param(
     [string]$Models = (Join-Path $env:APPDATA "Noforgetti\models"),
-    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) "noforgetti-e2e")
+    [string]$Out = (Join-Path ([IO.Path]::GetTempPath()) "noforgetti-e2e"),
+    [string]$Call
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 Remove-Item $Out -Recurse -Force -ErrorAction SilentlyContinue
-$call = Join-Path $Out "call"; $data = Join-Path $Out "data"
-New-Item -ItemType Directory $call, $data -Force | Out-Null
+$spoken = Join-Path $Out "call"; $data = Join-Path $Out "data"
+New-Item -ItemType Directory $spoken, $data -Force | Out-Null
 # German texts, light theme (the labels below are the German ones); short calls count, the test calls are brief;
 # past the first start, which has its own view.
 # (No BOM: Windows PowerShell 5's utf8 writes one and the app would refuse the file.)
@@ -42,8 +44,10 @@ function Say([string]$file, [string]$voiceLike, [string]$text) {
     $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
     $s.SetOutputToWaveFile($file, $fmt); $s.Speak($text); $s.SetOutputToNull(); $s.Dispose()
 }
-Say (Join-Path $call "mic.wav") "Hedda" "Guten Morgen zusammen. Wir besprechen heute das Angebot für die Kanzlei Müller."
-Say (Join-Path $call "system.wav") "Stefan" "Danke. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr."
+if ($Call) { Copy-Item (Join-Path $Call "*.wav") $spoken } else {
+Say (Join-Path $spoken "mic.wav") "Hedda" "Guten Morgen zusammen. Wir besprechen heute das Angebot für die Kanzlei Müller."
+Say (Join-Path $spoken "system.wav") "Stefan" "Danke. Der Preis liegt bei neunundfünfzig Euro pro Person und Jahr."
+}
 
 # --- build with the driver
 Push-Location $root
@@ -56,7 +60,7 @@ $exe = Join-Path $target "debug\noforgetti.exe"
 # The single-instance name includes the data folder, so this run never hands over to another app.
 $env:NOFORGETTI_DATA_DIR = $data
 $env:NOFORGETTI_MODELS_DIR = $Models
-$env:NOFORGETTI_FAKE_AUDIO = $call
+$env:NOFORGETTI_FAKE_AUDIO = $spoken
 $env:GPUI_KIT_DRIVER = "stdin"
 
 # The app with the driver on its standard input; the script sends one command per line.

@@ -2,7 +2,7 @@
 //! management lists what keeps the Mac awake, which every call does. Neither needs a permission. The names of other apps'
 //! windows would need the one for screen recording, which Noforgetti does not ask for: so calls have no names here.
 
-use super::{Attention, apps};
+use super::{Attention, apps, made_up};
 use crate::{coreaudio, mac};
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio};
 use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
@@ -23,13 +23,6 @@ const HEARD: Duration = Duration::from_secs(2);
 pub struct Probe {
     /// The app of each process that has to do with sound; looked up once.
     apps: HashMap<i32, String>,
-}
-
-/// For tests of what follows a call (development builds): the app named in this file is on the microphone, none if it is
-/// empty, and what really goes on on this Mac does not count.
-fn made_up() -> Option<Vec<String>> {
-    let file = std::env::var_os("NOFORGETTI_FAKE_CALL").filter(|_| cfg!(debug_assertions))?;
-    Some(std::fs::read_to_string(file).unwrap_or_default().split_whitespace().map(String::from).collect())
 }
 
 /// One program that uses sound, as the catalogue knows it.
