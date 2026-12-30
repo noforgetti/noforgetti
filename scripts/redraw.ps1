@@ -43,6 +43,7 @@ public class Redraw {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
@@ -53,11 +54,13 @@ public class Redraw {
   [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   public struct RECT { public int L, T, R, B; }
   public struct POINT { public int X, Y; }
-  // The main window: the only visible one that is wider than a card or a menu.
+  // The main window: the only visible one that is wider than a card or a menu. A development build has a console, too,
+  // and Windows says that it belongs to the app.
+  static bool IsConsole(IntPtr h) { var s = new System.Text.StringBuilder(64); GetClassName(h, s, 64); return s.ToString().Contains("Console"); }
   public static IntPtr Main(uint pid) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; RECT r; GetWindowThreadProcessId(h, out p);
-      if (p == pid && IsWindowVisible(h) && GetClientRect(h, out r) && r.R > 500) { found = h; return false; } return true; }, IntPtr.Zero);
+      if (p == pid && IsWindowVisible(h) && GetClientRect(h, out r) && r.R > 500 && !IsConsole(h)) { found = h; return false; } return true; }, IntPtr.Zero);
     return found;
   }
 }

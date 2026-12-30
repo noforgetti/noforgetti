@@ -375,6 +375,37 @@ pub fn unseen() -> bool {
     cfg!(any(feature = "driver", debug_assertions)) && std::env::var_os("NOFORGETTI_UNSEEN").is_some_and(|v| v == "1")
 }
 
+/// For pictures: shows a window as on a screen of another scale, "2" for 200 %, and says so the way Windows does when a
+/// window is dragged there. The computer's own screens stay as they are.
+#[cfg(all(windows, feature = "driver"))]
+pub fn as_at_another_scale(window: &Window, cx: &App) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClientRect, GetWindowRect, SWP_NOACTIVATE, SWP_NOSENDCHANGING, SWP_NOZORDER, SendMessageW, SetWindowPos, WM_DPICHANGED};
+    let Some(scale) = std::env::var("NOFORGETTI_SCALE").ok().and_then(|scale| scale.parse::<f32>().ok()) else { return };
+    let Some((handle, _)) = overlay::native(window) else { return };
+    let inside = window.viewport_size();
+    cx.spawn(async move |cx| {
+        // Tools that put new windows where the last one was have done so by then.
+        cx.background_executor().timer(Duration::from_secs(1)).await;
+        let larger = |side: Pixels| (f32::from(side) * scale).round() as i32;
+        let dpi = (scale * 96.).round() as usize;
+        let (mut at, mut client) = (RECT { left: 0, top: 0, right: 0, bottom: 0 }, RECT { left: 0, top: 0, right: 0, bottom: 0 });
+        // Safety: the system refuses a handle that is gone, and the structures outlive the calls.
+        unsafe {
+            if GetWindowRect(handle as _, &mut at) == 0 {
+                return;
+            }
+            SendMessageW(handle as _, WM_DPICHANGED, dpi | dpi << 16, &raw const at as isize);
+            GetWindowRect(handle as _, &mut at);
+            GetClientRect(handle as _, &mut client);
+            let (width, height) = (larger(inside.width) + at.right - at.left - client.right, larger(inside.height) + at.bottom - at.top - client.bottom);
+            // Without asking the window, or Windows keeps it from growing larger than the screens.
+            SetWindowPos(handle as _, std::ptr::null_mut(), at.left, at.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
+        }
+    })
+    .detach();
+}
+
 /// Brings the window forward, or opens it. The view stays where it was: a click on the icon never takes
 /// away an open note or settings page.
 pub fn open_main(cx: &mut App) {
@@ -409,6 +440,8 @@ pub fn open_main(cx: &mut App) {
         });
         #[cfg(target_os = "macos")]
         overlay::leave_unseen(window);
+        #[cfg(all(windows, feature = "driver"))]
+        as_at_another_scale(window, cx);
         cx.new(|cx| ui::MainView::new(window, cx))
     });
     cx.spawn(async move |cx| {

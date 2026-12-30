@@ -235,7 +235,7 @@ fn stretch(native: &objc2_app_kit::NSWindow, width: Pixels, right: bool) {
 
 /// The window's handle and the scale of its screen.
 #[cfg(windows)]
-fn native(window: &Window) -> Option<(isize, f32)> {
+pub fn native(window: &Window) -> Option<(isize, f32)> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
         RawWindowHandle::Win32(h) => Some((h.hwnd.get(), window.scale_factor())),
@@ -418,6 +418,8 @@ fn open(key: Key, cx: &mut App) {
             crate::capture::exclude(window);
         }
         see_through(window, cx);
+        #[cfg(all(windows, feature = "driver"))]
+        crate::as_at_another_scale(window, cx);
         // Its size is part of its shape. The test driver gives every new window that of the main one.
         if window.viewport_size() != s {
             window.resize(s);

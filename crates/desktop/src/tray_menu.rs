@@ -62,6 +62,8 @@ pub fn open(icon: Bounds<Pixels>, cx: &mut App) {
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(t("Noforgetti menu", "Noforgetti-Menü"));
         crate::overlay::see_through(window, cx);
+        #[cfg(all(windows, feature = "driver"))]
+        crate::as_at_another_scale(window, cx);
         cx.new(|cx| TrayMenu::new(place.above, window, cx))
     });
     cx.spawn(async move |cx| {
