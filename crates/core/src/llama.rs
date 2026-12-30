@@ -143,11 +143,27 @@ pub fn unpack_into(folder: &Path) -> Result<()> {
     let target = folder.join(runtime_name());
     let Some(zip) = runtime() else { bail!(t("The built-in model is not available on this system yet.", "Das eingebaute Modell gibt es auf diesem System noch nicht.")) };
     if !target.join(SERVER).exists() {
-        download::extract(&zip.local(), &target)?;
+        place(&zip.local(), &dir().join(runtime_name()), &target)?;
     }
     add_runtime(&target);
     for old in std::fs::read_dir(folder)?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("llama-") && e.path() != target) {
         let _ = std::fs::remove_dir_all(old.path());
+    }
+    Ok(())
+}
+
+/// Unpacks the download. A models folder somebody copied from a computer that already used it has the unpacked files
+/// instead, and those are just as good.
+fn place(zip: &Path, unpacked: &Path, target: &Path) -> Result<()> {
+    if zip.is_file() || !unpacked.join(SERVER).is_file() {
+        return download::extract(zip, target);
+    }
+    std::fs::create_dir_all(target)?;
+    let mut files = std::fs::read_dir(unpacked)?.collect::<std::io::Result<Vec<_>>>()?;
+    // The server last: half a copy must not look like a whole one.
+    files.sort_by_key(|file| file.file_name() == SERVER);
+    for file in files {
+        std::fs::copy(file.path(), target.join(file.file_name()))?;
     }
     Ok(())
 }
@@ -491,5 +507,20 @@ mod tests {
             let file = std::fs::read(dir.path().join(name)).unwrap();
             assert!(file.starts_with(b"MZ") && file.len() > 50_000, "{name}: {}", file.len());
         }
+    }
+
+    /// The IT copies the models of a computer that already used them: there the download was unpacked and is gone.
+    #[test]
+    fn a_copied_models_folder_brings_the_server() {
+        let dir = tempfile::tempdir().unwrap();
+        let (zip, unpacked, target) = (dir.path().join("llama.zip"), dir.path().join("models"), dir.path().join("program"));
+        assert!(place(&zip, &unpacked, &target).is_err());
+        std::fs::create_dir(&unpacked).unwrap();
+        for name in [SERVER, "ggml.dll"] {
+            std::fs::write(unpacked.join(name), name).unwrap();
+        }
+        place(&zip, &unpacked, &target).unwrap();
+        assert_eq!(std::fs::read(target.join(SERVER)).unwrap(), SERVER.as_bytes());
+        assert!(target.join("ggml.dll").is_file() && unpacked.join(SERVER).is_file());
     }
 }
