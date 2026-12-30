@@ -65,7 +65,8 @@ enum Ev {
     Open,
 }
 
-/// One line of the menu at the icon.
+/// One line of the menu at the icon. The Mac's own menu shows neither icons nor red entries.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Line {
     /// What is picked goes to `act` by its id; the texts change with the language and the state.
     Entry { id: &'static str, text: String, icon: Icon, keys: String, danger: bool },
@@ -325,6 +326,7 @@ pub fn refresh(cx: &mut App) {
 }
 
 /// Whether a recording runs and is not paused.
+#[cfg(windows)]
 pub fn recording(cx: &App) -> bool {
     rec::read(cx, |c| c.active.as_ref().is_some_and(|a| !a.paused))
 }

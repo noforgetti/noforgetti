@@ -202,7 +202,8 @@ pub fn wide_row(content: impl IntoElement) -> AnyElement {
     div().w_full().px(px(16.)).py(px(14.)).child(content).into_any_element()
 }
 
-/// What stands at the right end of a menu entry.
+/// What stands at the right end of a menu entry. Only the menu at the icon on Windows has more than nothing there.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum Tail {
     None,
     /// The keys that do the same.
