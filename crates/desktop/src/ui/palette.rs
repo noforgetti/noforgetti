@@ -69,8 +69,12 @@ impl Palette {
         } else {
             let asked = q.clone();
             let m = app::model(cx).read(cx);
-            let entries = m.entries.clone();
-            let look = m.look(cx, move |history| history.search_in(entries, &q));
+            // While the folder is still being read, only the newest calls are known: this answer waits for all of them.
+            let known = (!m.reading).then(|| m.entries.clone());
+            let look = m.look(cx, move |history| {
+                let entries = known.unwrap_or_else(|| history.entries());
+                history.search_in(entries, &q)
+            });
             cx.spawn(async move |this, cx| {
                 let hits = look.await;
                 let _ = this.update(cx, |p, cx| {

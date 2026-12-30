@@ -219,7 +219,7 @@ pub struct Model {
     /// Whether the whole notes folder has been read once: until then the list holds the newest calls at most.
     pub history_read: bool,
     /// Whether it is being read again right now.
-    reading: bool,
+    pub reading: bool,
     pub entries: Vec<Entry>,
     /// How many rows the list draws. It grows as the user scrolls: drawing years of calls at every tick of the recording's
     /// clock costs.
