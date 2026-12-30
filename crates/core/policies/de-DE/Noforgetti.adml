@@ -69,11 +69,12 @@ Registry-Wert: recording.read_call_window</string>
       <string id="transcription_model">Sprachmodell</string>
       <string id="transcription_model_Help">Das Modell, das Sprache in Text umwandelt. Es läuft auf dem Rechner.
 
-Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, Standard ist: Parakeet (empfohlen).
+Aktiviert: Dieser Wert gilt für alle. Deaktiviert oder nicht konfiguriert: Jeder entscheidet selbst, die App schlägt das beste Modell für Rechner und Sprache vor.
 
 Registry-Wert: transcription.model</string>
-      <string id="transcription_model_0">Parakeet (empfohlen)</string>
-      <string id="transcription_model_1">Cohere Transcribe (16 GB Arbeitsspeicher)</string>
+      <string id="transcription_model_0">Parakeet</string>
+      <string id="transcription_model_1">Cohere Transcribe 2 (16 GB Arbeitsspeicher)</string>
+      <string id="transcription_model_5">Cohere Transcribe 2 Nano (8 GB Arbeitsspeicher)</string>
       <string id="transcription_model_2">Canary</string>
       <string id="transcription_model_3">Omnilingual</string>
       <string id="transcription_model_4">Whisper</string>
@@ -90,7 +91,7 @@ Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder e
 
 Registry-Wert: transcription.remember_voices</string>
       <string id="transcription_verbatim">Jedes Wort wie gesprochen</string>
-      <string id="transcription_verbatim_Help">Schreibt auch „äh“ und doppelte Wörter mit. Nur mit dem Sprachmodell Cohere Transcribe.
+      <string id="transcription_verbatim_Help">Schreibt auch „äh“ und doppelte Wörter mit. Nur mit dem Sprachmodell Cohere Transcribe 2.
 
 Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
 

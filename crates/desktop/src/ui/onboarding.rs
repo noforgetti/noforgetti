@@ -136,13 +136,11 @@ impl Model {
             let (found, here) = (carry::look(folder), noforgetti_core::paths::models_dir());
             let there: Vec<_> = found.speech(&here).map(|m| m.id).collect();
             let machine = noforgetti_core::hardware::machine();
-            if let Some(best) = models::recommended_among(&i18n::system_languages(), machine.ram_gb, &|m| there.contains(&m.id)) {
+            if let Some(best) = models::recommended_among(&i18n::system_languages(), machine, &|m| there.contains(&m.id)) {
                 return Some(best);
             }
         }
-        // On Windows whoever has set the app to German speaks a language the default model knows.
-        let settled = cfg!(windows) && self.config.general.language == "de";
-        (!settled && !self.policy.locked("transcription.model") && self.config.transcription == Default::default()).then(models::recommended_here)
+        (!self.policy.locked("transcription.model") && self.config.transcription == Default::default()).then(|| models::recommended_here(&self.config.general.language))
     }
 
     /// What "Let's go" downloads, in bytes.

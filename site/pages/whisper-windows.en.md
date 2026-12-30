@@ -15,16 +15,16 @@ Noforgetti has several models. Pick one under *Settings → Transcription → Sp
 
 | Model | Languages | When it fits |
 |---|---|---|
-| Parakeet (default) | 25 European languages, detects the language itself | English, German and the other European languages. Fast and reliable. |
+| Parakeet | 25 European languages, detects the language itself | English, German and the other European languages. Fast and reliable. |
 | Whisper | 99 languages | Languages Parakeet doesn't cover. Slower, and with poor audio it can make up text or switch language. |
-| Cohere Transcribe | 14 languages, including Chinese, Japanese, Korean | The most accurate wording. Runs on the graphics chip, needs 16 GB of RAM and takes about twice as long as Parakeet. |
+| Cohere Transcribe 2 | 14 languages, including Chinese, Japanese, Korean | The most accurate wording. Runs on the graphics chip, needs 16 GB of RAM and takes about twice as long as Parakeet. |
 | Omnilingual | more than 1,600 languages | Rare languages. Writes everything lower case and without punctuation. |
 
 For European languages Parakeet is the better choice than Whisper: it is faster and stays in the right language even when the audio is choppy. As a rule of thumb an hour of audio takes about twelve minutes on a current laptop with Parakeet.
 
 ## Getting started
 
-1. Install Noforgetti. On first start it downloads the default model Parakeet, about 670 MB. Another model downloads as soon as you choose it.
+1. Install Noforgetti. On first start it downloads the speech model that suits your computer and your language best, 0.5 to 2.3 GB. Another model downloads as soon as you choose it.
 2. Drop an audio or video file into the window, or a whole folder.
 3. Noforgetti writes a note with timestamps and separated speakers. Export it as Word, PDF or subtitles (SRT, WebVTT).
 

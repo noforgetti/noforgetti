@@ -133,9 +133,10 @@ impl Found {
         item.in_folder(models) || self.files.iter().any(|(found, ..)| found == item)
     }
 
-    /// The speech models that are whole with what lies in `models` already.
+    /// The speech models that are whole with what lies in `models` already, what runs them included.
     pub fn speech<'a>(&'a self, models: &'a Path) -> impl Iterator<Item = &'static SpeechModel> + 'a {
-        models::offered().filter(move |m| m.files.iter().all(|f| self.has(&f.into(), models)))
+        let runs = llama::missing().is_none_or(|zip| self.has(&zip.into(), models));
+        models::offered().filter(move |m| m.files.iter().all(|f| self.has(&f.into(), models)) && (runs || m.engine != models::Engine::Cohere))
     }
 
     /// Copies them into `models`, each one proven right on the way. What is there already stays.
@@ -187,7 +188,8 @@ enum Source {
 impl Load {
     fn sources(&self) -> Vec<(Item, Source)> {
         let runs = self.summaries.is_some() || self.speech.iter().any(|m| m.engine == models::Engine::Cohere);
-        let files = self.speech.iter().flat_map(|m| m.files).chain([&models::VOICES.file, &models::EMBEDDING.file]).chain(llama::runtime().filter(|_| runs));
+        let runtimes = llama::to_carry().into_iter().filter(|_| runs);
+        let files = self.speech.iter().flat_map(|m| m.files).chain([&models::VOICES.file, &models::EMBEDDING.file]).chain(runtimes);
         files.map(|f| (Item::from(f), Source::File(f))).chain(self.summaries.map(|m| (Item::from(m), Source::Llm(m)))).collect()
     }
 
@@ -330,6 +332,21 @@ mod tests {
     }
 
     #[test]
+    fn a_model_without_what_runs_it_is_not_there() {
+        let (Some(zip), Some(nano)) = (llama::missing(), models::get("cohere-nano")) else { return };
+        let dir = tempfile::tempdir().unwrap();
+        let sized = |f: &ModelFile| {
+            let path = dir.path().join(f.path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::File::create(path).unwrap().set_len(f.size).unwrap();
+        };
+        nano.files.iter().for_each(sized);
+        assert_eq!(look(dir.path()).speech(Path::new("")).count(), 0);
+        sized(zip);
+        assert_eq!(look(dir.path()).speech(Path::new("")).map(|m| m.id).collect::<Vec<_>>(), ["cohere-nano"]);
+    }
+
+    #[test]
     fn files_as_a_browser_saved_them_are_known() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("Parakeet");
@@ -387,7 +404,7 @@ mod tests {
         assert!(plain.iter().any(|p| p.starts_with("speakers/")) && !plain.iter().any(|p| p.starts_with("llm/")), "{plain:?}");
         if local::supported() {
             let whole = paths(Load { speech: vec![models::selected("parakeet")], summaries: Some(&local::MODELS[0]) });
-            assert_eq!(whole.iter().filter(|p| p.starts_with("llm/")).count(), 2, "the model and what runs it: {whole:?}");
+            assert_eq!(whole.iter().filter(|p| p.starts_with("llm/")).count(), 1 + llama::to_carry().len(), "the model and what runs it: {whole:?}");
         }
     }
 }

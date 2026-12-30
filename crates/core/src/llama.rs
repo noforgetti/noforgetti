@@ -58,6 +58,12 @@ pub(crate) fn runtime() -> Option<&'static ModelFile> {
     }
 }
 
+/// What another computer with this system may need: for Windows one release per kind of processor, since nobody asks which
+/// one is in the computer a stick is carried to.
+pub(crate) fn to_carry() -> Vec<&'static ModelFile> {
+    if cfg!(windows) { vec![&X64, &ARM64] } else { runtime().into_iter().collect() }
+}
+
 pub fn supported() -> bool {
     runtime().is_some()
 }

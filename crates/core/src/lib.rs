@@ -37,6 +37,7 @@ pub mod mend;
 pub mod models;
 pub mod names;
 pub mod note;
+pub mod pace;
 pub mod paths;
 pub mod pipeline;
 pub mod policy;

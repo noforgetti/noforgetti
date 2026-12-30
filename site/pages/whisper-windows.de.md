@@ -15,16 +15,16 @@ Noforgetti hat mehrere Modelle. Du wählst sie unter *Einstellungen → Transkri
 
 | Modell | Sprachen | Wann es passt |
 |---|---|---|
-| Parakeet (Standard) | 25 europäische Sprachen, erkennt die Sprache selbst | Deutsch, Englisch und die anderen europäischen Sprachen. Schnell und zuverlässig. |
+| Parakeet | 25 europäische Sprachen, erkennt die Sprache selbst | Deutsch, Englisch und die anderen europäischen Sprachen. Schnell und zuverlässig. |
 | Whisper | 99 Sprachen | Sprachen, die Parakeet nicht kann. Langsamer, und bei schlechtem Ton kann es Text erfinden oder die Sprache wechseln. |
-| Cohere Transcribe | 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch | Der genaueste Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
+| Cohere Transcribe 2 | 14 Sprachen, darunter Chinesisch, Japanisch, Koreanisch | Der genaueste Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
 | Omnilingual | über 1.600 Sprachen | Seltene Sprachen. Schreibt alles klein und ohne Satzzeichen. |
 
 Für Deutsch ist Parakeet die bessere Wahl als Whisper: Es ist schneller und bleibt auch bei abgehacktem Ton in der richtigen Sprache. Als Richtwert braucht eine Stunde Audio mit Parakeet auf einem aktuellen Laptop etwa zwölf Minuten.
 
 ## So legst du los
 
-1. Installiere Noforgetti. Beim ersten Start lädt es das Standardmodell Parakeet, etwa 670 MB. Ein anderes Modell lädt es, sobald du es auswählst.
+1. Installiere Noforgetti. Beim ersten Start lädt es das Sprachmodell, das am besten zu deinem Rechner und deiner Sprache passt, 0,5 bis 2,3 GB. Ein anderes Modell lädt es, sobald du es auswählst.
 2. Zieh eine Audio- oder Videodatei ins Fenster, oder einen ganzen Ordner.
 3. Noforgetti schreibt eine Notiz mit Zeitstempeln und getrennten Sprechern. Daraus exportierst du Word, PDF oder Untertitel (SRT, WebVTT).
 

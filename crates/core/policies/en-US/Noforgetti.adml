@@ -69,11 +69,12 @@ Registry value: recording.read_call_window</string>
       <string id="transcription_model">Speech model</string>
       <string id="transcription_model_Help">The model that turns speech into text. It runs on the computer.
 
-Enabled: this value applies to everyone. Disabled or not configured: each user decides, the default is: Parakeet (recommended).
+Enabled: this value applies to everyone. Disabled or not configured: each user decides, the app suggests the best model for the computer and the language.
 
 Registry value: transcription.model</string>
-      <string id="transcription_model_0">Parakeet (recommended)</string>
-      <string id="transcription_model_1">Cohere Transcribe (16 GB of memory)</string>
+      <string id="transcription_model_0">Parakeet</string>
+      <string id="transcription_model_1">Cohere Transcribe 2 (16 GB of memory)</string>
+      <string id="transcription_model_5">Cohere Transcribe 2 Nano (8 GB of memory)</string>
       <string id="transcription_model_2">Canary</string>
       <string id="transcription_model_3">Omnilingual</string>
       <string id="transcription_model_4">Whisper</string>
@@ -90,7 +91,7 @@ Enabled: on for everyone. Disabled: off for everyone. Not configured: each user 
 
 Registry value: transcription.remember_voices</string>
       <string id="transcription_verbatim">Every word as spoken</string>
-      <string id="transcription_verbatim_Help">Also writes um and words said twice. Only with the speech model Cohere Transcribe.
+      <string id="transcription_verbatim_Help">Also writes um and words said twice. Only with the speech model Cohere Transcribe 2.
 
 Enabled: on for everyone. Disabled: off for everyone. Not configured: each user decides, the default is off.
 

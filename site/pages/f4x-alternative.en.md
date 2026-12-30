@@ -21,7 +21,7 @@ Every statement about f4x comes from f4x's own pages, listed under Sources with 
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | f4 for Windows and macOS, plus access in the browser; not on phones or tablets [1][4]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Credit by the minute: 2 hours €23, 6 hours €45, 12 hours €79, 50 hours €329. To correct and analyse in f4 you also need a licence, from €149 for 6 months, for students from €29 for 3 months [3]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to the vendor, files are never used for training [1][2]. |
-| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 46 languages, German included, one language per file [1][2]. |
+| Languages | Parakeet recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 46 languages, German included, one language per file [1][2]. |
 | Export | A text file in your folder, plus Word, PDF, subtitles (SRT, WebVTT) and an interview transcript for programs such as MAXQDA. | Word and SRT, RTF in the web portal, whole projects through REFI-QDA to MAXQDA, ATLAS.ti and NVivo [1][2]. |
 
 ## Where f4x is better

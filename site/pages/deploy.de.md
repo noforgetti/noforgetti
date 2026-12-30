@@ -17,7 +17,7 @@ Noforgetti läuft unter {{os}} und braucht weder einen Dienst noch einen Treiber
 .\Noforgetti-<Version>-x64.exe --install --all-users --with-models --silent
 ```
 
-Danach liegt Noforgetti in `C:\Program Files\Noforgetti`, für alle, die sich an diesem Rechner anmelden. Das Sprachmodell liegt einmal für alle in `C:\ProgramData\Noforgetti\models` (rund 770 MB). Beim nächsten Anmelden startet die App im Infobereich. Niemand braucht Adminrechte, und niemand wartet auf einen Download.
+Danach liegt Noforgetti in `C:\Program Files\Noforgetti`, für alle, die sich an diesem Rechner anmelden. Das Sprachmodell liegt einmal für alle in `C:\ProgramData\Noforgetti\models` (je nach Rechner 0,6 bis 2,5 GB). Beim nächsten Anmelden startet die App im Infobereich. Niemand braucht Adminrechte, und niemand wartet auf einen Download.
 
 **2. Regeln festlegen.** Mit den [Vorlagen für Gruppenrichtlinien und Intune](#vorlagen-für-gruppenrichtlinien-und-intune), per Registry oder als Datei. Ohne Regeln entscheidet jeder selbst.
 
@@ -117,7 +117,7 @@ Installierst du es für alle, übergibt die eigene Kopie eines Benutzers an die 
 
 ## Modelle einmal pro Rechner
 
-`--with-models` lädt das Sprachmodell und das Modell, das Sprecher unterscheidet. Regeln, die schon gesetzt sind, zählen dabei: ein anderes Sprachmodell aus `transcription.model`, und mit `summary.provider` auf `local` auch das eingebaute KI-Modell für Zusammenfassungen (einige Gigabyte). Klappt der Download nicht, ist Noforgetti trotzdem installiert, und jeder Benutzer lädt sein Modell beim ersten Start selbst.
+`--with-models` lädt das Sprachmodell, das am besten zu Grafikchip, Arbeitsspeicher und Sprache dieses Rechners passt, und das Modell, das Sprecher unterscheidet. Regeln, die schon gesetzt sind, zählen dabei: ein anderes Sprachmodell aus `transcription.model`, und mit `summary.provider` auf `local` auch das eingebaute KI-Modell für Zusammenfassungen (einige Gigabyte). Klappt der Download nicht, ist Noforgetti trotzdem installiert, und jeder Benutzer lädt sein Modell beim ersten Start selbst.
 
 Liegt neben der EXE ein Ordner `models` wie im [Offline-Paket](@help-offline), nimmt die Installation für alle die Modelle von dort und lädt nichts. Du kannst auch auf einem Rechner mit Internet installieren und von dort `C:\ProgramData\Noforgetti\models` an dieselbe Stelle auf die anderen kopieren, als Administrator oder SYSTEM. Noforgetti nutzt nur Dateien, die den Administratoren oder dem System gehören, damit kein Benutzer dort etwas austauschen kann.
 
@@ -193,7 +193,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und kleine Anzeige in Bildschirmfreigaben |
 | `recording.read_call_window` | `0`, `1` | `1` | Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
-| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper`, nur auf dem Mac `cohere-nano` | `parakeet` | Sprachmodell |
+| `transcription.model` | `parakeet`, `cohere`, `cohere-nano`, `canary`, `omnilingual`, `whisper` | das beste für den Rechner | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen und 90 Tage lang die von Sprechern ohne Namen |
 | `transcription.verbatim` | `0`, `1` | `0` | Schreibt auch „äh“ und doppelte Wörter mit (nur `cohere`) |
@@ -267,7 +267,7 @@ Im Offline-Modus öffnet Noforgetti keine Verbindung, außer zum Rechner selbst 
 
 Einen Ollama oder eigenen Server auf einem anderen Rechner behandelt Noforgetti wie einen Cloud-Anbieter. Im Offline-Modus erreicht es nur Adressen auf diesem Rechner.
 
-Auf dem Rechner selbst lauscht Noforgetti nur auf `127.0.0.1`: bis zu fünf Minuten während einer ChatGPT-Anmeldung (Port 1455, wenn er frei ist, sonst ein anderer freier Port) und für das eingebaute KI-Modell und das Sprachmodell Cohere Transcribe auf je einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet. Ein zweiter Start von Noforgetti erreicht die laufende Kopie über einen lokalen Kanal, nicht über einen Netzwerkport. Links im Fenster, etwa zur Website, zum Lizenz-Shop, zum Kundenportal oder zur Schlüsselseite eines Anbieters, öffnen sich im Browser und sind keine Verbindungen der App.
+Auf dem Rechner selbst lauscht Noforgetti nur auf `127.0.0.1`: bis zu fünf Minuten während einer ChatGPT-Anmeldung (Port 1455, wenn er frei ist, sonst ein anderer freier Port) und für das eingebaute KI-Modell und das Sprachmodell Cohere Transcribe 2 auf je einem zufälligen Port, der nur mit einem bei jedem Start neu erzeugten Schlüssel antwortet. Ein zweiter Start von Noforgetti erreicht die laufende Kopie über einen lokalen Kanal, nicht über einen Netzwerkport. Links im Fenster, etwa zur Website, zum Lizenz-Shop, zum Kundenportal oder zur Schlüsselseite eines Anbieters, öffnen sich im Browser und sind keine Verbindungen der App.
 
 ### Ohne Zugang zu den Modell-Downloads
 

@@ -164,6 +164,11 @@
               <string>cohere</string>
             </value>
           </item>
+          <item displayName="$(string.transcription_model_5)">
+            <value>
+              <string>cohere-nano</string>
+            </value>
+          </item>
           <item displayName="$(string.transcription_model_2)">
             <value>
               <string>canary</string>

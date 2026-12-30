@@ -49,12 +49,12 @@ Noforgetti leaves the file where it is and does not change it. The note remember
 
 ## Languages
 
-Parakeet, the default model, covers 25 European languages and detects the language as it goes. For voice messages in other languages, choose another model under *Settings → Transcription → Speech model*:
+Parakeet covers 25 European languages and detects the language as it goes. For voice messages in other languages, choose another model under *Settings → Transcription → Speech model*:
 
 | Language of the message | Model |
 |---|---|
-| English, German, French, Spanish and other European languages | Parakeet (default) |
-| Chinese, Japanese, Korean, Vietnamese, Arabic | Cohere Transcribe (needs 16 GB of memory) or Whisper |
+| English, German, French, Spanish and other European languages | Parakeet |
+| Chinese, Japanese, Korean, Vietnamese, Arabic | Cohere Transcribe 2 (needs 16 GB of memory) or Whisper |
 | Hindi, Turkish and many more | Omnilingual (more than 1,600 languages) or Whisper (99 languages) |
 
 Omnilingual writes in lower case without punctuation. Whisper is slow and can invent text on a poor recording.

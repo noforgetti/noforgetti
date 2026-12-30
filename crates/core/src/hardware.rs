@@ -1,5 +1,6 @@
-//! What this computer brings: the processor's name, how many threads it runs and its memory. Settings → Info shows
-//! it with what that means for transcription and summaries on the computer.
+//! What this computer brings: the processor's name, how many threads it runs, its memory and its graphics chip. The choice
+//! of the speech model goes by it (`models::recommended`), and Settings → Info shows it with what that means for
+//! transcription and summaries on the computer.
 
 /// The computer as the app sees it.
 #[derive(Clone, Debug)]
@@ -11,6 +12,19 @@ pub struct Machine {
     /// Physical memory in GB, rounded; 0 when it cannot be read.
     pub ram_gb: u64,
     pub arm64: bool,
+    pub graphics: Graphics,
+}
+
+/// What the graphics chip is good for, for a speech model of 2 GB that works on it (`llama`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Graphics {
+    /// None, or none that llama.cpp could use: the processor does it all.
+    #[default]
+    None,
+    /// One that is old or small: only the small models.
+    Modest,
+    /// The large one takes a fraction of the call's time.
+    Strong,
 }
 
 /// Read once: the registry and the memory query are cheap, but the Info page draws many times a second.
@@ -21,6 +35,7 @@ pub fn machine() -> &'static Machine {
         threads: std::thread::available_parallelism().map_or(0, |n| n.get()),
         ram_gb: crate::summary::local::ram_gb(),
         arm64: crate::arch::arm64(),
+        graphics: graphics(),
     })
 }
 
@@ -162,6 +177,59 @@ pub fn free_ram_gb() -> Option<f64> {
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn behind_everything() {}
 
+/// Every Mac with Apple silicon has a chip that is up to it.
+#[cfg(not(windows))]
+fn graphics() -> Graphics {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) { Graphics::Strong } else { Graphics::None }
+}
+
+/// The best of the graphics chips. Asked of Windows, which knows them without loading a driver into this program: one of
+/// those that is broken must not end it.
+#[cfg(windows)]
+fn graphics() -> Graphics {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1};
+    // llama.cpp works through Vulkan, which comes with the driver of the maker.
+    if !crate::paths::system32("vulkan-1.dll").is_file() {
+        return Graphics::None;
+    }
+    // Safety: plain calls, and what they fill in is read only if they succeed.
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return Graphics::None };
+    (0..)
+        .map_while(|i| unsafe { factory.EnumAdapters1(i) }.ok())
+        .filter_map(|adapter| unsafe { adapter.GetDesc1() }.ok())
+        .filter(|chip| chip.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 == 0)
+        .map(|chip| {
+            let name = String::from_utf16_lossy(&chip.Description);
+            let name = name.trim_end_matches('\0');
+            let found = class(chip.VendorId, name, chip.DedicatedVideoMemory as u64);
+            log::info!("graphics chip: {name}, {:.1} GB of its own: {found:?}", chip.DedicatedVideoMemory as f64 / 1e9);
+            found
+        })
+        .max()
+        .unwrap_or_default()
+}
+
+/// By maker, name and memory of its own in bytes. The names are the ones Windows shows: "NVIDIA GeForce RTX 4060 Laptop GPU",
+/// "AMD Radeon(TM) 780M", "Intel(R) Arc(TM) 140V GPU (16GB)", "Intel(R) UHD Graphics 620".
+#[cfg(any(windows, test))]
+fn class(maker: u32, name: &str, own: u64) -> Graphics {
+    const NVIDIA: u32 = 0x10DE;
+    const AMD: u32 = 0x1002;
+    const INTEL: u32 = 0x8086;
+    let name = name.to_ascii_lowercase();
+    // The large model and what it works with; cards are sold with 4 GB and report a little less.
+    let roomy = own > 3_500_000_000;
+    match maker {
+        NVIDIA | AMD if roomy => Graphics::Strong,
+        // Part of the processor, with the computer's memory: "680M", "780M", "8060S" and what came after them.
+        AMD if name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() >= 4 && w.ends_with(['m', 's']) && w[..w.len() - 1].parse::<u32>().is_ok_and(|n| n >= 600)) => Graphics::Strong,
+        INTEL if name.contains("arc") || name.contains("iris(r) xe") => Graphics::Strong,
+        NVIDIA | AMD | INTEL => Graphics::Modest,
+        // Virtual ones, and Qualcomm's.
+        _ => Graphics::None,
+    }
+}
+
 /// The processor's name as people say it: "Intel Core Ultra 7 258V", without the trademark signs, the trailing
 /// "CPU @ 2.80GHz" and the doubled blanks some systems pad it with.
 fn cpu_name() -> Option<String> {
@@ -221,7 +289,7 @@ mod tests {
     }
 
     fn m(threads: usize, ram_gb: u64) -> Machine {
-        Machine { cpu: String::new(), threads, ram_gb, arm64: false }
+        Machine { cpu: String::new(), threads, ram_gb, arm64: false, graphics: Graphics::None }
     }
 
     #[test]
@@ -252,6 +320,29 @@ mod tests {
         assert_eq!(tidy("AMD Ryzen 7 7840U w/ Radeon 780M Graphics      ").as_deref(), Some("AMD Ryzen 7 7840U w/ Radeon 780M Graphics"));
         assert_eq!(tidy("Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU").as_deref(), Some("Snapdragon X Elite - X1E78100 - Qualcomm Oryon"));
         assert_eq!(tidy("   "), None);
+    }
+
+    #[test]
+    fn a_graphics_chip_is_judged_by_its_name_and_memory() {
+        const GB: u64 = 1 << 30;
+        for (maker, name, own, class_) in [
+            (0x10DE, "NVIDIA GeForce RTX 4060 Laptop GPU", 8 * GB - 200_000_000, Graphics::Strong),
+            (0x10DE, "NVIDIA GeForce GTX 1650", 4 * GB - 170_000_000, Graphics::Strong),
+            (0x10DE, "NVIDIA GeForce MX150", 2 * GB, Graphics::Modest),
+            (0x1002, "AMD Radeon RX 7600", 8 * GB, Graphics::Strong),
+            (0x1002, "AMD Radeon(TM) 780M", GB / 2, Graphics::Strong),
+            (0x1002, "AMD Radeon 890M Graphics", GB / 2, Graphics::Strong),
+            (0x1002, "AMD Radeon(TM) Graphics", GB / 2, Graphics::Modest),
+            (0x1002, "AMD Radeon(TM) Vega 8 Graphics", 2 * GB, Graphics::Modest),
+            (0x8086, "Intel(R) Arc(TM) 140V GPU (16GB)", GB / 8, Graphics::Strong),
+            (0x8086, "Intel(R) Iris(R) Xe Graphics", GB / 8, Graphics::Strong),
+            (0x8086, "Intel(R) UHD Graphics 620", GB / 8, Graphics::Modest),
+            (0x4D4F_4351, "Qualcomm(R) Adreno(TM) X1-85 GPU", 0, Graphics::None),
+            (0x1414, "Microsoft Basic Render Driver", 0, Graphics::None),
+        ] {
+            assert_eq!(class(maker, name, own), class_, "{name}");
+        }
+        assert!(Graphics::Strong > Graphics::Modest && Graphics::Modest > Graphics::None, "the best one counts");
     }
 
     #[test]

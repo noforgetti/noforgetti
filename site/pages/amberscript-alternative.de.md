@@ -21,13 +21,13 @@ Jede Angabe zu Amberscript stammt von den eigenen Seiten von Amberscript. Sie st
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Web-App und API. Amber Notes als Desktop-App für macOS und Windows und als App für iOS und Android [3][6]. |
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Starter 19 € im Monat für 5 Stunden, Pro 29 € für 10, Power 49 € für 25; bei jährlicher Zahlung günstiger; einmalig 10 € pro Stunde, ab 5 Stunden mit Rabatt. Von Menschen geschrieben ab 1,85 € pro Minute [1]. Amber Notes ist für 10 Gespräche im Monat (je 30 Minuten) kostenlos, Pro kostet 20 € oder 16 € bei jährlicher Zahlung pro Person und Monat, zzgl. MwSt. [6]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Laut Amberscript werden Dateien nie zum Training der Sprachmodelle genutzt [2]; bei Amber Notes werden Ton, Transkripte und Zusammenfassungen nicht zum Training genutzt [6]. |
-| Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Maschinell über 90 Sprachen laut Preisseite, von Menschen über 18, jeweils mit Deutsch [1]. |
+| Sprachen | Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | Maschinell über 90 Sprachen laut Preisseite, von Menschen über 18, jeweils mit Deutsch [1]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Word, TXT, JSON, VTT, SRT und EBU-STL [1][5]. |
 
 ## Wo Amberscript besser ist
 
 - **Menschen, die Korrektur lesen.** Von Menschen geschriebene Transkripte mit über 99 % Genauigkeit, mit Geheimhaltungsvereinbarung [5][7]. Noforgetti transkribiert nur maschinell.
-- **Mehr Sprachen.** Über 90 maschinelle Sprachen [1]; das Standardmodell von Noforgetti erkennt 25.
+- **Mehr Sprachen.** Über 90 maschinelle Sprachen [1]; Noforgetti erkennt 25 von selbst.
 - **Auf jedem Gerät.** Im Browser, mit Teamfunktionen wie gemeinsamer Abrechnung und SSO [1][7].
 - **Zertifikate.** Amberscript gibt ISO 27001 und ISO 9001 an [1].
 - **Untertitel für den Rundfunk.** Export als EBU-STL [5].

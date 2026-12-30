@@ -5,13 +5,14 @@
 .DESCRIPTION
     The program packs itself (`--offline-package`). -Also names the program for the other processor: the speech models are the
     same for both, so one folder serves every Windows computer. The models come from $env:NOFORGETTI_MODELS_DIR or are
-    downloaded (about 770 MB).
+    downloaded (about 1.3 GB).
 #>
 param(
     [Parameter(Mandatory)][string]$Exe,
     [string]$Also,
     [Parameter(Mandatory)][string]$Out,
-    [string]$Model = "parakeet"
+    # Parakeet knows the most languages, the small Cohere makes fewer mistakes: the other computer takes what suits it.
+    [string[]]$Model = @("parakeet", "cohere-nano")
 )
 $ErrorActionPreference = "Stop"
 $work = Join-Path ([IO.Path]::GetTempPath()) "noforgetti-offline-$PID"
@@ -22,7 +23,7 @@ try {
     if (-not $env:NOFORGETTI_MODELS_DIR) { $env:NOFORGETTI_MODELS_DIR = Join-Path $work "models" }
     # A window program does not hold up the script: waited for through the process.
     $said = Join-Path $work "said.txt"; $complaints = Join-Path $work "complaints.txt"
-    $run = Start-Process (Resolve-Path $Exe).Path -ArgumentList "--offline-package", "`"$(Join-Path $work 'stick')`"", "--model", $Model -PassThru -RedirectStandardOutput $said -RedirectStandardError $complaints
+    $run = Start-Process (Resolve-Path $Exe).Path -ArgumentList "--offline-package", "`"$(Join-Path $work 'stick')`"", ($Model | ForEach-Object { "--model $_" }) -PassThru -RedirectStandardOutput $said -RedirectStandardError $complaints
     $null = $run.Handle; $run.WaitForExit()
     Get-Content $said, $complaints -ErrorAction SilentlyContinue | Write-Host
     if ($run.ExitCode -ne 0) { throw "Packing failed with exit code $($run.ExitCode)." }

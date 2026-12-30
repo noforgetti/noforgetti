@@ -31,7 +31,7 @@ Noforgetti nimmt nur den Ton auf, kein Video und keine geteilten Folien.
 
 ### Funktioniert das auch auf Deutsch?
 
-Ja. Das Standardmodell erkennt 25 europäische Sprachen von selbst, Deutsch eingeschlossen; Whisper kennt 99.
+Ja. Parakeet erkennt 25 europäische Sprachen von selbst, Deutsch eingeschlossen; Whisper kennt 99.
 
 ### Sieht im Meeting jemand, dass ich mitschreibe?
 

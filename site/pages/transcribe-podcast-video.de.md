@@ -13,7 +13,7 @@ Noforgetti macht aus einer Podcast-Folge oder einem Video ein Transkript, auf de
 
 1. Installiere Noforgetti. Beim ersten Start lädt es einmal das Sprachmodell (etwa 670 MB).
 2. Zieh die Datei ins Fenster: MP3, M4A, WAV oder FLAC aus deinem Podcast-Programm, MP4, MOV, MKV oder WebM als Video. Ein ganzer Ordner geht auch.
-3. Noforgetti nimmt bei Videos den Ton, transkribiert ihn und trennt die Stimmen in *Teilnehmer 1*, *Teilnehmer 2* und so weiter. Als Richtwert braucht eine Stunde mit dem Standardmodell auf einem aktuellen Laptop etwa zwölf Minuten.
+3. Noforgetti nimmt bei Videos den Ton, transkribiert ihn und trennt die Stimmen in *Teilnehmer 1*, *Teilnehmer 2* und so weiter. Als Richtwert braucht eine Stunde auf einem aktuellen Laptop etwa zwölf Minuten.
 4. Benenne die Sprecher in der Notiz: ein Klick auf den Namen, und er ändert sich überall.
 5. Klick auf **Exportieren** und wähl das Format.
 
@@ -32,7 +32,7 @@ Lies das Transkript vor dem Veröffentlichen einmal gegen. Namen, Fachbegriffe u
 
 ### Welche Sprachen gehen?
 
-Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch und Englisch. Für andere wählst du Whisper (99 Sprachen) oder ein anderes Modell, siehe [Whisper unter Windows](@whisper-windows).
+Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch und Englisch. Für andere wählst du Whisper (99 Sprachen) oder ein anderes Modell, siehe [Whisper unter Windows](@whisper-windows).
 
 ### Gibt es ein Limit?
 

@@ -42,7 +42,7 @@ Nein. Noforgetti nutzt weder die Aufzeichnung noch den KI-Assistenten von Webex.
 
 ### Wie gut klappt Deutsch?
 
-Das Standardmodell Parakeet erkennt Deutsch und 24 weitere europäische Sprachen von selbst, auch wenn in einer Besprechung gewechselt wird. Den genauesten Wortlaut schreibt Cohere Transcribe, das den Grafikchip nutzt und 16 GB Arbeitsspeicher braucht.
+Parakeet erkennt Deutsch und 24 weitere europäische Sprachen von selbst, auch wenn in einer Besprechung gewechselt wird. Den genauesten Wortlaut schreibt Cohere Transcribe 2, das den Grafikchip nutzt und 16 GB Arbeitsspeicher braucht.
 
 ### Sieht der Gastgeber, dass ich mitschreibe?
 

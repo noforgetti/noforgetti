@@ -13,7 +13,7 @@ Noforgetti turns a podcast episode or a video into a transcript on your own comp
 
 1. Install Noforgetti. On first start it downloads the speech model once (about 670 MB).
 2. Drop the file into the window: MP3, M4A, WAV or FLAC from your podcast app, MP4, MOV, MKV or WebM for video. A whole folder works too.
-3. For videos Noforgetti takes the sound, transcribes it and separates the voices into *Participant 1*, *Participant 2* and so on. As a rule of thumb an hour takes about twelve minutes on a current laptop with the default model.
+3. For videos Noforgetti takes the sound, transcribes it and separates the voices into *Participant 1*, *Participant 2* and so on. As a rule of thumb an hour takes about twelve minutes on a current laptop.
 4. Name the speakers in the note: one click on a name and it changes everywhere.
 5. Click **Export** and pick the format.
 
@@ -32,7 +32,7 @@ Read the transcript against the audio once before you publish. Names, jargon and
 
 ### Which languages work?
 
-The default model recognises 25 European languages by itself, English and German included. For others pick Whisper (99 languages) or another model, see [Whisper on Windows](@whisper-windows).
+Parakeet recognises 25 European languages by itself, English and German included. For others pick Whisper (99 languages) or another model, see [Whisper on Windows](@whisper-windows).
 
 ### Is there a limit?
 

@@ -27,7 +27,7 @@ Any Zoom recording that is a file on your computer can be transcribed afterwards
 | Separate audio files per participant (an option in Zoom's recording settings) | The `Audio Record` subfolder inside the recording folder. Noforgetti takes the files that sit directly in it. Each file becomes its own note, titled with the file name, which contains the person's name. Noforgetti does not merge them into one conversation. |
 | A recording in Zoom's cloud | Download it first, then drop the file. |
 
-A recording is one mixed track, so every voice gets a number, yours included. As a guide, an hour of audio takes about twelve minutes on a current laptop with the default model, and the app tells you so itself while it works. Details on formats and limits: [Transcribe audio files offline](/transcribe-audio-files/).
+A recording is one mixed track, so every voice gets a number, yours included. As a guide, an hour of audio takes about twelve minutes on a current laptop, and the app tells you so itself while it works. Details on formats and limits: [Transcribe audio files offline](/transcribe-audio-files/).
 
 ## Zoom transcription and privacy
 
@@ -41,8 +41,8 @@ Zoom calls are often international. Pick the model under *Settings → Transcrip
 
 | Model | Languages | Good to know |
 |---|---|---|
-| Parakeet (default) | 25 European languages, detected as it goes | Fast on any computer and does not invent text. |
-| Cohere Transcribe | 14, detected by itself | Most accurate wording. Runs on the graphics chip, needs 16 GB of memory and takes about twice as long as Parakeet. |
+| Parakeet | 25 European languages, detected as it goes | Fast on any computer and does not invent text. |
+| Cohere Transcribe 2 | 14, detected by itself | Most accurate wording. Runs on the graphics chip, needs 16 GB of memory and takes about twice as long as Parakeet. |
 | Canary | German, English, Spanish, French, you set the language | Smooths over unclear passages instead of leaving gaps. |
 | Whisper | 99 | Slow. On a bad line it can invent text. It is more reliable when you set the language. |
 | Omnilingual | more than 1,600 | Writes lower case without punctuation. |

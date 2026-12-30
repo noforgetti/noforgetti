@@ -420,8 +420,7 @@ mod tests {
                 lay(&tree, key, &Value::from(word.as_str())).unwrap_or_else(|e| panic!("{key} = {word}: {e}"));
             }
             if !choices(key).is_empty() {
-                // The templates are for Windows; a Mac has one speech model more.
-                assert_eq!(sorted(words), sorted(choices(key).into_iter().filter(|w| *w != "cohere-nano").map(String::from).collect()), "{key}");
+                assert_eq!(sorted(words), sorted(choices(key).into_iter().map(String::from).collect()), "{key}");
             }
         }
         for (name, adml) in &TEMPLATES[1..] {

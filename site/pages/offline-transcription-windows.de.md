@@ -41,7 +41,7 @@ Die Diktierfunktion von Windows (`Windows + H`) ist zum Tippen gedacht, nicht f�
 
 ### Welche Sprachen gehen offline?
 
-Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch. Für andere Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* Whisper (99 Sprachen), Cohere Transcribe (14 Sprachen, braucht 16 GB) oder Omnilingual (über 1.600 Sprachen). Auch diese Modelle lädst du einmal und nutzt sie danach offline.
+Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch. Für andere Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* Whisper (99 Sprachen), Cohere Transcribe 2 (14 Sprachen, braucht 16 GB) oder Omnilingual (über 1.600 Sprachen). Auch diese Modelle lädst du einmal und nutzt sie danach offline.
 
 ### Geht das auch mit Dateien?
 

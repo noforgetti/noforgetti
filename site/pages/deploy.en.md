@@ -17,7 +17,7 @@ Noforgetti runs on {{os}} and needs no service and no driver. This page is for I
 .\Noforgetti-<version>-x64.exe --install --all-users --with-models --silent
 ```
 
-Noforgetti is then in `C:\Program Files\Noforgetti`, for everyone who signs in on this computer. The speech model is in `C:\ProgramData\Noforgetti\models`, once for all of them (about 770 MB). The app starts in the tray at the next sign-in. Nobody needs administrator rights, and nobody waits for a download.
+Noforgetti is then in `C:\Program Files\Noforgetti`, for everyone who signs in on this computer. The speech model is in `C:\ProgramData\Noforgetti\models`, once for all of them (0.6 to 2.5 GB, depending on the computer). The app starts in the tray at the next sign-in. Nobody needs administrator rights, and nobody waits for a download.
 
 **2. Set rules.** With the [templates for Group Policy and Intune](#templates-for-group-policy-and-intune), in the registry or as a file. Without rules, everyone decides for themselves.
 
@@ -117,7 +117,7 @@ When you install it for everyone, a user's own copy hands over to the shared one
 
 ## Models once per computer
 
-`--with-models` loads the speech model and the model that tells speakers apart. Rules that are already set count: another speech model from `transcription.model`, and with `summary.provider` on `local` also the built-in AI model for summaries (a few gigabytes). If the download fails, Noforgetti is installed all the same, and each user loads their model at the first start.
+`--with-models` loads the speech model that suits the graphics chip, memory and language of this computer best, and the model that tells speakers apart. Rules that are already set count: another speech model from `transcription.model`, and with `summary.provider` on `local` also the built-in AI model for summaries (a few gigabytes). If the download fails, Noforgetti is installed all the same, and each user loads their model at the first start.
 
 If a folder `models` lies beside the exe, as in the [offline package](@help-offline), the installation for everyone takes the models from there and downloads nothing. You can also install on a computer with internet and copy `C:\ProgramData\Noforgetti\models` from there to the same place on the others, as administrator or SYSTEM. Noforgetti only uses files that belong to the administrators or the system, so that no user can swap anything there.
 
@@ -193,7 +193,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |
 | `recording.read_call_window` | `0`, `1` | `1` | Reads in the Teams window who is there, who is speaking and whether the user is muted |
-| `transcription.model` | `parakeet`, `cohere`, `canary`, `omnilingual`, `whisper`, on the Mac only `cohere-nano` | `parakeet` | Speech model |
+| `transcription.model` | `parakeet`, `cohere`, `cohere-nano`, `canary`, `omnilingual`, `whisper` | the best for the computer | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |
 | `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people, and for 90 days those of speakers without a name |
 | `transcription.verbatim` | `0`, `1` | `0` | Also writes "um" and words said twice (`cohere` only) |
@@ -267,7 +267,7 @@ Noforgetti makes no connection in offline mode, except to this computer (see bel
 
 Noforgetti treats an Ollama or own server on another computer like a cloud provider. In offline mode it reaches only addresses on this computer.
 
-Locally, Noforgetti listens only on `127.0.0.1`: for up to five minutes during a ChatGPT sign-in (port 1455 if free, else any free port) and for the built-in AI model and the speech model Cohere Transcribe on a random port each, which answers only with a key made at each start. A second start of Noforgetti reaches the running one through a local channel, not a network port. Links in the window, such as the website, the licence shop, the customer portal or a provider's key page, open in the browser and are not connections of the app.
+Locally, Noforgetti listens only on `127.0.0.1`: for up to five minutes during a ChatGPT sign-in (port 1455 if free, else any free port) and for the built-in AI model and the speech model Cohere Transcribe 2 on a random port each, which answers only with a key made at each start. A second start of Noforgetti reaches the running one through a local channel, not a network port. Links in the window, such as the website, the licence shop, the customer portal or a provider's key page, open in the browser and are not connections of the app.
 
 ### Without access to the model downloads
 

@@ -4,7 +4,7 @@
 
 use crate::models::{self, Engine, SpeechModel};
 use crate::recorder::RATE;
-use crate::{ahead::{self, Ahead, Heard}, callnames, cohere::Cohere, config, echo, i18n::t, paths, speakers, spoken, vocabulary};
+use crate::{ahead::{self, Ahead, Heard}, callnames, cohere::Cohere, config, echo, i18n::t, pace, paths, speakers, spoken, vocabulary};
 use anyhow::{Context, Result, anyhow, bail};
 use sherpa_onnx::{
     OfflineCanaryModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
@@ -969,6 +969,7 @@ pub fn transcribe_call(
     let model = models::selected(&settings.model);
     let text = if model.engine == Engine::Cohere { 0.6 } else { 0.8 };
     let total = (mic.len() + system.len()).max(1) as f32;
+    let length = mic.len().max(system.len()) as f32 / RATE as f32;
     let (mic_share, system_share) = (text * mic.len() as f32 / total, text * system.len() as f32 / total);
     // One track at a time from here on, and the speech model only now: together they are too much for a small computer.
     let aside = place.map(|file| Aside::new(std::mem::take(&mut mic), file));
@@ -1003,6 +1004,9 @@ pub fn transcribe_call(
     let me = echo::remove_echo(me, &others, speakers_heard);
     let known = transcriber.ahead.as_ref().map_or(0, |a| a.borrow().len());
     log::info!("text after {:.0} s ({known} passage(s) known)", began.elapsed().as_secs_f32());
+    if known == 0 {
+        pace::remember(model.id, began.elapsed().as_secs_f32(), length);
+    }
     let language = transcriber.language.clone();
     // Only lines without the times of their words are listened to again. Otherwise the speech model goes before the ones
     // for voices come: 700 MB that a small computer does not have twice.

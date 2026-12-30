@@ -52,7 +52,7 @@ Ein ähnlicher Hinweis erscheint, wenn die Gegenseite still bleibt. Unter Window
 
 - Ein Firmennetz oder Proxy blockiert große Downloads unbekannter Programme, etwa Zscaler. Noforgetti nutzt die Proxy-Einstellungen von Windows, auch PAC-Dateien und die Windows-Anmeldung am Proxy. Lehnt der Proxy trotzdem ab, lade die Dateien mit dem Browser oder auf einem anderen Rechner und lies sie in Noforgetti ein. Die Links und jeder Schritt stehen unter [Komplett offline nutzen](@help-offline). Für viele Rechner geht es einfacher, siehe [Noforgetti im Unternehmen verteilen](/de/verteilen/).
 - Der Offline-Modus ist an. Lade das Modell einmal unter Einstellungen → Transkription, Noforgetti fragt dann nach, oder lies es unter Einstellungen → Datenschutz von einem Stick ein.
-- Zu wenig freier Speicherplatz. Das Standardmodell ist etwa 670 MB groß. Unter Einstellungen → Transkription → „Speicher“ gibt „Ungenutzte löschen“ Platz frei.
+- Zu wenig freier Speicherplatz. Die Sprachmodelle sind 0,5 bis 2,3 GB groß. Unter Einstellungen → Transkription → „Speicher“ gibt „Ungenutzte löschen“ Platz frei.
 
 ### Die Zusammenfassung schlägt fehl
 

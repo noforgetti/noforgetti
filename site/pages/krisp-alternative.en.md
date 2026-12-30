@@ -21,7 +21,7 @@ Every statement about Krisp comes from Krisp's own pages, listed under Sources w
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Teams, Google Meet, Slack Huddles, other meeting apps and in-person meetings. Windows, macOS, iOS, Android and a browser extension [2][6]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Core $16, or $8 billed annually; Advanced $30 or $15; Enterprise on request. A seven-day free trial [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | According to Krisp, personal data is not used to train its AI models, and its AI providers do not train on it either [4][8]. |
-| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 16 languages according to the help center, German included [5]. |
+| Languages | Parakeet recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | 16 languages according to the help center, German included [5]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | Transcripts as TXT files, recordings as MP3 [7]. Integrations with Salesforce, HubSpot, Pipedrive, Asana, Jira, Slack and Zapier [2][6]. |
 
 ## Where Krisp is better

@@ -21,13 +21,13 @@ Jede Angabe zu Happy Scribe stammt von den eigenen Seiten von Happy Scribe. Sie 
 | Gesprächs-Apps und Geräte | Erkennt Gespräche in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp und weiteren Apps. Läuft unter {{os}}. Nimmt auf dem Handy nicht auf. | Im Browser, Apps für iOS und Android. Eine Desktop-App für Mac und Windows ist als „bald“ angekündigt [1]. |
 | Preis | Kostenlos für alle, privat und im Job, in Organisationen jeder Größe; Open Source (GPL 3.0). Firmen, die Hilfe per E-Mail und eine Rechnung wollen, nehmen ein Support-Paket ab 490 € im Jahr. Gesperrt wird nie etwas. | Free mit unbegrenzt vielen Aufnahmen per Notetaker, App oder Browser (je bis 45 Minuten, 30 Tage gespeichert) und einmalig 10 Minuten für hochgeladene Dateien. Basic 17 € oder 8,50 € bei jährlicher Zahlung, Pro 29 € oder 19 €, Business 89 € oder 59 €. Von Menschen geschrieben auf Deutsch ab 3,00 € pro Minute [1][5]. |
 | Nutzung deiner Daten zum Training | Noforgetti lädt weder Ton noch Transkripte hoch. Nur wenn du für Zusammenfassungen oder Fragen ChatGPT oder einen API-Schlüssel wählst, geht dieser Text an den gewählten Anbieter. | Nur mit Einwilligung, standardmäßig aus, pro Arbeitsbereich; aus eingewilligten Inhalten wird vorher der Personenbezug entfernt [3]. Laut Datenschutzerklärung dürfen sie dann auch Partnern zum Training dienen [7]. |
-| Sprachen | Das Standardmodell erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | KI über 150 Sprachen und Dialekte, von Menschen über 60, darunter Deutsch [1][5]. |
+| Sprachen | Parakeet erkennt 25 europäische Sprachen von selbst, auch Deutsch. Whisper kennt 99, und Omnilingual deckt Sprachen ab, die die anderen nicht können. | KI über 150 Sprachen und Dialekte, von Menschen über 60, darunter Deutsch [1][5]. |
 | Export | Textdatei in deinem Ordner, dazu Word, PDF und Untertitel (SRT, WebVTT) aus jeder Notiz. | Free TXT und SRT, Basic auch PDF und DOCX, ab Pro über 15 Formate [1]. |
 
 ## Wo Happy Scribe besser ist
 
 - **Ein Bot, der für dich beitritt.** Der Notetaker kann Terminen in Zoom, Meet und Teams automatisch beitreten [1][2]. Noforgetti nimmt nur auf dem Rechner auf, auf dem es läuft.
-- **Mehr Sprachen.** Über 150 KI-Sprachen [1]; das Standardmodell von Noforgetti erkennt 25.
+- **Mehr Sprachen.** Über 150 KI-Sprachen [1]; Noforgetti erkennt 25 von selbst.
 - **Menschen.** Transkripte und Korrektur durch Menschen in über 60 Sprachen [1][5].
 - **Gemeinsam bearbeiten.** Ein Editor im Browser mit Kommentaren, KI-Chat über alle Transkripte und Anbindungen [1][6].
 - **Zertifizierung.** Happy Scribe gibt SOC 2 Type II an [2].

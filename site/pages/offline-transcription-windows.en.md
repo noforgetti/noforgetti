@@ -41,7 +41,7 @@ Windows' own dictation (`Windows + H`) is meant for typing, not for recording ca
 
 ### Which languages work offline?
 
-Parakeet recognises 25 European languages by itself. For other languages pick Whisper (99 languages), Cohere Transcribe (14 languages, needs 16 GB) or Omnilingual (more than 1,600 languages) under *Settings → Transcription → Speech model*. You download these once too and use them offline afterwards.
+Parakeet recognises 25 European languages by itself. For other languages pick Whisper (99 languages), Cohere Transcribe 2 (14 languages, needs 16 GB) or Omnilingual (more than 1,600 languages) under *Settings → Transcription → Speech model*. You download these once too and use them offline afterwards.
 
 ### Does it work with files?
 

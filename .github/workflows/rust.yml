@@ -4,8 +4,8 @@ name: Build
 # on every change to it. End-to-end runs with real windows happen on the developers' machines
 # (scripts/e2e.ps1 on Windows, scripts/e2e.sh on the Mac), so this stays small. Two things run here: whether the window
 # draws what a click changed (scripts/redraw.ps1), and the installation for everyone on a computer, which needs a
-# machine that may be changed. A run by hand also loads the models, and makes the synthetic call on every macOS that is
-# supported.
+# machine that may be changed. A run by hand also loads the models, times
+# them, and makes the synthetic call on every macOS that is supported.
 on:
   push:
     branches: [main]
@@ -61,6 +61,27 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: scripts/e2e-all-users.ps1 -Real -Out ${{ runner.temp }}/e2e -WithModels:($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch')
+
+      # Without a graphics chip, on the weakest kind of computer: what the choice of the model goes by. The recording is the
+      # meeting ES2004a of the AMI Meeting Corpus (CC BY 4.0).
+      - name: Let the speech models write down a real meeting
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && !cancelled()
+        shell: pwsh
+        run: |
+          curl.exe -sSfL -o "$env:RUNNER_TEMP/meeting.wav" https://huggingface.co/datasets/FluidInference/ami-corpus-mirror/resolve/main/sdm/ES2004a.Mix-Headset.wav
+          scripts/models.ps1 -Wav "$env:RUNNER_TEMP/meeting.wav" -Out "$env:RUNNER_TEMP/models"
+
+      - name: Keep what they wrote
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: models-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/models/*/*.txt
+            ${{ runner.temp }}/models/*.log
+            ${{ runner.temp }}/models/times.csv
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Keep the picture of the window
         if: runner.os == 'Windows' && !cancelled()

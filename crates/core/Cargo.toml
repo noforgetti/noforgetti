@@ -70,6 +70,9 @@ windows = { version = "0.62", features = [
     "Networking_Connectivity",
     "Win32_Devices_Properties",
     "Win32_Foundation",
+    # Which graphics chips there are.
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
     # Who put the organisation's rules there.
     "Win32_Security_Authorization",
     "Win32_Media_MediaFoundation",

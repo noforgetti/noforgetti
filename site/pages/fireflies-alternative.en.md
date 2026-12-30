@@ -21,7 +21,7 @@ Every statement about Fireflies comes from Fireflies's own pages, listed under S
 | Meeting apps and devices | Notices calls in Teams, Zoom, Google Meet, Webex, GoTo, WhatsApp and other apps. Runs on {{os}}. Does not record on phones. | Zoom, Google Meet, Teams, Webex and more [7]. Desktop app for Windows 10 and macOS 12 or later [9], apps for iOS and Android, a web app [1]. |
 | Price | Free for everyone, privately and at work, in organisations of any size; open source (GPL 3.0). Companies that want help by email and an invoice take a support package from €490 a year. Nothing is ever locked. | Free with three transcripts; unlimited once the bot joins all your meetings and the recap goes to everyone invited [14]. 400 minutes of storage per team. Pro $18, or $10 billed annually; Business $29 or $19; Enterprise $39, annual only [1]. |
 | Use of your data for training | Noforgetti uploads no audio and no transcripts. Only if you pick ChatGPT or an API key for summaries or questions, that text goes to the provider you chose. | Fireflies says it does not train AI models with meeting data and contractually forbids its vendors to do so [2][4]. |
-| Languages | The default model recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages, German included [13]. |
+| Languages | Parakeet recognises 25 European languages by itself, German included. Whisper knows 99, and Omnilingual covers languages the others miss. | More than 100 languages, German included [13]. |
 | Export | A text file in your folder, plus Word, PDF and subtitles (SRT, WebVTT) from every note. | PDF, DOCX, SRT, CSV, JSON and MD, from the Pro plan [12]. |
 
 ## Where Fireflies is better

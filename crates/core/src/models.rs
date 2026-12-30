@@ -9,6 +9,7 @@
 //! - Cohere Transcribe 2 is in: Apache-2.0, published without a gate (checked 24.12.2026).
 //! - Omnilingual is in: Meta publishes code and models under Apache-2.0.
 
+use crate::hardware::{Graphics, Machine};
 use crate::policy::placed_by_admin;
 use crate::{i18n, llama, paths};
 use std::path::{Path, PathBuf};
@@ -142,8 +143,7 @@ impl SpeechModel {
 
     /// Whether it runs on this system.
     pub fn available(&self) -> bool {
-        // The small Cohere has only been measured on the Mac so far.
-        (self.engine != Engine::Cohere || llama::supported()) && (self.id != "cohere-nano" || cfg!(target_os = "macos"))
+        self.engine != Engine::Cohere || llama::supported()
     }
 
     pub fn installed(&self) -> bool {
@@ -260,7 +260,7 @@ pub static SPEECH: &[SpeechModel] = &[
     },
     SpeechModel {
         id: "cohere",
-        name: "Cohere Transcribe",
+        name: "Cohere Transcribe 2",
         engine: Engine::Cohere,
         about: [
             "The most faithful wording, also with several people, accents and noise. Uses the graphics chip and needs 16 GB of memory.",
@@ -292,11 +292,11 @@ pub static SPEECH: &[SpeechModel] = &[
     },
     SpeechModel {
         id: "cohere-nano",
-        name: "Cohere Transcribe Nano",
+        name: "Cohere Transcribe 2 Nano",
         engine: Engine::Cohere,
         about: [
-            "The small version of Cohere Transcribe: nearly as accurate, much faster, and 8 GB of memory are enough.",
-            "Die kleine Ausgabe von Cohere Transcribe: fast so genau, viel schneller, und 8 GB Arbeitsspeicher reichen.",
+            "The small version of Cohere Transcribe 2: nearly as accurate, much faster, and 8 GB of memory are enough.",
+            "Die kleine Ausgabe von Cohere Transcribe 2: fast so genau, viel schneller, und 8 GB Arbeitsspeicher reichen.",
         ],
         accuracy: 4,
         speed: 5,
@@ -524,48 +524,53 @@ fn computers_damaged(model: &SpeechModel) -> bool {
     damaged
 }
 
-/// The model for a computer and the language its user speaks, with the language setting that goes with it. Parakeet
-/// wherever it knows the language: it is fast on any computer and invents nothing. For Japanese, Korean, Chinese,
-/// Vietnamese and Arabic Cohere, if the memory allows; Whisper for everything else.
+/// The best model for a computer and the languages its user speaks, with the language setting that goes with it.
 ///
-/// A Mac runs Cohere on the graphics part of its chip, several times faster than Parakeet on the processor, and it makes
-/// fewer mistakes: there it comes first for its languages, the small one where memory is short.
-pub fn recommended(languages: &[String], ram_gb: u64) -> (&'static SpeechModel, String) {
-    recommended_among(languages, ram_gb, &|_| true).unwrap_or((&SPEECH[0], "auto".into()))
+/// Cohere makes the fewest mistakes. The large one needs a good graphics chip and 16 GB of memory, or it takes longer than
+/// the call; the small one is still ahead of Parakeet and needs little. Parakeet knows sixteen more languages of Europe, and
+/// is what every computer can run. For everything else there is Whisper. A model that turned out to be slow on this very
+/// computer (`pace`) is passed over.
+pub fn recommended(languages: &[String], pc: &Machine) -> (&'static SpeechModel, String) {
+    recommended_among(languages, pc, &|_| true).unwrap_or((&SPEECH[0], "auto".into()))
 }
 
 /// The same where only some models can be had, on a stick for example. None when there is none at all.
-pub fn recommended_among(languages: &[String], ram_gb: u64, there: &dyn Fn(&SpeechModel) -> bool) -> Option<(&'static SpeechModel, String)> {
+pub fn recommended_among(languages: &[String], pc: &Machine, there: &dyn Fn(&SpeechModel) -> bool) -> Option<(&'static SpeechModel, String)> {
     let get = |id: &str| get(id).filter(|m| there(m));
     let any = || offered().find(|m| there(m)).map(|m| (m, "auto".to_string()));
-    let best = best(languages, ram_gb, &get);
+    let best = best(languages, pc, &get);
     if there(best.0) { Some(best) } else { any() }
 }
 
-fn best(languages: &[String], ram_gb: u64, get: &dyn Fn(&str) -> Option<&'static SpeechModel>) -> (&'static SpeechModel, String) {
+fn best(languages: &[String], pc: &Machine, get: &dyn Fn(&str) -> Option<&'static SpeechModel>) -> (&'static SpeechModel, String) {
     let auto = "auto".to_string();
     let Some(first) = languages.first() else { return (&SPEECH[0], auto) };
-    if cfg!(target_os = "macos") {
-        // Whoever also speaks one of the languages only Parakeet knows keeps Parakeet.
-        let knows = |m: &&SpeechModel| languages.iter().all(|l| m.languages.contains(&l.as_str()) || !PARAKEET_LANGUAGES.contains(&l.as_str())) && m.languages.contains(&first.as_str());
-        let fits = |id| get(id).filter(knows).filter(|m| u64::from(m.ram_gb) <= ram_gb);
-        if let Some(model) = fits("cohere").or_else(|| fits("cohere-nano")) {
-            return (model, if PARAKEET_LANGUAGES.contains(&first.as_str()) { auto } else { first.clone() });
-        }
+    let parakeet_knows = |language: &String| PARAKEET_LANGUAGES.contains(&language.as_str());
+    // Whoever also speaks one of the languages only Parakeet knows keeps Parakeet.
+    let knows = |m: &&SpeechModel| m.languages.contains(&first.as_str()) && languages.iter().all(|l| m.languages.contains(&l.as_str()) || !parakeet_knows(l));
+    let fits = |id| get(id).filter(knows).filter(|m| u64::from(m.ram_gb) <= pc.ram_gb);
+    let large = fits("cohere").filter(|_| pc.graphics == Graphics::Strong);
+    if let Some(model) = large.or_else(|| fits("cohere-nano")).or_else(|| fits("cohere").filter(|_| !parakeet_knows(first))) {
+        return (model, if parakeet_knows(first) { auto } else { first.clone() });
     }
-    if PARAKEET_LANGUAGES.contains(&first.as_str()) {
-        return (&SPEECH[0], auto);
-    }
-    let model = get("cohere")
-        .filter(|m| m.languages.contains(&first.as_str()) && u64::from(m.ram_gb) <= ram_gb)
-        .or_else(|| get("whisper"))
-        .unwrap_or(&SPEECH[0]);
-    (model, first.clone())
+    if parakeet_knows(first) { (&SPEECH[0], auto) } else { (get("whisper").unwrap_or(&SPEECH[0]), first.clone()) }
 }
 
-/// `recommended` for this computer.
-pub fn recommended_here() -> (&'static SpeechModel, String) {
-    recommended(&i18n::system_languages(), crate::hardware::machine().ram_gb)
+/// `recommended` for this computer. `app_language` is the one set for the app, if any: its user speaks it, too. Where the
+/// IT has put models on the computer for everyone, one of those: nobody has to wait for a download.
+pub fn recommended_here(app_language: &str) -> (&'static SpeechModel, String) {
+    let mut languages = i18n::system_languages();
+    if matches!(app_language, "de" | "en") {
+        languages.retain(|l| l != app_language);
+        languages.insert(0, app_language.into());
+    }
+    let pc = crate::hardware::machine();
+    let quick = |m: &SpeechModel| !crate::pace::slow(m.id);
+    (offered().any(SpeechModel::for_everyone))
+        .then(|| recommended_among(&languages, pc, &|m| m.for_everyone() && quick(m)))
+        .flatten()
+        .or_else(|| recommended_among(&languages, pc, &quick))
+        .unwrap_or((&SPEECH[0], "auto".into()))
 }
 
 /// What is still missing for transcribing with `model`, for the downloader: the model and what runs it, and,
@@ -615,36 +620,47 @@ mod tests {
         SPEECH.iter().flat_map(|m| m.files).chain([&VOICES.file, &EMBEDDING.file])
     }
 
+    fn pc(ram_gb: u64, graphics: Graphics) -> Machine {
+        Machine { cpu: String::new(), threads: 8, ram_gb, arm64: false, graphics }
+    }
+
     #[test]
-    fn of_the_models_on_a_stick_the_best_for_this_computer_is_taken() {
+    fn of_the_models_that_are_there_the_best_for_this_computer_is_taken() {
         let of = |languages: &[&str], ids: &[&str]| {
             let languages: Vec<String> = languages.iter().map(|l| l.to_string()).collect();
-            recommended_among(&languages, 32, &|m| ids.contains(&m.id)).map(|(m, _)| m.id)
+            recommended_among(&languages, &pc(32, Graphics::Strong), &|m| ids.contains(&m.id)).map(|(m, _)| m.id)
         };
         assert_eq!(of(&["de"], &["parakeet"]), Some("parakeet"));
         assert_eq!(of(&["ja"], &["parakeet", "whisper"]), Some("whisper"));
         assert_eq!(of(&["de"], &["whisper"]), Some("whisper"), "better than none");
         assert_eq!(of(&["de"], &[]), None);
-        if cfg!(target_os = "macos") {
-            assert_eq!(of(&["de"], &["parakeet", "cohere-nano"]), Some("cohere-nano"), "the quicker one on a Mac");
+        if llama::supported() {
+            assert_eq!(of(&["de"], &["parakeet", "cohere-nano"]), Some("cohere-nano"));
+            assert_eq!(of(&["de"], &["parakeet", "cohere-nano", "cohere"]), Some("cohere"));
         }
     }
 
     #[test]
-    fn the_recommendation_follows_language_and_memory() {
-        let pick = |language: &str, ram| {
-            let (model, set) = recommended(&[language.to_string(), "en".into()], ram);
+    fn the_recommendation_follows_language_and_computer() {
+        if !llama::supported() {
+            return;
+        }
+        let pick = |language: &str, ram, graphics| {
+            let (model, set) = recommended(&[language.to_string(), "en".into()], &pc(ram, graphics));
             (model.id, set)
         };
-        let mac = cfg!(target_os = "macos");
-        assert_eq!(pick("de", 8), (if mac { "cohere-nano" } else { "parakeet" }, "auto".into()));
-        assert_eq!(pick("en", 64), (if mac { "cohere" } else { "parakeet" }, "auto".into()));
-        assert_eq!(pick("ru", 64), ("parakeet", "auto".into()));
-        assert_eq!(recommended(&["de".into(), "uk".into()], 64).0.id, "parakeet", "two languages, and only Parakeet knows both");
-        assert_eq!(pick("ja", 32), (if llama::supported() { "cohere" } else { "whisper" }, "ja".into()));
-        assert_eq!(pick("ja", 8), (if mac { "cohere-nano" } else { "whisper" }, "ja".into()));
-        assert_eq!(pick("tr", 32), ("whisper", "tr".into()));
-        assert_eq!(recommended(&[], 0).0.id, "parakeet");
+        assert_eq!(pick("de", 16, Graphics::Strong), ("cohere", "auto".into()));
+        assert_eq!(pick("en", 64, Graphics::Strong), ("cohere", "auto".into()));
+        assert_eq!(pick("de", 8, Graphics::Strong), ("cohere-nano", "auto".into()), "the large one needs the memory");
+        assert_eq!(pick("de", 64, Graphics::Modest), ("cohere-nano", "auto".into()), "and the chip");
+        assert_eq!(pick("de", 32, Graphics::None), ("cohere-nano", "auto".into()));
+        assert_eq!(pick("de", 4, Graphics::None), ("parakeet", "auto".into()));
+        assert_eq!(pick("ru", 64, Graphics::Strong), ("parakeet", "auto".into()));
+        assert_eq!(recommended(&["de".into(), "uk".into()], &pc(64, Graphics::Strong)).0.id, "parakeet", "two languages, and only Parakeet knows both");
+        assert_eq!(pick("ja", 32, Graphics::Strong), ("cohere", "ja".into()));
+        assert_eq!(pick("ja", 8, Graphics::None), ("cohere-nano", "ja".into()));
+        assert_eq!(pick("tr", 32, Graphics::Strong), ("whisper", "tr".into()));
+        assert_eq!(recommended(&[], &pc(0, Graphics::None)).0.id, "parakeet");
     }
 
     #[test]

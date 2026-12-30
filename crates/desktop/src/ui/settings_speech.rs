@@ -127,7 +127,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
 
     // The model list. A model that is being fetched shows the radio as chosen, the active one says so.
     let mut models_rows = Vec::new();
-    let recommended = models::recommended_here().0.id;
+    let recommended = models::recommended_here(&m.config.general.language).0.id;
     for model in models::offered() {
         let is_active = model.id == active.id;
         let loading = s.speech.as_ref().filter(|j| j.id == model.id);

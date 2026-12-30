@@ -52,7 +52,7 @@ A hint above the history says "The speech model could not be downloaded" and off
 
 - A company network or proxy blocks large downloads from unknown programs, for example Zscaler. Noforgetti follows the Windows proxy settings, including PAC files and the Windows sign-in at the proxy. If the proxy still refuses, download the files with your browser or on another computer and bring them into Noforgetti. The links and every step are under [Use it completely offline](@help-offline). For many computers there is an easier way, see [Deploying Noforgetti](/deploy/).
 - Offline mode is on. Download the model once under Settings → Transcription, where Noforgetti asks first, or bring it in from a stick under Settings → Privacy.
-- Not enough free disk space. The default model is about 670 MB. Under Settings → Transcription → Storage, **Delete unused** frees space.
+- Not enough free disk space. The speech models take 0.5 to 2.3 GB. Under Settings → Transcription → Storage, **Delete unused** frees space.
 
 ### The summary fails
 

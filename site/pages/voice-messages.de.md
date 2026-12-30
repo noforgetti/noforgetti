@@ -49,12 +49,12 @@ Die Datei bleibt, wo sie ist, und Noforgetti verändert sie nicht. Die Notiz mer
 
 ## Sprachen
 
-Parakeet, das Standardmodell, kann 25 europäische Sprachen und erkennt die Sprache beim Transkribieren selbst. Für Nachrichten in anderen Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* ein anderes Modell:
+Parakeet kann 25 europäische Sprachen und erkennt die Sprache beim Transkribieren selbst. Für Nachrichten in anderen Sprachen wählst du unter *Einstellungen → Transkription → Sprachmodell* ein anderes Modell:
 
 | Sprache der Nachricht | Modell |
 |---|---|
-| Deutsch, Englisch, Französisch, Spanisch und weitere europäische Sprachen | Parakeet (Standard) |
-| Chinesisch, Japanisch, Koreanisch, Vietnamesisch, Arabisch | Cohere Transcribe (braucht 16 GB Arbeitsspeicher) oder Whisper |
+| Deutsch, Englisch, Französisch, Spanisch und weitere europäische Sprachen | Parakeet |
+| Chinesisch, Japanisch, Koreanisch, Vietnamesisch, Arabisch | Cohere Transcribe 2 (braucht 16 GB Arbeitsspeicher) oder Whisper |
 | Hindi, Türkisch und viele mehr | Omnilingual (über 1.600 Sprachen) oder Whisper (99 Sprachen) |
 
 Omnilingual schreibt alles klein und ohne Satzzeichen. Whisper ist langsam und kann bei schlechtem Ton Text erfinden.

@@ -262,7 +262,7 @@ mod imp {
         }
     }
 
-    /// The speech model of the rules (or the usual one), and the summary model if a rule chooses the built-in one.
+    /// The speech model of the rules (or the best one for this computer), and the summary model if a rule chooses the built-in one.
     fn fetch_models() -> Result<()> {
         use noforgetti_core::{models, pipeline, policy, summary::local};
         let folder = paths::computer_models_dir();
@@ -281,7 +281,10 @@ mod imp {
         }
         // Asked for by an administrator, also where a rule keeps the app itself offline.
         noforgetti_core::http::set_offline(false);
-        let config = noforgetti_core::config::Config::load();
+        let mut config = noforgetti_core::config::Config::load();
+        if !policy::Policy::load().locked("transcription.model") {
+            config.transcription.model = models::recommended_here(&config.general.language).0.id.into();
+        }
         pipeline::ensure_models(&config, &go, &mut |_, _| {})?;
         if config.summary.provider == "local" {
             local::install(local::model(&config.summary.local_model), |_| {}, &go)?;

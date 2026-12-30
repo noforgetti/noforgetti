@@ -184,9 +184,11 @@ impl Model {
     }
 
     /// What goes into a folder for another computer: the speech model in use, and the one for summaries if it is wanted.
+    /// The other computer may be a weaker one: beside the large Cohere goes the small one, and it takes what suits it.
     pub fn load_to_pack(&self) -> carry::Load {
+        let speech = models::selected(&self.config.transcription.model);
         carry::Load {
-            speech: vec![models::selected(&self.config.transcription.model)],
+            speech: std::iter::once(speech).chain(models::get("cohere-nano").filter(|_| speech.id == "cohere")).collect(),
             summaries: (local::supported() && self.settings.pack_summaries.unwrap_or_else(|| local::MODELS.iter().any(local::is_installed))).then(|| local::model(&self.config.summary.local_model)),
         }
     }

@@ -31,7 +31,7 @@ Noforgetti records sound only, no video and no shared slides.
 
 ### Does it work in German and other languages?
 
-Yes. The default model recognises 25 European languages by itself; Whisper covers 99.
+Yes. Parakeet recognises 25 European languages by itself; Whisper covers 99.
 
 ### Can anyone in the meeting see that I'm taking notes?
 

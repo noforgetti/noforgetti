@@ -27,7 +27,7 @@ Jede Zoom-Aufnahme, die als Datei auf deinem Rechner liegt, kannst du nachträgl
 | Eine Audiodatei pro Teilnehmer (eine Option in den Aufnahme-Einstellungen von Zoom) | Den Unterordner `Audio Record` im Aufnahmeordner. Noforgetti nimmt die Dateien, die direkt darin liegen. Jede Datei wird zu einer eigenen Notiz mit dem Dateinamen als Titel, und der enthält den Namen der Person. Zu einem Gespräch zusammengeführt werden die Dateien nicht. |
 | Eine Aufnahme in der Zoom-Cloud | Erst herunterladen, dann die Datei ablegen. |
 
-Eine Aufnahme ist eine gemischte Spur. Jede Stimme bekommt deshalb eine Nummer, deine auch. Als Richtwert dauert eine Stunde Audio mit dem Standardmodell auf einem aktuellen Laptop etwa zwölf Minuten, die App sagt es dir auch selbst, während sie arbeitet. Formate und Grenzen im Detail: [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
+Eine Aufnahme ist eine gemischte Spur. Jede Stimme bekommt deshalb eine Nummer, deine auch. Als Richtwert dauert eine Stunde Audio auf einem aktuellen Laptop etwa zwölf Minuten, die App sagt es dir auch selbst, während sie arbeitet. Formate und Grenzen im Detail: [Audiodatei offline transkribieren](/de/audiodatei-transkribieren/).
 
 ## Zoom-Transkription und Datenschutz
 
@@ -41,8 +41,8 @@ Zoom-Gespräche sind oft international. Das Modell wählst du unter *Einstellung
 
 | Modell | Sprachen | Gut zu wissen |
 |---|---|---|
-| Parakeet (Standard) | 25 europäische Sprachen, erkennt sie selbst | Schnell auf jedem Rechner und erfindet keinen Text. |
-| Cohere Transcribe | 14, von selbst erkannt | Genauester Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
+| Parakeet | 25 europäische Sprachen, erkennt sie selbst | Schnell auf jedem Rechner und erfindet keinen Text. |
+| Cohere Transcribe 2 | 14, von selbst erkannt | Genauester Wortlaut. Läuft auf dem Grafikchip, braucht 16 GB Arbeitsspeicher und etwa doppelt so lange wie Parakeet. |
 | Canary | Deutsch, Englisch, Spanisch, Französisch, du stellst die Sprache ein | Glättet undeutliche Stellen, statt Lücken zu lassen. |
 | Whisper | 99 | Langsam. Erfindet bei schlechter Leitung manchmal Text. Mit eingestellter Sprache arbeitet es verlässlicher. |
 | Omnilingual | über 1.600 | Schreibt alles klein und ohne Satzzeichen. |
