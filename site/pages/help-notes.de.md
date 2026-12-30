@@ -5,7 +5,7 @@ title: Gespräche und Notizen in Noforgetti
 description: Gespräche und Suche, die Notiz mit Zusammenfassung und Transkript, Sprecher benennen, Export, die Textdatei, Dateien hineinziehen und Löschen.
 kind: help
 order: 3
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Aus jedem Gespräch wird eine Notiz in deinem Notizen-Ordner. „Gespräche“ listet sie auf, ein Klick öffnet eine.
@@ -45,7 +45,7 @@ Kopierter Text kommt ohne Markdown-Zeichen, fertig für eine Mail oder einen Cha
 
 ## Sprecher benennen
 
-Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, auch in großen Runden. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person. In Teams trägt Noforgetti die Namen aus dem Fenster gleich selbst ein. Auf dem Mac schaltest du das unter Einstellungen → Aufnahme → „Namen aus Teams übernehmen“ erst ein.
+Noforgetti hört, wer wann spricht, und nennt die Stimmen „Teilnehmer 1“, „Teilnehmer 2“ und so weiter, auch in großen Runden. Sitzt jemand mit an deinem Mikrofon, bekommt auch diese Person eine Nummer. Wechselt jemand mitten im Gespräch das Mikrofon, bleibt es in der Regel dieselbe Person. In Teams, Zoom und Google Meet trägt Noforgetti die Namen aus dem Fenster gleich selbst ein, wo es erkennt, wer spricht. Auf dem Mac schaltest du das unter Einstellungen → Aufnahme → „Namen aus dem Gespräch übernehmen“ erst ein.
 
 Klick im Transkript auf einen Namen:
 

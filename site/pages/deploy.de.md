@@ -85,7 +85,7 @@ Alles bis hierher gilt für Windows. Ein Mac braucht einen Apple-Chip und macOS 
 | Regeln | `policy.json` im Rechner-Ordner, mit denselben Namen wie unten. Konfigurationsprofile liest Noforgetti nicht |
 | Start beim Anmelden | Ein Anmeldeobjekt der App, zu sehen in den Systemeinstellungen unter Allgemein → Anmeldeobjekte |
 | Updates | Die App ersetzt sich in `/Applications` selbst, wenn der Benutzer dort schreiben darf. Ist `updates.auto` fest aus, kommen Updates von euch |
-| Berechtigungen | Mikrofon und Aufnahme des Systemtons. macOS fragt jeden Benutzer einmal, das Mikrofon kann kein Verwaltungswerkzeug für ihn erlauben. Für Namen aus Teams dazu die Bedienungshilfen, die ein Verwaltungswerkzeug erlauben kann |
+| Berechtigungen | Mikrofon und Aufnahme des Systemtons. macOS fragt jeden Benutzer einmal, das Mikrofon kann kein Verwaltungswerkzeug für ihn erlauben. Für Namen aus dem Gespräch dazu die Bedienungshilfen, die ein Verwaltungswerkzeug erlauben kann |
 
 `Noforgetti.app/Contents/MacOS/noforgetti` versteht die Schalter der Befehlszeile, darunter `--policy` und `--uninstall`.
 
@@ -192,7 +192,7 @@ Eine Auswahl der Einstellungen, die Firmen oft festlegen, jeweils mit dem Standa
 | `recording.minimum_seconds` | Sekunden | `20` | Kürzere erkannte Gespräche werden ohne Notiz verworfen. `0` behält alle. Von Hand gestartete Aufnahmen bleiben ab 3 Sekunden |
 | `recording.max_hours` | Stunden | `6` | Eine Aufnahme endet nach dieser Zeit von selbst |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Verbirgt Karte und kleine Anzeige in Bildschirmfreigaben |
-| `recording.read_call_window` | `0`, `1` | `1` | Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
+| `recording.read_call_window` | `0`, `1` | `1` | Liest im Fenster von Teams, Zoom und Google Meet, wer dabei ist, wer spricht und ob der Benutzer stumm ist |
 | `transcription.model` | `parakeet`, `cohere`, `cohere-nano`, `canary`, `omnilingual`, `whisper` | das beste für den Rechner | Sprachmodell |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Trennt die Stimmen auf der Teilnehmerspur |
 | `transcription.remember_voices` | `0`, `1` | `0` | Speichert Stimmabdrücke benannter Personen und 90 Tage lang die von Sprechern ohne Namen |

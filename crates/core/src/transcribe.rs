@@ -1051,7 +1051,13 @@ pub fn transcribe_call(
     }
 
     let mut said: Vec<callnames::Said> = separated.lines.iter_mut().map(|(s, speaker)| callnames::Said { start: s.start, end: s.end, speaker }).collect();
-    let named = callnames::name_voices(&mut said, window, separated.told_apart);
+    let spoken = |lines: &[Segment]| lines.iter().map(|s| (s.start, s.end)).collect::<Vec<_>>();
+    // Zoom does not say which tile is the user's; their microphone does.
+    let shown = match callnames::own_name(window, &spoken(&me), &spoken(&others)) {
+        Some(name) => std::borrow::Cow::Owned(callnames::without(window, &name)),
+        None => window.into(),
+    };
+    let named = callnames::name_voices(&mut said, &shown, separated.told_apart);
     if !named.is_empty() {
         separated.voiceprints = separated.voiceprints.into_iter().map(|(label, print)| (named.get(&label).cloned().unwrap_or(label), print)).collect();
     }

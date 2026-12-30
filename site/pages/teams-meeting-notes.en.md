@@ -4,7 +4,7 @@ slug: teams-meeting-notes
 title: Transcribe Teams meetings without Copilot
 description: Noforgetti writes Teams meetings on your computer: no bot, no Teams recording, no Premium or Copilot licence. Free for you.
 kind: solution
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti writes notes of your Microsoft Teams meetings and calls on your own computer ({{os}}). It notices when Teams uses your microphone, records your side and the other side as two separate tracks, and after the call writes a note with timestamps and who said what. No bot joins the meeting, and Noforgetti does not use Teams' recording, transcription or Copilot, so it needs none of their licences and no setting from the organiser. Because Teams knows nothing about it, Teams also tells nobody: say that you are recording, and Noforgetti gives you a sentence for the chat.
@@ -20,7 +20,7 @@ Every 2 seconds Noforgetti asks the system whether Teams is using a microphone r
 - Recording starts about 4 seconds into the call and usually stops a few seconds after you leave, at the latest after about a minute.
 - Teams in Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Arc works too. Because browsers also use the microphone for dictation, on Windows a browser only starts a recording while one of its windows looks like a Teams call. On a Mac, any call in a browser counts.
 - The note is named after your appointment if you connected your calendar, otherwise after the title of the Teams window, without extras like *Microsoft Teams*. If no usable title is there, the note is called *Teams meeting*, and a summary later gives it a title from what was said.
-- Noforgetti reads no chats. From the Teams window it reads who is there, who is speaking and whether you are muted; you can switch that off under *Recording → Take names from Teams*. On a Mac it is off until you switch it on there. It reads your calendar only if you connect it.
+- Noforgetti reads no chats. From the Teams window it reads who is there, who is speaking and whether you are muted; you can switch that off under *Recording → Take names from the call*. On a Mac it is off until you switch it on there. It reads your calendar only if you connect it.
 
 If you never want Teams calls recorded, switch Teams off under *Auto-record → Detected apps*.
 

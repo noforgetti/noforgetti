@@ -25,7 +25,7 @@ On Windows the data folder is `%APPDATA%\Noforgetti`. The notes folder is by def
 | How long the speech models take on this computer: numbers only, nothing about the calls | `pace.json` | Until the data folder is deleted |
 | API keys and the private links of connected calendars, encrypted for your user account (Windows: DPAPI, Mac: a key in your login keychain) | `secrets.json` | Until you remove the key or disconnect the calendar |
 | Text already written while the call runs (only on strong computers that are plugged in) | `ahead.jsonl` next to the recording | Deleted as soon as the note is written |
-| From a Teams window while a call is recorded, if *Take names from Teams* is on: the names of the people shown, who is speaking and whether you are muted | `window.jsonl` next to the recording | As long as the recording |
+| From the window of Teams, Zoom and Google Meet while a call is recorded, if *Take names from the call* is on: the names of the people shown, who is speaking and whether you are muted | `window.jsonl` next to the recording | As long as the recording |
 | ChatGPT sign-in, only if used: tokens and account email, encrypted in the same way | `chatgpt.json` | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default): of the people you named, and of speakers in new notes who have no name yet | `voices.json` | Until *Forget*; those of recent notes for 90 days at most |
 | Your own summary templates | `templates.json` | Until you delete them |
@@ -48,7 +48,7 @@ Voiceprints are 256 numbers computed from a voice. The voice cannot be played ba
 
 ### Permissions on a Mac
 
-macOS asks before Noforgetti may use the microphone and before it may record the sound other programs play. It uses both only while a recording runs or you check the sound in the settings. To notice a call it looks at which programs have a microphone open and what keeps the Mac awake; that needs no permission, and Noforgetti never asks for access to your screen. Only if you switch on *Take names from Teams* does it ask for a third permission, which macOS calls *Accessibility*. With it Noforgetti reads the Teams window during a call, and the window titles of call apps to name the note. You can take a permission back at any time in System Settings under *Privacy & Security*.
+macOS asks before Noforgetti may use the microphone and before it may record the sound other programs play. It uses both only while a recording runs or you check the sound in the settings. To notice a call it looks at which programs have a microphone open and what keeps the Mac awake; that needs no permission, and Noforgetti never asks for access to your screen. Only if you switch on *Take names from the call* does it ask for a third permission, which macOS calls *Accessibility*. With it Noforgetti reads the window of Teams, Zoom and Google Meet during a call, and the window titles of call apps to name the note. You can take a permission back at any time in System Settings under *Privacy & Security*.
 
 ### Network connections
 
@@ -114,7 +114,7 @@ Unter Windows liegt der Datenordner in `%APPDATA%\Noforgetti`. Der Notizordner i
 | Wie lange die Sprachmodelle auf diesem Rechner brauchen: nur Zahlen, nichts über die Gespräche | `pace.json` | Bis der Datenordner gelöscht wird |
 | API-Schlüssel und die privaten Links verbundener Kalender, für dein Benutzerkonto verschlüsselt (Windows: DPAPI, Mac: ein Schlüssel in deinem Anmelde-Schlüsselbund) | `secrets.json` | Bis du den Schlüssel entfernst oder den Kalender trennst |
 | Text, der schon während des Gesprächs entsteht (nur auf starken Rechnern am Netzteil) | `ahead.jsonl` neben der Aufnahme | Gelöscht, sobald die Notiz geschrieben ist |
-| Aus einem Teams-Fenster, während ein Gespräch aufgenommen wird, wenn *Namen aus Teams übernehmen* an ist: die Namen der gezeigten Personen, wer gerade spricht und ob du stumm bist | `window.jsonl` neben der Aufnahme | So lange wie die Aufnahme |
+| Aus dem Fenster von Teams, Zoom und Google Meet, während ein Gespräch aufgenommen wird, wenn *Namen aus dem Gespräch übernehmen* an ist: die Namen der gezeigten Personen, wer gerade spricht und ob du stumm bist | `window.jsonl` neben der Aufnahme | So lange wie die Aufnahme |
 | ChatGPT-Anmeldung, nur bei Nutzung: Tokens und E-Mail-Adresse des Kontos, genauso verschlüsselt | `chatgpt.json` | Bis *Abmelden* |
 | Stimmprofile, nur mit *Stimmen wiedererkennen* (standardmäßig aus): von Menschen, die du benannt hast, und von Sprechern neuer Notizen, die noch keinen Namen haben | `voices.json` | Bis *Vergessen*; die aus neuen Notizen höchstens 90 Tage |
 | Deine eigenen Vorlagen für Zusammenfassungen | `templates.json` | Bis du sie löschst |
@@ -137,7 +137,7 @@ Ein Stimmprofil sind 256 Zahlen, die aus einer Stimme berechnet werden. Die Stim
 
 ### Berechtigungen auf dem Mac
 
-macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programme aufnehmen darf. Beides nutzt es nur, solange eine Aufnahme läuft oder du in den Einstellungen den Ton prüfst. Um ein Gespräch zu bemerken, sieht es nach, welche Programme ein Mikrofon geöffnet haben und was den Mac wachhält. Dafür braucht es keine Berechtigung, und Zugriff auf deinen Bildschirm verlangt Noforgetti nie. Nur wenn du *Namen aus Teams übernehmen* einschaltest, fragt es nach einer dritten Berechtigung, die in macOS *Bedienungshilfen* heißt. Damit liest es während eines Gesprächs das Teams-Fenster und die Fenstertitel der Anruf-Apps, um die Notiz zu benennen. Eine Berechtigung nimmst du jederzeit in den Systemeinstellungen unter *Datenschutz & Sicherheit* zurück.
+macOS fragt, bevor Noforgetti das Mikrofon benutzen und den Ton anderer Programme aufnehmen darf. Beides nutzt es nur, solange eine Aufnahme läuft oder du in den Einstellungen den Ton prüfst. Um ein Gespräch zu bemerken, sieht es nach, welche Programme ein Mikrofon geöffnet haben und was den Mac wachhält. Dafür braucht es keine Berechtigung, und Zugriff auf deinen Bildschirm verlangt Noforgetti nie. Nur wenn du *Namen aus dem Gespräch übernehmen* einschaltest, fragt es nach einer dritten Berechtigung, die in macOS *Bedienungshilfen* heißt. Damit liest es während eines Gesprächs das Fenster von Teams, Zoom und Google Meet und die Fenstertitel der Anruf-Apps, um die Notiz zu benennen. Eine Berechtigung nimmst du jederzeit in den Systemeinstellungen unter *Datenschutz & Sicherheit* zurück.
 
 ### Netzwerkverbindungen
 

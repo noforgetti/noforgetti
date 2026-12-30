@@ -17,11 +17,11 @@ Noforgetti records and transcribes calls on the user's own computer ({{os}}). On
 | Transcripts and notes | A notes folder the user chooses, by default `Documents\Noforgetti` | Only if that folder is synced (a synced Documents folder counts too), or the user picks a cloud summary provider |
 | Settings | `%APPDATA%\Noforgetti\settings.json` | No. Only the name, the word list and the user's own template go to the cloud provider with a summary, if one is chosen |
 | API keys, the ChatGPT sign-in and the links of connected calendars | In the data folder `%APPDATA%\Noforgetti`, encrypted for the signed-in user | A key or link goes only to its own provider |
-| Who was shown in the Teams window, who spoke and whether the user was muted (can be switched off) | `window.jsonl` next to the recording, as long as the audio | Never |
+| Who was shown in the window of Teams, Zoom and Google Meet, who spoke and whether the user was muted (can be switched off) | `window.jsonl` next to the recording, as long as the audio | Never |
 | Saved voices (off by default) | `%APPDATA%\Noforgetti\voices.json` | Never |
 | Log | `%APPDATA%\Noforgetti\logs`. It holds no transcript text but may hold call titles. Rotated at 5 MB, one older file is kept | Only cleaned, and only if the user attaches it to feedback or has allowed crash reports (off by default) |
 
-Noforgetti's window is part of the program, not a web page. It loads nothing from the internet. Noforgetti reads the title of the meeting window to name the note. In Teams it also sees in the window who is speaking and whether you are muted; you can switch that off. It reads your calendar only if you connect it. It does not read chats.
+Noforgetti's window is part of the program, not a web page. It loads nothing from the internet. Noforgetti reads the title of the meeting window to name the note. In Teams, Zoom and Google Meet it also sees in the window who is speaking and whether you are muted; you can switch that off. It reads your calendar only if you connect it. It does not read chats.
 
 ## What can leave the computer, and when
 

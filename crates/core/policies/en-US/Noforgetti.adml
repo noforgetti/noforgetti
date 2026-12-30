@@ -60,8 +60,8 @@ Registry value: recording.max_hours</string>
 Enabled: on for everyone. Disabled: off for everyone. Not configured: each user decides, the default is off.
 
 Registry value: recording.hide_in_screen_share</string>
-      <string id="recording_read_call_window">Read names from the Teams window</string>
-      <string id="recording_read_call_window_Help">Reads in the Teams window who is there, who is speaking and whether the user is muted.
+      <string id="recording_read_call_window">Read names from the call window</string>
+      <string id="recording_read_call_window_Help">Reads in the window of Teams, Zoom and Google Meet who is there, who is speaking and whether the user is muted.
 
 Enabled: on for everyone. Disabled: off for everyone. Not configured: each user decides, the default is on.
 

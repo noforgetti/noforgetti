@@ -1,6 +1,6 @@
-//! Names from the call app's own window. Teams shows who is speaking and whether the user is muted; read a few times
-//! a second during the call (`detect::callwin`), that gives the voices of the recording their names. Nothing here
-//! listens or sends anything: it only looks at what is on the user's screen anyway.
+//! Names from the call app's own window. Teams, Zoom and Google Meet show who is speaking and whether the user is muted;
+//! read a few times a second during the call (`detect::callwin`), that gives the voices of the recording their names.
+//! Nothing here listens or sends anything: it only looks at what is on the user's screen anyway.
 //!
 //! A name is given to a *voice*, not to a moment: the reading lags, misses short interjections and sometimes marks
 //! two people. Over a whole call one voice still falls clearly on one name. What is not clear stays "Participant 2".
@@ -11,6 +11,45 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
+
+mod meet;
+mod teams;
+mod zoom;
+
+pub use zoom::WINDOW_CLASSES as ZOOM_CLASSES;
+
+/// The call apps whose window can be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum App {
+    Teams,
+    Zoom,
+    Meet,
+}
+
+impl App {
+    /// Those a recording may belong to. `of` is the app it was started for ("Teams", "Google Meet (browser)"), None when
+    /// it was started by hand. A call known to be another app's has no window here.
+    pub fn wanted(of: Option<&str>) -> Vec<App> {
+        match of {
+            None => vec![App::Teams, App::Zoom, App::Meet],
+            Some(name) if name.contains("Teams") => vec![App::Teams],
+            Some(name) if name.contains("Zoom") => vec![App::Zoom],
+            Some(name) if name.contains("Google Meet") => vec![App::Meet],
+            // On the Mac nobody can see which page it is.
+            Some("Browser") => vec![App::Teams, App::Meet],
+            Some(_) => Vec::new(),
+        }
+    }
+
+    /// The app a page in a browser belongs to, by its title.
+    pub fn in_browser(title: &str) -> Option<App> {
+        crate::detect::apps::for_browser_title(title).find_map(|app| match app.id {
+            "Teams" => Some(App::Teams),
+            "GoogleMeet" => Some(App::Meet),
+            _ => None,
+        })
+    }
+}
 
 /// One element of a window as accessibility tools see it.
 #[derive(Clone, Debug, Default)]
@@ -29,63 +68,85 @@ pub enum Kind {
     /// Menus, tool bars and title bars: their entries are commands, never people.
     Bar,
     Text,
+    /// What a Mac calls a group of tabs, and Zoom uses for a person's tile.
+    Tab,
+    /// A page in a browser.
+    Page,
     #[default]
     Other,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl Node {
+    fn has(&self, class: &str) -> bool {
+        self.class.split_whitespace().any(|c| c == class)
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Person {
     pub name: String,
     pub speaking: bool,
     /// The user's own tile.
     pub me: bool,
+    /// None where the window does not say it.
+    pub muted: Option<bool>,
+    /// The one large tile beside small ones.
+    pub big: bool,
 }
 
 /// What one look at a call window shows.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Look {
+    /// In the order of the window.
     pub people: Vec<Person>,
     /// None when the button does not say it in a language known here; then nobody counts as muted.
     pub muted: Option<bool>,
+    /// Somebody is there who is not among `people`.
+    pub more: bool,
+    /// Who speaks shows only in how the tiles move from one look to the next.
+    by_order: bool,
 }
 
-/// The class Teams puts on the frame around whoever is speaking.
-const SPEAKING: &str = "vdi-frame-occlusion";
-
-/// Reads a Teams window. None when it shows no running call: only that one has the button to hang up, and its id is
-/// the same in every language.
-pub fn look(window: &Node) -> Option<Look> {
-    let mut found = Look { people: Vec::new(), muted: None };
-    let mut in_call = false;
-    walk(window, false, &mut |node, in_bar| {
-        if node.id == "hangup-button" {
-            in_call = true;
-        } else if node.id == "microphone-button" {
-            found.muted = muted(&node.name);
-        } else if node.kind == Kind::MenuItem
-            && !in_bar
-            && let Some(person) = tile(node)
-            && !found.people.iter().any(|p| p.name == person.name)
-        {
-            found.people.push(person);
-        }
-    });
-    in_call.then_some(found)
+/// Reads a window of `app`. None when it shows no running call.
+pub fn look(app: App, window: &Node) -> Option<Look> {
+    match app {
+        App::Teams => teams::look(window),
+        App::Zoom => zoom::look(window),
+        App::Meet => meet::look(window),
+    }
 }
 
 /// Menus, tool bars and the layer pop-ups lie on: their entries are commands.
 pub(crate) fn is_bar(node: &Node) -> bool {
-    node.kind == Kind::Bar || node.class.split_whitespace().any(|c| c == "fluent-default-layer-host")
+    node.kind == Kind::Bar || node.has("fluent-default-layer-host")
 }
 
-/// Whether `look` learns something from this element.
+/// Whether `look` learns something from this element of a Teams window.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn counts(node: &Node, in_bar: bool) -> bool {
-    BUTTONS.contains(&node.id.as_str()) || node.kind == Kind::MenuItem && !in_bar
+    teams::BUTTONS.contains(&node.id.as_str()) || node.kind == Kind::MenuItem && !in_bar
 }
 
-/// The buttons to hang up and to mute; their ids are the same in every language.
-const BUTTONS: [&str; 2] = ["hangup-button", "microphone-button"];
+/// The user's own tile where the app does not mark it: the one person whose name fits one of theirs.
+fn find_own(look: &mut Look, names: &[String]) {
+    if look.people.iter().any(|p| p.me) {
+        return;
+    }
+    let mut own = look.people.iter_mut().filter(|p| names.iter().any(|name| same_name(&p.name, name)));
+    if let (Some(person), None) = (own.next(), own.next()) {
+        person.me = true;
+    }
+}
+
+/// "Jan", "Jan Holm" and "Jan-Peter Holm" may be the same person, "Jan Meier" is somebody else.
+fn same_name(a: &str, b: &str) -> bool {
+    let words = |name: &str| name.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let (mut few, mut many) = (words(a), words(b));
+    if few.len() > many.len() {
+        std::mem::swap(&mut few, &mut many);
+    }
+    !few.is_empty() && few.iter().all(|w| many.contains(w))
+}
 
 // ---- Looking all through a call --------------------------------------------------------------------------------------
 
@@ -99,10 +160,14 @@ const SEARCH_MUTED: Duration = Duration::from_secs(30);
 /// What reads the windows of the system.
 pub trait Eyes {
     type Window: Clone + PartialEq;
-    /// The windows a Teams call can be in.
+    /// The windows a call can be in.
     fn windows(&self) -> Vec<Self::Window>;
     /// `None` when the window shows no call.
     fn look(&self, window: &Self::Window) -> Option<Look>;
+    /// The user's name in the system, which is often the one they have in a call, too.
+    fn account(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Looks at the call window until `clock` returns None (the recording is over).
@@ -111,6 +176,9 @@ pub fn follow<E: Eyes>(eyes: &E, mut keeper: Keeper, clock: &impl Fn() -> Option
     let mut searched: Option<Instant> = None;
     let mut said = false;
     let mut quiet = false;
+    let mut order = zoom::Order::default();
+    let (mut looks, mut marked) = (0, 0);
+    let own: Vec<String> = crate::transcript::my_name().into_iter().chain(eyes.account()).collect();
     while let Some(at) = clock() {
         let began = Instant::now();
         let mut look = call.as_ref().and_then(|w| eyes.look(w));
@@ -126,6 +194,9 @@ pub fn follow<E: Eyes>(eyes: &E, mut keeper: Keeper, clock: &impl Fn() -> Option
                     continue;
                 }
                 if let Some(seen) = eyes.look(&window).filter(|l| look.is_none() || l.muted == Some(false)) {
+                    if call.as_ref() != Some(&window) {
+                        order = zoom::Order::default();
+                    }
                     (call, look) = (Some(window), Some(seen));
                     if !muted(&look) {
                         break;
@@ -137,12 +208,22 @@ pub fn follow<E: Eyes>(eyes: &E, mut keeper: Keeper, clock: &impl Fn() -> Option
             }
         }
         quiet = muted(&look);
-        if let Some(l) = look.as_ref().filter(|_| !said) {
-            said = true;
-            log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
+        if let Some(l) = &mut look {
+            find_own(l, &own);
+            order.mark(l);
+            looks += 1;
+            marked += u32::from(l.people.iter().any(|p| p.speaking));
+            if !said {
+                said = true;
+                log::info!("the call window can be read: {} people, muted {:?}", l.people.len(), l.muted);
+            }
         }
         keeper.see(at as f32, look.as_ref());
         std::thread::sleep(EVERY.max(began.elapsed() * 9));
+    }
+    if looks > 0 {
+        // Never anybody: the app looks different now, and names are missing.
+        log::info!("the call window was read {looks} times and said who speaks {marked} times");
     }
 }
 
@@ -158,10 +239,14 @@ fn walk(node: &Node, in_bar: bool, see: &mut impl FnMut(&Node, bool)) {
 /// names are missing, nothing to read along.
 pub fn outline(node: &Node, depth: usize, out: &mut String) {
     use std::fmt::Write as _;
-    let known = BUTTONS.contains(&node.id.as_str());
-    let name = if known { node.name.clone() } else { format!("{} characters, {} commas", node.name.chars().count(), node.name.matches(',').count()) };
-    // An id may hold a person's id or address: only its letters before the first digit or sign that is not a dash.
-    let id: String = node.id.chars().take_while(|c| c.is_ascii_alphabetic() || *c == '-').collect();
+    let name = match zoom::state(node) {
+        _ if teams::BUTTONS.contains(&node.id.as_str()) || node.id == "audio" => node.name.clone(),
+        // Behind the name: whether somebody is heard and seen.
+        Some(state) => format!("…{state}"),
+        None => format!("{} characters, {} commas", node.name.chars().count(), node.name.matches(',').count()),
+    };
+    // An id may hold a person's id or address: only its letters before the first digit or other sign.
+    let id: String = node.id.chars().take_while(|c| c.is_ascii_alphabetic() || matches!(c, '-' | '.')).collect();
     let _ = writeln!(out, "{}{:?} [{name}] #{id} .{}", " ".repeat(depth), node.kind, node.class);
     node.kids.iter().for_each(|k| outline(k, depth + 1, out));
 }
@@ -177,27 +262,6 @@ fn muted(button: &str) -> Option<bool> {
     } else {
         None
     }
-}
-
-/// A person's tile: a menu item whose label starts with the name, which stands inside once more as its own text.
-fn tile(node: &Node) -> Option<Person> {
-    let mut inner = None;
-    walk(node, false, &mut |n, _| {
-        if inner.is_none() && n.kind == Kind::Text && n.name.trim().chars().count() > 1 && node.name.starts_with(n.name.trim()) {
-            inner = Some(n.name.trim().to_string());
-        }
-    });
-    let fields: Vec<&str> = node.name.split(',').map(str::trim).collect();
-    // Without that text the first part of a longer label ("Mia Schulz, muted, context menu is available").
-    let raw = inner.or_else(|| (fields.len() >= 3).then(|| fields[0].to_string()))?;
-    let rest = node.name.get(raw.len()..).unwrap_or_default().to_lowercase();
-    let me = ["(sie)", "(du)", "(you)", "(ich)", "(vous)", "(toi)", "(tú)", "(tu)", "(usted)", "(você)", "(jij)", "(ty)", "(dig)", "(deg)", "(sinä)", "(вы)", "(ви)"].iter().any(|w| node.name.to_lowercase().contains(w))
-        || rest.split(',').any(|f| matches!(f.trim(), "ich" | "me" | "you" | "sie" | "du"));
-    let name = clean_name(&raw)?;
-    // Teams in other languages marks it with other words; the name from the settings needs none.
-    let me = me || crate::transcript::is_me(&name);
-    let speaking = node.kids.last().is_some_and(|k| k.class.split_whitespace().any(|c| c == SPEAKING));
-    Some(Person { name, speaking, me })
 }
 
 /// "Mia Schulz (Extern)" is Mia Schulz. Nothing without a letter, nothing as long as a sentence.
@@ -223,6 +287,12 @@ pub struct Mark {
     /// When the window was last looked at before `at`, still showing what the mark before says.
     #[serde(default)]
     pub before: f32,
+    /// There were more people than the window showed.
+    #[serde(default)]
+    pub more: bool,
+    /// The user's own tile was known, so nobody in `speaking` and `others` is the user.
+    #[serde(default)]
+    pub me: bool,
 }
 
 const FILE: &str = "window.jsonl";
@@ -250,7 +320,7 @@ impl Keeper {
             names
         };
         let before = std::mem::replace(&mut self.looked, at);
-        let mark = Mark { at, speaking: others(true), others: others(false), muted: self.heed_mute && look.and_then(|l| l.muted).unwrap_or(false), before };
+        let mark = Mark { at, speaking: others(true), others: others(false), muted: self.heed_mute && look.and_then(|l| l.muted).unwrap_or(false), before, more: look.is_some_and(|l| l.more), me: look.is_some_and(|l| l.people.iter().any(|p| p.me)) };
         if self.last.as_ref().is_some_and(|l| Mark { at, before, ..l.clone() } == mark) || (self.last.is_none() && look.is_none()) {
             return;
         }
@@ -314,8 +384,54 @@ pub fn anyone(marks: &[Mark]) -> bool {
     marks.iter().any(|m| !m.others.is_empty() || !m.speaking.is_empty())
 }
 
+/// Whether the window left people out for more than a moment (somebody may appear a little later than they are counted).
+fn left_out(marks: &[Mark]) -> bool {
+    let until = |i: usize| marks.get(i + 1).map_or(f32::MAX, |next| next.at);
+    marks.iter().enumerate().filter(|(_, m)| m.more).map(|(i, m)| until(i) - m.at).sum::<f32>() > 5.0
+}
+
+/// The user's own tile where nothing on it said so: whoever is marked again and again when the microphone begins to hear
+/// somebody and the others are silent. `mine` and `theirs`: when was spoken on each track.
+pub fn own_name(marks: &[Mark], mine: &[(f32, f32)], theirs: &[(f32, f32)]) -> Option<String> {
+    if marks.iter().any(|m| m.me) {
+        return None;
+    }
+    let mut votes: HashMap<&str, (u32, u32)> = HashMap::new();
+    let mut before: &[String] = &[];
+    for mark in marks {
+        if let [name] = mark.speaking.as_slice()
+            && before != mark.speaking.as_slice()
+        {
+            let heard = |lines: &[(f32, f32)]| lines.iter().map(|(from, to)| (to.min(mark.at + 0.3) - from.max(mark.at - 1.5)).max(0.0)).sum::<f32>();
+            let (me, them) = (heard(mine), heard(theirs));
+            let vote = votes.entry(name).or_default();
+            vote.0 += u32::from(me > them + 0.3);
+            vote.1 += u32::from(them > me + 0.3);
+        }
+        before = &mark.speaking;
+    }
+    let mut own = votes.into_iter().filter(|(_, (me, them))| *me >= 3 && *me >= 4 * them);
+    match (own.next(), own.next()) {
+        (Some((name, _)), None) => Some(name.to_string()),
+        _ => None,
+    }
+}
+
+/// The marks with the user taken out of them.
+pub fn without(marks: &[Mark], name: &str) -> Vec<Mark> {
+    let mut marks = marks.to_vec();
+    for mark in &mut marks {
+        mark.speaking.retain(|n| n != name);
+        mark.others.retain(|n| n != name);
+    }
+    marks
+}
+
 /// Whether the window showed one other person at most, all through the call, and at least once.
 pub fn one_other(marks: &[Mark]) -> bool {
+    if left_out(marks) {
+        return false;
+    }
     let mut names = marks.iter().flat_map(|m| m.others.iter().chain(&m.speaking));
     names.next().is_some_and(|first| names.all(|n| n == first))
 }
@@ -401,6 +517,9 @@ pub fn name_voices(lines: &mut [Said], marks: &[Mark], told_apart: bool) -> Hash
 /// Nobody was ever marked, but the whole time the window showed one and the same other person: it is them. Only when
 /// the recording holds a single voice, for two people may sit in front of one camera.
 fn only_other(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String> {
+    if left_out(marks) {
+        return HashMap::new();
+    }
     let mut names: Vec<&String> = marks.iter().flat_map(|m| &m.others).collect();
     names.sort();
     names.dedup();
@@ -416,46 +535,69 @@ fn only_other(lines: &mut [Said], marks: &[Mark]) -> HashMap<String, String> {
 mod tests {
     use super::*;
 
-    fn node(kind: Kind, name: &str, kids: Vec<Node>) -> Node {
+    pub(super) fn node(kind: Kind, name: &str, kids: Vec<Node>) -> Node {
         Node { kind, name: name.into(), kids, ..Node::default() }
     }
 
-    fn with_id(id: &str, name: &str) -> Node {
+    pub(super) fn class(kind: Kind, name: &str, class: &str, kids: Vec<Node>) -> Node {
+        Node { class: class.into(), ..node(kind, name, kids) }
+    }
+
+    pub(super) fn with_id(id: &str, name: &str) -> Node {
         Node { kind: Kind::Button, name: name.into(), id: id.into(), ..Node::default() }
     }
 
-    fn person(name: &str, label: &str, speaking: bool) -> Node {
-        let frame = Node { class: if speaking { "ui-box vdi-frame-occlusion".into() } else { "ui-box".into() }, ..Node::default() };
-        node(Kind::MenuItem, label, vec![node(Kind::Other, "", vec![node(Kind::Text, name, vec![])]), frame])
-    }
-
-    fn call(mic: &str, tiles: Vec<Node>) -> Node {
-        let bar = node(Kind::Bar, "", vec![with_id("hangup-button", "Verlassen"), with_id("microphone-button", mic), node(Kind::MenuItem, "Mehr, Aktionen, Menü", vec![])]);
-        node(Kind::Other, "Besprechung | Microsoft Teams", vec![bar, node(Kind::Other, "", tiles)])
+    #[test]
+    fn a_recording_looks_only_at_windows_of_its_own_app() {
+        assert_eq!(App::wanted(Some("Teams (Browser)")), [App::Teams]);
+        assert_eq!(App::wanted(Some("Zoom")), [App::Zoom]);
+        assert_eq!(App::wanted(Some("Google Meet (browser)")), [App::Meet]);
+        assert_eq!(App::wanted(Some("Browser")), [App::Teams, App::Meet]);
+        assert!(App::wanted(Some("3CX")).is_empty() && App::wanted(Some("Jitsi (browser)")).is_empty());
+        assert_eq!(App::wanted(None).len(), 3, "by hand: it may be any");
+        for (title, app) in [("Meet - abc-defg-hij", Some(App::Meet)), ("Meet – Weekly planning", Some(App::Meet)), ("Google Meet", Some(App::Meet)), ("Weekly | Microsoft Teams", Some(App::Teams)), ("Swim Meet - Results", None), ("Zoom", None)] {
+            assert_eq!(App::in_browser(title), app, "{title}");
+        }
     }
 
     #[test]
-    fn a_teams_window_says_who_speaks_and_who_is_muted() {
-        let window = call(
-            "Stummschaltung aufheben (STRG+UMSCHALT+M)",
-            vec![
-                person("Mia Schulz (Extern)", "Mia Schulz (Extern), Video ist ein, Kontextmenü ist verfügbar", true),
-                person("Ben Vogt", "Ben Vogt, stummgeschaltet, Kontextmenü ist verfügbar", false),
-                person("Paul Katio", "Paul Katio, Ich, Kontextmenü ist verfügbar", false),
-            ],
-        );
-        let seen = look(&window).unwrap();
-        assert_eq!(seen.muted, Some(true));
-        let people: Vec<(&str, bool, bool)> = seen.people.iter().map(|p| (p.name.as_str(), p.speaking, p.me)).collect();
-        assert_eq!(people, [("Mia Schulz", true, false), ("Ben Vogt", false, false), ("Paul Katio", false, true)]);
+    fn the_own_tile_is_found_by_name() {
+        let names = ["Jan".to_string(), "Jan-Peter Holm".to_string()];
+        let own = |people: &[&str]| {
+            let mut look = Look { people: people.iter().map(|n| Person { name: n.to_string(), ..Person::default() }).collect(), ..Look::default() };
+            find_own(&mut look, &names);
+            look.people.into_iter().find(|p| p.me).map(|p| p.name)
+        };
+        assert_eq!(own(&["Mia Schulz", "Jan Holm"]).as_deref(), Some("Jan Holm"));
+        assert_eq!(own(&["Mia Schulz", "jan"]).as_deref(), Some("jan"));
+        assert_eq!(own(&["Mia Schulz", "Jan Holm", "Jan"]), None, "two that fit: not guessed");
+        assert_eq!(own(&["Mia Schulz", "Peter Meier"]), None);
+    }
 
-        assert_eq!(look(&call("Mute (Ctrl+Shift+M)", vec![])).unwrap().muted, Some(false));
-        assert_eq!(look(&call("Désactiver le micro", vec![])).unwrap().muted, None, "an unknown language is not guessed");
-        assert_eq!(look(&node(Kind::Other, "Kalender | Microsoft Teams", vec![person("Mia", "Mia, a, b", true)])), None, "no call, no names");
+    #[test]
+    fn the_own_tile_is_found_by_ear() {
+        // Zoom moves the user's tile like any other: marked each time when their microphone begins to hear them.
+        let who = ["Jan", "Mia", "Jan", "Ben", "Jan", "Mia"];
+        let marks: Vec<Mark> = who.iter().enumerate().map(|(i, name)| Mark { at: i as f32 * 10.0 + 0.7, speaking: vec![name.to_string()], others: vec!["Ben".into(), "Mia".into(), "Jan".into()], ..Mark::default() }).collect();
+        let lines = |mine: bool| who.iter().enumerate().filter(|(_, name)| (**name == "Jan") == mine).map(|(i, _)| (i as f32 * 10.0, i as f32 * 10.0 + 9.0)).collect::<Vec<_>>();
+        assert_eq!(own_name(&marks, &lines(true), &lines(false)).as_deref(), Some("Jan"));
+        assert_eq!(own_name(&marks[..4], &lines(true), &lines(false)), None, "twice may be chance");
+        let known: Vec<Mark> = marks.iter().map(|m| Mark { me: true, ..m.clone() }).collect();
+        assert_eq!(own_name(&known, &lines(true), &lines(false)), None, "the window said who the user is");
+        let rest = without(&marks, "Jan");
+        assert!(rest.iter().all(|m| m.others == ["Ben", "Mia"]) && rest[0].speaking.is_empty() && rest[1].speaking == ["Mia"]);
+    }
+
+    #[test]
+    fn people_the_window_does_not_show_leave_the_others_unnamed() {
+        let mia = |at: f32, more: bool| Mark { at, more, others: vec!["Mia".into()], ..Mark::default() };
+        assert!(one_other(&[mia(1.0, true), mia(3.0, false)]), "for a moment they were counted before they were shown");
+        assert!(!one_other(&[mia(1.0, false), mia(30.0, true)]));
+        assert_eq!(named(&[(0.0, 2.0, "Teilnehmer")], &[mia(1.0, true)]).0, ["Teilnehmer"]);
     }
 
     fn mark(at: f32, speaking: &[&str], muted: bool) -> Mark {
-        Mark { at, before: at, speaking: speaking.iter().map(|s| s.to_string()).collect(), others: vec!["Ben Vogt".into(), "Mia Schulz".into()], muted }
+        Mark { at, before: at, speaking: speaking.iter().map(|s| s.to_string()).collect(), others: vec!["Ben Vogt".into(), "Mia Schulz".into()], muted, ..Mark::default() }
     }
 
     fn named(lines: &[(f32, f32, &str)], marks: &[Mark]) -> (Vec<String>, HashMap<String, String>) {
@@ -513,7 +655,7 @@ mod tests {
     fn marks_survive_a_crash_and_only_changes_are_written() {
         let dir = tempfile::tempdir().unwrap();
         let mut keeper = Keeper::new(dir.path(), true);
-        let mia = |speaking| Look { people: vec![Person { name: "Mia".into(), speaking, me: false }, Person { name: "Paul".into(), speaking: true, me: true }], muted: Some(false) };
+        let mia = |speaking| Look { people: vec![Person { name: "Mia".into(), speaking, ..Person::default() }, Person { name: "Jan".into(), speaking: true, me: true, ..Person::default() }], muted: Some(false), ..Look::default() };
         keeper.see(0.5, None);
         keeper.see(1.0, Some(&mia(true)));
         keeper.see(1.5, Some(&mia(true)));
@@ -537,10 +679,10 @@ mod tests {
 
         fn look(&self, window: &&'static str) -> Option<Look> {
             self.0.set(self.0.get() + 1);
-            let person = |name: &str| Person { name: name.into(), speaking: true, me: false };
+            let person = |name: &str| Person { name: name.into(), speaking: true, ..Person::default() };
             match *window {
-                "on hold" => Some(Look { people: vec![person("Jonas")], muted: Some(true) }),
-                "talking" => Some(Look { people: vec![person("Mia")], muted: Some(false) }),
+                "on hold" => Some(Look { people: vec![person("Jonas")], muted: Some(true), ..Look::default() }),
+                "talking" => Some(Look { people: vec![person("Mia")], muted: Some(false), ..Look::default() }),
                 _ => None,
             }
         }

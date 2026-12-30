@@ -5,7 +5,7 @@ title: Recording calls with Noforgetti
 description: What the card does when a call starts, the three modes, the small display, recording by hand, detected apps, devices and what is kept.
 kind: help
 order: 2
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti starts a recording when an app from its list uses your microphone for a call. The mode under Auto-record → When a call starts decides what happens next.
@@ -68,7 +68,7 @@ Under Settings → Recording you pick the **Microphone** (your voice) and the **
 
 **It works without a headset too.** When you hear the others over the speakers, your microphone picks them up as well. Noforgetti takes that out again, so nothing appears twice. When you talk at the same time, a few of your words are still more likely to go missing than with a headset.
 
-**When you mute yourself in Teams, Noforgetti leaves out what you say meanwhile.** On the Mac you allow that once: switch on *Take names from Teams* under Settings → Recording, and macOS asks for the permission it calls Accessibility. In Zoom and in other apps Noforgetti does not notice: the others cannot hear you, but what you say is in your note. If it should not be, click the microphone in the small display.
+**When you mute yourself in Teams, Zoom or Google Meet, Noforgetti leaves out what you say meanwhile.** On the Mac you allow that once: switch on *Take names from the call* under Settings → Recording, and macOS asks for the permission it calls Accessibility. In other apps, and while the window of the call is minimised, Noforgetti does not notice: the others cannot hear you, but what you say is in your note. If it should not be, click the microphone in the small display.
 
 **Don't record my microphone:** one click on the microphone in the small display or in Live leaves you out of the recording, for example when somebody comes into the room. The display then says "Only the others". What you say is never saved, not even in the audio. The others in the call still hear you; to change that, mute yourself in your call app. A second click records you again. The menu at the icon has the same entry.
 

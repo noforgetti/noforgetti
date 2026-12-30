@@ -42,7 +42,7 @@ The data folder is `%APPDATA%\Noforgetti` on Windows. The notes folder is by def
 | Settings, including the titles of remembered calls ("always" and "never record"), the word list and the notes folder's path | `settings.json` in the data folder | Until the data folder is deleted |
 | How long the speech models take on this computer: numbers only, nothing about the calls | `pace.json` in the data folder | Until the data folder is deleted |
 | API keys and the private links of connected calendars, encrypted for the user: on Windows with DPAPI, on a Mac with a key in the login keychain | `secrets.json` in the data folder | Until the user removes the key or disconnects the calendar |
-| From the Teams window, only with *Take names from Teams* (on by default): the names of the people shown, who is speaking, whether the user is muted | `window.jsonl` next to the recording | As long as the audio |
+| From the window of Teams, Zoom and Google Meet, only with *Take names from the call* (on by default): the names of the people shown, who is speaking, whether the user is muted | `window.jsonl` next to the recording | As long as the audio |
 | ChatGPT sign-in, only if someone uses it: tokens and account email, encrypted in the same way | `chatgpt.json` in the data folder | Until *Sign out* |
 | Voiceprints, only with *Recognise voices* (off by default): of named people, and of speakers in new notes who have no name yet | `voices.json` in the data folder | Until *Forget*. Voiceprints from new notes: 90 days at most |
 | The user's own summary templates | `templates.json` in the data folder | Until the user deletes them |
@@ -131,7 +131,7 @@ A suggestion for the entry under Art. 30 GDPR. Fill in what is in square bracket
 | Purpose | Recording and transcribing phone calls and video meetings on the computer of a user who takes part in the conversation, to keep track of content, agreements and tasks. No assessment of performance or behaviour |
 | Legal basis | For the recording, the consent of the other participants (Art. 6 (1) (a) GDPR), which also meets the requirement of § 201 StGB in Germany. For further processing of the notes [Art. 6 (1) (b) or (f) GDPR, for employees possibly together with a works agreement under Art. 88 GDPR]. Whether § 26 (1) sentence 1 BDSG can still be applied after the CJEU ruling C-34/21 is disputed |
 | Data subjects | Employees who use Noforgetti; employees and external participants in recorded conversations, such as customers, suppliers and partners |
-| Categories of data | Audio recording (temporary); transcript with speaker labels and timestamps; call title, date, time, duration; names users give to speakers or the Teams window shows; people invited according to a connected calendar; summary and the user's own notes; logs, in which a call's title can appear in file names. Conversations may incidentally contain special categories of data under Art. 9 GDPR. Only with *Recognise voices*: voiceprints, which are biometric data under Art. 9 GDPR |
+| Categories of data | Audio recording (temporary); transcript with speaker labels and timestamps; call title, date, time, duration; names users give to speakers or the call window shows; people invited according to a connected calendar; summary and the user's own notes; logs, in which a call's title can appear in file names. Conversations may incidentally contain special categories of data under Art. 9 GDPR. Only with *Recognise voices*: voiceprints, which are biometric data under Art. 9 GDPR |
 | Recipients | Internally the user and anyone they pass notes to. The vendor of Noforgetti receives no call data. Only if allowed: the chosen summary provider as processor [name] |
 | Transfers to third countries | None by Noforgetti. With a cloud summary provider [check per provider] |
 | Retention | Audio [x days after the note is written, default 30; 0 means deleted when the note is written]. Notes after [period], deleted by the user. Logs: rotated at 5 MB. Voiceprints on request with *Forget*, unnamed ones after 90 days |
@@ -277,7 +277,7 @@ IT can fix these settings by rule, except the MCP server, which is not a setting
 
 Among other things, the GDD concept calls for consent of external participants, an "emergency stop", no-go areas such as works council meetings, HR and reintegration (BEM) meetings, speaker separation only by channel or metadata without voice profiles, and keeping audio for at most 72 hours. This is how Noforgetti fits:
 
-- The separate tracks for the user's microphone and the other side are a separation by channel. *Tell speakers apart* additionally separates the other side by voice features. To follow the concept strictly, switch it off. In Teams many lines still carry names, because *Take names from Teams* reads from the window who is speaking.
+- The separate tracks for the user's microphone and the other side are a separation by channel. *Tell speakers apart* additionally separates the other side by voice features. To follow the concept strictly, switch it off. In Teams, Zoom and Google Meet many lines still carry names, because *Take names from the call* reads from the window who is speaking.
 - *Recognise voices* is off by default. Voice profiles exist only if someone switches it on.
 - The default keeps audio for 30 days. To follow the concept, set `recording.keep_audio_days` to `0`: audio is then deleted as soon as the note is written. `3` leaves the 72 hours for checking the transcript against the audio.
 - *Discard*, the shortcut Ctrl+Alt+F10 and *Pause auto-record* are the emergency stop.
@@ -296,7 +296,7 @@ The Bavarian data protection authority for the private sector (BayLDA) covers th
 In June 2026 the data protection commissioner of the German state of Baden-Württemberg published a [guide to AI transcription of municipal council meetings](https://www.baden-wuerttemberg.datenschutz.de/wp-content/uploads/2026/06/Leitfaden-Ki-Transkription-Gemeinderat-260611.pdf) (in German). It is written for municipalities, but two of its yardsticks help companies too:
 
 - On technology, it prefers systems on the organisation's own premises or a sealed-off instance. Noforgetti runs on the user's computer.
-- It does not regard telling speakers apart as processing biometric data if it happens temporarily and within the session, no profiles are created and nobody is identified by their voice. This is how Noforgetti works out of the box: it assigns numbers for a single call and stores no voiceprints. Names come from the Teams window, the calendar or the user. With *Recognise voices* this no longer holds, and you will usually need explicit consent.
+- It does not regard telling speakers apart as processing biometric data if it happens temporarily and within the session, no profiles are created and nobody is identified by their voice. This is how Noforgetti works out of the box: it assigns numbers for a single call and stores no voiceprints. Names come from the call window, the calendar or the user. With *Recognise voices* this no longer holds, and you will usually need explicit consent.
 
 ## EU AI Act
 

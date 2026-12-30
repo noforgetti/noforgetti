@@ -262,7 +262,7 @@ pub(super) fn middle_cut(path: &str, max: usize) -> String {
 
 // ---- Recording ----------------------------------------------------------------------------------------------------
 
-/// "Take names from Teams". On the Mac it is on only when macOS allows it, too; switching it on asks for that.
+/// "Take names from the call". On the Mac it is on only when macOS allows it, too; switching it on asks for that.
 fn names_switch(m: &Model, on: bool) -> Calm {
     #[cfg(target_os = "macos")]
     {
@@ -288,11 +288,11 @@ fn recording(m: &Model, cx: &App) -> Div {
             (!cfg!(target_os = "macos")).then(|| switch_row(Lucide::EyeOff, t("Hide in screen shares", "In Bildschirmfreigaben verbergen"),
                 Some(t("The others then can't see the card and the small display.", "Karte und Anzeige sind für die anderen dann nicht zu sehen.").into()),
                 switch(m, "recording.hide_in_screen_share", c.hide_in_screen_share, |c, v| c.recording.hide_in_screen_share = v), cx)),
-            Some(switch_row(Lucide::Users, t("Take names from Teams", "Namen aus Teams übernehmen"),
+            Some(switch_row(Lucide::Users, t("Take names from the call", "Namen aus dem Gespräch übernehmen"),
                 Some(if cfg!(target_os = "macos") {
-                    t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer. macOS calls the permission for it Accessibility.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner. Die Erlaubnis dafür heißt in macOS „Bedienungshilfen“.")
+                    t("Reads in the window of Teams, Zoom and Google Meet who is there, who is speaking and whether you are muted. That stays on your computer. macOS calls the permission for it Accessibility.", "Liest im Fenster von Teams, Zoom und Google Meet, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner. Die Erlaubnis dafür heißt in macOS „Bedienungshilfen“.")
                 } else {
-                    t("Reads in the Teams window who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Teams-Fenster, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.")
+                    t("Reads in the window of Teams, Zoom and Google Meet who is there, who is speaking and whether you are muted. That stays on your computer.", "Liest im Fenster von Teams, Zoom und Google Meet, wer dabei ist, wer spricht und ob du stumm bist. Das bleibt auf deinem Rechner.")
                 }.into()),
                 names_switch(m, c.read_call_window), cx)),
             Some(row_i(Lucide::Keyboard, t("Start and stop recording", "Aufnahme starten und beenden"),

@@ -4,7 +4,7 @@ slug: teams-besprechung-protokollieren
 title: Teams-Meeting transkribieren ohne Copilot
 description: Noforgetti schreibt Teams-Besprechungen auf deinem Rechner mit: ohne Bot, ohne Teams-Aufzeichnung, ohne Premium- oder Copilot-Lizenz. Kostenlos für dich.
 kind: solution
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti schreibt deine Besprechungen und Anrufe in Microsoft Teams auf deinem eigenen Rechner ({{os}}) mit. Es merkt, wenn Teams dein Mikrofon nutzt, nimmt deine Seite und die Gegenseite als zwei getrennte Spuren auf und schreibt nach dem Gespräch eine Notiz mit Uhrzeiten und der Angabe, wer was gesagt hat. Kein Bot tritt der Besprechung bei. Noforgetti nutzt weder die Aufzeichnung noch die Transkription von Teams und auch nicht Copilot, braucht also keine dieser Lizenzen und keine Einstellung in Teams. Weil Teams davon nichts weiß, zeigt Teams den anderen auch nichts an: Sag deshalb Bescheid, dass du aufnimmst. Einen fertigen Satz für den Chat liefert Noforgetti mit.
@@ -20,7 +20,7 @@ Alle 2 Sekunden fragt Noforgetti das System, ob Teams gerade ein Mikrofon nutzt.
 - Die Aufnahme beginnt etwa 4 Sekunden nach Beginn des Gesprächs und endet meist wenige Sekunden, nachdem du es verlassen hast, spätestens nach etwa einer Minute.
 - Teams im Browser geht auch, in Edge, Chrome, Firefox, Brave, Opera, Vivaldi oder Arc. Weil Browser das Mikrofon auch zum Diktieren nutzen, startet ein Browser unter Windows nur dann eine Aufnahme, wenn eines seiner Fenster nach einem Teams-Gespräch aussieht. Auf dem Mac zählt jedes Gespräch in einem Browser.
 - Die Notiz heißt wie dein Termin, wenn du deinen Kalender verbunden hast, sonst wie das Teams-Fenster, ohne Zusätze wie *Microsoft Teams*. Gibt das Fenster keinen brauchbaren Titel her, heißt sie *Teams-Gespräch*, und eine Zusammenfassung gibt ihr später einen Titel aus dem Gesagten.
-- Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus Teams übernehmen* abschalten. Auf dem Mac ist es aus, bis du es dort einschaltest. Deinen Kalender liest es nur, wenn du ihn verbindest.
+- Chats liest Noforgetti nicht. Aus dem Teams-Fenster liest es, wer dabei ist, wer spricht und ob du stumm bist; das kannst du unter *Aufnahme → Namen aus dem Gespräch übernehmen* abschalten. Auf dem Mac ist es aus, bis du es dort einschaltest. Deinen Kalender liest es nur, wenn du ihn verbindest.
 
 Sollen Teams-Gespräche nie aufgenommen werden, schalte Teams unter *Automatik → Erkannte Apps* ab.
 

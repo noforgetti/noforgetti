@@ -5,7 +5,7 @@ title: Gespräche aufnehmen mit Noforgetti
 description: Was die Karte tut, wenn ein Gespräch beginnt, die drei Modi, die kleine Anzeige, Aufnehmen von Hand, erkannte Apps, Geräte und was gespeichert bleibt.
 kind: help
 order: 2
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Noforgetti startet eine Aufnahme, wenn eine App aus seiner Liste dein Mikrofon für ein Gespräch nutzt. Der Modus unter „Automatik“ in der Seitenleiste → „Wenn ein Gespräch beginnt“ entscheidet, was dann passiert.
@@ -68,7 +68,7 @@ Unter Einstellungen → Aufnahme wählst du das „Mikrofon“ (deine Stimme) un
 
 **Es geht auch ohne Headset.** Hörst du die anderen über die Lautsprecher, landen sie auch in deinem Mikrofon. Noforgetti rechnet das wieder heraus, damit nichts doppelt dasteht. Redet ihr gleichzeitig, fehlen ohne Headset trotzdem eher ein paar deiner Wörter.
 
-**Schaltest du dich in Teams stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac erlaubst du das einmal: Schalte unter Einstellungen → Aufnahme „Namen aus Teams übernehmen“ ein, dann fragt macOS nach der Erlaubnis „Bedienungshilfen“. In Zoom und in anderen Apps erkennt Noforgetti es nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, klick auf das Mikrofon in der kleinen Anzeige.
+**Schaltest du dich in Teams, Zoom oder Google Meet stumm, lässt Noforgetti weg, was du in der Zeit sagst.** Auf dem Mac erlaubst du das einmal: Schalte unter Einstellungen → Aufnahme „Namen aus dem Gespräch übernehmen“ ein, dann fragt macOS nach der Erlaubnis „Bedienungshilfen“. In anderen Apps, und wenn das Fenster des Gesprächs verkleinert ist, erkennt Noforgetti es nicht: Die anderen hören dich nicht, aber was du sagst, steht in deiner Notiz. Soll es das nicht, klick auf das Mikrofon in der kleinen Anzeige.
 
 **Mein Mikrofon nicht aufnehmen:** Ein Klick auf das Mikrofon in der kleinen Anzeige oder in Live lässt dich aus der Aufnahme weg, zum Beispiel wenn jemand ins Zimmer kommt. In der Anzeige steht dann „Nur die anderen“. Was du sagst, wird gar nicht erst gespeichert, auch nicht im Ton. Die anderen im Gespräch hören dich trotzdem: Dafür gibt es die Stummschaltung in deiner Gesprächs-App. Ein zweiter Klick nimmt dich wieder auf. Dasselbe steht im Menü am Symbol.
 

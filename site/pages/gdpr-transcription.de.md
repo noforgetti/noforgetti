@@ -17,11 +17,11 @@ Noforgetti nimmt Gespräche auf dem eigenen Rechner ({{os}}) auf und transkribie
 | Transkripte und Notizen | Notizen-Ordner nach Wahl, standardmäßig `Dokumente\Noforgetti` | Nur wenn der Ordner synchronisiert wird (auch ein synchronisiertes Dokumente-Verzeichnis zählt) oder ein Cloud-Anbieter für Zusammenfassungen gewählt ist |
 | Einstellungen | `%APPDATA%\Noforgetti\settings.json` | Nein. Nur Name, Wortliste und eigene Vorlage gehen mit einer Zusammenfassung an den Cloud-Anbieter, wenn einer gewählt ist |
 | API-Schlüssel, Anmeldung bei ChatGPT und Links verbundener Kalender | Im Datenordner `%APPDATA%\Noforgetti`, verschlüsselt für den angemeldeten Benutzer | Ein Schlüssel oder Link geht nur an seinen eigenen Anbieter |
-| Wer im Teams-Fenster zu sehen war, wer sprach und ob der Benutzer stumm war (abschaltbar) | `window.jsonl` neben der Aufnahme, so lange wie das Audio | Nie |
+| Wer im Fenster von Teams, Zoom und Google Meet zu sehen war, wer sprach und ob der Benutzer stumm war (abschaltbar) | `window.jsonl` neben der Aufnahme, so lange wie das Audio | Nie |
 | Gespeicherte Stimmen (standardmäßig aus) | `%APPDATA%\Noforgetti\voices.json` | Nie |
 | Protokoll | `%APPDATA%\Noforgetti\logs`. Enthält keinen Transkripttext, kann aber Titel von Gesprächen enthalten. Wird bei 5 MB abgelöst, eine ältere Datei bleibt | Nur bereinigt und nur, wenn der Benutzer es an Feedback anhängt oder Absturzberichte erlaubt hat (ab Werk aus) |
 
-Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt nichts aus dem Internet. Noforgetti liest den Titel des Besprechungsfensters, um die Notiz zu benennen. Bei Teams sieht es im Fenster auch, wer gerade spricht und ob du stumm bist; das lässt sich abschalten. Den Kalender liest es nur, wenn du ihn verbindest. Chats liest es nicht.
+Das Fenster von Noforgetti ist Teil des Programms und keine Webseite. Es lädt nichts aus dem Internet. Noforgetti liest den Titel des Besprechungsfensters, um die Notiz zu benennen. Bei Teams, Zoom und Google Meet sieht es im Fenster auch, wer gerade spricht und ob du stumm bist; das lässt sich abschalten. Den Kalender liest es nur, wenn du ihn verbindest. Chats liest es nicht.
 
 ## Was den Rechner verlassen kann, und wann
 

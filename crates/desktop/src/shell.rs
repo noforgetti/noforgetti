@@ -315,7 +315,7 @@ const INDEX: &[(Target, &str, &str, &str)] = &[
     (Page(Section::Recording), "While recording", "Während der Aufnahme", ""),
     (Page(Section::Recording), "Show the small display", "Kleine Anzeige zeigen", "overlay pill pille anzeige leiste"),
     (Page(Section::Recording), "Hide in screen shares", "In Bildschirmfreigaben verbergen", "screen sharing capture bildschirm teilen"),
-    (Page(Section::Recording), "Take names from Teams", "Namen aus Teams übernehmen", "speakers sprecher mute stumm teilnehmer"),
+    (Page(Section::Recording), "Take names from the call", "Namen aus dem Gespräch übernehmen", "teams zoom meet speakers sprecher mute stumm teilnehmer"),
     (Page(Section::Recording), "Start and stop recording", "Aufnahme starten und beenden", "shortcut hotkey keys kürzel tastenkombination ändern"),
     (Page(Section::Recording), "Discard recording", "Aufnahme verwerfen", "shortcut hotkey keys kürzel tastenkombination ändern delete löschen"),
     (Page(Section::Recording), "Devices", "Geräte", "audio"),

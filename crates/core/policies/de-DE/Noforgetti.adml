@@ -60,8 +60,8 @@ Registry-Wert: recording.max_hours</string>
 Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist aus.
 
 Registry-Wert: recording.hide_in_screen_share</string>
-      <string id="recording_read_call_window">Namen aus dem Teams-Fenster lesen</string>
-      <string id="recording_read_call_window_Help">Liest im Teams-Fenster, wer dabei ist, wer spricht und ob der Benutzer stumm ist.
+      <string id="recording_read_call_window">Namen aus dem Fenster des Gesprächs lesen</string>
+      <string id="recording_read_call_window_Help">Liest im Fenster von Teams, Zoom und Google Meet, wer dabei ist, wer spricht und ob der Benutzer stumm ist.
 
 Aktiviert: für alle an. Deaktiviert: für alle aus. Nicht konfiguriert: Jeder entscheidet selbst, Standard ist an.
 

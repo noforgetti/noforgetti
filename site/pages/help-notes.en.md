@@ -5,7 +5,7 @@ title: Conversations and notes in Noforgetti
 description: Conversations and search, the note with summary and transcript, naming speakers, export, the text file, dropped audio files and deleting.
 kind: help
 order: 3
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 Every call becomes one note in your notes folder. Conversations lists them, and a click opens one.
@@ -45,7 +45,7 @@ Copied text comes without Markdown signs, ready for a mail or a chat.
 
 ## Naming speakers
 
-Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, in large rounds too. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person. In Teams, Noforgetti fills in the names from the window by itself. On a Mac you first switch that on under Settings → Recording → "Take names from Teams".
+Noforgetti hears who speaks when and calls the voices "Participant 1", "Participant 2" and so on, in large rounds too. If somebody shares your microphone, they get a number too. Somebody who changes their microphone in the middle of a call usually stays the same person. In Teams, Zoom and Google Meet, Noforgetti fills in the names from the window by itself where it can see who is speaking. On a Mac you first switch that on under Settings → Recording → "Take names from the call".
 
 Click a name in the transcript:
 

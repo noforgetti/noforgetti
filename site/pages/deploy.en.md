@@ -85,7 +85,7 @@ Everything above this line is about Windows. A Mac needs Apple silicon and macOS
 | Rules | `policy.json` in the machine folder, with the same names as below. Configuration profiles are not read |
 | Start at login | A login item of the app, listed in System Settings → General → Login Items |
 | Updates | The app replaces itself in `/Applications` if the user may write there. With `updates.auto` fixed to off, updates come from you |
-| Permissions | Microphone and system audio recording. macOS asks each user once; a management tool cannot allow the microphone for them. For names from Teams also Accessibility, which a management tool can allow |
+| Permissions | Microphone and system audio recording. macOS asks each user once; a management tool cannot allow the microphone for them. For names from the call also Accessibility, which a management tool can allow |
 
 `Noforgetti.app/Contents/MacOS/noforgetti` takes the switches of the command line, `--policy` and `--uninstall` among them.
 
@@ -192,7 +192,7 @@ A selection of the settings companies often fix, with the default of each. A rul
 | `recording.minimum_seconds` | seconds | `20` | Shorter detected calls are discarded without a note. `0` keeps them all. Recordings started by hand are kept from 3 seconds |
 | `recording.max_hours` | hours | `6` | A recording stops by itself after this long |
 | `recording.hide_in_screen_share` | `0`, `1` | `0` | Hides the card and the small display from screen sharing |
-| `recording.read_call_window` | `0`, `1` | `1` | Reads in the Teams window who is there, who is speaking and whether the user is muted |
+| `recording.read_call_window` | `0`, `1` | `1` | Reads in the window of Teams, Zoom and Google Meet who is there, who is speaking and whether the user is muted |
 | `transcription.model` | `parakeet`, `cohere`, `cohere-nano`, `canary`, `omnilingual`, `whisper` | the best for the computer | Speech model |
 | `transcription.separate_speakers` | `0`, `1` | `1` | Tells the voices on the participants track apart |
 | `transcription.remember_voices` | `0`, `1` | `0` | Saves voiceprints of named people, and for 90 days those of speakers without a name |

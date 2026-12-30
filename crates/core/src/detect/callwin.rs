@@ -1,17 +1,17 @@
-//! Reads the window of a running Teams call: who is marked as speaking, and whether the user is muted. The same
+//! Reads the window of a running call in Teams, Zoom or Google Meet: who is marked as speaking, and whether the user is muted. The same
 //! interface screen readers use, so nothing is hooked, injected or listened to; only labels are asked for, never
 //! what stands in an input field. Runs on its own thread beside a recording and never holds it up.
 
-use crate::callnames::{self, Eyes, Keeper, Kind, Node};
+use crate::callnames::{self, App, Eyes, Keeper, Kind, Node};
 use ::windows::Win32::Foundation::{HWND, LPARAM, TRUE};
 use ::windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use ::windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
 use ::windows::Win32::UI::Accessibility::{
     AutomationElementMode_None, CUIAutomation8, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationElement, TreeScope_Subtree, UIA_AutomationIdPropertyId,
-    UIA_ButtonControlTypeId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_MenuBarControlTypeId, UIA_MenuControlTypeId, UIA_MenuItemControlTypeId,
+    UIA_ButtonControlTypeId, UIA_ClassNamePropertyId, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_MenuBarControlTypeId, UIA_MenuControlTypeId, UIA_MenuItemControlTypeId,
     UIA_NamePropertyId, UIA_TextControlTypeId, UIA_TitleBarControlTypeId, UIA_ToolBarControlTypeId,
 };
-use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
+use ::windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetClassNameW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
 use ::windows::core::BOOL;
 use std::path::Path;
 use std::time::Instant;
@@ -22,11 +22,11 @@ const DEEPEST: usize = 40;
 
 /// Looks at the call window until `clock` returns None (the recording is over). `clock` gives the recording's own
 /// seconds, so the marks fit the audio with pauses left out. `heed_mute` as in `Keeper`.
-pub fn watch(dir: &Path, heed_mute: bool, clock: impl Fn() -> Option<f64>) {
+pub fn watch(dir: &Path, wanted: &[App], heed_mute: bool, clock: impl Fn() -> Option<f64>) {
     unsafe {
         let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         let com = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
-        match Reader::new() {
+        match Reader::new(wanted) {
             Ok(reader) => callnames::follow(&reader, Keeper::new(dir, heed_mute), &clock),
             Err(e) => log::warn!("the call window cannot be read: {e}"),
         }
@@ -39,10 +39,11 @@ pub fn watch(dir: &Path, heed_mute: bool, clock: impl Fn() -> Option<f64>) {
 struct Reader {
     automation: IUIAutomation2,
     wanted: IUIAutomationCacheRequest,
+    apps: Vec<App>,
 }
 
 impl Reader {
-    fn new() -> ::windows::core::Result<Self> {
+    fn new(apps: &[App]) -> ::windows::core::Result<Self> {
         unsafe {
             let automation: IUIAutomation2 = CoCreateInstance(&CUIAutomation8, None, CLSCTX_ALL)?;
             // A window that hangs must not hold the reader for the default 20 s.
@@ -56,7 +57,7 @@ impl Reader {
             wanted.SetTreeFilter(&automation.RawViewCondition()?)?;
             // Only the labels, no live objects: one request brings the whole window.
             wanted.SetAutomationElementMode(AutomationElementMode_None)?;
-            Ok(Self { automation, wanted })
+            Ok(Self { automation, wanted, apps: apps.to_vec() })
         }
     }
 
@@ -68,18 +69,20 @@ impl Reader {
 }
 
 impl Eyes for Reader {
-    type Window = HWND;
+    type Window = (App, HWND);
 
-    fn windows(&self) -> Vec<HWND> {
-        teams_windows()
+    fn windows(&self) -> Vec<(App, HWND)> {
+        let mut found = call_windows();
+        found.retain(|(app, _)| self.apps.contains(app));
+        found
     }
 
-    fn look(&self, window: &HWND) -> Option<callnames::Look> {
+    fn look(&self, (app, window): &(App, HWND)) -> Option<callnames::Look> {
         // A minimised window keeps an old picture of who speaks.
         if unsafe { IsIconic(*window) }.as_bool() {
             return None;
         }
-        callnames::look(&self.tree(*window)?)
+        callnames::look(*app, &self.tree(*window)?)
     }
 }
 
@@ -91,6 +94,7 @@ fn node(element: &IUIAutomationElement, depth: usize, left: &mut usize) -> Node 
             Ok(k) if k == UIA_ButtonControlTypeId => Kind::Button,
             Ok(k) if k == UIA_MenuItemControlTypeId => Kind::MenuItem,
             Ok(k) if k == UIA_TextControlTypeId => Kind::Text,
+            Ok(k) if k == UIA_DocumentControlTypeId => Kind::Page,
             Ok(k) if [UIA_MenuControlTypeId, UIA_MenuBarControlTypeId, UIA_ToolBarControlTypeId, UIA_TitleBarControlTypeId].contains(&k) => Kind::Bar,
             _ => Kind::Other,
         };
@@ -114,29 +118,33 @@ fn node(element: &IUIAutomationElement, depth: usize, left: &mut usize) -> Node 
     out
 }
 
-/// The visible windows a Teams call can be in: the app's own, and a browser window whose tab is Teams.
-fn teams_windows() -> Vec<HWND> {
+/// The visible windows a call can be in: those of Teams and Zoom, and a browser window whose tab is Teams or Google Meet.
+fn call_windows() -> Vec<(App, HWND)> {
     struct Search {
         programs: super::platform::Processes,
-        found: Vec<HWND>,
+        found: Vec<(App, HWND)>,
     }
     unsafe extern "system" fn each(window: HWND, data: LPARAM) -> BOOL {
         let search = unsafe { &mut *(data.0 as *mut Search) };
         let mut pid = 0;
         unsafe {
             if IsWindowVisible(window).as_bool() && GetWindowThreadProcessId(window, Some(&raw mut pid)) != 0 {
-                let teams = match search.programs.name(pid) {
-                    Some(name) if name.eq_ignore_ascii_case("ms-teams") => true,
+                let app = match search.programs.name(pid) {
+                    Some(name) if name.eq_ignore_ascii_case("ms-teams") => Some(App::Teams),
+                    // Its other windows show no call. Parts of a call belong to a helper.
+                    Some(name) if name.eq_ignore_ascii_case("Zoom") || name.eq_ignore_ascii_case("CptHost") => {
+                        let mut class = [0u16; 64];
+                        let len = GetClassNameW(window, &mut class).max(0) as usize;
+                        callnames::ZOOM_CLASSES.contains(&String::from_utf16_lossy(&class[..len]).as_str()).then_some(App::Zoom)
+                    }
                     Some(name) if super::apps::is_browser(name) => {
                         let mut text = vec![0u16; GetWindowTextLengthW(window).max(0) as usize + 1];
                         let len = GetWindowTextW(window, &mut text).max(0) as usize;
-                        String::from_utf16_lossy(&text[..len]).contains("Microsoft Teams")
+                        App::in_browser(&String::from_utf16_lossy(&text[..len]))
                     }
-                    _ => false,
+                    _ => None,
                 };
-                if teams {
-                    search.found.push(window);
-                }
+                search.found.extend(app.map(|app| (app, window)));
             }
         }
         TRUE
@@ -147,25 +155,25 @@ fn teams_windows() -> Vec<HWND> {
     search.found
 }
 
-/// What the reader sees right now, for support ("names are missing"): the structure of every Teams window, with all
+/// What the reader sees right now, for support ("names are missing"): the structure of every call window, with all
 /// words but the known buttons blanked out, so nobody's name or message leaves the computer with it.
 pub fn describe() -> String {
     let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
     let mut out = String::new();
-    match Reader::new() {
+    match Reader::new(&App::wanted(None)) {
         Ok(reader) => {
-            for window in teams_windows() {
+            for (app, window) in reader.windows() {
                 let began = Instant::now();
                 match reader.tree(window) {
                     Some(tree) => {
-                        let look = callnames::look(&tree);
-                        out += &format!("== window, read in {} ms, call: {}\n", began.elapsed().as_millis(), look.is_some());
+                        let look = callnames::look(app, &tree);
+                        out += &format!("== {app:?} window, read in {} ms, call: {}\n", began.elapsed().as_millis(), look.is_some());
                         if let Some(l) = look {
-                            out += &format!("people {}, speaking {}, me {}, muted {:?}\n", l.people.len(), l.people.iter().filter(|p| p.speaking).count(), l.people.iter().filter(|p| p.me).count(), l.muted);
+                            out += &format!("people {}{}, speaking {}, me {}, muted {:?}\n", l.people.len(), if l.more { " and more" } else { "" }, l.people.iter().filter(|p| p.speaking).count(), l.people.iter().filter(|p| p.me).count(), l.muted);
                         }
                         callnames::outline(&tree, 0, &mut out);
                     }
-                    None => out += "== window, not readable\n",
+                    None => out += &format!("== {app:?} window, not readable\n"),
                 }
             }
         }
@@ -174,5 +182,5 @@ pub fn describe() -> String {
     if com {
         unsafe { CoUninitialize() };
     }
-    if out.is_empty() { "no Teams window\n".into() } else { out }
+    if out.is_empty() { "no window of a call\n".into() } else { out }
 }
