@@ -378,9 +378,9 @@ impl Status {
             title: t("Support for your company", "Support für deine Firma").into(),
             body: t(
                 "Support by email straight from the developer, with rollout, rules and bugs. The package also pays for the further \
-                 development of Noforgetti. One flat price a year for the whole company, paid by invoice.",
+                 development of Noforgetti. One flat price a year for the whole company, paid by card or invoice.",
                 "Support per E-Mail direkt vom Entwickler, beim Verteilen, bei Regeln und bei Fehlern. Das Paket bezahlt auch die \
-                 Weiterentwicklung von Noforgetti. Ein fester Preis im Jahr für die ganze Firma, auf Rechnung.",
+                 Weiterentwicklung von Noforgetti. Ein fester Preis im Jahr für die ganze Firma, mit Karte oder auf Rechnung.",
             )
             .into(),
             actions: vec![Action::ForOrganisations],
