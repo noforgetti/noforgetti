@@ -20,8 +20,7 @@ pub fn clean(name: &str) -> Option<String> {
 
 /// The project of a note. Another program may have made a link of it ("[[Lindner]]") or a list, whose first item counts.
 pub fn of(text: &str) -> Option<String> {
-    let value = note::front_value(text, "project").filter(|v| !v.is_empty() && !v.starts_with("[]"));
-    value.or_else(|| note::front_list(text, "project").into_iter().next()).and_then(|v| clean(v.split(',').next().unwrap_or(&v)))
+    note::front_list(text, "project").into_iter().next().or_else(|| note::front_value(text, "project")).and_then(|v| clean(&v))
 }
 
 /// The note with this project, or without one. A note without a head of its own stays as it is.
@@ -111,6 +110,9 @@ mod tests {
         assert_eq!(front("project:\n  - Lindner\n  - Behrend").as_deref(), Some("Lindner"));
         assert_eq!(front("project: [Lindner, Behrend]").as_deref(), Some("Lindner"));
         assert_eq!(front("project:"), None);
+        assert_eq!(front("project: []"), None);
+        let firm = "Müller, Meier & Co. KG";
+        assert_eq!(of(&with(NOTE, Some(firm))).as_deref(), Some(firm), "a comma belongs to the name");
         let list = "---\ntitle: a\nproject:\n  - Lindner\n  - Behrend\ntags: [x]\n---\n";
         assert_eq!(with(list, Some("Neu")), "---\ntitle: a\nproject: \"Neu\"\ntags: [x]\n---\n");
     }
