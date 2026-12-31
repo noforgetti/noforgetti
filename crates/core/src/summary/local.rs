@@ -222,9 +222,9 @@ fn ensure_started(model: &'static Model, cancel: &AtomicBool) -> Result<(String,
         download::download(zip.url, &zip.local(), Some(zip.sha256), Some(zip.size), |_| {}, cancel).map_err(|e| if cancel.load(Ordering::Relaxed) { Cancelled.into() } else { e })?;
     }
     let mut args: Vec<OsString> = vec!["-m".into(), path_of(model).into()];
-    // Summaries need no thinking out loud. A few checkpoints of 50 MB are enough for the next question about the same call
-    // to be answered at once.
-    args.extend(["-c", &CONTEXT_TOKENS.to_string(), "--reasoning", "off", "--ctx-checkpoints", "3"].map(OsString::from));
+    // Summaries need no thinking out loud. Checkpoints are for going back in what was read. Here every question goes on where
+    // the last one ended (`prompt`), and making them took a third of the time of a short one.
+    args.extend(["-c", &CONTEXT_TOKENS.to_string(), "--reasoning", "off", "--ctx-checkpoints", "0"].map(OsString::from));
     let found = SERVER.ensure_started(model.id, &args, cancel)?;
     watch_idle();
     Ok(found)
@@ -243,8 +243,8 @@ impl std::fmt::Display for TooLong {
 impl std::error::Error for TooLong {}
 
 /// One chat request; starts the server first if needed.
-pub fn chat(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
-    let answer = chat_somehow(model, messages, cancel, on_text);
+pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let answer = chat_somehow(model, messages, most, cancel, on_text);
     // Stopped to make room for a call it fails as well, and then nobody has the time to read gigabytes.
     let failed = answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>() && !e.is::<http::Offline>());
     if failed && !cancel.load(Ordering::Relaxed) && remove_if_damaged(model) {
@@ -259,10 +259,10 @@ pub fn chat(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on
 /// A graphics driver can load the model and still fail or say
 /// nothing when it should answer: then the processor does it, now and until the app ends. Not while another answer is
 /// being written, which a restart would cut off.
-fn chat_somehow(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_somehow(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = SERVER.busy();
     let mut said = false;
-    let first = chat_once(model, messages, cancel, &mut |text| {
+    let first = chat_once(model, messages, most, cancel, &mut |text| {
         said |= !text.trim().is_empty();
         on_text(text);
     });
@@ -276,7 +276,7 @@ fn chat_somehow(model: &'static Model, messages: &[Message], cancel: &AtomicBool
     log::warn!("The local model gave no answer on the graphics chip; trying the processor only. {}", first.err().map(|e| format!("{e:#}")).unwrap_or_default());
     SERVER.use_cpu_only(true);
     stop();
-    let second = chat_once(model, messages, cancel, on_text);
+    let second = chat_once(model, messages, most, cancel, on_text);
     if second.as_ref().map_or(true, |answer| answer.trim().is_empty()) {
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
@@ -304,8 +304,9 @@ fn prompt(messages: &[Message], begun: &str) -> String {
     let mut out = String::new();
     for message in messages {
         // Nobody says these signs in a call, but somebody may have typed them into their notes.
-        let text = message.text.trim().replace("<|im_", "<| im_");
-        let before = if message.role == "assistant" { NO_THINKING } else { "" };
+        let text = message.text.replace("<|im_", "<| im_");
+        // An answer stays as it was given, to the letter.
+        let (before, text) = if message.role == "assistant" { (NO_THINKING, text.as_str()) } else { ("", text.trim()) };
         out += &format!("<|im_start|>{}\n{before}{text}<|im_end|>\n", message.role);
     }
     out + "<|im_start|>assistant\n" + NO_THINKING + begun
@@ -330,11 +331,12 @@ fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http
     Ok(response)
 }
 
-fn chat_once(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
-    // The limit is twice the longest summary: a small model that starts to repeat itself would go on for an hour.
-    let body = json!({"prompt": prompt(messages, ""), "temperature": 0.2, "n_predict": 4096, "stream": true, "response_fields": ["content", "stop", "stop_type"]});
-    read_answer(http::events(post(model, &body, cancel)?), cancel, on_text)
+    let body = json!({"prompt": prompt(messages, ""), "temperature": 0.2, "n_predict": most, "stream": true, "response_fields": ["content", "stop", "stop_type"]});
+    let answer = read_answer(http::events(post(model, &body, cancel)?), cancel, on_text)?;
+    trace(&body, &json!(answer));
+    Ok(answer)
 }
 
 /// The pieces of an answer as they are written; the last one says why it ends there.
@@ -369,7 +371,30 @@ fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cance
 pub fn next(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<Vec<(String, f32)>> {
     let _busy = SERVER.busy();
     let body = json!({"prompt": prompt(messages, begun), "temperature": 0.0, "n_predict": 1, "n_probs": 20, "response_fields": ["completion_probabilities"]});
-    read_next(&post(model, &body, cancel)?.json::<Value>()?).ok_or_else(|| anyhow!(could_not()))
+    read_next(&asked(model, &body, cancel)?).ok_or_else(|| anyhow!(could_not()))
+}
+
+/// The rest of the line that `begun` ends with, up to a "|" that would begin its next field.
+pub fn line(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<String> {
+    let _busy = SERVER.busy();
+    let body = json!({"prompt": prompt(messages, begun), "temperature": 0.2, "n_predict": 100, "stop": ["\n", " |"], "response_fields": ["content"]});
+    asked(model, &body, cancel)?["content"].as_str().map(str::to_string).ok_or_else(|| anyhow!(could_not()))
+}
+
+fn asked(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<Value> {
+    let answer = post(model, body, cancel)?.json::<Value>()?;
+    trace(body, &answer);
+    Ok(answer)
+}
+
+/// Questions and answers for whoever works on them: only in a debug build, and only into the file that is named.
+fn trace(body: &Value, answer: &Value) {
+    if cfg!(debug_assertions)
+        && let Some(path) = std::env::var_os("NOFORGETTI_TRACE")
+        && let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path)
+    {
+        let _ = std::io::Write::write_all(&mut file, format!("{}\n", json!({"question": body, "answer": answer})).as_bytes());
+    }
 }
 
 fn read_next(answer: &Value) -> Option<Vec<(String, f32)>> {
@@ -384,7 +409,7 @@ fn ready() -> [Message; 2] {
 
 /// Starts the built-in model and asks it for one word, so a broken download or graphics driver shows up here.
 pub fn test(model: &'static Model, cancel: &AtomicBool) -> Option<String> {
-    match chat(model, &ready(), cancel, &mut |_| {}) {
+    match chat(model, &ready(), 20, cancel, &mut |_| {}) {
         Ok(answer) if !answer.trim().is_empty() => None,
         Ok(_) => Some(t("The built-in model gave no answer.", "Das eingebaute Modell hat nicht geantwortet.").into()),
         Err(e) => Some(e.to_string()),
@@ -440,7 +465,7 @@ mod tests {
         let never = AtomicBool::new(false);
         // Not installed in a fresh models folder: asking must say what to do and must not start anything.
         if !is_installed(&MODELS[0]) {
-            let e = chat(&MODELS[0], &ready(), &never, &mut |_| {}).unwrap_err();
+            let e = chat(&MODELS[0], &ready(), 20, &never, &mut |_| {}).unwrap_err();
             assert!(e.to_string().contains("Download the built-in model"), "{e}");
             assert_eq!(SERVER.users(), 0);
         }
@@ -465,7 +490,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let started = std::time::Instant::now();
         let mut pieces = 0;
-        let answer = chat(model, &ready(), &cancel, &mut |_| pieces += 1).unwrap();
+        let answer = chat(model, &ready(), 20, &cancel, &mut |_| pieces += 1).unwrap();
         eprintln!("answer {answer:?} in {:.1} s, {pieces} pieces", started.elapsed().as_secs_f32());
         assert!(!answer.trim().is_empty() && pieces > 0);
         assert!(SERVER.is_running(), "the server stays up for the next request");

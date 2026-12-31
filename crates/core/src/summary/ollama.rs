@@ -41,11 +41,11 @@ fn no_ollama(endpoint: &str) -> anyhow::Error {
 }
 
 /// The request body, as Ollama expects it.
-pub(crate) fn chat_request(model: &str, context_tokens: usize, messages: &[Message]) -> Value {
+pub(crate) fn chat_request(model: &str, context_tokens: usize, most: usize, messages: &[Message]) -> Value {
     json!({
         "model": model,
         "stream": true,
-        "options": {"num_ctx": context_tokens, "temperature": 0.2},
+        "options": {"num_ctx": context_tokens, "num_predict": most, "temperature": 0.2},
         "messages": Message::json(messages),
     })
 }
@@ -56,7 +56,7 @@ pub fn is_cloud(model: &str) -> bool {
     model.ends_with("-cloud") || model.ends_with(":cloud")
 }
 
-pub fn chat(url: &str, model: &str, context_tokens: usize, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+pub fn chat(url: &str, model: &str, context_tokens: usize, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let endpoint = endpoint(url)?;
     if is_cloud(model) {
         // This app only talks to Ollama, but the text goes on from there.
@@ -66,7 +66,7 @@ pub fn chat(url: &str, model: &str, context_tokens: usize, messages: &[Message],
             return Err(http::Offline.into());
         }
     }
-    let response = http::post_json(&format!("{endpoint}/api/chat"), &[], &chat_request(model, context_tokens, messages)).map_err(|e| not_running(&endpoint, e))?;
+    let response = http::post_json(&format!("{endpoint}/api/chat"), &[], &chat_request(model, context_tokens, most, messages)).map_err(|e| not_running(&endpoint, e))?;
     if !(200..300).contains(&response.status) {
         let status = response.status;
         let error = response.json::<Value>().ok().and_then(|v| v["error"].as_str().map(String::from));
@@ -154,11 +154,11 @@ mod tests {
             respond("200 OK", "Content-Type: application/x-ndjson\r\n", body.as_bytes())
         });
         let mut pieces = vec![];
-        let text = chat(&format!("{url}/"), "qwen2.5:7b", 4096, &[Message::system("SYS"), Message::user("USER")], &AtomicBool::new(false), &mut |p| pieces.push(p.to_string())).unwrap();
+        let text = chat(&format!("{url}/"), "qwen2.5:7b", 4096, &[Message::system("SYS"), Message::user("USER")], 500, &AtomicBool::new(false), &mut |p| pieces.push(p.to_string())).unwrap();
         assert_eq!((text.as_str(), pieces.len()), ("Eins", 2));
         let (line, body) = seen.lock().unwrap().take().unwrap();
         assert_eq!(line, "POST /api/chat HTTP/1.1");
-        assert_eq!(body, chat_request("qwen2.5:7b", 4096, &[Message::system("SYS"), Message::user("USER")]));
+        assert_eq!(body, chat_request("qwen2.5:7b", 4096, 500, &[Message::system("SYS"), Message::user("USER")]));
         assert_eq!(body["options"]["num_ctx"], 4096);
         assert_eq!(body["stream"], true);
     }
@@ -170,12 +170,12 @@ mod tests {
             _ => respond("200 OK", "", br#"{"models":[{"name":"qwen2.5:latest"},{"name":"llama3:8b"}]}"#),
         });
         let never = AtomicBool::new(false);
-        let e = chat(&url, "x", 100, &[Message::user("u")], &never, &mut |_| {}).unwrap_err().to_string();
+        let e = chat(&url, "x", 100, &[Message::user("u")], 500, &never, &mut |_| {}).unwrap_err().to_string();
         assert!(e.contains("ollama pull x"), "{e}");
         assert_eq!(models(&url).unwrap(), ["llama3:8b", "qwen2.5:latest"]);
         assert_eq!(test(&url, "qwen2.5"), None);
         assert!(test(&url, "gemma").unwrap().contains("ollama pull gemma"));
-        assert!(chat("ftp://x", "m", 1, &[Message::user("u")], &never, &mut |_| {}).unwrap_err().to_string().contains("valid Ollama address"));
+        assert!(chat("ftp://x", "m", 1, &[Message::user("u")], 9, &never, &mut |_| {}).unwrap_err().to_string().contains("valid Ollama address"));
         let other = serve(|_| respond("200 OK", "", b"<html>hi</html>"));
         assert!(models(&other).unwrap_err().to_string().contains("does not look like Ollama"));
     }

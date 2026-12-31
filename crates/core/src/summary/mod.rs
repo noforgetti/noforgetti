@@ -76,21 +76,19 @@ impl<'a> Ctl<'a> {
 
     /// One request; with `stream` the pieces go to `on_text` as they arrive, else only the status line moves.
     pub(crate) fn chat(&mut self, config: &Config, system: &str, user: &str, stream: bool) -> Result<Answer> {
-        self.talk(config, &[Message::system(system), Message::user(user)], stream)
+        let mut answer = self.talk(config, &[Message::system(system), Message::user(user)], ANSWER, stream)?;
+        answer.text = said(&answer.text)?;
+        Ok(answer)
     }
 
     /// The next answer in a conversation. More than one question only for a model on this computer: it remembers what it
-    /// has read, while a provider would be sent, and paid for, the whole call again.
-    pub(crate) fn talk(&mut self, config: &Config, messages: &[Message], stream: bool) -> Result<Answer> {
+    /// has read, while a provider would be sent, and paid for, the whole call again. The text is as the model wrote it, to
+    /// go on from; [`said`] makes an answer of it. `most` is how many tokens it may take, on this computer: a small model that
+    /// begins to repeat itself does not stop by itself, and wrote for eight minutes where a line was wanted.
+    pub(crate) fn talk(&mut self, config: &Config, messages: &[Message], most: usize, stream: bool) -> Result<Answer> {
         self.check()?;
         let cancel = self.cancel;
-        let mut answer = if stream { chat(config, messages, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, messages, cancel, &mut |_| {}) }?;
-        answer.text = note_text::bare(&answer.text);
-        // Half an hour of a call must not be missing from its summary without a word.
-        if answer.text.is_empty() {
-            bail!(t("The model gave an empty answer. Please try again.", "Das Modell hat nichts geantwortet. Versuch es bitte noch einmal."));
-        }
-        Ok(answer)
+        if stream { chat(config, messages, most, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, messages, most, cancel, &mut |_| {}) }
     }
 
     /// How the model would go on after `begun`, see [`local::next`]; `None` where only whole answers can be had.
@@ -101,6 +99,25 @@ impl<'a> Ctl<'a> {
         }
         local::next(local::model(&config.summary.local_model), messages, begun, self.cancel).map(Some)
     }
+
+    /// The rest of the line that `begun` ends with, see [`local::line`]. Only for a model that [`Ctl::next`] works with.
+    pub(crate) fn line(&mut self, config: &Config, messages: &[Message], begun: &str) -> Result<String> {
+        self.check()?;
+        local::line(local::model(&config.summary.local_model), messages, begun, self.cancel)
+    }
+}
+
+/// The longest answer to a question that may have any answer, in tokens: twice the longest summary.
+pub(crate) const ANSWER: usize = 4096;
+
+/// What a model answered, without anything around it. Half an hour of a call must not be missing from its summary without a
+/// word, so nothing at all is an error.
+pub(crate) fn said(answer: &str) -> Result<String> {
+    let text = note_text::bare(answer);
+    if text.is_empty() {
+        bail!(t("The model gave an empty answer. Please try again.", "Das Modell hat nichts geantwortet. Versuch es bitte noch einmal."));
+    }
+    Ok(text)
 }
 
 /// One turn of a conversation with a model.
@@ -286,7 +303,7 @@ pub fn not_set_up() -> anyhow::Error {
 /// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in.
 /// Fails with [`Offline`] before any work when offline mode is on and the provider is not on this computer,
 /// and with [`Cancelled`] when `cancel` is set.
-fn chat(config: &Config, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
+fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
     if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
         return Err(Offline.into());
     }
@@ -297,11 +314,11 @@ fn chat(config: &Config, messages: &[Message], cancel: &AtomicBool, on_text: &mu
         Provider::NotSet => Err(not_set_up()),
         Provider::Local => {
             let model = local::model(&s.local_model);
-            let text = local::chat(model, messages, cancel, on_text)?;
+            let text = local::chat(model, messages, most, cancel, on_text)?;
             Ok(Answer { text, source: t("{} on this computer", "{} auf diesem Rechner").replace("{}", model.name) })
         }
         Provider::Ollama => {
-            let text = ollama::chat(&s.ollama_url, &s.ollama_model, ollama::CONTEXT_TOKENS, messages, cancel, on_text)?;
+            let text = ollama::chat(&s.ollama_url, &s.ollama_model, ollama::CONTEXT_TOKENS, messages, most, cancel, on_text)?;
             Ok(Answer { text, source: format!("Ollama ({})", s.ollama_model) })
         }
         Provider::ChatGpt => {
@@ -386,17 +403,17 @@ mod tests {
         let mut c = config("chatgpt");
         c.privacy.offline = true;
         let never = AtomicBool::new(false);
-        let e = chat(&c, &[Message::system("s"), Message::user("u")], &never, &mut |_| {}).unwrap_err();
+        let e = chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}).unwrap_err();
         assert!(e.is::<Offline>(), "{e:#}");
         assert!(test_connection(&c, &never).unwrap().contains("Offline"));
         c.summary.provider = "api".into();
-        assert!(chat(&c, &[Message::system("s"), Message::user("u")], &never, &mut |_| {}).unwrap_err().is::<Offline>());
+        assert!(chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}).unwrap_err().is::<Offline>());
     }
 
     #[test]
     fn nothing_is_chosen_nothing_is_sent() {
         let never = AtomicBool::new(false);
-        let e = chat(&config(""), &[Message::user("u")], &never, &mut |_| {}).unwrap_err();
+        let e = chat(&config(""), &[Message::user("u")], 9, &never, &mut |_| {}).unwrap_err();
         assert!(e.to_string().contains("AI model"), "{e}");
     }
 }
