@@ -207,9 +207,9 @@ fn local_group(m: &Model, cx: &App) -> Div {
         }
         facts.push(i18n::size(if installed { model.bytes } else { local::download_size(model).max(model.bytes) }));
         if id == "qwen3.5-9b" {
-            facts.push(t("more accurate, takes longer", "genauer, braucht länger").to_string());
+            facts.push(t("more accurate, takes longer", "genauer, dauert länger").to_string());
         }
-        facts.push(t("needs {} GB of memory", "braucht {} GB Arbeitsspeicher").replace("{}", &model.ram_gb.to_string()));
+        facts.push(t("needs {}\u{a0}GB of memory", "braucht {}\u{a0}GB Arbeitsspeicher").replace("{}", &model.ram_gb.to_string()));
         if ram > 0 && model.ram_gb > ram {
             facts.push(t("this computer has {} GB", "dieser Rechner hat {} GB").replace("{}", &ram.to_string()));
         }
