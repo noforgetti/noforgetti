@@ -442,9 +442,10 @@ pub fn next(model: &'static Model, messages: &[Message], begun: &str, cancel: &A
 }
 
 /// The rest of the line that `begun` ends with, up to a "|" that would begin its next field.
+/// Always the likeliest words: every line is written like the ones before it, and one odd beginning makes all of them odd.
 pub fn line(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<String> {
     let _busy = SERVER.busy();
-    let body = json!({"prompt": prompt(messages, begun), "temperature": 0.2, "n_predict": 100, "stop": ["\n", " |"], "response_fields": ["content"]});
+    let body = json!({"prompt": prompt(messages, begun), "temperature": 0.0, "n_predict": 100, "stop": ["\n", " |"], "response_fields": ["content"]});
     asked(model, &body, cancel)?["content"].as_str().map(str::to_string).ok_or_else(|| anyhow!(could_not()))
 }
 
