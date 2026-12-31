@@ -148,7 +148,7 @@ We receive no call data. Recordings, transcripts and notes are made on your comp
 | Service | Used for | Data |
 |---|---|---|
 | Link, Stripe's checkout (Link, LLC and Stripe Payments Europe, Ltd.) | Takes the payment for the supporter licence, calculates VAT and issues invoices, and handles refunds, under [Link's own privacy policy](https://link.com/privacy) | Purchase data |
-| Stripe Payments Europe, Ltd. | Sends the invoice for a support package | Company, address, email address, VAT number, amount |
+| Stripe Payments Europe, Ltd. | Sends the invoice for a support package and takes the payment | Company, address, email address, VAT number, amount, payment details |
 | Google (Google Workspace) | Our mailbox hello@noforgetti.com | What you write to us |
 | Cloudflare, Inc. | Runs the licence server `license.noforgetti.com` with the order form for us and sends its emails | What you enter in the order form, for two days; name or company on the licence, email address, number of people, subscription period; at renewal the licence ID |
 | GitHub, Inc. | Downloads, update check and the website (GitHub Pages) | IP address of the request, the app version in the user agent |

@@ -56,6 +56,7 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   const page = await (await at(env, `/order/confirm?t=${t}`)).text();
   assert.match(page, /Muster GmbH/);
   assert.match(page, /583,10/);
+  assert.match(page, /sofort online mit Karte oder überweist in 14 Tagen/);
   assert.equal(calls.length, 0, "opening the link orders nothing");
 
   assert.match(await (await at(env, "/order/place", { t })).text(), /https:\/\/invoice\.stripe\.com\/i\/1/);
@@ -66,7 +67,11 @@ test("a German company orders and gets its invoice, without anybody acting", asy
   assert.equal(sub["items[0][price]"], "p_s");
   assert.equal(sub["default_tax_rates[0]"], "txr_19");
   assert.equal(sub["metadata[people]"], "40");
-  assert.equal(sub["payment_settings[payment_method_types][0]"], "customer_balance");
+  // The customer chooses on the invoice page: card at once, or bank transfer within 14 days.
+  assert.equal(sub["payment_settings[payment_method_types][0]"], "card");
+  assert.equal(sub["payment_settings[payment_method_types][1]"], "customer_balance");
+  assert.equal(sub["collection_method"], "send_invoice");
+  assert.equal(sub["days_until_due"], "14");
   assert.equal(env.mails.length, 2);
   assert.equal(env.mails[1].to, "hello@noforgetti.com");
   assert.match(env.mails[1].text, /Du musst nichts tun/);

@@ -148,7 +148,7 @@ Wir erhalten keine Gesprächsdaten. Aufnahmen, Transkripte und Notizen entstehen
 | Dienst | Wofür | Welche Daten |
 |---|---|---|
 | Link, die Kasse von Stripe (Link, LLC und Stripe Payments Europe, Ltd.) | Zahlung für die Unterstützer-Lizenz, Umsatzsteuer, Rechnung und Erstattung, nach der eigenen [Datenschutzerklärung von Link](https://link.com/privacy) | Kaufdaten |
-| Stripe Payments Europe, Ltd. | Verschickt die Rechnung für ein Support-Paket | Firma, Anschrift, E-Mail-Adresse, USt-IdNr., Betrag |
+| Stripe Payments Europe, Ltd. | Verschickt die Rechnung für ein Support-Paket und nimmt die Zahlung an | Firma, Anschrift, E-Mail-Adresse, USt-IdNr., Betrag, Zahlungsdaten |
 | Google (Google Workspace) | Unser Postfach hello@noforgetti.com | Was ihr uns schreibt |
 | Cloudflare, Inc. | Betreibt für uns den Lizenz-Server `license.noforgetti.com` mit dem Bestellformular und verschickt dessen E-Mails | Was ihr ins Bestellformular eintragt, für zwei Tage; Name oder Firma auf der Lizenz, E-Mail-Adresse, Zahl der Personen, Laufzeit; bei der Verlängerung die Lizenz-ID |
 | GitHub, Inc. | Downloads, Update-Prüfung und die Website (GitHub Pages) | IP-Adresse beim Abruf, die App-Version im User-Agent |

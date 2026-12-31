@@ -1,6 +1,6 @@
 # Noforgetti Support-Paket
 
-Stand 30. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
+Stand 31. Dezember 2026. Diese deutsche Fassung ist maßgeblich. [English version below.](#english)
 
 Noforgetti ist Open Source unter der [GNU GPL 3.0](LICENSE) und für alle kostenlos, auch in Firmen jeder Größe. Nichts wird gesperrt. Mit einem Support-Paket bekommen Firmen und Organisationen Support per E-Mail und eine Rechnung, und sie bezahlen die Weiterentwicklung von Noforgetti. Kaufen muss es niemand.
 
@@ -43,7 +43,7 @@ Bitte schick uns keine Aufnahmen, Transkripte oder Notizen. Zum Helfen brauchen 
 
 ## 5. Preis, Laufzeit, Kündigung
 
-(1) Es gelten die Preise aus der Tabelle. Die Rechnung kommt per E-Mail, wir verschicken sie über Stripe; sie ist innerhalb von 14 Tagen per Überweisung in Euro zu zahlen.
+(1) Es gelten die Preise aus der Tabelle. Die Rechnung kommt per E-Mail, wir verschicken sie über Stripe; sie ist innerhalb von 14 Tagen in Euro zu zahlen, online mit Karte oder per Überweisung.
 
 (2) Die Laufzeit ist ein Jahr ab Rechnungsdatum. Sie verlängert sich um jeweils ein Jahr, wenn niemand kündigt. Mindestens sechs Wochen vorher erinnern wir dich per E-Mail.
 
@@ -81,7 +81,7 @@ Während einer Laufzeit ändern wir diese Bedingungen nicht zu deinem Nachteil. 
 
 # Noforgetti support package (English translation)
 
-As of 30 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
+As of 31 December 2026. This is a translation for convenience; if it differs from the German version, the German version applies.
 
 Noforgetti is open source under the [GNU GPL 3.0](LICENSE) and free for everyone, in companies of any size too. Nothing is locked. With a support package, companies and organisations get support by email and an invoice, and they pay for the further development of Noforgetti. Nobody has to buy it.
 
@@ -124,7 +124,7 @@ Please do not send us recordings, transcripts or notes. We do not need them to h
 
 ## 5. Price, term, cancellation
 
-(1) The prices in the table apply. The invoice comes by email, sent through Stripe; it is payable by bank transfer in euros within 14 days.
+(1) The prices in the table apply. The invoice comes by email, sent through Stripe; it is payable in euros within 14 days, online by card or by bank transfer.
 
 (2) The term is one year from the date of the invoice and renews by one year at a time unless somebody cancels. We remind you by email at least six weeks before.
 

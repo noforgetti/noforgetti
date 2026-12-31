@@ -1,4 +1,5 @@
-// Ordering a support package without anybody acting: form -> confirmation link by email -> invoice by Stripe.
+// Ordering a support package without anybody acting: form -> confirmation link by email -> invoice by Stripe,
+// paid online by card at once or by bank transfer within 14 days.
 //
 // An invoice goes out only to an address whose owner opened the link and pressed the button, so nobody can have
 // invoices sent to strangers. Whatever cannot be done automatically (Stripe refuses, a VAT number cannot be checked,
@@ -52,8 +53,8 @@ function form(env, lang, v, error = "") {
     })
     .join("");
   const res = page(
-    T("Order by invoice", "Auf Rechnung bestellen"),
-    `<p class="lead">${T("Support by email for your company. The package also pays for the further development of Noforgetti. You pay by bank transfer within 14 days.", "Support per E-Mail für eure Firma. Das Paket bezahlt auch die Weiterentwicklung von Noforgetti. Ihr überweist in 14 Tagen.")}</p>
+    T("Order a support package", "Support-Paket bestellen"),
+    `<p class="lead">${T("Support by email for your company. The package also pays for the further development of Noforgetti. You pay online by card, or by bank transfer within 14 days.", "Support per E-Mail für eure Firma. Das Paket bezahlt auch die Weiterentwicklung von Noforgetti. Ihr bezahlt sofort online mit Karte oder überweist in 14 Tagen.")}</p>
      ${error ? `<p class="error" role="alert">${error}</p>` : ""}
      <form class="order" method="post" action="/order/send">
      <input type="hidden" name="lang" value="${lang}">
@@ -166,7 +167,7 @@ export async function orderSend(request, env) {
     lang: order.lang,
     subject: T("Please confirm your order", "Bitte bestätigt eure Bestellung"),
     title: T("Please confirm your order", "Bitte bestätigt eure Bestellung"),
-    lead: T("Have a quick look at it first. After that the invoice comes by email.", "Seht sie euch kurz an. Danach kommt die Rechnung per E-Mail."),
+    lead: T("Have a quick look at it first. After that you pay online by card, or by bank transfer within 14 days.", "Seht sie euch kurz an. Danach bezahlt ihr sofort online mit Karte oder überweist in 14 Tagen."),
     facts: [
       [T("Package", "Paket"), p[order.lang]],
       [T("Price", "Preis"), `${euro(totalCents(order) / 100, order.lang)} ${T("a year", "im Jahr")}${taxOf(order).rate ? T(", 19% VAT included", ", mit 19\u00a0% Umsatzsteuer") : ""}`],
@@ -176,7 +177,7 @@ export async function orderSend(request, env) {
   });
   return page(
     T("Look into your inbox", "Schaut in euer Postfach"),
-    `<p>${T(`We sent a link to <b>${esc(order.email)}</b>. Open it, check the order and confirm it. Then the invoice comes.`, `Wir haben einen Link an <b>${esc(order.email)}</b> geschickt. Öffnet ihn, prüft die Bestellung und bestätigt sie. Dann kommt die Rechnung.`)}</p>
+    `<p>${T(`We sent a link to <b>${esc(order.email)}</b>. Open it, check the order and confirm it. Then you can pay.`, `Wir haben einen Link an <b>${esc(order.email)}</b> geschickt. Öffnet ihn, prüft die Bestellung und bestätigt sie. Dann könnt ihr bezahlen.`)}</p>
      <p class="small">${T("Nothing after a few minutes? Look into the spam folder or write to", "Nach ein paar Minuten nichts da? Schaut im Spam-Ordner nach oder schreibt an")} <a href="mailto:${US}">${US}</a>.</p>`,
     "",
     order.lang,
@@ -232,8 +233,8 @@ export async function orderConfirm(url, env, request) {
      ${row(T("Price", "Preis"), euro(p.net, o.lang))}
      ${row(T("VAT", "Umsatzsteuer"), tax.rate ? `${euro((p.net * tax.rate) / 100, o.lang)} (${tax.rate} %)` : T("none on this invoice", "keine auf dieser Rechnung"))}
      ${row(`<b>${T("Total", "Gesamt")}</b>`, `<b>${euro(totalCents(o) / 100, o.lang)}</b>`)}</dl>
-     <form method="post" action="/order/place"><input type="hidden" name="t" value="${esc(token)}"><button class="button">${T("Order and get the invoice", "Zahlungspflichtig bestellen")}</button></form>
-     <p class="small">${T(`You pay by bank transfer within 14 days. The package renews every year at the same price; we remind you at least six weeks before, and you can cancel until the last day. <a href="${TERMS}#english">Terms</a>`, `Ihr überweist in 14 Tagen. Das Paket verlängert sich jedes Jahr zum gleichen Preis; wir erinnern euch mindestens sechs Wochen vorher, und kündigen könnt ihr bis zum letzten Tag. <a href="${TERMS}">Bedingungen</a>`)}</p>
+     <form method="post" action="/order/place"><input type="hidden" name="t" value="${esc(token)}"><button class="button">${T("Order and pay", "Zahlungspflichtig bestellen")}</button></form>
+     <p class="small">${T(`Next you pay online by card, or by bank transfer within 14 days. The package renews every year at the same price; we remind you at least six weeks before, and you can cancel until the last day. <a href="${TERMS}#english">Terms</a>`, `Danach bezahlt ihr sofort online mit Karte oder überweist in 14 Tagen. Das Paket verlängert sich jedes Jahr zum gleichen Preis; wir erinnern euch mindestens sechs Wochen vorher, und kündigen könnt ihr bis zum letzten Tag. <a href="${TERMS}">Bedingungen</a>`)}</p>
      <p class="small">${T("Something wrong?", "Stimmt etwas nicht?")} <a href="/order?lang=${o.lang}&package=${o.package}">${T("Start again", "Neu anfangen")}</a></p>`,
     "",
     o.lang,
@@ -243,9 +244,10 @@ export async function orderConfirm(url, env, request) {
 function ordered(o) {
   const T = say(o.lang);
   return page(
-    T("Thank you, that's it", "Danke, das war's"),
+    T("Thank you for your order", "Danke für eure Bestellung"),
     o.url
-      ? `<p>${T(`The invoice is on its way to <b>${esc(o.email)}</b>. You can also open it here:`, `Die Rechnung ist unterwegs an <b>${esc(o.email)}</b>. Ihr könnt sie auch hier öffnen:`)}</p><p><a class="button" href="${esc(o.url)}">${T("Open the invoice", "Rechnung öffnen")}</a></p>
+      ? `<p>${T("Pay online by card now, or by bank transfer within 14 days. The next page has both, and the invoice as a PDF.", "Bezahlt jetzt online mit Karte oder überweist in 14 Tagen. Auf der nächsten Seite findet ihr beides, dazu die Rechnung als PDF.")}</p><p><a class="button" href="${esc(o.url)}">${T("Continue to payment", "Weiter zur Zahlung")}</a></p>
+         <p>${T(`The invoice is also on its way to <b>${esc(o.email)}</b>.`, `Die Rechnung ist auch unterwegs an <b>${esc(o.email)}</b>.`)}</p>
          <p>${T("Your support starts now: just write to", "Euer Support beginnt jetzt: Schreibt einfach an")} <a href="mailto:${US}">${US}</a>. ${T("Once the money has arrived, the licence file with your company's name comes by email.", "Sobald das Geld da ist, kommt die Lizenzdatei mit eurem Firmennamen per E-Mail.")}</p>`
       : `<p>${T(`Your order has arrived. We send the invoice to <b>${esc(o.email)}</b>.`, `Eure Bestellung ist da. Die Rechnung schicken wir an <b>${esc(o.email)}</b>.`)}</p>`,
     "",
@@ -360,7 +362,8 @@ export async function invoice(o, env, token) {
     collection_method: "send_invoice",
     days_until_due: 14,
     payment_settings: {
-      payment_method_types: ["customer_balance"],
+      // Stripe's invoice page offers both: a card for whoever wants to pay at once, and a bank transfer.
+      payment_method_types: ["card", "customer_balance"],
       payment_method_options: { customer_balance: { funding_type: "bank_transfer", bank_transfer: { type: "eu_bank_transfer", eu_bank_transfer: { country: "DE" } } } },
     },
     invoice_settings: { account_tax_ids: env.ACCOUNT_TAX_IDS.split(",") },
