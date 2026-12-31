@@ -549,7 +549,7 @@ fn best(languages: &[String], pc: &Machine, get: &dyn Fn(&str) -> Option<&'stati
     // Whoever also speaks one of the languages only Parakeet knows keeps Parakeet.
     let knows = |m: &&SpeechModel| m.languages.contains(&first.as_str()) && languages.iter().all(|l| m.languages.contains(&l.as_str()) || !parakeet_knows(l));
     let fits = |id| get(id).filter(knows).filter(|m| u64::from(m.ram_gb) <= pc.ram_gb);
-    let large = fits("cohere").filter(|_| pc.graphics == Graphics::Strong);
+    let large = fits("cohere").filter(|_| pc.graphics >= Graphics::Strong);
     if let Some(model) = large.or_else(|| fits("cohere-nano")).or_else(|| fits("cohere").filter(|_| !parakeet_knows(first))) {
         return (model, if parakeet_knows(first) { auto } else { first.clone() });
     }
@@ -655,7 +655,7 @@ mod tests {
             (model.id, set)
         };
         assert_eq!(pick("de", 16, Graphics::Strong), ("cohere", "auto".into()));
-        assert_eq!(pick("en", 64, Graphics::Strong), ("cohere", "auto".into()));
+        assert_eq!(pick("en", 64, Graphics::Roomy), ("cohere", "auto".into()));
         assert_eq!(pick("de", 8, Graphics::Strong), ("cohere-nano", "auto".into()), "the large one needs the memory");
         assert_eq!(pick("de", 64, Graphics::Modest), ("cohere-nano", "auto".into()), "and the chip");
         assert_eq!(pick("de", 32, Graphics::None), ("cohere-nano", "auto".into()));

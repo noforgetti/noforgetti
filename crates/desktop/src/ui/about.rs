@@ -110,17 +110,17 @@ fn this_computer(cx: &App) -> Div {
         ),
     };
     let summary = match pc.local_summary() {
-        LocalSummary::Large if cfg!(target_os = "macos") => t(
-            "Both models fit, the careful Qwen 3.5 9B too. An hour of call takes about 5 to 15 minutes.",
-            "Beide Modelle passen, auch das sorgfältige Qwen 3.5 9B. Eine Stunde Gespräch dauert etwa 5 bis 15 Minuten.",
-        ),
         LocalSummary::Large => t(
-            "Both models fit, the careful Qwen 3.5 9B too. An hour of call takes about 5 to 15 minutes with a graphics chip, clearly longer without.",
-            "Beide Modelle passen, auch das sorgfältige Qwen 3.5 9B. Eine Stunde Gespräch dauert mit Grafikchip etwa 5 bis 15 Minuten, ohne deutlich länger.",
+            "Both models fit, the more accurate Qwen 3.5 9B too. An hour of call takes about 5 to 20 minutes.",
+            "Beide Modelle passen, auch das genauere Qwen 3.5 9B. Eine Stunde Gespräch dauert etwa 5 bis 20 Minuten.",
+        ),
+        LocalSummary::LargeIsSlow => t(
+            "Both models fit. Qwen 3.5 4B is the better choice here: the more accurate 9B takes much longer on this computer.",
+            "Beide Modelle passen. Hier ist Qwen 3.5 4B die bessere Wahl: Das genauere 9B braucht auf diesem Rechner deutlich länger.",
         ),
         LocalSummary::Small => t(
-            "Qwen 3.5 4B fits. The more careful 9B needs 16 GB of memory.",
-            "Qwen 3.5 4B passt. Das sorgfältigere 9B braucht 16 GB Arbeitsspeicher.",
+            "Qwen 3.5 4B fits. The more accurate 9B needs 16 GB of memory.",
+            "Qwen 3.5 4B passt. Das genauere 9B braucht 16 GB Arbeitsspeicher.",
         ),
         LocalSummary::None => t(
             "Summaries on the computer need at least 8 GB of memory. Use ChatGPT or an API key for them instead.",

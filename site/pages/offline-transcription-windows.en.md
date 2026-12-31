@@ -16,7 +16,7 @@ Noforgetti turns speech into text on your Windows computer without the internet.
 **For a computer that may go online once:**
 
 1. Install Noforgetti and switch on **Completely offline** on the first page. It downloads the Parakeet speech model once, about 670 MB, and nothing after that.
-2. If you want summaries, too, download the built-in model under *Settings → Summary*. Noforgetti asks whether it may go online once for that. Qwen 3.5 comes in two sizes: 4B, about 3 GB, needs 8 GB of RAM; and 9B, about 5.7 GB, needs 16 GB and makes fewer things up.
+2. If you want summaries, too, download the built-in model under *Settings → Summary*. Noforgetti asks whether it may go online once for that. Qwen 3.5 comes in two sizes: 4B, about 3 GB, needs 8 GB of RAM; and 9B, about 5.7 GB, needs 16 GB, takes longer and is more accurate with long calls.
 3. From now on Noforgetti transcribes calls and files, summarises and answers questions about your notes, all on the computer.
 
 In Offline mode there are no updates, no licence renewal, no feedback and no crash reports, and ChatGPT and API keys are switched off. The window says "Offline" at the bottom left.

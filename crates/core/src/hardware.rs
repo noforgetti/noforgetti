@@ -15,7 +15,7 @@ pub struct Machine {
     pub graphics: Graphics,
 }
 
-/// What the graphics chip is good for, for a speech model of 2 GB that works on it (`llama`).
+/// What the graphics chip is good for, for the models that work on it (`llama`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Graphics {
     /// None, or none that llama.cpp could use: the processor does it all.
@@ -23,8 +23,10 @@ pub enum Graphics {
     None,
     /// One that is old or small: only the small models.
     Modest,
-    /// The large one takes a fraction of the call's time.
+    /// The large speech model of 2 GB takes a fraction of the call's time.
     Strong,
+    /// It has room for the large summary model as well, which takes 7 GB with what it works with.
+    Roomy,
 }
 
 /// Read once: the registry and the memory query are cheap, but the Info page draws many times a second.
@@ -59,7 +61,7 @@ pub fn since_boot() -> f64 {
 /// How well the computer suits Noforgetti, from tiers measured on real laptops in December 2026.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
-    /// 16 GB and 8 threads or more: transcripts come quickly, both local summary models fit.
+    /// 16 GB and 8 threads or more: transcripts come quickly, the memory is enough for both local summary models.
     Good,
     /// 8 GB and 4 threads or more: everything works, transcripts take longer, the smaller summary model fits.
     Enough,
@@ -67,11 +69,13 @@ pub enum Fit {
     Below,
 }
 
-/// Which model for summaries on the computer fits the memory.
+/// Which model for summaries on the computer suits it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LocalSummary {
-    /// Qwen 3.5 9B (16 GB).
+    /// Qwen 3.5 9B (16 GB, and a graphics chip that has room for it).
     Large,
+    /// The memory is enough for it, but without such a chip it takes much longer. So Qwen 3.5 4B.
+    LargeIsSlow,
     /// Qwen 3.5 4B (8 GB).
     Small,
     None,
@@ -93,7 +97,8 @@ impl Machine {
     pub fn local_summary(&self) -> LocalSummary {
         match self.ram_gb {
             0 => LocalSummary::Small,
-            r if r >= 16 => LocalSummary::Large,
+            r if r >= 16 && self.graphics == Graphics::Roomy => LocalSummary::Large,
+            r if r >= 16 => LocalSummary::LargeIsSlow,
             r if r >= 8 => LocalSummary::Small,
             _ => LocalSummary::None,
         }
@@ -180,7 +185,7 @@ pub fn behind_everything() {}
 /// Every Mac with Apple silicon has a chip that is up to it.
 #[cfg(not(windows))]
 fn graphics() -> Graphics {
-    if cfg!(all(target_os = "macos", target_arch = "aarch64")) { Graphics::Strong } else { Graphics::None }
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) { Graphics::Roomy } else { Graphics::None }
 }
 
 /// The best of the graphics chips. Asked of Windows, which knows them without loading a driver into this program: one of
@@ -230,13 +235,15 @@ fn class(maker: u32, name: &str, own: u64) -> Graphics {
     const AMD: u32 = 0x1002;
     const INTEL: u32 = 0x8086;
     let name = name.to_ascii_lowercase();
-    // The large model and what it works with; cards are sold with 4 GB and report a little less.
-    let roomy = own > 3_500_000_000;
+    // A model and what it works with; cards are sold with 4 and 8 GB and report a little less.
+    let (enough, roomy) = (own > 3_500_000_000, own > 7_500_000_000);
     match maker {
-        NVIDIA | AMD if roomy => Graphics::Strong,
+        NVIDIA | AMD if roomy => Graphics::Roomy,
         // Part of the processor, with the computer's memory: "680M", "780M", "8060S" and what came after them.
-        AMD if name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() >= 4 && w.ends_with(['m', 's']) && w[..w.len() - 1].parse::<u32>().is_ok_and(|n| n >= 600)) => Graphics::Strong,
-        INTEL if name.contains("arc") => Graphics::Strong,
+        AMD if name.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w.len() >= 4 && w.ends_with(['m', 's']) && w[..w.len() - 1].parse::<u32>().is_ok_and(|n| n >= 600)) => Graphics::Roomy,
+        NVIDIA | AMD if enough => Graphics::Strong,
+        // The one in the processor has next to nothing of its own and takes what it needs from the computer.
+        INTEL if name.contains("arc") => if roomy || own < 1_500_000_000 { Graphics::Roomy } else { Graphics::Strong },
         NVIDIA | AMD | INTEL => Graphics::Modest,
         // Virtual ones, and Qualcomm's (`llama::leaves_graphics_alone`).
         _ => Graphics::None,
@@ -313,7 +320,10 @@ mod tests {
         assert_eq!(m(2, 16).fit(), Fit::Below);
         assert_eq!(m(8, 4).fit(), Fit::Below);
         assert_eq!(m(8, 0).fit(), Fit::Good, "unknown memory does not count against the computer");
-        assert_eq!(m(8, 16).local_summary(), LocalSummary::Large);
+        assert_eq!(m(8, 16).local_summary(), LocalSummary::LargeIsSlow);
+        assert_eq!(Machine { graphics: Graphics::Strong, ..m(8, 16) }.local_summary(), LocalSummary::LargeIsSlow, "a card of 4 GB has no room for it");
+        assert_eq!(Machine { graphics: Graphics::Roomy, ..m(8, 16) }.local_summary(), LocalSummary::Large);
+        assert_eq!(Machine { graphics: Graphics::Roomy, ..m(8, 8) }.local_summary(), LocalSummary::Small);
         assert_eq!(m(8, 12).local_summary(), LocalSummary::Small);
         assert_eq!(m(8, 4).local_summary(), LocalSummary::None);
     }
@@ -339,15 +349,17 @@ mod tests {
     fn a_graphics_chip_is_judged_by_its_name_and_memory() {
         const GB: u64 = 1 << 30;
         for (maker, name, own, class_) in [
-            (0x10DE, "NVIDIA GeForce RTX 4060 Laptop GPU", 8 * GB - 200_000_000, Graphics::Strong),
+            (0x10DE, "NVIDIA GeForce RTX 4060 Laptop GPU", 8 * GB - 200_000_000, Graphics::Roomy),
+            (0x10DE, "NVIDIA GeForce RTX 4050 Laptop GPU", 6 * GB - 200_000_000, Graphics::Strong),
             (0x10DE, "NVIDIA GeForce GTX 1650", 4 * GB - 170_000_000, Graphics::Strong),
             (0x10DE, "NVIDIA GeForce MX150", 2 * GB, Graphics::Modest),
-            (0x1002, "AMD Radeon RX 7600", 8 * GB, Graphics::Strong),
-            (0x1002, "AMD Radeon(TM) 780M", GB / 2, Graphics::Strong),
-            (0x1002, "AMD Radeon 890M Graphics", GB / 2, Graphics::Strong),
+            (0x1002, "AMD Radeon RX 7600", 8 * GB, Graphics::Roomy),
+            (0x1002, "AMD Radeon(TM) 780M", GB / 2, Graphics::Roomy),
+            (0x1002, "AMD Radeon 890M Graphics", 4 * GB, Graphics::Roomy),
             (0x1002, "AMD Radeon(TM) Graphics", GB / 2, Graphics::Modest),
             (0x1002, "AMD Radeon(TM) Vega 8 Graphics", 2 * GB, Graphics::Modest),
-            (0x8086, "Intel(R) Arc(TM) 140V GPU (16GB)", GB / 8, Graphics::Strong),
+            (0x8086, "Intel(R) Arc(TM) 140V GPU (16GB)", GB / 8, Graphics::Roomy),
+            (0x8086, "Intel(R) Arc(TM) A380 Graphics", 6 * GB, Graphics::Strong),
             (0x8086, "Intel(R) Iris(R) Xe Graphics", GB / 8, Graphics::Modest),
             (0x8086, "Intel(R) UHD Graphics 620", GB / 8, Graphics::Modest),
             (0x4D4F_4351, "Qualcomm(R) Adreno(TM) X1-85 GPU", 0, Graphics::None),

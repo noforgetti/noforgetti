@@ -16,7 +16,7 @@ Noforgetti wandelt Sprache auf deinem Windows-Rechner in Text um, ohne Internet.
 **Für einen Rechner, der einmal online gehen darf:**
 
 1. Installiere Noforgetti und schalte auf der ersten Seite **Komplett offline** ein. Es lädt einmal das Sprachmodell Parakeet, etwa 670 MB, und danach nichts mehr.
-2. Willst du auch Zusammenfassungen, lade unter *Einstellungen → Zusammenfassung* das eingebaute Modell. Noforgetti fragt, ob es dafür einmal ins Internet darf. Qwen 3.5 gibt es in zwei Größen: 4B mit etwa 3 GB, braucht 8 GB Arbeitsspeicher, und 9B mit etwa 5,7 GB, braucht 16 GB und erfindet weniger.
+2. Willst du auch Zusammenfassungen, lade unter *Einstellungen → Zusammenfassung* das eingebaute Modell. Noforgetti fragt, ob es dafür einmal ins Internet darf. Qwen 3.5 gibt es in zwei Größen: 4B mit etwa 3 GB, braucht 8 GB Arbeitsspeicher, und 9B mit etwa 5,7 GB, braucht 16 GB, dauert länger und ist bei langen Gesprächen genauer.
 3. Ab jetzt transkribiert Noforgetti Gespräche und Dateien, fasst zusammen und beantwortet Fragen zu deinen Notizen, alles auf dem Rechner.
 
 Im Offline-Modus gibt es keine Updates, keine Lizenzverlängerung, kein Feedback und keine Absturzberichte, und ChatGPT und API-Schlüssel sind abgeschaltet. Unten links im Fenster steht „Offline“.

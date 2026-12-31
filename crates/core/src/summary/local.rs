@@ -27,8 +27,9 @@ pub struct Model {
     pub ram_gb: u64,
 }
 
-/// 4B fits any computer with 8 GB; 9B needs 16 GB but invents far fewer details, so it is the recommendation
-/// wherever it fits.
+/// 4B fits any computer with 8 GB. 9B needs 16 GB and up to twice the time, but gets numbers and who said what right more
+/// often in a long call, and in one that was held in another language than the note's. So it is the recommendation where the
+/// graphics chip has room for it (`Machine::local_summary`).
 pub static MODELS: [Model; 2] = [
     Model {
         id: "qwen3.5-4b",
@@ -102,10 +103,9 @@ fn total_ram() -> Option<u64> {
     Some(kb * 1024)
 }
 
-/// The largest model this computer has the memory for.
+/// The best model this computer has the memory and the graphics chip for.
 pub fn recommended() -> &'static Model {
-    let ram = ram_gb();
-    MODELS.iter().rfind(|m| m.ram_gb <= ram).unwrap_or(&MODELS[0])
+    &MODELS[usize::from(crate::hardware::machine().local_summary() == crate::hardware::LocalSummary::Large)]
 }
 
 /// Whether the recommended model runs well here: the system has a runtime and the memory is known to be enough.
@@ -421,7 +421,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_largest_model_that_fits_is_recommended() {
+    fn a_model_that_fits_is_recommended() {
         // Whatever this machine has, the pick is one of ours and never needs more memory than there is, unless
         // even the smallest does not fit.
         let r = recommended();
