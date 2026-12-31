@@ -376,8 +376,8 @@ impl Server {
             }
             // 503 while it loads, 200 when it is ready.
             if http::get(&format!("{endpoint}/health"), &[]).is_ok_and(|r| r.status == 200) {
-                let note: Vec<String> = output.lock().map(|o| o.iter().filter(|l| ["Vulkan", "MTL0", "offloaded"].iter().any(|w| l.contains(w))).take(3).cloned().collect()).unwrap_or_default();
-                log::info!("{model} loaded in {:.1} s ({threads} threads). {}", started.elapsed().as_secs_f32(), note.join(" | "));
+                let chip = if cpu_only { "processor only" } else { "graphics chip if there is one" };
+                log::info!("{model} loaded in {:.1} s ({chip}, {threads} threads)", started.elapsed().as_secs_f32());
                 return Ok(Some((endpoint, key)));
             }
             std::thread::sleep(Duration::from_millis(500));
