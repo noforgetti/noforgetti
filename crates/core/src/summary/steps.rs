@@ -5,6 +5,9 @@
 //! an agreement, a proposal, a tip … Having to say something about every line is what makes it look. The program sees to it
 //! that no line was skipped, picks those from which something follows, has them put into words, and gives every task to
 //! whoever said it. The call is read once; every further question is only a few hundred words more.
+//!
+//! On most computers a model reads fifty times as fast as it writes. So the built-in one does not write anything down about
+//! the lines: the program writes each of them into its answer, and the model only says the one word that comes next.
 
 use super::evidence::{Said, alike, words, with_times};
 use super::service::Plan;
@@ -17,7 +20,13 @@ use std::ops::Range;
 
 /// How much of a call goes into one conversation with the model, in tokens. Much larger ones fit, but from about here on
 /// a small model writes less and less about the same amount of talk.
-const PART: f32 = 12_000.0;
+const PART: f32 = 25_000.0;
+
+/// What one line takes up of that: it is read as part of the call and again when it is sorted, both times with its time and
+/// speaker.
+fn room(text: &str) -> f32 {
+    tokens(text) * 2.0 + 28.0
+}
 
 /// What one line of a call is worth to a model, roughly: a token is three to four letters of English, fewer of a language
 /// with many accents, and in Chinese or Japanese hardly one.
@@ -29,6 +38,8 @@ fn tokens(text: &str) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Kind {
     Promise,
+    /// Somebody settles that somebody else does something.
+    Task,
     Decision,
     Nobody,
     Open,
@@ -43,6 +54,7 @@ impl Kind {
     fn read(word: &str) -> Kind {
         match word.trim_matches(|c: char| !c.is_alphabetic()).to_uppercase().as_str() {
             "ZUSAGE" | "PROMISE" => Kind::Promise,
+            "AUFTRAG" | "TASK" => Kind::Task,
             "EINIGUNG" | "AGREED" => Kind::Decision,
             "NIEMAND" | "NOBODY" => Kind::Nobody,
             "UNGEKLÄRT" | "UNSETTLED" => Kind::Open,
@@ -56,6 +68,8 @@ impl Kind {
         match (self, german) {
             (Kind::Promise, true) => "ZUSAGE",
             (Kind::Promise, false) => "PROMISE",
+            (Kind::Task, true) => "AUFTRAG",
+            (Kind::Task, false) => "TASK",
             (Kind::Decision, true) => "EINIGUNG",
             (Kind::Decision, false) => "AGREED",
             (Kind::Nobody, true) => "NIEMAND",
@@ -156,8 +170,9 @@ pub(super) fn write(config: &Config, plan: &Plan, note: &str, wanted: &Wanted, c
         talk.ctl.status(&format!("{here}{}", t("Reading the call and writing down what was said …", "Liest das Gespräch und schreibt auf, was gesagt wurde …")));
         let what = talk.ask(format!("{}\n\n{}", material(&lines(&said, part), own_notes.as_deref(), german), TOPICS.of(german)), true)?;
         if of_places {
-            talk.ctl.status(&format!("{here}{}", t("Looking for promises, decisions and open questions …", "Sucht Zusagen, Entscheidungen und offene Fragen …")));
-            places.extend(find_places(&mut talk, &said, part, german)?);
+            let status = format!("{here}{}", t("Looking for promises, decisions and open questions …", "Sucht Zusagen, Entscheidungen und offene Fragen …"));
+            talk.ctl.status(&status);
+            places.extend(find_places(&mut talk, &said, part, german, &status)?);
         }
         topics.push(what);
     }
@@ -199,7 +214,7 @@ pub(super) fn write(config: &Config, plan: &Plan, note: &str, wanted: &Wanted, c
             let body = match what {
                 Section::Short => plain(&short),
                 Section::Decisions => list(&[Kind::Decision]),
-                Section::Tasks => list(&[Kind::Promise, Kind::Nobody]),
+                Section::Tasks => list(&[Kind::Promise, Kind::Task, Kind::Nobody]),
                 Section::Open => list(&[Kind::Open]),
                 Section::Topics => with_times(&topics, note),
                 Section::Own => own.iter().find(|(h, _, _)| h.eq_ignore_ascii_case(heading)).map(|(_, body, _)| with_times(body, note)).unwrap_or_default(),
@@ -240,7 +255,7 @@ fn lines(said: &Said, turns: &Range<usize>) -> String {
 
 /// The call in parts of about the same length, each cut where nobody spoke for the longest time around that place.
 fn parts(said: &Said) -> Vec<Range<usize>> {
-    let sizes: Vec<f32> = (0..said.turns.len()).map(|i| tokens(&said.turns[i].text) + 8.0).collect();
+    let sizes: Vec<f32> = said.turns.iter().map(|turn| room(&turn.text)).collect();
     let all: f32 = sizes.iter().sum();
     let count = (all / PART).ceil().max(1.0) as usize;
     let clock = |i: usize| said.turns[i].time.split(':').try_fold(0.0f32, |sum, part| Some(sum * 60.0 + part.parse::<f32>().ok()?)).unwrap_or(0.0);
@@ -342,37 +357,49 @@ const TOPICS: Both = Both {
          No introduction, no closing sentence.",
 };
 
+const KINDS: Both = Both {
+    de: "ZUSAGE: Der Sprecher sagt, dass er selbst nach dem Gespräch etwas tun wird („mach ich“, „ich schicke dir das“, „ich frage mal nach“, „das übernehmen wir“, „ich trage Sie ein“). Auch ein bloßes „klar“ oder „okay“, wenn ihn gerade jemand darum gebeten hat.\n\
+         AUFTRAG: Der Sprecher legt fest, dass ein anderer etwas tut („Jonas, du machst bitte die Liste“).\n\
+         EINIGUNG: Hier steht fest, worauf sich die Beteiligten einigen: Jemand nimmt einen Vorschlag an oder fasst das Ergebnis zusammen („machen wir so“).\n\
+         NIEMAND: Etwas muss noch getan werden, aber keiner übernimmt es.\n\
+         UNGEKLÄRT: Eine Frage oder ein Punkt bleibt bis zum Ende des Gesprächs offen.\n\
+         BITTE: Der Sprecher fragt, ob jemand etwas tun kann.\n\
+         IDEE: Ein Vorschlag oder etwas, das man mal machen könnte.\n\
+         RAT: Ein Tipp an den anderen.\n\
+         NEIN: Der Sprecher lehnt etwas ab oder lässt es weg.\n\
+         STAND: Alles andere: Erzähltes, Fragen und Antworten, Preise, Urlaub, was schon passiert ist, Begrüßung und Abschied.",
+    en: "PROMISE: The speaker says that they will do something themselves after the call (\"I'll do it\", \"I'll send you that\", \"let me ask\", \"we'll take care of that\", \"I'll put you down for it\"). Also a mere \"sure\" or \"okay\" when somebody has just asked them to do it.\n\
+         TASK: The speaker settles that somebody else does something (\"Jonas, you do the list, please\").\n\
+         AGREED: Here it is settled what the people agree on: somebody accepts a proposal, or sums up the result (\"let's do that\").\n\
+         NOBODY: Something still has to be done, but nobody takes it on.\n\
+         UNSETTLED: A question or a point stays open until the end of the call.\n\
+         REQUEST: The speaker asks whether somebody can do something.\n\
+         IDEA: A proposal, or something that could be done some day.\n\
+         ADVICE: A tip to the other person.\n\
+         REFUSAL: The speaker turns something down or leaves it out.\n\
+         STATUS: Everything else: stories, questions and answers, prices, holidays, what has already happened, greetings and goodbyes.",
+};
+
+/// For a model that is asked for one word at a time.
 const SORT: Both = Both {
+    de: "Geh das Transkript jetzt von oben bis unten durch und ordne jede Zeile ein. Schreib hinter jede Zeile nach dem Pfeil genau eines dieser Wörter:",
+    en: "Now go through the transcript from top to bottom and sort every line. After each line, behind the arrow, write exactly one of these words:",
+};
+
+/// For a model that can only be asked for a whole answer. What a line says, in a few words, makes it look at the line.
+const LIST: Both = Both {
     de: "Geh jetzt das Transkript von oben bis unten durch und ordne jede Zeile ein. Schreib zu jeder Zeile:\n\
          Zeit | Inhalt | Art\n\n\
          Zeit ist die Zeit am Anfang der Zeile.\n\
          Inhalt sagt in höchstens acht Wörtern, was gesagt wird.\n\
-         Art ist genau eines dieser Wörter:\n\
-         ZUSAGE: Der Sprecher sagt, dass er selbst nach dem Gespräch etwas tun wird („mach ich“, „ich schicke dir das“, „ich kann dir die Liste geben“, „ich frage mal nach“). Das gilt auch, wenn er in derselben Zeile zustimmt oder etwas anderes ablehnt.\n\
-         EINIGUNG: Hier steht fest, worauf sich die Beteiligten einigen: Jemand nimmt einen Vorschlag an, oder er fasst das Ergebnis zusammen („machen wir so“).\n\
-         NIEMAND: Etwas muss noch getan werden, aber keiner übernimmt es.\n\
-         UNGEKLÄRT: Eine Frage oder ein Punkt bleibt bis zum Ende des Gesprächs offen.\n\
-         BITTE: Der Sprecher bittet jemanden um etwas.\n\
-         IDEE: Ein Vorschlag oder etwas, das man mal machen könnte.\n\
-         RAT: Ein Tipp an den anderen.\n\
-         NEIN: Der Sprecher lehnt etwas ab oder lässt es weg.\n\
-         STAND: Erzähltes, Fragen und Antworten, Preise, Urlaub, alles, was schon passiert ist.\n\
-         Begrüßung, Abschied und ein bloßes „ja“ oder „okay“ lässt du weg, sonst keine Zeile. Stecken in einer Zeile zwei Sachen, etwa eine Absage und eine Zusage, schreib zwei Zeilen mit derselben Zeit.",
+         Begrüßung, Abschied und ein bloßes „ja“ oder „okay“ lässt du weg, sonst keine Zeile. Stecken in einer Zeile zwei Sachen, etwa eine Absage und eine Zusage, schreib zwei Zeilen mit derselben Zeit.\n\
+         Art ist genau eines dieser Wörter:",
     en: "Now go through the transcript from top to bottom and sort every line. For every line write:\n\
          time | content | kind\n\n\
          time is the time at the beginning of the line.\n\
          content says in at most eight words what is said.\n\
-         kind is exactly one of these words:\n\
-         PROMISE: The speaker says that they will do something themselves after the call (\"I'll do it\", \"I'll send you that\", \"I can give you the list\", \"let me ask\"). That also holds when they agree to something or turn something else down in the same line.\n\
-         AGREED: Here it is settled what the people agree on: somebody accepts a proposal, or sums up the result (\"let's do that\").\n\
-         NOBODY: Something still has to be done, but nobody takes it on.\n\
-         UNSETTLED: A question or a point stays open until the end of the call.\n\
-         REQUEST: The speaker asks somebody to do something.\n\
-         IDEA: A proposal, or something that could be done some day.\n\
-         ADVICE: A tip to the other person.\n\
-         NO: The speaker turns something down or leaves it out.\n\
-         STATUS: Stories, questions and answers, prices, holidays, everything that has already happened.\n\
-         Leave out greetings, goodbyes and a mere \"yes\" or \"okay\", but no other line. If there are two matters in one line, such as a no and a promise, write two lines with the same time.",
+         Leave out greetings, goodbyes and a mere \"yes\" or \"okay\", but no other line. If there are two matters in one line, such as a no and a promise, write two lines with the same time.\n\
+         kind is exactly one of these words:",
 };
 
 const MISSING: Both = Both { de: "Diese Zeilen fehlen noch. Ordne sie genauso ein:", en: "These lines are still missing. Sort them in the same way:" };
@@ -385,12 +412,14 @@ const PROMISES: Both = Both {
 const WORDING: Both = Both {
     de: "Schreib zu jeder dieser Zeilen genau eine Zeile: Zeit | Art | Was\n\
          - Bei ZUSAGE und NIEMAND: was zu tun ist, in der Grundform und ohne Namen, für sich allein verständlich, mit dem Termin in Klammern, wenn einer genannt wurde: „Protokoll an alle schicken (bis Freitag)“.\n\
+         - Bei AUFTRAG: genauso, aber davor der Name dessen, der es tun soll, und ein Doppelpunkt: „Jonas: Protokoll an alle schicken (bis Freitag)“.\n\
          - Bei EINIGUNG: worauf man sich geeinigt hat, als kurzer ganzer Satz mit allen Zahlen und Terminen.\n\
          - Bei UNGEKLÄRT: die offene Frage als Frage.\n\
          - Geht es in mehreren Zeilen um dieselbe Sache, schreib sie nur bei der letzten aus, mit dem Stand, der am Ende gilt. Bei den anderen steht ein Strich: Zeit | Art | –\n\
          - Einen Strich bekommt auch, woraus beim genauen Lesen nichts folgt: ein bloßes Ja, ein Abschied, etwas, das schon erledigt ist, eine Frage, die danach beantwortet wird.",
     en: "For each of these lines write exactly one line: time | kind | what\n\
          - For PROMISE and NOBODY: what is to be done, beginning with the verb and without names, so that it can be understood on its own, with the date in brackets if one was mentioned: \"Send the minutes to everybody (by Friday)\".\n\
+         - For TASK: the same, but first the name of whoever is to do it, and a colon: \"Jonas: Send the minutes to everybody (by Friday)\".\n\
          - For AGREED: what was agreed, as a short full sentence with all numbers and dates.\n\
          - For UNSETTLED: the open question as a question.\n\
          - If several lines are about the same matter, write it out only at the last one, as it stands at the end. The others get a dash: time | kind | –\n\
@@ -444,8 +473,117 @@ fn headings(talk: &mut Talk, sections: &[(String, String, Section)], language: O
 }
 
 /// Goes through the lines of `part` with the model and returns those from which something follows, in words.
-fn find_places(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool) -> Result<Vec<Place>> {
-    let mut sorted = sorted_lines(&talk.ask(SORT.of(german).to_string(), false)?, said, part);
+fn find_places(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool, status: &str) -> Result<Vec<Place>> {
+    let sorted = match sorted_by_word(talk, said, part, german, status)? {
+        Some(sorted) => sorted,
+        None => sorted_by_list(talk, said, part, german)?,
+    };
+    let chosen: Vec<(usize, Kind)> = sorted.iter().copied().filter(|(turn, kind)| kind.counts() && (*kind != Kind::Promise || may_promise(said, *turn, &sorted))).collect();
+    log::info!("{} lines sorted, {} say something", sorted.len(), chosen.len());
+    if chosen.is_empty() {
+        return Ok(Vec::new());
+    }
+    let list: Vec<String> = chosen.iter().map(|(turn, kind)| format!("{} | {} | {}: {}", said.name(*turn), kind.word(german), said.turns[*turn].who, said.turns[*turn].text)).collect();
+    let answer = talk.ask(format!("{}\n\n{}", list.join("\n"), WORDING.of(german)), false)?;
+    Ok(read_places(&answer, said, &chosen))
+}
+
+/// How sure the model has to be that something follows from a line which it takes for something else. What turns out to be
+/// nothing when it is put into words is left out then; what is missing here is missing in the note. That something is left
+/// lying it hardly ever says by itself: the same line tells what happened, too.
+fn likely_enough(kind: Kind, sure: f32) -> bool {
+    match kind {
+        Kind::Promise | Kind::Task | Kind::Decision => sure >= 0.25,
+        Kind::Nobody | Kind::Open => sure >= 0.08,
+        _ => false,
+    }
+}
+
+/// Writes the lines one by one into the model's own answer and has it say what each of them is. `None` if it cannot be asked
+/// like that.
+fn sorted_by_word(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool, status: &str) -> Result<Option<Vec<(usize, Kind)>>> {
+    let question = Message::user(format!("{}\n{}", SORT.of(german), KINDS.of(german)));
+    let names = kind_names(german);
+    let (mut written, mut sorted) = (String::new(), Vec::new());
+    for turn in part.clone() {
+        if part.len() > 20 {
+            talk.ctl.status(&format!("{status} {} %", (turn - part.start) * 100 / part.len()));
+        }
+        for piece in pieces(&said.turns[turn].text) {
+            written += &format!("[{}] {}: {piece} →", said.name(turn), said.turns[turn].who);
+            let messages: Vec<Message> = talk.messages.iter().chain([&question]).cloned().collect();
+            let Some(next) = talk.ctl.next(talk.config, &messages, &written)? else { return Ok(None) };
+            let likely = by_kind(&next, &names);
+            let word = likely.first().map_or(names[names.len() - 1], |(word, _)| word);
+            written += &format!(" {word}\n");
+            for (i, (word, sure)) in likely.iter().enumerate() {
+                let found = (turn, Kind::read(word));
+                if (i == 0 || likely_enough(found.1, *sure)) && !sorted.contains(&found) {
+                    sorted.push(found);
+                }
+            }
+        }
+    }
+    // The next question goes on from here, or the model would have to read the call again.
+    talk.messages.extend([question, Message::answer(written.trim_end())]);
+    Ok(Some(sorted))
+}
+
+/// The words for the kinds as the question names them, the one for everything else last.
+fn kind_names(german: bool) -> Vec<&'static str> {
+    KINDS.of(german).lines().filter_map(|line| Some(line.split_once(':')?.0)).collect()
+}
+
+/// The kinds a next piece of a word can be the beginning of, the likeliest first.
+fn by_kind(next: &[(String, f32)], names: &[&'static str]) -> Vec<(&'static str, f32)> {
+    let mut out: Vec<(&'static str, f32)> = Vec::new();
+    for (piece, sure) in next {
+        let piece = piece.trim().to_uppercase();
+        let mut fits = names.iter().filter(|name| !piece.is_empty() && name.starts_with(&piece));
+        let (Some(name), None) = (fits.next(), fits.next()) else { continue };
+        match out.iter_mut().find(|(known, _)| known == name) {
+            Some((_, sum)) => *sum += sure,
+            None => out.push((name, *sure)),
+        }
+    }
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out
+}
+
+/// Somebody who talks for a minute says more than one word can tell: a very long line in pieces of a few sentences.
+fn pieces(text: &str) -> Vec<String> {
+    const WHOLE: f32 = 60.0;
+    const PIECE: f32 = 25.0;
+    if tokens(text) <= WHOLE {
+        return vec![text.to_string()];
+    }
+    let mut out: Vec<String> = vec![String::new()];
+    let mut end = false;
+    for c in text.chars() {
+        let wide = matches!(c, '。' | '！' | '？');
+        if end && c.is_whitespace() && tokens(out.last().expect("starts with one")) >= PIECE {
+            out.push(String::new());
+        } else if !(c.is_whitespace() && out.last().is_some_and(String::is_empty)) {
+            out.last_mut().expect("starts with one").push(c);
+        }
+        if wide && tokens(out.last().expect("starts with one")) >= PIECE {
+            out.push(String::new());
+        }
+        end = matches!(c, '.' | '!' | '?' | '…');
+    }
+    out.retain(|piece| !piece.trim().is_empty());
+    if out.len() > 1 && tokens(&out[out.len() - 1]) < PIECE / 2.0 {
+        let rest = out.pop().expect("more than one");
+        let last = out.last_mut().expect("one is left");
+        last.push(' ');
+        last.push_str(&rest);
+    }
+    out
+}
+
+/// Has the model write down of every line what it says and what it is.
+fn sorted_by_list(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool) -> Result<Vec<(usize, Kind)>> {
+    let mut sorted = sorted_lines(&talk.ask(format!("{}\n{}", LIST.of(german), KINDS.of(german)), false)?, said, part);
     // It likes to skip a line that begins with "All right, …" and goes on with a promise.
     let missing: Vec<usize> = part.clone().filter(|i| said.turns[*i].text.split_whitespace().count() >= 5 && !sorted.iter().any(|(turn, _)| turn == i)).collect();
     if !missing.is_empty() && missing.len() <= part.len() / 2 + 5 {
@@ -458,19 +596,12 @@ fn find_places(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool) 
     let promised = talk.ask(PROMISES.of(german).to_string(), false)?;
     for (turn, kind) in sorted_lines(&promised, said, part) {
         let known = |wanted: &[Kind]| sorted.iter().any(|(t, k)| *t == turn && wanted.contains(k));
-        if kind == Kind::Promise && !known(&[Kind::Promise, Kind::Tip, Kind::Request, Kind::Nobody, Kind::Open]) {
+        if kind == Kind::Promise && !known(&[Kind::Promise, Kind::Task, Kind::Tip, Kind::Request, Kind::Nobody, Kind::Open]) {
             sorted.push((turn, kind));
         }
     }
     sorted.sort_by_key(|(turn, _)| *turn);
-    let chosen: Vec<(usize, Kind)> = sorted.iter().copied().filter(|(turn, kind)| kind.counts() && (*kind != Kind::Promise || may_promise(said, *turn, &sorted))).collect();
-    log::info!("{} lines sorted ({} of them only when asked again), {} say something", sorted.len(), missing.len(), chosen.len());
-    if chosen.is_empty() {
-        return Ok(Vec::new());
-    }
-    let list: Vec<String> = chosen.iter().map(|(turn, kind)| format!("{} | {} | {}: {}", said.name(*turn), kind.word(german), said.turns[*turn].who, said.turns[*turn].text)).collect();
-    let answer = talk.ask(format!("{}\n\n{}", list.join("\n"), WORDING.of(german)), false)?;
-    Ok(read_places(&answer, said, &chosen))
+    Ok(sorted)
 }
 
 /// The lines "time | content | kind" of an answer, by the turn they are about.
@@ -500,22 +631,33 @@ fn may_promise(said: &Said, turn: usize, sorted: &[(usize, Kind)]) -> bool {
         return true;
     }
     // A request may be a few lines back, with a "that is after the kickoff" in between; a question is answered at once.
-    (turn.saturating_sub(3)..turn).any(|i| said.turns[i].who != said.turns[turn].who && (i + 1 == turn && said.turns[i].text.contains('?') || sorted.contains(&(i, Kind::Request))))
+    (turn.saturating_sub(3)..turn).any(|i| said.turns[i].who != said.turns[turn].who && (i + 1 == turn && said.turns[i].text.contains('?') || sorted.contains(&(i, Kind::Request)) || sorted.contains(&(i, Kind::Task))))
 }
 
 /// The lines "time | kind | what" for the chosen ones. Whoever said it is the one who does it.
 fn read_places(answer: &str, said: &Said, chosen: &[(usize, Kind)]) -> Vec<Place> {
     let mut out: Vec<Place> = Vec::new();
-    for fields in answer.lines().map(fields).filter(|f| f.len() >= 3) {
-        let kind = Kind::read(fields[1]);
-        let Some((turn, _)) = chosen.iter().find(|(turn, k)| *k == kind && said.name(*turn) == fields[0]) else { continue };
+    let all: Vec<Vec<&str>> = answer.lines().map(fields).filter(|f| f.len() >= 3).collect();
+    let is_about = |fields: &[&str], (turn, kind): &(usize, Kind)| said.name(*turn) == fields[0] && Kind::read(fields[1]) == *kind;
+    // It may have second thoughts about a kind while it writes. What was found when it looked at the line counts then, but
+    // a line that has its answer needs no second one.
+    let mut left: Vec<(usize, Kind)> = chosen.iter().filter(|c| !all.iter().any(|fields| is_about(fields, c))).copied().collect();
+    for fields in all {
+        let known = chosen.iter().find(|c| is_about(&fields, c)).copied();
+        let Some((turn, kind)) = known.or_else(|| Some(left.remove(left.iter().position(|(turn, _)| said.name(*turn) == fields[0])?))) else { continue };
         let what = fields[2..].join(" ").trim_matches(['"', '„', '“', '”', ' ', '.']).to_string();
         let first = words(&what).into_iter().next().unwrap_or_default();
         // "I agree" is nothing to do, "None" no decision.
         if what.chars().filter(|c| c.is_alphabetic()).count() < 3 || ["ich", "i", "keine", "kein", "none", "no"].contains(&first.as_str()) {
             continue;
         }
-        out.push(Place { turn: *turn, kind, who: said.turns[*turn].who.clone(), what });
+        // "Jonas: send the minutes", and nobody's if there is no name.
+        let (kind, who, what) = match (kind, what.split_once(':')) {
+            (Kind::Task, Some((who, rest))) if who.split_whitespace().count() <= 3 && !rest.trim().is_empty() => (kind, who.trim().to_string(), rest.trim().to_string()),
+            (Kind::Task, _) => (Kind::Nobody, String::new(), what),
+            _ => (kind, said.turns[turn].who.clone(), what),
+        };
+        out.push(Place { turn, kind, who, what });
     }
     out
 }
@@ -527,9 +669,10 @@ fn without_doubles(places: Vec<Place>) -> Vec<Place> {
     for place in places {
         let rank = |kind: Kind| match kind {
             Kind::Promise => 0,
-            Kind::Nobody => 1,
-            Kind::Decision => 2,
-            _ => 3,
+            Kind::Task => 1,
+            Kind::Nobody => 2,
+            Kind::Decision => 3,
+            _ => 4,
         };
         let twin = out.iter().position(|p| alike(&p.what, &place.what) >= if p.kind == place.kind { 0.5 } else { 0.6 });
         match twin {
@@ -558,7 +701,7 @@ fn line(place: &Place, said: &Said, german: bool) -> String {
     }
     let time = said.time(place.turn).map(|time| format!(" [{time}]")).unwrap_or_default();
     match place.kind {
-        Kind::Promise => format!("- [ ] {}: {what}{time}", place.who),
+        Kind::Promise | Kind::Task => format!("- [ ] {}: {what}{time}", place.who),
         Kind::Nobody => format!("- [ ] {}: {what}{time}", if german { "Offen" } else { "Open" }),
         _ => format!("- {what}{time}"),
     }
@@ -625,6 +768,53 @@ mod tests {
 
         let advice = Said::new("## Transkript\n\n**[00:00:01] Ich:** Danke dir für die Zeit.\n**[00:00:05] Mia:** Klar, gerne. Meld dich, wenn ihr Angebote habt.\n");
         assert!(!may_promise(&advice, 1, &[]), "that asks the other one to do something");
+    }
+
+    #[test]
+    fn one_word_says_what_a_line_is() {
+        let names = kind_names(true);
+        assert_eq!((names.len(), names[0], names[names.len() - 1]), (10, "ZUSAGE", "STAND"));
+        assert_eq!(kind_names(false).len(), 10);
+        for german in [true, false] {
+            // The model is asked for the first piece of the word only, so no two may begin alike.
+            for name in kind_names(german) {
+                assert_eq!(by_kind(&[(format!(" {}", name.chars().take(3).collect::<String>()), 0.5)], &kind_names(german)), [(name, 0.5)]);
+            }
+            for kind in [Kind::Promise, Kind::Task, Kind::Decision, Kind::Nobody, Kind::Open] {
+                assert!(kind_names(german).contains(&kind.word(german)) && Kind::read(kind.word(german)) == kind);
+            }
+        }
+        let next = [(" STAND".to_string(), 0.5), (" Z".into(), 0.3), (" ZU".into(), 0.1), (" ".into(), 0.05), (" N".into(), 0.04), ("Hm".into(), 0.01)];
+        assert_eq!(by_kind(&next, &names).iter().map(|(name, _)| *name).collect::<Vec<_>>(), ["STAND", "ZUSAGE"], "a piece that fits two says nothing");
+        assert!((by_kind(&next, &names)[1].1 - 0.4).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_very_long_line_is_sorted_in_pieces() {
+        let line = "I can't send the raw logs, there are names in them. But I can give you the count per site.";
+        assert_eq!(pieces(line), [line]);
+        let money = "Okay. Das kostet dann 4.800 Euro, also sechs Mal 800, und die Einrichtung schaffen wir in zwei Tagen, das bleibt gleich.";
+        let mail = "Ich schicke es dir bis Mittwoch, dann schauen wir gemeinsam noch einmal drüber, bevor es an die Praxis geht. Passt.";
+        assert_eq!(pieces(&format!("{money} {mail}")), [money, mail], "a short last sentence stays with the one before");
+        assert_eq!(pieces(&"では金曜日までに見積もりを送ります。それから会議の時間を決めましょう。".repeat(3)).concat(), "では金曜日までに見積もりを送ります。それから会議の時間を決めましょう。".repeat(3));
+        assert_eq!(pieces(&"word ".repeat(200)).len(), 1, "nothing to cut at");
+        assert_eq!(pieces(""), [""]);
+    }
+
+    #[test]
+    fn what_is_left_lying_needs_less() {
+        assert!(likely_enough(Kind::Open, 0.1) && likely_enough(Kind::Nobody, 0.1) && likely_enough(Kind::Task, 0.3));
+        assert!(!likely_enough(Kind::Promise, 0.1) && !likely_enough(Kind::Other, 0.9) && !likely_enough(Kind::Request, 0.9));
+    }
+
+    #[test]
+    fn somebody_is_told_to_do_something() {
+        let said = Said::new("## Transcript\n\n**[00:00:01] Me:** Then you do the photos on Wednesday, Tom.\n**[00:00:05] Tom:** Sure.\n**[00:00:09] Me:** And the bags have to come from somewhere.\n");
+        let chosen = [(0, Kind::Task), (1, Kind::Promise), (2, Kind::Task)];
+        let read = |answer: &str| without_doubles(read_places(answer, &said, &chosen)).iter().map(|p| line(p, &said, false)).collect::<Vec<_>>();
+        assert_eq!(read("00:01 | TASK | Tom: take the photos (by Wednesday)\n00:05 | PROMISE | –\n00:09 | TASK | Order the bags"), ["- [ ] Tom: Take the photos (by Wednesday) [00:01]", "- [ ] Open: Order the bags [00:09]"]);
+        assert_eq!(read("00:01 | TASK | Tom: Take the photos (by Wednesday)\n00:05 | PROMISE | Take the photos by Wednesday"), ["- [ ] Tom: Take the photos by Wednesday [00:05]"], "once, for whoever said yes");
+        assert_eq!(read("00:05 | NOBODY | Take the photos"), ["- [ ] Tom: Take the photos [00:05]"], "second thoughts about the kind lose nothing");
     }
 
     #[test]

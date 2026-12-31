@@ -92,6 +92,15 @@ impl<'a> Ctl<'a> {
         }
         Ok(answer)
     }
+
+    /// How the model would go on after `begun`, see [`local::next`]; `None` where only whole answers can be had.
+    pub(crate) fn next(&mut self, config: &Config, messages: &[Message], begun: &str) -> Result<Option<Vec<(String, f32)>>> {
+        self.check()?;
+        if provider(config) != Provider::Local {
+            return Ok(None);
+        }
+        local::next(local::model(&config.summary.local_model), messages, begun, self.cancel).map(Some)
+    }
 }
 
 /// One turn of a conversation with a model.

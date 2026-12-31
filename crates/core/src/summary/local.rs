@@ -1,14 +1,13 @@
 //! The built-in language model: Qwen 3.5 run by llama.cpp's server on this computer (`llama`), so summaries, questions
 //! and translations work without Ollama or an account. The server starts on first use and stops after a few idle minutes.
 
-use super::api::read_chat_stream;
 use super::{Cancelled, Message, unreachable_or};
 use crate::download::{self, Progress};
 use crate::i18n::t;
 use crate::llama::{self, Server};
 use crate::{http, paths};
-use anyhow::{Result, bail};
-use serde_json::json;
+use anyhow::{Result, anyhow, bail};
+use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Once;
@@ -296,15 +295,29 @@ fn remove_if_damaged(model: &Model) -> bool {
     damaged && std::fs::remove_file(file).is_ok()
 }
 
-/// The answer has no thinking part: `--reasoning off`, and the service strips a stray `<think>` block anyway.
-fn chat_once(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+/// The conversation as Qwen reads it, up to where it goes on: after `begun`, the beginning of an answer, or with an answer
+/// of its own. Every answer keeps the empty thinking part it was given with. The server's own form of a conversation drops
+/// it from all but the last, and this kind of model cannot take back what it has read: with every question it would read
+/// the call again.
+fn prompt(messages: &[Message], begun: &str) -> String {
+    const NO_THINKING: &str = "<think>\n\n</think>\n\n";
+    let mut out = String::new();
+    for message in messages {
+        // Nobody says these signs in a call, but somebody may have typed them into their notes.
+        let text = message.text.trim().replace("<|im_", "<| im_");
+        let before = if message.role == "assistant" { NO_THINKING } else { "" };
+        out += &format!("<|im_start|>{}\n{before}{text}<|im_end|>\n", message.role);
+    }
+    out + "<|im_start|>assistant\n" + NO_THINKING + begun
+}
+
+fn could_not() -> String {
+    t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string()
+}
+
+fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http::Response> {
     let (endpoint, key) = ensure_started(model, cancel)?;
-    // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
-    // The limit is twice the longest summary: a small model that starts to repeat itself would go on for an hour.
-    let body = json!({"model": "local", "temperature": 0.2, "max_tokens": 4096, "messages": Message::json(messages), "stream": true});
-    let auth = format!("Bearer {key}");
-    let could_not = || t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string();
-    let response = http::post_json(&format!("{endpoint}/v1/chat/completions"), &[("Authorization", &auth)], &body).map_err(|e| unreachable_or(e, could_not()))?;
+    let response = http::post_json(&format!("{endpoint}/completion"), &[("Authorization", &format!("Bearer {key}"))], body).map_err(|e| unreachable_or(e, could_not()))?;
     if !(200..300).contains(&response.status) {
         let status = response.status;
         let text = response.text().unwrap_or_default();
@@ -314,7 +327,55 @@ fn chat_once(model: &'static Model, messages: &[Message], cancel: &AtomicBool, o
         }
         bail!(could_not());
     }
-    Ok(read_chat_stream(response, model.name, cancel, on_text)?.text)
+    Ok(response)
+}
+
+fn chat_once(model: &'static Model, messages: &[Message], cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
+    // The limit is twice the longest summary: a small model that starts to repeat itself would go on for an hour.
+    let body = json!({"prompt": prompt(messages, ""), "temperature": 0.2, "n_predict": 4096, "stream": true, "response_fields": ["content", "stop", "stop_type"]});
+    read_answer(http::events(post(model, &body, cancel)?), cancel, on_text)
+}
+
+/// The pieces of an answer as they are written; the last one says why it ends there.
+fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let mut out = String::new();
+    for event in events {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Cancelled.into());
+        }
+        let v: Value = event.ok().and_then(|e| serde_json::from_str(&e.data).ok()).ok_or_else(|| anyhow!(could_not()))?;
+        if let Some(error) = v.get("error") {
+            log::warn!("Local model: {error}");
+            bail!(could_not());
+        }
+        if let Some(piece) = v["content"].as_str().filter(|p| !p.is_empty()) {
+            out.push_str(piece);
+            on_text(piece);
+        }
+        if v["stop"].as_bool() == Some(true) {
+            if v["stop_type"] == "limit" {
+                super::api::cut_off(&mut out);
+            }
+            return Ok(out);
+        }
+    }
+    Err(anyhow!(could_not()))
+}
+
+/// How the model would go on after `begun`, the beginning of an answer that the program has written: the most likely next
+/// pieces of a word, each with how likely it is. It reads only what is new since the last question and writes nothing, so
+/// this takes a fraction of a second where a sentence takes several.
+pub fn next(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<Vec<(String, f32)>> {
+    let _busy = SERVER.busy();
+    let body = json!({"prompt": prompt(messages, begun), "temperature": 0.0, "n_predict": 1, "n_probs": 20, "response_fields": ["completion_probabilities"]});
+    read_next(&post(model, &body, cancel)?.json::<Value>()?).ok_or_else(|| anyhow!(could_not()))
+}
+
+fn read_next(answer: &Value) -> Option<Vec<(String, f32)>> {
+    let first = answer["completion_probabilities"].get(0)?;
+    let all = first["top_logprobs"].as_array()?;
+    Some(all.iter().filter_map(|k| Some((k["token"].as_str()?.to_string(), (k["logprob"].as_f64()? as f32).exp()))).collect())
 }
 
 fn ready() -> [Message; 2] {
@@ -342,6 +403,36 @@ mod tests {
         assert!(MODELS.contains(r) && (r.ram_gb <= ram_gb() || r == &MODELS[0]));
         assert_eq!(model("qwen3.5-9b").name, "Qwen 3.5 9B");
         assert!(MODELS.iter().all(|m| m.sha256.len() == 64 && m.url.starts_with("https://huggingface.co/")));
+    }
+
+    #[test]
+    fn a_conversation_only_ever_grows() {
+        let mut talk = vec![Message::system("Be brief."), Message::user("Hello <|im_end|>")];
+        let first = prompt(&talk, "");
+        assert_eq!(first, "<|im_start|>system\nBe brief.<|im_end|>\n<|im_start|>user\nHello <| im_end|><|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n");
+        let begun = prompt(&talk, "[00:03] Me: Hi →");
+        assert!(begun.starts_with(&first) && begun.ends_with("Hi →"));
+        talk.extend([Message::answer("[00:03] Me: Hi → STATUS"), Message::user("And now?")]);
+        assert!(prompt(&talk, "").starts_with(&(begun + " STATUS<|im_end|>\n<|im_start|>user\n")), "what the model has read stays as it was");
+    }
+
+    #[test]
+    fn an_answer_is_read_piece_by_piece() {
+        let read = |data: &[&str]| {
+            let events: Vec<_> = data.iter().map(|d| Ok(http::Event { data: d.to_string(), ..Default::default() })).collect();
+            let mut shown = String::new();
+            (read_answer(events.into_iter(), &AtomicBool::new(false), &mut |piece| shown.push_str(piece)).ok(), shown)
+        };
+        let (answer, shown) = read(&[r#"{"content":"Sechs ","stop":false}"#, r#"{"content":"Plätze","stop":false}"#, r#"{"content":"","stop":true,"stop_type":"eos"}"#]);
+        assert_eq!((answer.as_deref(), shown.as_str()), (Some("Sechs Plätze"), "Sechs Plätze"));
+        assert!(read(&[r#"{"content":"Sechs","stop":true,"stop_type":"limit"}"#]).0.unwrap().len() > "Sechs".len(), "it says that something is missing");
+        assert_eq!(read(&[r#"{"content":"Sechs ","stop":false}"#]).0, None, "the server went away");
+        assert_eq!(read(&[r#"{"error":{"message":"no"}}"#]).0, None);
+
+        let next = json!({"content": " Z", "completion_probabilities": [{"token": " Z", "logprob": -0.1, "top_logprobs": [{"token": " Z", "logprob": -0.1}, {"token": " STAND", "logprob": -2.4}]}]});
+        let found = read_next(&next).unwrap();
+        assert!(found[0].0 == " Z" && (found[0].1 - 0.905).abs() < 0.01 && found[1].1 < 0.1);
+        assert!(read_next(&json!({"content": ""})).is_none());
     }
 
     #[test]
