@@ -241,6 +241,16 @@ impl Server {
         self.cpu_only.store(on, Ordering::Relaxed);
     }
 
+    /// Whether it runs and has not ended by itself.
+    pub fn is_alive(&self) -> bool {
+        self.running().as_mut().is_some_and(|r| r.child.try_wait().is_ok_and(|status| status.is_none()))
+    }
+
+    /// The last lines it wrote about itself; what it was asked is not in them.
+    pub fn last_words(&self) -> String {
+        self.running().as_ref().map(|r| last_lines(&r.output)).unwrap_or_default()
+    }
+
     /// Stops the server. A crash of the app is covered by `keep_with_us`.
     pub fn stop(&self) {
         if let Some(mut r) = self.running().take() {

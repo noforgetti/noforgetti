@@ -12,7 +12,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A model running on this computer (Qwen 3.5, 4B or 9B parameters).
 #[derive(Debug, PartialEq)]
@@ -316,9 +316,72 @@ fn could_not() -> String {
     t("The built-in model could not answer. Details are in the log.", "Das eingebaute Modell konnte nicht antworten. Details stehen im Protokoll.").to_string()
 }
 
+/// How long to wait before a question that did not get through is asked again.
+const BREATH: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 1 });
+
+/// Asks up to three times. A long call takes hundreds of short questions, and one of them that does not get through must
+/// not cost the whole summary. `again` runs before every further try.
+fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut again: impl FnMut()) -> Result<T> {
+    // Whoever said nothing for this long would do so again.
+    const TOO_LONG: Duration = Duration::from_secs(10 * 60);
+    let mut failed = 0;
+    loop {
+        let begun = Instant::now();
+        let e = match ask() {
+            Ok(answer) => return Ok(answer),
+            Err(e) => e,
+        };
+        // Whoever cancels stops the server, too.
+        let over = || cancel.load(Ordering::Relaxed) || e.is::<http::Offline>() || e.is::<Cancelled>();
+        if over() {
+            return Err(e);
+        }
+        failed += 1;
+        log::warn!("The local model could not be asked (try {failed}, {:.1} s): {e:#}", begun.elapsed().as_secs_f32());
+        if failed == 3 || begun.elapsed() > TOO_LONG {
+            return Err(e);
+        }
+        std::thread::sleep(BREATH);
+        if over() {
+            return Err(e);
+        }
+        again();
+    }
+}
+
 fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http::Response> {
-    let (endpoint, key) = ensure_started(model, cancel)?;
-    let response = http::post_json(&format!("{endpoint}/completion"), &[("Authorization", &format!("Bearer {key}"))], body).map_err(|e| unreachable_or(e, could_not()))?;
+    let ask = || {
+        let (endpoint, key) = match ensure_started(model, cancel) {
+            Ok(found) => found,
+            // It has been tried in every way there is.
+            Err(e) => return Ok(Err(e)),
+        };
+        let response = http::post_json(&format!("{endpoint}/completion"), &[("Authorization", &format!("Bearer {key}"))], body)?;
+        if response.status >= 500 {
+            // A graphics driver that has lost the chip does not find it again in the same process.
+            let (status, words) = (response.status, SERVER.last_words());
+            if SERVER.users() <= 1 {
+                stop();
+            }
+            bail!("the server answered {status}\n{words}");
+        }
+        Ok(Ok(response))
+    };
+    let (mut ended, mut spared) = (0, false);
+    let again = || {
+        ended += usize::from(!SERVER.is_alive());
+        // Once may be chance. The second time it is left to the processor, which is slow but gets there.
+        if ended == 2 && !SERVER.cpu_only() {
+            log::warn!("The local model ended twice on the graphics chip; trying the processor only.");
+            SERVER.use_cpu_only(true);
+            spared = true;
+        }
+    };
+    let asked = persistently(cancel, ask, again);
+    if spared && !matches!(asked, Ok(Ok(_))) {
+        SERVER.use_cpu_only(false); // it was not the graphics chip
+    }
+    let response = asked.map_err(|e| unreachable_or(e, could_not()))??;
     if !(200..300).contains(&response.status) {
         let status = response.status;
         let text = response.text().unwrap_or_default();
@@ -346,7 +409,11 @@ fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cance
         if cancel.load(Ordering::Relaxed) {
             return Err(Cancelled.into());
         }
-        let v: Value = event.ok().and_then(|e| serde_json::from_str(&e.data).ok()).ok_or_else(|| anyhow!(could_not()))?;
+        let event = event.map_err(|e| {
+            log::warn!("The answer of the local model broke off: {e}");
+            anyhow!(could_not())
+        })?;
+        let v: Value = serde_json::from_str(&event.data).map_err(|_| anyhow!(could_not()))?;
         if let Some(error) = v.get("error") {
             log::warn!("Local model: {error}");
             bail!(could_not());
@@ -458,6 +525,29 @@ mod tests {
         let found = read_next(&next).unwrap();
         assert!(found[0].0 == " Z" && (found[0].1 - 0.905).abs() < 0.01 && found[1].1 < 0.1);
         assert!(read_next(&json!({"content": ""})).is_none());
+    }
+
+    #[test]
+    fn a_question_that_does_not_get_through_is_asked_again() {
+        let ask = |fails: usize, error: fn() -> anyhow::Error, cancel: bool| {
+            let (mut asked, mut again) = (0, 0);
+            let answer = persistently(
+                &AtomicBool::new(cancel),
+                || {
+                    asked += 1;
+                    if asked > fails { Ok(asked) } else { Err(error()) }
+                },
+                || again += 1,
+            );
+            (answer.ok(), asked, again)
+        };
+        let broken = || anyhow!("The connection broke off.");
+        assert_eq!(ask(0, broken, false), (Some(1), 1, 0));
+        assert_eq!(ask(2, broken, false), (Some(3), 3, 2));
+        assert_eq!(ask(9, broken, false), (None, 3, 2), "not for ever");
+        assert_eq!(ask(9, broken, true), (None, 1, 0), "nobody waits for it any more");
+        assert_eq!(ask(9, || http::Offline.into(), false), (None, 1, 0));
+        assert_eq!(ask(9, || Cancelled.into(), false), (None, 1, 0));
     }
 
     #[test]
