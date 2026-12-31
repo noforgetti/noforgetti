@@ -14,6 +14,9 @@ pub(super) struct Said {
 /// "[02:30]", "[00:02:30]", "[02:30, 03:10]" at the end of a point.
 static TIME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[ \t]*[\[(]\s*(\d{1,2}(?::\d{2}){1,2})(?:\s*(?:[,;/–-]|und|and|bis|to)\s*\d{1,2}(?::\d{2}){1,2})*\s*[\])][ \t]*([.!?]?)[ \t]*$").unwrap());
 
+/// "- [02:30] The hardware costs …": some answers begin with the time, as the transcript does.
+static TIME_FIRST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\s*[-*+]\s+(?:\[[ xX]\]\s+)?)\[(\d{1,2}(?::\d{2}){1,2})\]\s*[:|–-]?\s*").unwrap());
+
 /// Words too common to say where something was said.
 const COMMON: &str = " aber alle also auch auf aus bei beim bis damit dann das dass dem den der des die dies diese dieser doch durch ein eine einem einen einer eines etwas für gibt hat hatte ich ihr ihm ihn im in ist jetzt kann kein keine mal man mehr mit nach nicht noch nur oder ohne schon sein seine sich sie sind so soll über um und uns von vor war was weil wenn wer werden wie wir wird wurde wurden zu zum zur \
     about after all also and any are because been but can could did does for from get had has have her him his how into its just more not now off one only our out she should some than that the their them then there they this too was were what when which who will with would you your ";
@@ -114,7 +117,10 @@ impl Said {
     /// A line of a summary with the time at which it was said, in the note's own way of writing it. Without one when no
     /// place fits.
     pub fn with_time(&self, line: &str) -> String {
-        let (bare, named) = split(line);
+        let first = TIME_FIRST.captures(line).map(|found| (format!("{}{}", &found[1], &line[found[0].len()..]), found[2].to_string()));
+        let (line, first) = first.as_ref().map_or((line, None), |(rest, time)| (rest.as_str(), Some(time.clone())));
+        let (bare, last) = split(line);
+        let named = first.or(last);
         if bare.trim_start_matches(|c: char| !c.is_alphanumeric()).is_empty() {
             return line.to_string();
         }
@@ -200,6 +206,8 @@ mod tests {
         assert_eq!(said.with_time("- [ ] Ich: Angebot fertig machen (bis Mittwoch) [02:30, 04:06]"), "- [ ] Ich: Angebot fertig machen (bis Mittwoch) [02:30]");
         assert_eq!(said.with_time("- Die Sonne scheint auf Mallorca. [02:30]"), "- Die Sonne scheint auf Mallorca.", "nobody said that");
         assert_eq!(said.with_time("- Teilnehmer 2 schafft es bis Montagabend. [1:04:27]"), "- Teilnehmer 2 schafft es bis Montagabend. [1:04:27]");
+        assert_eq!(said.with_time("- [1:04:27] Teilnehmer 2 schafft es bis Montagabend."), "- Teilnehmer 2 schafft es bis Montagabend. [1:04:27]", "the time belongs at the end");
+        assert_eq!(said.with_time("- [ ] [02:30] Ich: Angebot fertig machen [04:06]"), "- [ ] Ich: Angebot fertig machen [02:30]");
         assert_eq!(said.with_time("- Es wurde um 10:30 (Uhrzeit) geredet"), "- Es wurde um 10:30 (Uhrzeit) geredet");
     }
 

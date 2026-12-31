@@ -14,7 +14,7 @@ Die Transkription läuft immer auf deinem Rechner. Eine Zusammenfassung, eine Ü
 
 Unter Einstellungen → Zusammenfassung → „Wer zusammenfasst“ gibt es vier Wege. Die Wahl gilt auch für „Fragen“ und „Übersetzen“.
 
-- „Auf diesem Rechner“. Das eingebaute Modell Qwen 3.5 gibt es in zwei Größen: 4B (etwa 3 GB, braucht 8 GB Arbeitsspeicher) und 9B (etwa 5,7 GB, braucht 16 GB, erfindet weniger). Du lädst es einmal, dazu ein kleines Programm von GitHub, das es ausführt. Mit Grafikchip und auf einem Mac mit Apple-Chip dauert eine Stunde Gespräch wenige Minuten.
+- „Auf diesem Rechner“. Das eingebaute Modell Qwen 3.5 gibt es in zwei Größen: 4B (etwa 3 GB, braucht 8 GB Arbeitsspeicher) und 9B (etwa 5,7 GB, braucht 16 GB, erfindet weniger). Du lädst es einmal, dazu ein kleines Programm von GitHub, das es ausführt. Mit Grafikchip und auf einem Mac mit Apple-Chip dauert eine Stunde Gespräch etwa 5 bis 15 Minuten, je nach Rechner und Modell. Ohne Grafikchip dauert es deutlich länger.
 - „Dein ChatGPT-Abo“. „Weiter mit ChatGPT“ öffnet den Browser, dort meldest du dich bei OpenAI an. Dein Passwort sieht Noforgetti nie. Die Zusammenfassung kostet nichts extra, denn dein Abo zahlt.
 - „API-Schlüssel“. Claude, OpenRouter, OpenAI, Google Gemini, Mistral, Groq, DeepSeek, xAI (Grok) oder ein eigener Server mit der OpenAI-Schnittstelle, etwa LM Studio. Der Schlüssel wird verschlüsselt für dein Benutzerkonto gespeichert. „Verbindung testen“ sendet kein Transkript.
 - „Ollama“. Du gibst die Adresse an (standardmäßig `http://localhost:11434`) und ein Modell. Es bleibt lokal, solange Ollama auf diesem Rechner läuft und du kein Cloud-Modell nimmst (deren Namen enden auf „cloud“).

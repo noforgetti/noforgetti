@@ -14,7 +14,7 @@ Transcription always runs on your computer. A summary, a translation and an answ
 
 Settings → Summary → "Who writes the summary" offers four ways. The choice also applies to "Ask" and "Translate".
 
-- On this computer. The built-in model, Qwen 3.5, comes in two sizes: 4B (about 3 GB, needs 8 GB of memory) and 9B (about 5.7 GB, needs 16 GB, invents less). You download it once, plus a small program from GitHub that runs it. With a graphics chip, or on a Mac with Apple silicon, an hour of call takes a few minutes.
+- On this computer. The built-in model, Qwen 3.5, comes in two sizes: 4B (about 3 GB, needs 8 GB of memory) and 9B (about 5.7 GB, needs 16 GB, invents less). You download it once, plus a small program from GitHub that runs it. With a graphics chip, or on a Mac with Apple silicon, an hour of call takes about 5 to 15 minutes, depending on the computer and the model. Without a graphics chip it takes much longer.
 - Your ChatGPT plan. **Continue with ChatGPT** opens the browser, and you sign in at OpenAI. Noforgetti never sees your password. Summaries cost nothing extra, because your plan pays.
 - API key. Claude, OpenRouter, OpenAI, Google Gemini, Mistral, Groq, DeepSeek, xAI (Grok), or an own server that speaks the OpenAI interface, such as LM Studio. The key is stored encrypted for your user account. **Test connection** sends no transcript.
 - Ollama. You give the address (by default `http://localhost:11434`) and a model. It stays local as long as Ollama runs on this computer and you pick no cloud model (their names end in "cloud").

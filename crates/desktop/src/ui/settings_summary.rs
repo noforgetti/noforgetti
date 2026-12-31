@@ -137,7 +137,7 @@ pub fn render(m: &Model, cx: &App) -> Div {
     // The built-in model needs a llama.cpp build that exists for this system.
     if local::supported() || c.provider == "local" {
         who_rows.push(who("sum-local", t("On this computer", "Auf diesem Rechner"),
-            t("Nothing goes online. With a graphics chip, an hour of conversation takes a few minutes.", "Nichts geht ins Internet. Mit Grafikchip dauert eine Stunde Gespräch wenige Minuten."),
+            t("Nothing goes online. With a graphics chip, an hour of conversation takes about 5 to 15 minutes.", "Nichts geht ins Internet. Mit Grafikchip dauert eine Stunde Gespräch etwa 5 bis 15 Minuten."),
             Some(t("Private", "Privat")), "local"));
     }
     who_rows.push(who("sum-chatgpt", t("Your ChatGPT plan", "Dein ChatGPT-Abo"),
