@@ -86,8 +86,14 @@ impl Kind {
     }
 }
 
-/// A line of the call, what it is, and how sure the model was of that.
-type Found = (usize, Kind, f32);
+/// What a line of the call is, or the piece of it that was asked about, and how sure the model was of that.
+#[derive(Clone, Debug, PartialEq)]
+struct Found {
+    turn: usize,
+    kind: Kind,
+    sure: f32,
+    text: String,
+}
 
 /// A line of the call that something follows from.
 #[derive(Clone, Debug, PartialEq)]
@@ -96,6 +102,8 @@ struct Place {
     kind: Kind,
     /// How sure the model was when it read the line.
     sure: f32,
+    /// What was said, as far as it is about this.
+    text: String,
     who: String,
     what: String,
 }
@@ -537,7 +545,7 @@ fn find_places(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool, 
     if one_by_one {
         return worded_one_by_one(talk, said, &chosen, german, status);
     }
-    let list: Vec<String> = chosen.iter().map(|(turn, kind, _)| format!("{} | {} | {}: {}", said.name(*turn), kind.word(german), said.turns[*turn].who, said.turns[*turn].text)).collect();
+    let list: Vec<String> = chosen.iter().map(|f| format!("{} | {} | {}: {}", said.name(f.turn), f.kind.word(german), said.turns[f.turn].who, f.text)).collect();
     let answer = talk.ask(format!("{}\n\n{}", list.join("\n"), WORDING.of(german)), 200 + chosen.len() * 60, false)?;
     Ok(read_places(&answer, said, &chosen))
 }
@@ -550,32 +558,44 @@ fn wants_somebody(text: &str) -> bool {
     words.iter().enumerate().any(|(i, w)| SOMEBODY.contains(&w.as_str()) && words[i.saturating_sub(3)..(i + 4).min(words.len())].iter().any(|w| HAS_TO.contains(&w.as_str())))
 }
 
-/// The lines from which something may follow.
+/// The lines from which something may follow, and of a line that says several things the piece it follows from.
 fn chosen(said: &Said, sorted: &[Found]) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
     let mut sorted = sorted.to_vec();
-    let left: Vec<usize> = sorted.iter().map(|(turn, ..)| *turn).filter(|turn| wants_somebody(&said.turns[*turn].text)).collect();
-    for turn in left {
-        if !sorted.iter().any(|(t, kind, _)| *t == turn && matches!(kind, Kind::Nobody | Kind::Open | Kind::Task | Kind::Promise)) {
-            sorted.push((turn, Kind::Nobody, 0.0));
+    let left: Vec<Found> = sorted.iter().filter(|f| wants_somebody(&f.text)).cloned().collect();
+    for found in left {
+        if !sorted.iter().any(|f| (f.turn, &f.text) == (found.turn, &found.text) && matches!(f.kind, Kind::Nobody | Kind::Open | Kind::Task | Kind::Promise)) {
+            sorted.push(Found { kind: Kind::Nobody, sure: 0.0, ..found });
         }
     }
-    sorted.sort_by_key(|(turn, ..)| *turn);
-    for &(turn, kind, sure) in &sorted {
+    sorted.sort_by_key(|f| f.turn);
+    for found in &sorted {
+        let mut found = found.clone();
         // "I could ask Ali." "Oh yes, please!" The one who offered it does it.
-        let nods = kind == Kind::Promise && said.turns[turn].text.split_whitespace().count() <= 4 && !offers(&said.turns[turn].text);
-        let turn = if nods && turn > 0 && said.turns[turn - 1].who != said.turns[turn].who && offers(&said.turns[turn - 1].text) && !said.turns[turn - 1].text.contains('?') { turn - 1 } else { turn };
-        if let Some(known) = out.iter_mut().find(|(t, k, _)| (*t, *k) == (turn, kind)) {
-            known.2 = known.2.max(sure);
+        let nods = found.kind == Kind::Promise && short(&found.text) && !offers(&found.text);
+        if let Some(before) = found.turn.checked_sub(1).filter(|before| nods && said.turns[*before].who != said.turns[found.turn].who) {
+            let text = &said.turns[before].text;
+            if offers(text) && !text.contains('?') {
+                found.turn = before;
+                found.text = pieces(text).into_iter().find(|piece| offers(piece)).unwrap_or_else(|| text.clone());
+            }
+        }
+        if let Some(known) = out.iter_mut().find(|f| (f.turn, f.kind, &f.text) == (found.turn, found.kind, &found.text)) {
+            known.sure = known.sure.max(found.sure);
             continue;
         }
         // "Yes, agreed." and "Fine with me." right after it was settled say nothing new.
-        let again = kind == Kind::Decision && said.turns[turn].text.split_whitespace().count() <= 4 && out.iter().any(|(before, k, _)| *k == kind && before + 3 >= turn);
-        if kind.counts() && !again && (kind != Kind::Promise || may_promise(said, turn, &sorted)) {
-            out.push((turn, kind, sure));
+        let again = found.kind == Kind::Decision && short(&found.text) && out.iter().any(|f| f.kind == found.kind && f.turn + 3 >= found.turn);
+        if found.kind.counts() && !again && (found.kind != Kind::Promise || may_promise(said, &found, &sorted)) {
+            out.push(found);
         }
     }
     out
+}
+
+/// "Fine with me too."
+fn short(text: &str) -> bool {
+    text.split_whitespace().count() <= 4
 }
 
 /// Whether a point holds, by how sure the model is when it looks at it again. It says yes easily, most of all to things
@@ -590,22 +610,22 @@ fn holds(kind: Kind, before: f32, now: f32) -> bool {
 }
 
 /// "Who is for it?" "Me." That is a vote, and nobody has taken anything on.
-fn votes(said: &Said, turn: usize) -> bool {
+fn votes(said: &Said, turn: usize, text: &str) -> bool {
     const VOTE: [&str; 11] = ["wer ist dafür dass", "wer ist dagegen", "wer ist für", "wer wäre dafür", "wer wäre für", "wer stimmt", "who is for", "who s for", "in favour", "in favor", "who agrees"];
     let asks = |text: &str| {
         let words = words(text).join(" ");
         text.contains('?') && (VOTE.iter().any(|ask| words.contains(ask)) || words.ends_with("wer ist dafür")) && !["zuständig", "verantwortlich", "responsible"].iter().any(|w| words.contains(w))
     };
-    said.turns[turn].text.split_whitespace().count() <= 4 && (turn.saturating_sub(4)..turn).any(|i| asks(&said.turns[i].text))
+    short(text) && (turn.saturating_sub(4)..turn).any(|i| asks(&said.turns[i].text))
 }
 
 /// "Same time in two weeks?" "Fine." "With me too." Two people who only nod to the same thing have agreed on it.
 /// And one who says "fine with me" does not take anything on either.
 fn agreed_by_nods(mut places: Vec<Place>, said: &Said) -> Vec<Place> {
     const AGREES: [&str; 17] = ["sehe ich auch so", "sehe ich genauso", "i agree", "passt", "bei mir auch", "für mich auch", "geht bei mir", "von mir aus", "einverstanden", "in ordnung", "gut", "works for me", "fine with me", "me too", "same here", "sounds good", "agreed"];
-    let nod = |p: &Place| p.kind == Kind::Promise && said.turns[p.turn].text.split_whitespace().count() <= 4;
-    let agrees = |p: &Place| nod(p) && AGREES.contains(&words(&said.turns[p.turn].text).join(" ").trim_start_matches("ja ").trim_start_matches("yes "));
-    let twice: Vec<bool> = places.iter().map(|p| agrees(p) || nod(p) && votes(said, p.turn) || nod(p) && places.iter().any(|q| nod(q) && q.who != p.who && alike(&p.what, &q.what) >= 0.8)).collect();
+    let nod = |p: &Place| p.kind == Kind::Promise && short(&p.text);
+    let agrees = |p: &Place| nod(p) && AGREES.contains(&words(&p.text).join(" ").trim_start_matches("ja ").trim_start_matches("yes "));
+    let twice: Vec<bool> = places.iter().map(|p| agrees(p) || nod(p) && votes(said, p.turn, &p.text) || nod(p) && places.iter().any(|q| nod(q) && q.who != p.who && alike(&p.what, &q.what) >= 0.8)).collect();
     for (place, _) in places.iter_mut().zip(twice).filter(|(_, twice)| *twice) {
         place.kind = Kind::Decision;
     }
@@ -624,14 +644,15 @@ fn worded_one_by_one(talk: &mut Talk, said: &Said, chosen: &[Found], german: boo
     let question = Message::user(ONE_BY_ONE.of(german));
     let messages: Vec<Message> = talk.messages.iter().chain([&question]).cloned().collect();
     let (mut written, mut found) = (String::new(), Vec::new());
-    for (n, &(turn, kind, sure)) in chosen.iter().enumerate() {
+    for (n, wanted) in chosen.iter().enumerate() {
         if chosen.len() > 5 {
             talk.ctl.status(&format!("{status} {}/{}", n + 1, chosen.len()));
         }
-        written += &format!("[{}] {}: {} | {} →", said.name(turn), said.turns[turn].who, said.turns[turn].text, kind.word(german));
+        // Only the piece it follows from: behind the whole line the model writes down whatever else is in it.
+        written += &format!("[{}] {}: {} | {} →", said.name(wanted.turn), said.turns[wanted.turn].who, wanted.text, wanted.kind.word(german));
         let what = talk.ctl.line(talk.config, &messages, &written)?;
         written += &format!("{what}\n");
-        found.extend(place(said, (turn, kind, sure), &what));
+        found.extend(place(said, wanted, &what));
     }
     talk.messages.extend([question, Message::answer(written.trim_end())]);
     let found = agreed_by_nods(found, said);
@@ -665,11 +686,27 @@ fn subject(place: &Place) -> String {
     if matches!(place.kind, Kind::Promise | Kind::Task) { format!("{}: {}", place.who, place.what) } else { place.what.clone() }
 }
 
+/// "I have handed in the receipts already", and nothing beside it that somebody is going to do.
+fn already_done(text: &str) -> bool {
+    const PAST: [&str; 11] = ["habe", "hab", "hatte", "haben", "hatten", "war", "have", "ve", "had", "did", "was"];
+    let words = words(text);
+    let past = |w: &[String]| matches!(w[0].as_str(), "ich" | "wir" | "i" | "we") && PAST.contains(&w[1].as_str()) || matches!(w[1].as_str(), "ich" | "wir") && PAST.contains(&w[0].as_str());
+    words.windows(2).any(past) && words.iter().any(|w| matches!(w.as_str(), "schon" | "bereits" | "already")) && !sentences(text).iter().any(|s| may_take_on(s))
+}
+
+/// "Let me look." Whoever says that is looking while they say it.
+fn at_once(text: &str) -> bool {
+    const LOOKS: [&str; 8] = ["let me look", "let me see", "ich schau mal", "ich schaue mal", "ich schau mal kurz", "ich schaue mal kurz", "ich guck mal", "ich gucke mal"];
+    let sentences = sentences(text);
+    sentences.iter().any(|s| LOOKS.iter().any(|looks| words(s).join(" ").ends_with(looks))) && !sentences.iter().any(|s| may_take_on(s) && !LOOKS.iter().any(|looks| words(s).join(" ").ends_with(looks)))
+}
+
 /// How sure the model has to be that something follows from a line which it takes for something else. What turns out to be
 /// nothing when it is put into words is left out then; what is missing here is missing in the note. That something is left
 /// lying it hardly ever says by itself: the same line tells what happened, too.
 fn likely_enough(kind: Kind, sure: f32, text: &str) -> bool {
     match kind {
+        Kind::Promise if already_done(text) => false,
         Kind::Promise if offers(text) => sure >= 0.05,
         Kind::Promise | Kind::Task | Kind::Decision => sure >= 0.25,
         Kind::Nobody | Kind::Open => sure >= 0.08,
@@ -699,10 +736,7 @@ fn sorted_by_word(talk: &mut Talk, said: &Said, part: &Range<usize>, german: boo
                 if i > 0 && !likely_enough(kind, *sure, &piece) {
                     continue;
                 }
-                match sorted.iter_mut().find(|(t, k, _)| (*t, *k) == (turn, kind)) {
-                    Some(known) => known.2 = known.2.max(*sure),
-                    None => sorted.push((turn, kind, *sure)),
-                }
+                sorted.push(Found { turn, kind, sure: *sure, text: piece.clone() });
             }
         }
     }
@@ -815,7 +849,7 @@ fn sentences(text: &str) -> Vec<String> {
 fn sorted_by_list(talk: &mut Talk, said: &Said, part: &Range<usize>, german: bool) -> Result<Vec<Found>> {
     let mut sorted = sorted_lines(&talk.ask(format!("{}\n{}", LIST.of(german), KINDS.of(german)), super::ANSWER, false)?, said, part);
     // It likes to skip a line that begins with "All right, …" and goes on with a promise.
-    let missing: Vec<usize> = part.clone().filter(|i| said.turns[*i].text.split_whitespace().count() >= 5 && !sorted.iter().any(|(turn, ..)| turn == i)).collect();
+    let missing: Vec<usize> = part.clone().filter(|i| said.turns[*i].text.split_whitespace().count() >= 5 && !sorted.iter().any(|f| f.turn == *i)).collect();
     if !missing.is_empty() && missing.len() <= part.len() / 2 + 5 {
         let list: Vec<String> = missing.iter().map(|i| lines(said, &(*i..i + 1))).collect();
         let more = talk.ask(format!("{}\n{}", MISSING.of(german), list.join("\n")), 200 + missing.len() * 60, false)?;
@@ -824,13 +858,13 @@ fn sorted_by_list(talk: &mut Talk, said: &Said, part: &Range<usize>, german: boo
     // A promise beside something else in the same line ("I can't send you the logs, but the count per site") is easily
     // sorted by the something else. Asked for directly it is named; what was found to be a tip or a request stays one.
     let promised = talk.ask(PROMISES.of(german).to_string(), 1000, false)?;
-    for (turn, kind, sure) in sorted_lines(&promised, said, part) {
-        let known = |wanted: &[Kind]| sorted.iter().any(|(t, k, _)| *t == turn && wanted.contains(k));
-        if kind == Kind::Promise && !known(&[Kind::Promise, Kind::Task, Kind::Tip, Kind::Request, Kind::Nobody, Kind::Open]) {
-            sorted.push((turn, kind, sure));
+    for found in sorted_lines(&promised, said, part) {
+        let known = |wanted: &[Kind]| sorted.iter().any(|f| f.turn == found.turn && wanted.contains(&f.kind));
+        if found.kind == Kind::Promise && !known(&[Kind::Promise, Kind::Task, Kind::Tip, Kind::Request, Kind::Nobody, Kind::Open]) {
+            sorted.push(found);
         }
     }
-    sorted.sort_by_key(|(turn, ..)| *turn);
+    sorted.sort_by_key(|f| f.turn);
     Ok(sorted)
 }
 
@@ -839,7 +873,7 @@ fn sorted_lines(answer: &str, said: &Said, part: &Range<usize>) -> Vec<Found> {
     let mut out = Vec::new();
     for fields in answer.lines().map(fields).filter(|f| f.len() >= 3) {
         let Some(turn) = part.clone().find(|i| said.name(*i) == fields[0]) else { continue };
-        let found = (turn, Kind::read(fields[fields.len() - 1]), 1.0);
+        let found = Found { turn, kind: Kind::read(fields[fields.len() - 1]), sure: 1.0, text: said.turns[turn].text.clone() };
         if !out.contains(&found) {
             out.push(found);
         }
@@ -853,12 +887,15 @@ fn fields(line: &str) -> Vec<&str> {
 
 /// Whoever promises something speaks of themselves, or answers somebody who asked ("Until Monday evening then."). "Let me
 /// know when you have the offers" is no promise. Only for the two languages this can be told in here.
-fn may_promise(said: &Said, turn: usize, sorted: &[Found]) -> bool {
+fn may_promise(said: &Said, found: &Found, sorted: &[Found]) -> bool {
     const SELF: [&str; 4] = ["ich", "mir", "i", "me"];
     const US: [&str; 3] = ["wir", "we", "us"];
     const KNOWN: [&str; 10] = ["und", "der", "die", "das", "ist", "the", "and", "is", "to", "you"];
-    let here = words(&said.turns[turn].text);
+    let (turn, here) = (found.turn, words(&found.text));
     let has = |known: &[&str]| here.iter().any(|w| known.contains(&w.as_str()));
+    if at_once(&found.text) {
+        return false;
+    }
     // "Great, thanks!"
     if here.len() <= 4 && !has(&SELF) && has(&["danke", "thanks", "thank"]) {
         return false;
@@ -872,27 +909,28 @@ fn may_promise(said: &Said, turn: usize, sorted: &[Found]) -> bool {
     const YOU: [&str; 4] = ["du", "ihr", "sie", "you"];
     // Whoever asks "Can I call you back?" wants to do it themselves, and "Do you have a minute?" is answered at once.
     const NO_REQUEST: [&str; 24] = ["hast du", "habt ihr", "haben sie", "bist du", "seid ihr", "sind sie", "weißt du", "wissen sie", "have you", "do you have", "are you", "do you know", "did you", "störe ich", "kann ich", "darf ich", "soll ich", "könnte ich", "sollen wir", "can i", "may i", "shall i", "could i", "shall we"];
-    (turn.saturating_sub(3)..turn).filter(|i| !NO_REQUEST.iter().any(|ask| words(&said.turns[*i].text).join(" ").contains(ask))).any(|i| said.turns[i].who != said.turns[turn].who && (i + 1 == turn && said.turns[i].text.contains('?') && words(&said.turns[i].text).iter().any(|w| YOU.contains(&w.as_str())) || sorted.iter().any(|(t, kind, _)| *t == i && matches!(kind, Kind::Request | Kind::Task))))
+    (turn.saturating_sub(3)..turn).filter(|i| !NO_REQUEST.iter().any(|ask| words(&said.turns[*i].text).join(" ").contains(ask))).any(|i| said.turns[i].who != said.turns[turn].who && (i + 1 == turn && said.turns[i].text.contains('?') && words(&said.turns[i].text).iter().any(|w| YOU.contains(&w.as_str())) || sorted.iter().any(|f| f.turn == i && matches!(f.kind, Kind::Request | Kind::Task))))
 }
 
 /// The lines "time | kind | what" for the chosen ones. Whoever said it is the one who does it.
 fn read_places(answer: &str, said: &Said, chosen: &[Found]) -> Vec<Place> {
     let mut out: Vec<Place> = Vec::new();
     let all: Vec<Vec<&str>> = answer.lines().map(fields).filter(|f| f.len() >= 3).collect();
-    let is_about = |fields: &[&str], (turn, kind, _): &Found| said.name(*turn) == fields[0] && Kind::read(fields[1]) == *kind;
+    let is_about = |fields: &[&str], found: &Found| said.name(found.turn) == fields[0] && Kind::read(fields[1]) == found.kind;
     // It may have second thoughts about a kind while it writes. What was found when it looked at the line counts then, but
     // a line that has its answer needs no second one.
-    let mut left: Vec<Found> = chosen.iter().filter(|c| !all.iter().any(|fields| is_about(fields, c))).copied().collect();
+    let mut left: Vec<&Found> = chosen.iter().filter(|c| !all.iter().any(|fields| is_about(fields, c))).collect();
     for fields in all {
-        let known = chosen.iter().find(|c| is_about(&fields, c)).copied();
-        let Some(found) = known.or_else(|| Some(left.remove(left.iter().position(|(turn, ..)| said.name(*turn) == fields[0])?))) else { continue };
+        let known = chosen.iter().find(|c| is_about(&fields, c));
+        let Some(found) = known.or_else(|| Some(left.remove(left.iter().position(|f| said.name(f.turn) == fields[0])?))) else { continue };
         out.extend(place(said, found, &fields[2..].join(" ")));
     }
     out
 }
 
 /// A point as the model has put it into words, if they say anything.
-fn place(said: &Said, (turn, kind, sure): Found, what: &str) -> Option<Place> {
+fn place(said: &Said, found: &Found, what: &str) -> Option<Place> {
+    let &Found { turn, kind, sure, ref text } = found;
     let what = what.trim_matches(['"', '„', '“', '”', '*', ' ', '.']).to_string();
     let (named, rest) = match what.split_once(':') {
         Some((who, rest)) if who.split_whitespace().count() <= 3 && !rest.trim().is_empty() => (Some(who.trim()), rest.trim()),
@@ -904,13 +942,13 @@ fn place(said: &Said, (turn, kind, sure): Found, what: &str) -> Option<Place> {
         return None;
     }
     // "I agree" is nothing to do, "None" no decision, and nobody spoke of the minutes from the example.
-    let example = [&WORDING, &ONE_BY_ONE].iter().any(|text| text.de.contains(&format!("„{what}“")) || text.en.contains(&format!("\"{what}\"")));
+    let example = [&WORDING, &ONE_BY_ONE].iter().any(|form| form.de.contains(&format!("„{what}“")) || form.en.contains(&format!("\"{what}\"")));
     if example || what.chars().filter(|c| c.is_alphabetic()).count() < 3 || kind != Kind::Decision && ["ich", "i", "keine", "kein", "none", "no"].contains(&first.as_str()) || ["none", "keine", "–"].contains(&what.to_lowercase().as_str()) {
         return None;
     }
     // "Fine with me" is no task called "accept the date".
     const NODS: [&str; 9] = ["akzeptieren", "bestätigen", "zustimmen", "annehmen", "accept", "confirm", "agree", "agrees", "approve"];
-    if kind == Kind::Promise && said.turns[turn].text.split_whitespace().count() <= 4 && words(&what).iter().any(|w| NODS.contains(&w.as_str())) {
+    if kind == Kind::Promise && short(text) && words(&what).iter().any(|w| NODS.contains(&w.as_str())) {
         return None;
     }
     let own = &said.turns[turn].who;
@@ -923,7 +961,7 @@ fn place(said: &Said, (turn, kind, sure): Found, what: &str) -> Option<Place> {
     // "Tom: Tom will take the photos"
     let does = |what: &str| ["will", "has to", "needs to", "should", "must"].iter().find_map(|verb| what.strip_prefix(who)?.trim_start().strip_prefix(verb)?.strip_prefix(' ').map(str::to_string));
     let what = if who.is_empty() || matches!(kind, Kind::Decision | Kind::Open) { None } else { does(what) }.unwrap_or_else(|| what.to_string());
-    Some(Place { turn, kind, sure, who: who.to_string(), what })
+    Some(Place { turn, kind, sure, text: text.clone(), who: who.to_string(), what })
 }
 
 /// Every matter once: of two promises about the same the later one counts, and what somebody promised is no open question
@@ -1019,6 +1057,11 @@ mod tests {
         **[00:04:11] Ich:** Danke. Jonas, kannst du bis dahin die Zugänge für die drei Leute anlegen?\n**[00:04:19] Teilnehmer 2:** Mach ich, bis Donnerstag habe ich das.\n\
         **[00:04:27] Teilnehmer 2:** Ach so, stimmt. Dann bis Montagabend.\n**[00:04:31] Ich:** Jemand müsste noch wegen der Bilder nachhaken.\n";
 
+    /// The whole of a line, and the model sure of it.
+    fn found(said: &Said, turn: usize, kind: Kind) -> Found {
+        Found { turn, kind, sure: 1.0, text: said.turns[turn].text.clone() }
+    }
+
     #[test]
     fn whoever_says_it_does_it_and_the_last_word_counts() {
         let said = Said::new(NOTE);
@@ -1029,22 +1072,22 @@ mod tests {
             &said,
             &part,
         );
-        assert_eq!(sorted.iter().map(|(turn, ..)| *turn).collect::<Vec<_>>(), [0, 2, 3, 4, 5, 6, 7]);
-        let chosen: Vec<Found> = sorted.iter().copied().filter(|(_, kind, _)| kind.counts()).collect();
+        assert_eq!(sorted.iter().map(|f| f.turn).collect::<Vec<_>>(), [0, 2, 3, 4, 5, 6, 7]);
+        let chosen: Vec<Found> = sorted.iter().filter(|f| f.kind.counts()).cloned().collect();
         assert_eq!(chosen.len(), 5);
-        assert!(chosen.iter().filter(|(_, k, _)| *k == Kind::Promise).all(|(turn, ..)| may_promise(&said, *turn, &sorted)), "an answer to a request needs no 'I'");
+        assert!(chosen.iter().filter(|f| f.kind == Kind::Promise).all(|f| may_promise(&said, f, &sorted)), "an answer to a request needs no 'I'");
         let answer = "02:30 | ZUSAGE | Angebot bis Mittwoch fertig machen (bis Mittwoch).\n04:06 | ZUSAGE | „Einladung verschicken (heute)“\n04:19 | ZUSAGE | Zugänge für die drei Leute anlegen (bis Donnerstag)\n\
             04:27 | ZUSAGE | Zugänge für die drei Leute anlegen (bis Montagabend)\n04:31 | NIEMAND | wegen der Bilder nachhaken\n04:31 | EINIGUNG | Bilder werden gekauft\n00:54 | ZUSAGE | –";
         let lines: Vec<String> = without_doubles(read_places(answer, &said, &chosen)).iter().map(|p| line(p, &said, true)).collect();
         assert_eq!(lines, ["- [ ] Ich: Angebot bis Mittwoch fertig machen [02:30]", "- [ ] Mia: Einladung verschicken (heute) [04:06]", "- [ ] Teilnehmer 2: Zugänge für die drei Leute anlegen (bis Montagabend) [04:27]", "- [ ] Offen: Wegen der Bilder nachhaken [04:31]"]);
 
-        assert_eq!(sorted_lines("04:06 | Meld dich | RAT\n04:11 | Zugänge | IDEE", &said, &part), [(3, Kind::Tip, 1.0), (4, Kind::Tip, 1.0)]);
+        assert_eq!(sorted_lines("04:06 | Meld dich | RAT\n04:11 | Zugänge | IDEE", &said, &part), [found(&said, 3, Kind::Tip), found(&said, 4, Kind::Tip)]);
 
         let short = Said::new("## Transkript\n\n**[00:00:01] Ich:** Das klären wir im Kickoff.\n**[00:00:05] Mia:** Ja, sonst vergessen wir das.\n**[00:00:09] Mia:** Super, danke!\n**[00:00:12] Ich:** Kannst du das machen?\n**[00:00:15] Mia:** Machen wir.\n");
-        assert_eq!([1, 2, 4].map(|turn| may_promise(&short, turn, &[])), [false, false, true]);
+        assert_eq!([1, 2, 4].map(|turn| may_promise(&short, &found(&short, turn, Kind::Promise), &[])), [false, false, true]);
 
         let advice = Said::new("## Transkript\n\n**[00:00:01] Ich:** Danke dir für die Zeit.\n**[00:00:05] Mia:** Klar, gerne. Meld dich, wenn ihr Angebote habt.\n");
-        assert!(!may_promise(&advice, 1, &[]), "that asks the other one to do something");
+        assert!(!may_promise(&advice, &found(&advice, 1, Kind::Promise), &[]), "that asks the other one to do something");
     }
 
     #[test]
@@ -1100,27 +1143,49 @@ mod tests {
     }
 
     #[test]
+    fn what_follows_from_a_piece_is_about_that_piece() {
+        let said = Said::new("## Transkript\n\n**[00:00:01] Ich:** Dann nehmen wir die größere Lizenz.\n**[00:00:05] Mia:** Sehe ich auch so. Die Praxis wollte noch wissen, ob die alten Daten mitkommen.\n\
+            **[00:00:09] Mia:** Ich schicke dir morgen das Angebot. Das sind vier Seiten. Und ich rufe danach den Vermieter an.\n**[00:00:15] Ich:** Ich kann Ali fragen. Der ist bis Montag weg.\n**[00:00:19] Mia:** Ja, gern.\n");
+        let piece = |turn: usize, n: usize, kind| Found { text: pieces(&said.turns[turn].text)[n].clone(), ..found(&said, turn, kind) };
+        let texts = |sorted: &[Found]| chosen(&said, sorted).iter().map(|f| (f.turn, f.text.clone())).collect::<Vec<_>>();
+        assert_eq!(texts(&[piece(2, 0, Kind::Promise), piece(2, 1, Kind::Other), piece(2, 2, Kind::Promise)]), [(2, "Ich schicke dir morgen das Angebot.".to_string()), (2, "Und ich rufe danach den Vermieter an.".to_string())], "two promises in one line");
+        assert_eq!(texts(&[piece(4, 0, Kind::Promise)]), [(3, "Ich kann Ali fragen.".to_string())]);
+        let agreed = Found { text: "Sehe ich auch so.".into(), ..found(&said, 1, Kind::Promise) };
+        assert_eq!(agreed_by_nods(vec![place(&said, &agreed, "Die größere Lizenz nehmen").unwrap()], &said)[0].kind, Kind::Decision, "she agrees, whatever else is in the line");
+    }
+
+    #[test]
+    fn what_is_done_is_no_task() {
+        assert!(!likely_enough(Kind::Promise, 0.41, "Die Belege habe ich schon abgegeben.") && !likely_enough(Kind::Promise, 0.4, "I've already sent it."));
+        assert!(likely_enough(Kind::Promise, 0.41, "Die Belege habe ich schon abgegeben, den Rest schicke ich morgen.") && likely_enough(Kind::Promise, 0.41, "Ich habe am Montag Zeit."));
+        assert!(at_once("Ah. Okay, let me look. There's the old one.") && at_once("Ich schau mal kurz."));
+        assert!(!at_once("Let me look into it and call you back.") && !at_once("Let me look. I'll send you the new one tomorrow.") && !at_once("Ich schau mal, was sich machen lässt."));
+    }
+
+    #[test]
     fn a_vote_is_no_task() {
         let said = Said::new("## Transkript\n\n**[00:00:01] Ich:** Wer ist dafür, dass wir die Leitung erneuern?\n**[00:00:05] Mia:** Ich.\n**[00:00:09] Ben:** Ich auch.\n**[00:00:12] Ich:** Wer ist dafür zuständig?\n");
-        assert!(votes(&said, 1) && votes(&said, 2) && !votes(&said, 0));
+        let votes = |turn: usize| super::votes(&said, turn, &said.turns[turn].text);
+        assert!(votes(1) && votes(2) && !votes(0));
         let said = Said::new("## Transkript\n\n**[00:00:01] Ich:** Wer ist für die Getränke zuständig?\n**[00:00:05] Mia:** Ich.\n**[00:00:09] Ich:** Und wer macht das Protokoll?\n**[00:00:12] Ben:** Ich.\n");
-        assert!(!votes(&said, 1) && !votes(&said, 3));
+        let votes = |turn: usize| super::votes(&said, turn, &said.turns[turn].text);
+        assert!(!votes(1) && !votes(3));
     }
 
     #[test]
     fn two_nods_are_an_agreement() {
         let said = Said::new("## Transkript\n\n**[00:00:01] Ich:** Nächstes Treffen in zwei Wochen, gleiche Zeit?\n**[00:00:05] Mia:** Passt.\n**[00:00:09] Ben:** Bei mir auch.\n");
-        let place = |turn: usize| Place { turn, kind: Kind::Promise, sure: 1.0, who: said.turns[turn].who.clone(), what: "Nächstes Treffen in zwei Wochen".into() };
+        let place = |turn: usize| Place { turn, kind: Kind::Promise, sure: 1.0, text: said.turns[turn].text.clone(), who: said.turns[turn].who.clone(), what: "Nächstes Treffen in zwei Wochen".into() };
         let lines = |places| without_doubles(agreed_by_nods(places, &said)).iter().map(|p| line(p, &said, true)).collect::<Vec<_>>();
         assert_eq!(lines(vec![place(1), place(2)]), ["- Nächstes Treffen in zwei Wochen [00:09]"]);
         assert_eq!(lines(vec![place(2)]), ["- Nächstes Treffen in zwei Wochen [00:09]"], "one of them is enough if that is all they say");
         let sure = Said::new("## Transkript\n\n**[00:00:01] Ich:** Bestellst du die Getränke?\n**[00:00:05] Mia:** Klar.\n");
-        assert_eq!(agreed_by_nods(vec![Place { turn: 1, kind: Kind::Promise, sure: 1.0, who: "Mia".into(), what: "Getränke bestellen".into() }], &sure)[0].kind, Kind::Promise);
+        assert_eq!(agreed_by_nods(vec![Place { turn: 1, kind: Kind::Promise, sure: 1.0, text: "Klar.".into(), who: "Mia".into(), what: "Getränke bestellen".into() }], &sure)[0].kind, Kind::Promise);
     }
 
     #[test]
     fn a_decision_stays_when_somebody_sees_to_it() {
-        let place = |turn, kind, who: &str, what: &str| Place { turn, kind, sure: 1.0, who: who.into(), what: what.into() };
+        let place = |turn, kind, who: &str, what: &str| Place { turn, kind, sure: 1.0, text: String::new(), who: who.into(), what: what.into() };
         let kinds = |places| without_doubles(places).iter().map(|p| p.kind).collect::<Vec<_>>();
         let crates = "30 Kisten Getränke bestellen";
         assert_eq!(kinds(vec![place(3, Kind::Decision, "Ich", crates), place(4, Kind::Promise, "Mia", crates)]), [Kind::Decision, Kind::Promise]);
@@ -1149,7 +1214,7 @@ mod tests {
     #[test]
     fn a_point_is_what_the_words_say() {
         let said = Said::new(NOTE);
-        let point = |turn, kind, what: &str| place(&said, (turn, kind, 1.0), what).map(|p| line(&p, &said, true));
+        let point = |turn, kind, what: &str| place(&said, &found(&said, turn, kind), what).map(|p| line(&p, &said, true));
         assert_eq!(point(2, Kind::Promise, " Angebot fertig machen (bis Mittwoch)").as_deref(), Some("- [ ] Ich: Angebot fertig machen (bis Mittwoch) [02:30]"));
         assert_eq!(point(2, Kind::Promise, "Ich: Angebot fertig machen.").as_deref(), Some("- [ ] Ich: Angebot fertig machen [02:30]"), "the name is not said twice");
         assert_eq!(point(4, Kind::Task, "Jonas: Zugänge anlegen").as_deref(), Some("- [ ] Jonas: Zugänge anlegen [04:11]"));
@@ -1163,7 +1228,7 @@ mod tests {
     #[test]
     fn a_yes_to_what_was_just_settled_is_no_second_decision() {
         let said = Said::new("## Transkript\n\n**[00:00:01] Ich:** Dann nehmen wir sechs Plätze für 4.800 Euro.\n**[00:00:05] Mia:** Ja, einverstanden.\n**[00:00:09] Ich:** Und Dienstag um zehn?\n**[00:00:12] Mia:** Ja.\n**[00:00:15] Ben:** Klar.\n**[00:00:18] Mia:** Passt.\n");
-        let chosen = |said: &Said, sorted: &[(usize, Kind)]| super::chosen(said, &sorted.iter().map(|(turn, kind)| (*turn, *kind, 1.0)).collect::<Vec<_>>()).iter().map(|(turn, kind, _)| (*turn, *kind)).collect::<Vec<_>>();
+        let chosen = |said: &Said, sorted: &[(usize, Kind)]| super::chosen(said, &sorted.iter().map(|(turn, kind)| found(said, *turn, *kind)).collect::<Vec<_>>()).iter().map(|f| (f.turn, f.kind)).collect::<Vec<_>>();
         let sorted = [(0, Kind::Decision), (1, Kind::Decision), (2, Kind::Request), (3, Kind::Other), (4, Kind::Promise), (5, Kind::Decision)];
         assert_eq!(chosen(&said, &sorted), [(0, Kind::Decision), (4, Kind::Promise), (5, Kind::Decision)]);
 
@@ -1178,7 +1243,7 @@ mod tests {
     #[test]
     fn somebody_is_told_to_do_something() {
         let said = Said::new("## Transcript\n\n**[00:00:01] Me:** Then you do the photos on Wednesday, Tom.\n**[00:00:05] Tom:** Sure.\n**[00:00:09] Me:** And the bags have to come from somewhere.\n");
-        let chosen = [(0, Kind::Task, 1.0), (1, Kind::Promise, 1.0), (2, Kind::Task, 1.0)];
+        let chosen = [found(&said, 0, Kind::Task), found(&said, 1, Kind::Promise), found(&said, 2, Kind::Task)];
         let read = |answer: &str| without_doubles(read_places(answer, &said, &chosen)).iter().map(|p| line(p, &said, false)).collect::<Vec<_>>();
         assert_eq!(read("00:01 | TASK | Tom: take the photos (by Wednesday)\n00:05 | PROMISE | –\n00:09 | TASK | Order the bags"), ["- [ ] Tom: Take the photos (by Wednesday) [00:01]", "- [ ] Open: Order the bags [00:09]"]);
         assert_eq!(read("00:01 | TASK | Tom: Take the photos (by Wednesday)\n00:05 | PROMISE | Take the photos by Wednesday"), ["- [ ] Tom: Take the photos by Wednesday [00:05]"], "once, for whoever said yes");
