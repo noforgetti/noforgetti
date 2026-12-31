@@ -9,6 +9,8 @@ use std::sync::LazyLock;
 pub(super) struct Said {
     pub turns: Vec<Turn>,
     words: Vec<Vec<String>>,
+    /// The points are in another language than the call, so their words are not in it.
+    translated: bool,
 }
 
 /// "[02:30]", "[00:02:30]", "[02:30, 03:10]" at the end of a point.
@@ -78,7 +80,13 @@ impl Said {
     pub fn new(note: &str) -> Self {
         let turns = ask::turns(note);
         let words = turns.iter().map(|t| words(&t.text)).collect();
-        Self { turns, words }
+        Self { turns, words, translated: false }
+    }
+
+    fn in_another_language(&self, summary: &str) -> bool {
+        let language = |text: &str| whatlang::detect(text).filter(|l| l.is_reliable()).map(|l| l.lang());
+        let call: String = self.turns.iter().flat_map(|t| [t.text.as_str(), "\n"]).collect::<String>().chars().take(20_000).collect();
+        matches!((language(&call), language(summary)), (Some(call), Some(summary)) if call != summary)
     }
 
     /// The turn `time` belongs to.
@@ -97,7 +105,8 @@ impl Said {
         self.time(i).unwrap_or_else(|| (i + 1).to_string())
     }
 
-    /// Where `point` was said: at the time that was named if its words are there or right beside it, else where they are.
+    /// Where `point` was said: at the time that was named if its words are there or right beside it, else where they are. In
+    /// another language nothing but names and numbers can be found again, and the time that was named has to do.
     fn place(&self, point: &str, named: Option<&str>) -> Option<usize> {
         let point = telling(point);
         let score = |i: usize| {
@@ -108,6 +117,9 @@ impl Said {
             let near = (i.saturating_sub(1)..(i + 2).min(self.turns.len())).map(|n| (n, score(n) + if n == i { 0.5 } else { 0.0 })).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
             if let Some((n, s)) = near.filter(|(n, s)| *s >= 2.0 || *s >= 1.0 && (point.len() <= 3 || telling(&self.turns[*n].text).len() <= 3)) {
                 return (s > 0.0).then_some(n);
+            }
+            if self.translated {
+                return Some(i);
             }
         }
         let (i, s) = (0..self.turns.len()).map(|i| (i, score(i))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
@@ -182,7 +194,8 @@ pub fn without_times(summary: &str) -> String {
 
 /// Every point of a finished summary with the time at which it was said.
 pub(super) fn with_times(summary: &str, note: &str) -> String {
-    let said = Said::new(note);
+    let mut said = Said::new(note);
+    said.translated = said.in_another_language(summary);
     let mut out: Vec<String> = Vec::new();
     for line in summary.split('\n') {
         let point = line.trim_start().strip_prefix(['-', '*', '+']).is_some_and(|rest| rest.starts_with([' ', '\t']));
@@ -209,6 +222,17 @@ mod tests {
         assert_eq!(said.with_time("- [1:04:27] Teilnehmer 2 schafft es bis Montagabend."), "- Teilnehmer 2 schafft es bis Montagabend. [1:04:27]", "the time belongs at the end");
         assert_eq!(said.with_time("- [ ] [02:30] Ich: Angebot fertig machen [04:06]"), "- [ ] Ich: Angebot fertig machen [02:30]");
         assert_eq!(said.with_time("- Es wurde um 10:30 (Uhrzeit) geredet"), "- Es wurde um 10:30 (Uhrzeit) geredet");
+    }
+
+    #[test]
+    fn a_note_in_another_language_keeps_the_times() {
+        let call = "## Transcript\n\n**[00:00:03] Me:** Good morning everybody, so today we are going to talk about the new remote control that we want to design.\n\
+            **[00:01:20] Participant 1:** It should be original and trendy, and of course user friendly, also for older people and for children.\n\
+            **[00:02:39] Me:** The selling price will be twenty-five Euros, and we would like to make a profit of 50 million in the first year.\n";
+        let german = "#### Projekt\n- Die Fernbedienung soll auch für ältere Menschen und für Kinder leicht zu bedienen sein. [01:20]\n- Im ersten Jahr will das Unternehmen einen Gewinn von 50 Millionen machen. [02:39]\n- Das Team trifft sich danach noch einmal und bespricht die Entwürfe. [47:11]";
+        assert_eq!(with_times(german, call), german.replace(" [47:11]", ""), "a time that is not in the call helps nobody");
+        let english = "- The new device has to be easy to use, whatever the age of the people who buy it in the shops. [02:39]";
+        assert_eq!(with_times(english, call), english.replace(" [02:39]", ""), "in the same language the words can be looked up");
     }
 
     #[test]
