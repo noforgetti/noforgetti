@@ -1,6 +1,5 @@
 // Shared by the build: constants, small helpers, the German/English switch of a page source and the
 // tokens that depend on what can be downloaded today.
-import { readFileSync } from "node:fs";
 
 export const SITE = "https://noforgetti.com";
 export const REPO = "https://github.com/noforgetti/noforgetti";
@@ -8,12 +7,10 @@ export const REPO = "https://github.com/noforgetti/noforgetti";
 export const MAC_READY = true;
 // Flip to true with the first release that carries a disk image: until then the Mac button says "soon".
 export const MAC_DOWNLOAD = false;
-// The version in Cargo.toml: the release files are named Noforgetti-<version>-<arch>.exe. The site is built on
-// every push to main and so is a release, so the two never point past each other.
-export const APP_VERSION = readFileSync(new URL("../Cargo.toml", import.meta.url), "utf8").match(/\[workspace\.package\][^[]*?\nversion = "([^"]+)"/)[1];
-// The version stays at "-dev" until the first release: there is nothing to download yet, and every button and sentence
-// about the download says so. The release sets the version, and with it they all change by themselves.
-export const RELEASED = !APP_VERSION.includes("-");
+// Until the first release there is nothing to download, and every button and sentence about the download says so. The
+// workflow that publishes the site asks GitHub whether there is one: the version in Cargo.toml would say yes before the
+// release is built. To see the pages with their downloads: SITE_RELEASED=true node site/build.mjs <folder>
+export const RELEASED = process.env.SITE_RELEASED === "true";
 // Content date shown on every page and in its structured data. Bump when the texts change.
 export const UPDATED = "2026-12-30";
 

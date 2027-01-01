@@ -1,6 +1,6 @@
 # Publishes the website (site/) to GitHub Pages: the start page, the help and the other pages in
 # site/pages (Markdown, English and German) and the link preview picture from docs/images.
-# Runs when any of them change. Enable once: Settings > Pages > Source:
+# Runs when any of them change, and after every release (release.yml). Enable once: Settings > Pages > Source:
 # GitHub Actions; the custom domain noforgetti.com is set there too.
 name: Website
 
@@ -34,7 +34,14 @@ jobs:
         with:
           node-version: 24
       - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # Before the first release there is nothing to download, and the pages say so. If GitHub does not answer,
+          # the site stays as it is.
+          SITE_RELEASED=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq 'length > 0')
+          export SITE_RELEASED
+          echo "There is a release: $SITE_RELEASED"
           # English at /, German at de/, the help and the pages in site/pages (site/build.mjs); it stops on a
           # missing translation or a dead link.
           node site/build.mjs _site

@@ -484,15 +484,24 @@ jobs:
           }
           Get-ChildItem publish | Format-Table Name, Length
 
-      # App and models in one file, for computers without internet. After signing, so that the signed programs are in it;
-      # the hashes of all files are listed again with it.
+      # App and models in one file, for computers without internet. After signing, so that the signed programs are in it.
       - name: Pack for computers without internet
         shell: pwsh
         run: |
           ./scripts/offline-package.ps1 -Exe "publish/Noforgetti-$env:VERSION-x64.exe" -Also "publish/Noforgetti-$env:VERSION-arm64.exe" -Out "publish/Noforgetti-$env:VERSION-windows-offline.zip"
-          foreach ($file in "Noforgetti-$env:VERSION-windows-offline.zip", "Noforgetti-$env:VERSION-mac-offline.zip") {
-            "$((Get-FileHash "publish/$file" -Algorithm SHA256).Hash.ToLowerInvariant())  $file" | Add-Content publish/SHA256SUMS.txt
-          }
+
+      - name: Add the remaining files and list every hash
+        shell: pwsh
+        run: |
+          # For Group Policy and Intune: unpacked into a PolicyDefinitions folder as it is.
+          Compress-Archive crates/core/policies/* publish/Noforgetti-policy-templates.zip
+          # The same programs without the version in their names: releases/latest/download/<name> always leads to the
+          # newest one. The website's buttons use it, and links elsewhere do not break with the next version.
+          foreach ($end in 'x64.exe', 'arm64.exe', 'mac.dmg') { Copy-Item "publish/Noforgetti-$env:VERSION-$end" "publish/Noforgetti-$end" }
+          # Exactly sha256sum's format (LF, no BOM), so that `sha256sum -c` works. The manifest carries its own hashes.
+          $lines = Get-ChildItem publish -File | Where-Object Name -notmatch '^(SHA256SUMS\.txt|latest.*\.json)$' | Sort-Object Name |
+            ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)`n" }
+          [IO.File]::WriteAllText((Join-Path $PWD 'publish/SHA256SUMS.txt'), (-join $lines))
           Get-Content publish/SHA256SUMS.txt
 
       # A real release carries these files itself; only a test build needs them as an artifact.
@@ -551,10 +560,11 @@ jobs:
             "publish/Noforgetti-$env:VERSION-windows-offline.zip#For Windows without internet: app and models in one folder",
             "publish/Noforgetti-$env:VERSION-mac-offline.zip#For a Mac without internet: app and models in one folder",
             "publish/Noforgetti-$env:VERSION-mac.zip#For the app's own updates on the Mac",
+            'publish/Noforgetti-x64.exe#The same for Windows (x64), for links that always lead to the newest version',
+            'publish/Noforgetti-arm64.exe#The same for Windows on ARM, for links that always lead to the newest version',
+            'publish/Noforgetti-mac.dmg#The same for the Mac, for links that always lead to the newest version',
+            'publish/Noforgetti-policy-templates.zip#Templates for Group Policy and Intune (ADMX)',
             'publish/SHA256SUMS.txt')
-          # For Group Policy and Intune: unpacked into a PolicyDefinitions folder as it is.
-          Compress-Archive crates/core/policies/* publish/Noforgetti-policy-templates.zip
-          $assets += 'publish/Noforgetti-policy-templates.zip#Templates for Group Policy and Intune (ADMX)'
           $assets += @(Get-ChildItem publish -Filter *.sig | ForEach-Object { "publish/$($_.Name)" })
 
           if ($env:IS_DRAFT -eq 'true') {
@@ -594,6 +604,19 @@ jobs:
           }
 
           Write-Host "Published $env:TAG"
+
+  # The website offers downloads once there is a release, and asks for that when it is built.
+  website:
+    name: Build the website again
+    needs: [detect, publish]
+    if: needs.detect.outputs.draft == 'false' && needs.detect.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write   # start the workflow
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # Releases created with GITHUB_TOKEN do not start other workflows, so winget.yml's release
   # trigger would never fire for them. Call it directly instead; with RELEASE_TOKEN the release

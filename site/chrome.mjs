@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SITE, REPO, MAC_DOWNLOAD, RELEASED, APP_VERSION, T, esc, only, expand } from "./site.mjs";
+import { SITE, REPO, MAC_DOWNLOAD, RELEASED, T, esc, only, expand } from "./site.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SHEETS = readFileSync(join(here, "index.html"), "utf8").match(/<template id="sheets">([\s\S]*?)<\/template>/)[1];
@@ -137,8 +137,9 @@ const APPLE_LOGO = `<svg class="os" aria-hidden="true" viewBox="0 0 256 256" fil
 // their right; site.js puts the visitor's own system first. Each button carries its full label and a short one for
 // phones. What cannot be downloaded yet says "soon" and opens a mail to us, so people can ask to be told.
 function downloads(html, lang) {
-  const file = (arch) => `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-${arch}.exe`;
-  const dmg = `${REPO}/releases/latest/download/Noforgetti-${APP_VERSION}-mac.dmg`;
+  // Without a version in the name, so that the buttons go on working when a new one comes out.
+  const file = (arch) => `${REPO}/releases/latest/download/Noforgetti-${arch}.exe`;
+  const dmg = `${REPO}/releases/latest/download/Noforgetti-mac.dmg`;
   const label = (full, short) => `<span class="l-full">${full}</span><span class="l-short">${short}</span>`;
   const soon = (os, name, cls, logo, subject) => `<a class="btn${cls}" data-os="${os}" data-u="hello" data-d="noforgetti.com" data-q="?subject=${encodeURIComponent(subject)}">${logo}${label(T(lang, `For ${name}: soon`, `Für ${name}: bald`), T(lang, `${name}: soon`, `${name}: bald`))}</a>`;
   const win = RELEASED
