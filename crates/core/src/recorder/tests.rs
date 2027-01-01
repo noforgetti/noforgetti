@@ -233,9 +233,13 @@ fn a_decision_and_title_reach_the_session_file() {
     assert_eq!(Session::load(&out).unwrap().decision, Decision::Pending);
     rec.set_decision(Decision::Kept);
     rec.set_title("1:1 mit Mia");
-    wait(400);
-    let s = Session::load(&out).unwrap();
-    assert_eq!((s.decision, s.title.as_str()), (Decision::Kept, "1:1 mit Mia"));
+    // It is written to the disk itself, and a busy one takes its time.
+    let started = std::time::Instant::now();
+    let saved = || Session::load(&out).is_ok_and(|s| (s.decision, s.title.as_str()) == (Decision::Kept, "1:1 mit Mia"));
+    while !saved() {
+        assert!(started.elapsed().as_secs() < 20, "{:?}", Session::load(&out));
+        wait(50);
+    }
     rec.discard().unwrap();
     let _ = std::fs::remove_dir_all(&src);
 }
