@@ -91,13 +91,7 @@ impl<'a> Ctl<'a> {
     pub(crate) fn talk(&mut self, config: &Config, messages: &[Message], most: usize, stream: bool) -> Result<Answer> {
         self.check()?;
         let Ctl { cancel, doing, status, text } = self;
-        // Without a graphics chip a long call takes minutes to read.
-        let mut reading = |read: f32| {
-            if !doing.is_empty() {
-                status(&if read < 1.0 { format!("{doing} {:.0} %", read * 100.0) } else { doing.clone() });
-            }
-        };
-        chat(config, messages, most, cancel, &mut reading, &mut |piece| {
+        chat(config, messages, most, cancel, &mut |stage| stage.show(doing, status), &mut |piece| {
             if stream {
                 text(piece);
             }
@@ -110,13 +104,36 @@ impl<'a> Ctl<'a> {
         if provider(config) != Provider::Local {
             return Ok(None);
         }
-        local::next(local::model(&config.summary.local_model), messages, begun, self.cancel).map(Some)
+        let Ctl { cancel, doing, status, .. } = self;
+        local::next(local::model(&config.summary.local_model), messages, begun, cancel, &mut |stage| stage.show(doing, status)).map(Some)
     }
 
     /// The rest of the line that `begun` ends with, see [`local::line`]. Only for a model that [`Ctl::next`] works with.
     pub(crate) fn line(&mut self, config: &Config, messages: &[Message], begun: &str) -> Result<String> {
         self.check()?;
-        local::line(local::model(&config.summary.local_model), messages, begun, self.cancel)
+        let Ctl { cancel, doing, status, .. } = self;
+        local::line(local::model(&config.summary.local_model), messages, begun, cancel, &mut |stage| stage.show(doing, status))
+    }
+}
+
+/// What a model on this computer is at until the first word of its answer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stage {
+    /// It hung or ended, and is started and asked once more.
+    StartsAgain,
+    /// Which share of the question it has read, 1 at the end. Without a graphics chip a long call takes minutes.
+    Reads(f32),
+}
+
+impl Stage {
+    /// Says so in the status line, behind or instead of what it is `doing`.
+    fn show(self, doing: &str, status: &mut dyn FnMut(&str)) {
+        match self {
+            _ if doing.is_empty() => {}
+            Stage::StartsAgain => status(t("Starting the model again …", "Startet das Modell neu …")),
+            Stage::Reads(share) if share < 1.0 => status(&format!("{doing} {:.0} %", share * 100.0)),
+            Stage::Reads(_) => status(doing),
+        }
     }
 }
 
@@ -313,11 +330,11 @@ pub fn not_set_up() -> anyhow::Error {
     ))
 }
 
-/// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in, and `on_read` how much of
-/// the question a model on this computer has read.
+/// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in, and `on_stage` what a
+/// model on this computer does before.
 /// Fails with [`Offline`] before any work when offline mode is on and the provider is not on this computer,
 /// and with [`Cancelled`] when `cancel` is set.
-fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
+fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage), on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
     if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
         return Err(Offline.into());
     }
@@ -328,7 +345,7 @@ fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool,
         Provider::NotSet => Err(not_set_up()),
         Provider::Local => {
             let model = local::model(&s.local_model);
-            let text = local::chat(model, messages, most, cancel, on_read, on_text)?;
+            let text = local::chat(model, messages, most, cancel, on_stage, on_text)?;
             Ok(Answer { text, source: t("{} on this computer", "{} auf diesem Rechner").replace("{}", model.name) })
         }
         Provider::Ollama => {
@@ -398,6 +415,18 @@ mod tests {
         assert!(matches!(destination(&c), Destination::Online(_)));
         c.summary.api_provider = "openai".into();
         assert_eq!(destination(&c), Destination::Online("OpenAI".into()));
+    }
+
+    #[test]
+    fn the_status_line_says_what_the_model_is_at() {
+        let said = |doing: &str, stages: &[Stage]| {
+            let mut lines = Vec::new();
+            stages.iter().for_each(|stage| stage.show(doing, &mut |line| lines.push(line.to_string())));
+            lines
+        };
+        let stages = [Stage::Reads(0.374), Stage::StartsAgain, Stage::Reads(0.0), Stage::Reads(1.0)];
+        assert_eq!(said("Reading …", &stages), ["Reading … 37 %", t("Starting the model again …", "Startet das Modell neu …"), "Reading … 0 %", "Reading …"]);
+        assert!(said("", &stages).is_empty(), "a job without a status line gets none");
     }
 
     #[test]

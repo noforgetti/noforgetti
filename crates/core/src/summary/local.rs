@@ -1,13 +1,14 @@
 //! The built-in language model: Qwen 3.5 run by llama.cpp's server on this computer (`llama`), so summaries, questions
 //! and translations work without Ollama or an account. The server starts on first use and stops after a few idle minutes.
 
-use super::{Cancelled, Message, unreachable_or};
+use super::{Cancelled, Message, Stage, unreachable_or};
 use crate::download::{self, Progress};
 use crate::i18n::t;
 use crate::llama::{self, Server};
 use crate::{http, paths};
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::ffi::OsString;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -246,9 +247,9 @@ impl std::fmt::Display for TooLong {
 
 impl std::error::Error for TooLong {}
 
-/// One chat request; starts the server first if needed. `on_read` hears which share of the text has been read, 1 at the end.
-pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
-    let answer = chat_somehow(model, messages, most, cancel, on_read, on_text);
+/// One chat request; starts the server first if needed. `on_stage` hears what happens before the first word.
+pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage), on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let answer = chat_somehow(model, messages, most, cancel, on_stage, on_text);
     // Stopped to make room for a call it fails as well, and then nobody has the time to read gigabytes.
     let failed = answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>() && !e.is::<http::Offline>());
     if failed && !cancel.load(Ordering::Relaxed) && remove_if_damaged(model) {
@@ -262,16 +263,16 @@ pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &A
 
 /// A graphics driver can load the model and then have it say nothing at all: then the processor does it, now and until the
 /// app ends. Not while another answer is being written, which a restart would cut off. (`post` sees to one that fails.)
-fn chat_somehow(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_somehow(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage), on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = SERVER.busy();
-    let first = chat_once(model, messages, most, cancel, on_read, on_text)?;
+    let first = chat_once(model, messages, most, cancel, on_stage, on_text)?;
     if !first.trim().is_empty() || cancel.load(Ordering::Relaxed) || SERVER.cpu_only() || SERVER.users() > 1 {
         return Ok(first);
     }
     log::warn!("The local model gave no answer on the graphics chip; trying the processor only.");
     SERVER.use_cpu_only(true);
     stop();
-    let second = chat_once(model, messages, most, cancel, on_read, on_text);
+    let second = chat_once(model, messages, most, cancel, on_stage, on_text);
     if second.as_ref().map_or(true, |answer| answer.trim().is_empty()) {
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
@@ -450,8 +451,8 @@ fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut 
 }
 
 /// Asks the server and has `read` take in the answer. If the server fails, or hangs, before all of it is there, a new one is
-/// asked again.
-fn post<T>(model: &'static Model, body: &Value, cancel: &AtomicBool, mut read: impl FnMut(http::Response) -> Result<T>) -> Result<T> {
+/// asked again, and `on_restart` hears of it.
+fn post<T>(model: &'static Model, body: &Value, cancel: &AtomicBool, mut on_restart: impl FnMut(), mut read: impl FnMut(http::Response) -> Result<T>) -> Result<T> {
     let prompt = body["prompt"].as_str().unwrap_or_default();
     // It answers one after the other: behind somebody else's question this one may have to wait, and a new start would cut
     // theirs off.
@@ -501,7 +502,10 @@ fn post<T>(model: &'static Model, body: &Value, cancel: &AtomicBool, mut read: i
     };
     let (mut ended, mut spared) = (0, false);
     let again = || {
-        ended += usize::from(!SERVER.is_alive());
+        if !SERVER.is_alive() {
+            ended += 1;
+            on_restart();
+        }
         // Once may be chance. The second time it is left to the processor, which is slow but gets there.
         if ended == 2 && !SERVER.cpu_only() {
             log::warn!("The local model ended twice on the graphics chip; trying the processor only.");
@@ -520,15 +524,17 @@ fn speaks_of_context(error: &str) -> bool {
     error.to_ascii_lowercase().contains("context")
 }
 
-fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage), on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let prompt = prompt(messages, "");
     // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
     let body = json!({"prompt": prompt, "temperature": 0.2, "n_predict": most, "stream": true, "return_progress": true, "response_fields": ["content", "stop", "stop_type"]});
     let mut shown = false;
-    let Written { mut text, tokens, whole } = post(model, &body, cancel, |response| {
+    let on_stage = RefCell::new(on_stage);
+    let tell = |stage| (*on_stage.borrow_mut())(stage);
+    let Written { mut text, tokens, whole } = post(model, &body, cancel, || tell(Stage::StartsAgain), |response| {
         // What the first try has shown cannot be taken back, and the second must not stand behind it.
         let first = !shown;
-        read_answer(http::events(response), cancel, on_read, &mut |piece| {
+        read_answer(http::events(response), cancel, &mut |stage| tell(stage), &mut |piece| {
             shown = true;
             if first {
                 on_text(piece);
@@ -537,6 +543,7 @@ fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &
     })?;
     known().writes(&prompt, &text, tokens);
     if !whole {
+        log::warn!("The local model was still writing after {most} tokens");
         super::api::cut_off(&mut text);
     }
     trace(&body, &json!(text));
@@ -554,7 +561,7 @@ struct Written {
 }
 
 /// The pieces of an answer as they are written; the last one says why it ends there.
-fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<Written> {
+fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage), on_text: &mut dyn FnMut(&str)) -> Result<Written> {
     let (mut text, mut tokens, mut all, mut end) = (String::new(), Vec::new(), true, 0);
     let mut heard = Instant::now();
     for event in events {
@@ -572,9 +579,7 @@ fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cance
             let part = |name: &str| read[name].as_f64().unwrap_or_default();
             let (new, done) = (part("total") - part("cache"), part("processed") - part("cache"));
             // A few lines are read before anybody could look.
-            if new > 1000.0 {
-                on_read((done / new).clamp(0.0, 1.0) as f32);
-            }
+            on_stage(Stage::Reads(if new > 1000.0 { (done / new).clamp(0.0, 1.0) as f32 } else { 1.0 }));
             continue;
         }
         if v["stop"] == true {
@@ -596,22 +601,30 @@ fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cance
 /// How the model would go on after `begun`, the beginning of an answer that the program has written: the most likely next
 /// pieces of a word, each with how likely it is. It reads only what is new since the last question and writes nothing, so
 /// this takes a fraction of a second where a sentence takes several.
-pub fn next(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<Vec<(String, f32)>> {
+pub fn next(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage)) -> Result<Vec<(String, f32)>> {
     let _busy = SERVER.busy();
     let body = json!({"prompt": prompt(messages, begun), "temperature": 0.0, "n_predict": 1, "n_probs": 20, "response_fields": ["completion_probabilities"]});
-    read_next(&asked(model, &body, cancel)?).ok_or_else(|| anyhow!(could_not()))
+    read_next(&asked(model, &body, cancel, on_stage)?).ok_or_else(|| anyhow!(could_not()))
 }
 
 /// The rest of the line that `begun` ends with, up to a "|" that would begin its next field.
 /// Always the likeliest words: every line is written like the ones before it, and one odd beginning makes all of them odd.
-pub fn line(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool) -> Result<String> {
+pub fn line(model: &'static Model, messages: &[Message], begun: &str, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage)) -> Result<String> {
     let _busy = SERVER.busy();
     let body = json!({"prompt": prompt(messages, begun), "temperature": 0.0, "n_predict": 100, "stop": ["\n", " |"], "response_fields": ["content"]});
-    asked(model, &body, cancel)?["content"].as_str().map(str::to_string).ok_or_else(|| anyhow!(could_not()))
+    asked(model, &body, cancel, on_stage)?["content"].as_str().map(str::to_string).ok_or_else(|| anyhow!(could_not()))
 }
 
-fn asked(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<Value> {
-    let answer = post(model, body, cancel, |response| response.json::<Value>())?;
+fn asked(model: &'static Model, body: &Value, cancel: &AtomicBool, on_stage: &mut dyn FnMut(Stage)) -> Result<Value> {
+    let mut again = false;
+    let restart = || {
+        again = true;
+        on_stage(Stage::StartsAgain);
+    };
+    let answer = post(model, body, cancel, restart, |response| response.json::<Value>())?;
+    if again {
+        on_stage(Stage::Reads(1.0));
+    }
     trace(body, &answer);
     Ok(answer)
 }
@@ -676,7 +689,7 @@ mod tests {
         let mut read = |data: &[String]| {
             let events: Vec<_> = data.iter().map(|d| Ok(http::Event { data: d.clone(), ..Default::default() })).collect();
             (shown, reading) = Default::default();
-            let answer = read_answer(events.into_iter(), &AtomicBool::new(false), &mut |share| reading.push(share), &mut |piece| shown.push_str(piece));
+            let answer = read_answer(events.into_iter(), &AtomicBool::new(false), &mut |stage| reading.push(stage), &mut |piece| shown.push_str(piece));
             (answer, shown.clone(), reading.clone())
         };
         let progress = |done: u32| json!({"content": "", "tokens": [0], "stop": false, "tokens_predicted": 0, "prompt_progress": {"total": 4100, "cache": 100, "processed": done}}).to_string();
@@ -687,7 +700,9 @@ mod tests {
 
         let (answer, shown, reading) = read(&all(&[piece("", 99, 3), end("eos")]));
         assert_eq!(answer.unwrap(), Written { text: "Sechs Plätze".into(), tokens: Some(vec![7, 8]), whole: true });
-        assert_eq!((shown.as_str(), reading), ("Sechs Plätze", vec![0.0, 0.75, 1.0]));
+        assert_eq!((shown.as_str(), reading), ("Sechs Plätze", [0.0, 0.75, 1.0].map(Stage::Reads).to_vec()));
+        let few_lines = json!({"content": "", "tokens": [0], "prompt_progress": {"total": 4100, "cache": 3900, "processed": 3900}}).to_string();
+        assert_eq!(read(&[few_lines]).2, [Stage::Reads(1.0)], "nobody needs to know how far it is with those");
         assert!(!read(&all(&[end("limit")])).0.unwrap().whole);
         // The third was half a character, the fourth the other half.
         assert_eq!(read(&all(&[piece("🎉", 9, 4), end("eos")])).0.unwrap(), Written { text: "Sechs Plätze🎉".into(), tokens: None, whole: true });
