@@ -10,7 +10,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::Once;
+use std::sync::{Mutex, Once};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -319,6 +319,40 @@ fn could_not() -> String {
 /// How long to wait before a question that did not get through is asked again.
 const BREATH: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 1 });
 
+/// How long a question that only goes on where the last one ended may stay without an answer. It takes seconds, a minute on a
+/// slow processor.
+const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 * 60 });
+
+/// The server runs, and says nothing any more.
+#[derive(Debug)]
+struct Hangs;
+
+impl std::fmt::Display for Hangs {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str("it runs, but says nothing any more")
+    }
+}
+
+/// What the server read last, and the key it was started with: after a new start it has read nothing.
+static READ: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+
+/// Whether the server knows all of `prompt` but a few lines. Otherwise it reads the whole call first, and that may take many
+/// minutes without a word.
+fn goes_on(read: &(String, String), key: &str, prompt: &str) -> bool {
+    let (started, before) = read;
+    started == key && !before.is_empty() && prompt.strip_prefix(before.as_str()).is_some_and(|more| more.len() <= 1000)
+}
+
+/// Sends a question. With `soon` it gives up on a server that hangs instead of waiting for half an hour.
+fn send(endpoint: &str, key: &str, body: &Value, soon: bool) -> Result<http::Response> {
+    let (url, headers) = (format!("{endpoint}/completion"), [("Authorization", &*format!("Bearer {key}"))]);
+    if !soon {
+        return http::post_json(&url, &headers, body);
+    }
+    let begun = Instant::now();
+    http::post_json_within(&url, &headers, body, PATIENCE).map_err(|e| if begun.elapsed() >= PATIENCE * 9 / 10 { e.context(Hangs) } else { e })
+}
+
 /// Asks up to three times. A long call takes hundreds of short questions, and one of them that does not get through must
 /// not cost the whole summary. `again` runs before every further try.
 fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut again: impl FnMut()) -> Result<T> {
@@ -338,7 +372,8 @@ fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut 
         }
         failed += 1;
         log::warn!("The local model could not be asked (try {failed}, {:.1} s): {e:#}", begun.elapsed().as_secs_f32());
-        if failed == 3 || begun.elapsed() > TOO_LONG {
+        // One that hangs is started again. That a laptop was closed meanwhile makes the time no longer.
+        if failed == 3 || begun.elapsed() > TOO_LONG && !e.is::<Hangs>() {
             return Err(e);
         }
         std::thread::sleep(BREATH);
@@ -356,7 +391,15 @@ fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http
             // It has been tried in every way there is.
             Err(e) => return Ok(Err(e)),
         };
-        let response = http::post_json(&format!("{endpoint}/completion"), &[("Authorization", &format!("Bearer {key}"))], body)?;
+        let prompt = body["prompt"].as_str().unwrap_or_default();
+        let read = || READ.lock().unwrap_or_else(|e| e.into_inner());
+        // It answers one after the other: behind somebody else's question this one may have to wait.
+        let soon = SERVER.users() <= 1 && goes_on(&read(), &key, prompt);
+        let response = send(&endpoint, &key, body, soon).inspect_err(|e| {
+            if e.is::<Hangs>() && SERVER.users() <= 1 {
+                stop();
+            }
+        })?;
         if response.status >= 500 {
             // A graphics driver that has lost the chip does not find it again in the same process.
             let (status, words) = (response.status, SERVER.last_words());
@@ -364,6 +407,9 @@ fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http
                 stop();
             }
             bail!("the server answered {status}\n{words}");
+        }
+        if response.status == 200 {
+            *read() = (key, prompt.to_string());
         }
         Ok(Ok(response))
     };
@@ -549,6 +595,28 @@ mod tests {
         assert_eq!(ask(9, broken, true), (None, 1, 0), "nobody waits for it any more");
         assert_eq!(ask(9, || http::Offline.into(), false), (None, 1, 0));
         assert_eq!(ask(9, || Cancelled.into(), false), (None, 1, 0));
+    }
+
+    #[test]
+    fn a_server_that_hangs_is_not_waited_for() {
+        let call = [Message::system("Write the note."), Message::user("[00:01] Mia: I'll send it.")];
+        let asked = prompt(&call, "");
+        let read = ("key".to_string(), asked.clone());
+        assert!(goes_on(&read, "key", &prompt(&call, "[00:01] →")));
+        let more: Vec<Message> = call.iter().cloned().chain([Message::answer("PROMISE"), Message::user("And the title?")]).collect();
+        assert!(goes_on(&read, "key", &prompt(&more, "")));
+        assert!(!goes_on(&read, "another", &asked), "it has been started again and has to read everything");
+        assert!(!goes_on(&read, "key", &prompt(&call[..1], "")) && !goes_on(&read, "key", &format!("{asked}{}", "word ".repeat(300))));
+        assert!(!goes_on(&Default::default(), "", &asked));
+
+        let hangs = |endpoint: &str| send(endpoint, "key", &json!({}), true).err().unwrap().is::<Hangs>();
+        // It takes the question and never answers.
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", server.local_addr().unwrap());
+        assert!(hangs(&endpoint));
+        // Nobody is there, and that is no hanging. Windows knocks for two seconds first, longer than the patience in a test.
+        drop(server);
+        assert!(cfg!(windows) || !hangs(&endpoint));
     }
 
     #[test]
