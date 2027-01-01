@@ -561,6 +561,7 @@ fn wants_somebody(text: &str) -> bool {
 /// The lines from which something may follow, and of a line that says several things the piece it follows from.
 fn chosen(said: &Said, sorted: &[Found]) -> Vec<Found> {
     let mut out: Vec<Found> = Vec::new();
+    let mut taken: Vec<(usize, String)> = Vec::new();
     let mut sorted = sorted.to_vec();
     let left: Vec<Found> = sorted.iter().filter(|f| wants_somebody(&f.text)).cloned().collect();
     for found in left {
@@ -571,6 +572,7 @@ fn chosen(said: &Said, sorted: &[Found]) -> Vec<Found> {
     sorted.sort_by_key(|f| f.turn);
     for found in &sorted {
         let mut found = found.clone();
+        let piece = (found.turn, found.text.clone());
         // "I could ask Ali." "Oh yes, please!" The one who offered it does it.
         let nods = (found.kind == Kind::Promise || found.kind == Kind::Request && says_yes(&found.text)) && short(&found.text) && !offers(&found.text);
         if let Some(before) = found.turn.checked_sub(1).filter(|before| nods && said.turns[*before].who != said.turns[found.turn].who) {
@@ -581,15 +583,20 @@ fn chosen(said: &Said, sorted: &[Found]) -> Vec<Found> {
                 found.text = pieces(text).into_iter().find(|piece| offers(piece)).unwrap_or_else(|| text.clone());
             }
         }
+        let does = matches!(found.kind, Kind::Promise | Kind::Task);
         if let Some(known) = out.iter_mut().find(|f| (f.turn, f.kind, &f.text) == (found.turn, found.kind, &found.text)) {
             known.sure = known.sure.max(found.sure);
+            taken.extend(does.then_some(piece));
             continue;
         }
         // "Yes, agreed." and "Fine with me." right after it was settled say nothing new.
         let again = found.kind == Kind::Decision && short(&found.text) && out.iter().any(|f| f.kind == found.kind && f.turn + 3 >= found.turn);
         // "Who is for it?" gives nobody anything to do.
         let asks_only = matches!(found.kind, Kind::Promise | Kind::Task | Kind::Nobody) && calls_a_vote(&found.text);
-        if found.kind.counts() && !again && !asks_only && (found.kind != Kind::Promise || may_promise(said, &found, &sorted)) {
+        // "Yes, I'll do that." If it gives them something to do, a faint "agreed" in it says nothing more.
+        let faint = found.kind == Kind::Decision && found.sure < LIKELY && taken.contains(&piece);
+        if found.kind.counts() && !again && !asks_only && !faint && (found.kind != Kind::Promise || may_promise(said, &found, &sorted)) {
+            taken.extend(does.then_some(piece));
             out.push(found);
         }
     }
@@ -601,6 +608,15 @@ fn says_yes(text: &str) -> bool {
     let words = words(text);
     let has = |known: &[&str]| words.iter().any(|w| known.contains(&w.as_str()));
     !text.contains('?') && has(&["ja", "gern", "gerne", "unbedingt", "yes", "yeah", "please"]) && !has(&["nein", "nicht", "no", "not", "don"])
+}
+
+/// "Yes, thirty." "It's worth it. Do that." Whoever answers a proposal like that settles it, and takes nothing on themselves.
+fn settles(text: &str) -> bool {
+    const SETTLES: [&str; 11] = ["passt", "einverstanden", "in ordnung", "mach das", "machen wir das", "machen wir so", "works for me", "fine with me", "sounds good", "agreed", "do that"];
+    let words = words(text);
+    let all = format!(" {} ", words.join(" "));
+    let yes = words.len() > 1 && matches!(words[0].as_str(), "ja" | "yes" | "yeah");
+    words.len() <= 7 && !text.contains('?') && !words.iter().any(|w| matches!(w.as_str(), "nicht" | "kein" | "keine" | "not" | "don" | "no")) && (yes || SETTLES.iter().any(|s| all.contains(&format!(" {s} "))))
 }
 
 /// "Fine with me too."
@@ -730,6 +746,9 @@ fn at_once(text: &str) -> bool {
     sentences.iter().any(|s| LOOKS.iter().any(|looks| words(s).join(" ").ends_with(looks))) && !sentences.iter().any(|s| may_take_on(s) && !LOOKS.iter().any(|looks| words(s).join(" ").ends_with(looks)))
 }
 
+/// How sure the model has to be of a promise, a task or a decision in a line which it takes for something else.
+const LIKELY: f32 = 0.25;
+
 /// How sure the model has to be that something follows from a line which it takes for something else. What turns out to be
 /// nothing when it is put into words is left out then; what is missing here is missing in the note. That something is left
 /// lying it hardly ever says by itself: the same line tells what happened, too.
@@ -739,7 +758,9 @@ fn likely_enough(kind: Kind, sure: f32, text: &str) -> bool {
         Kind::Promise if offers(text) => sure >= 0.05,
         // "I'll put up a note." They speak of what they are going to do, whatever else the model hears in it.
         Kind::Promise if sentences(text).iter().any(|s| may_take_on(s)) => sure >= 0.1,
-        Kind::Promise | Kind::Task | Kind::Decision => sure >= 0.25,
+        // It hears a promise in "Yes, thirty." first, and that is none.
+        Kind::Decision if settles(text) => sure >= 0.1,
+        Kind::Promise | Kind::Task | Kind::Decision => sure >= LIKELY,
         Kind::Nobody | Kind::Open => sure >= 0.08,
         _ => false,
     }
@@ -982,7 +1003,9 @@ fn read_places(answer: &str, said: &Said, chosen: &[Found]) -> Vec<Place> {
 fn place(said: &Said, found: &Found, what: &str) -> Option<Place> {
     let &Found { turn, kind, sure, ref text } = found;
     // It is asked for "name: what", and a small model may leave out the name and keep the colon.
-    let what = what.trim_matches(['"', '„', '“', '”', '*', ' ', '.', ':']).to_string();
+    let what = what.trim_matches(['"', '„', '“', '”', '*', ' ', '.', ':']);
+    // The question calls whoever says a line the speaker, and so does the model now and then.
+    let what = ["Sprecher:", "Speaker:"].iter().find_map(|name| what.strip_prefix(name)).unwrap_or(what).trim_start().to_string();
     let (named, rest) = match what.split_once(':') {
         Some((who, rest)) if who.split_whitespace().count() <= 3 && !rest.trim().is_empty() => (Some(who.trim()), rest.trim()),
         _ => (None, what.as_str()),
@@ -994,8 +1017,10 @@ fn place(said: &Said, found: &Found, what: &str) -> Option<Place> {
     }
     // "Leave some room at the bottom (now)": nobody said "now", so the model means that it happens during the call.
     // "Can you call him now?" "Sure." is something to do.
-    let says_now = || said.turns[turn.saturating_sub(1)..=turn].iter().any(|t| words(&t.text).iter().any(|w| w == "jetzt" || w == "now"));
-    if matches!(kind, Kind::Promise | Kind::Task | Kind::Nobody) && ["(jetzt)", "(now)", "(right now)"].iter().any(|now| what.to_lowercase().ends_with(now)) && !says_now() {
+    const AT_ONCE: [&str; 6] = ["(jetzt)", "(sofort)", "(now)", "(right now)", "(right away)", "(immediately)"];
+    const SAID: [&str; 8] = ["jetzt", "sofort", "gleich", "direkt", "now", "away", "immediately", "asap"];
+    let says_so = || said.turns[turn.saturating_sub(1)..=turn].iter().any(|t| words(&t.text).iter().any(|w| SAID.contains(&w.as_str())));
+    if matches!(kind, Kind::Promise | Kind::Task | Kind::Nobody) && AT_ONCE.iter().any(|now| what.to_lowercase().ends_with(now)) && !says_so() {
         return None;
     }
     // "I agree" is nothing to do, "None" no decision, and nobody spoke of the minutes from the example.
@@ -1069,11 +1094,15 @@ fn is_somebody(said: &Said, name: &str) -> bool {
 fn one_matter(said: &Said, first: &Place, second: &Place) -> bool {
     let (shared, of) = in_both(&first.what, &second.what);
     let near = first.turn.abs_diff(second.turn) <= 4 && shared >= 2;
+    // "Fine." "I can do that, I'm there on Thursday anyway." Whoever does not say what it is about answers what came before.
+    let answers = near && second.turn > first.turn && in_both(&first.what, &second.text).0 == 0;
     match (first.kind, second.kind) {
         // "Somebody has to train the people in Hull" and "Who will train them?" A sentence that was taken for both is one.
         (Kind::Nobody, Kind::Open) | (Kind::Open, Kind::Nobody) => (first.turn, &first.text) == (second.turn, &second.text) || near && shared * 2 > of,
         // "Somebody has to write the return policy." "I'll ask Karen to write it."
-        (Kind::Nobody, Kind::Promise | Kind::Task) => near && shared * 4 >= of * 3,
+        (Kind::Nobody, Kind::Promise | Kind::Task) => near && shared * 4 >= of * 3 || answers && shared * 2 >= of,
+        // "Same time in two weeks?" "Fine."
+        (Kind::Open, Kind::Decision) => answers && shared * 2 > of,
         // "Jonas, can you set up the accounts?" "By Monday evening." That is Jonas, whom the transcript knows as a number only.
         (Kind::Task, Kind::Promise) => near && shared * 4 >= of * 3 && (first.who == second.who || !said.turns.iter().any(|t| t.who == first.who)),
         _ => false,
@@ -1113,7 +1142,7 @@ fn without_doubles(places: Vec<Place>, said: &Said) -> Vec<Place> {
             Some(i) if out[i].kind == place.kind => out[i] = place,
             // The question says more then.
             Some(i) if out[i].kind == Kind::Nobody && place.kind == Kind::Open && only_says_open(&out[i].what) => out[i] = place,
-            Some(i) if out[i].kind == Kind::Open && place.kind == Kind::Nobody && only_says_open(&place.what) => {}
+            Some(i) if out[i].kind == Kind::Open && matches!(place.kind, Kind::Nobody | Kind::Decision) && only_says_open(&place.what) => {}
             Some(i) if rank(place.kind) < rank(out[i].kind) => out[i] = place,
             Some(_) => {}
             None => out.push(place),
@@ -1379,6 +1408,18 @@ mod tests {
         assert_eq!(kinds(vec![place(3, Kind::Nobody, "", "Draw the poster for the play"), place(5, Kind::Promise, "Me", "Add two lines about the poster in the newsletter")]), [Kind::Nobody, Kind::Promise]);
         assert_eq!(kinds(vec![place(3, Kind::Promise, "Me", "Ask Karen at the law firm to write the return policy"), place(5, Kind::Nobody, "", "Write the return policy")]), [Kind::Promise, Kind::Nobody], "left open again afterwards");
 
+        // Whoever does not say what it is about answers what came before.
+        let answer = |turn, kind, text: &str, what: &str| Place { text: text.into(), ..place(turn, kind, "Mia", what) };
+        let hall = || place(3, Kind::Nobody, "", "Gemeinde kontaktieren, um Halle zu prüfen");
+        let call = "Gemeinde am Donnerstag im Rathaus kontaktieren";
+        assert_eq!(kinds(vec![hall(), answer(4, Kind::Promise, "Kann ich machen, ich bin am Donnerstag eh im Rathaus.", call)]), [Kind::Promise]);
+        assert_eq!(kinds(vec![hall(), answer(4, Kind::Promise, "Ich muss die Gemeinde wegen der Parkplätze kontaktieren.", "Gemeinde wegen der Parkplätze kontaktieren")]), [Kind::Nobody, Kind::Promise], "that is something else");
+        assert_eq!(kinds(vec![hall(), answer(3, Kind::Promise, "Das mache ich.", call)]), [Kind::Nobody, Kind::Promise], "in one line they are two things");
+        let when = || place(3, Kind::Open, "Ich", "Wann ist das nächste Treffen?");
+        assert_eq!(kinds(vec![when(), answer(4, Kind::Decision, "Passt.", "Nächstes Treffen in zwei Wochen zur gleichen Zeit")]), [Kind::Decision]);
+        assert_eq!(kinds(vec![when(), answer(9, Kind::Decision, "Passt.", "Nächstes Treffen in zwei Wochen zur gleichen Zeit")]), [Kind::Open, Kind::Decision]);
+        assert_eq!(kinds(vec![place(3, Kind::Open, "Me", "Who will train the people in Hull?"), answer(4, Kind::Decision, "Let's leave that open for now.", "Training for Hull remains open for now")]), [Kind::Open]);
+
         // Jonas is the second voice. Me and Nadia are two people.
         let accounts = |who: &str| vec![place(0, Kind::Task, "Jonas", "Zugänge für die drei Mitarbeiter von Behrend bis Montagabend anlegen"), place(1, Kind::Promise, who, "Zugänge für Behrend bis Montagabend anlegen")];
         assert_eq!(once(accounts("Teilnehmer 2")), [(Kind::Promise, "Teilnehmer 2".into(), "Zugänge für Behrend bis Montagabend anlegen".into())]);
@@ -1393,6 +1434,8 @@ mod tests {
         assert_eq!(point(1, "Leave some space at the bottom (now)"), None);
         assert_eq!(point(3, "Call him (now)").as_deref(), Some("Call him (now)"), "somebody said so");
         assert_eq!(point(1, "Leave some space at the bottom").as_deref(), Some("Leave some space at the bottom"));
+        assert_eq!(point(1, "Leave some space at the bottom (immediately)"), None);
+        assert_eq!(point(1, "Send the picture (later)").as_deref(), Some("Send the picture (later)"), "after the call");
     }
 
     #[test]
@@ -1431,6 +1474,7 @@ mod tests {
         assert_eq!(point(4, Kind::Task, "Jonas: Zugänge anlegen").as_deref(), Some("- [ ] Jonas: Zugänge anlegen [04:11]"));
         assert_eq!(point(1, Kind::Decision, "Keine Einrichtung am Wochenende").as_deref(), Some("- Keine Einrichtung am Wochenende [01:23]"), "a no can be a decision");
         assert_eq!(point(4, Kind::Task, "Jonas: Zugänge anlegen (bereits erledigt)"), None);
+        assert_eq!(point(3, Kind::Promise, "Sprecher: Einladung verschicken").as_deref(), Some("- [ ] Mia: Einladung verschicken [04:06]"));
         assert_eq!(point(3, Kind::Promise, "Einladung verschicken Mia.").as_deref(), Some("- [ ] Mia: Einladung verschicken [04:06]"));
         assert_eq!(point(3, Kind::Promise, "Mia can send the invitation").as_deref(), Some("- [ ] Mia: Send the invitation [04:06]"));
         assert_eq!(point(7, Kind::Nobody, "Offene Frage: Wer hakt wegen der Bilder nach?").as_deref(), Some("- Wer hakt wegen der Bilder nach? [04:31]"));
@@ -1455,6 +1499,23 @@ mod tests {
 
         let said = Said::new("## Transkript\n\n**[00:00:01] Lena:** Hey, hast du kurz Zeit? Es geht um den Umzug und das Klavier.\n**[00:00:05] Ich:** Klar, erzähl.\n");
         assert_eq!(chosen(&said, &[(0, Kind::Request), (1, Kind::Promise)]), []);
+    }
+
+    #[test]
+    fn a_yes_to_a_proposal_settles_it() {
+        for yes in ["Ja, dreißig.", "Das ist es wert. Mach das.", "In Ordnung.", "Der 21. passt.", "Yes, thirty.", "Sounds good to me."] {
+            assert!(settles(yes) && likely_enough(Kind::Decision, 0.15, yes) && !likely_enough(Kind::Decision, 0.05, yes), "{yes}");
+        }
+        for other in ["Guter Tipp.", "Mhm.", "Yeah.", "Ja.", "Klar, erzähl.", "That's right.", "Das passt nicht.", "Passt das?", "Ja, und dann waren wir noch am See und haben gegrillt."] {
+            assert!(!settles(other) && !likely_enough(Kind::Decision, 0.2, other), "{other}");
+        }
+
+        let said = Said::new("## Transkript\n\n**[00:00:01] Mia:** Ich würde dreißig nehmen. Was übrig bleibt, nimmt der Händler zurück.\n**[00:00:05] Ben:** Ja, dreißig.\n**[00:00:09] Mia:** Und wer holt sie?\n**[00:00:12] Ben:** Ja, ich mach das.\n");
+        let faint = |turn| [found(&said, turn, Kind::Promise), Found { sure: 0.2, ..found(&said, turn, Kind::Decision) }];
+        let kinds = |sorted: &[Found]| super::chosen(&said, sorted).iter().map(|f| (f.turn, f.kind)).collect::<Vec<_>>();
+        assert_eq!(kinds(&faint(1)), [(1, Kind::Decision)], "nobody takes anything on");
+        assert_eq!(kinds(&faint(3)), [(3, Kind::Promise)], "here somebody does, and that says it all");
+        assert_eq!(kinds(&[found(&said, 3, Kind::Promise), found(&said, 3, Kind::Decision)]).len(), 2, "two things if the model is sure of both");
     }
 
     #[test]
