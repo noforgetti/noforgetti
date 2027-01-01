@@ -286,12 +286,15 @@ pub(crate) fn read_chat_stream(response: Response, name: &str, cancel: &AtomicBo
     Ok(out)
 }
 
+/// Stands at the end of an answer that was not finished.
+pub(super) const CUT_OFF: &str = "_(…)_";
+
 /// Marks an answer that was longer than it may be. One that is over before its first word (the model thought too long) stays
 /// empty, or the mark alone would replace a good summary.
 pub(super) fn cut_off(text: &mut String) {
     *text = super::note_text::bare(text);
     if !text.is_empty() {
-        text.push_str("\n\n_(…)_");
+        *text += &format!("\n\n{CUT_OFF}");
     }
 }
 

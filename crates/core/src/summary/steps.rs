@@ -184,7 +184,7 @@ pub(super) fn write(config: &Config, plan: &Plan, note: &str, wanted: &Wanted, c
         talk.ctl.status(&format!("{here}{}", t("Reading the call and writing down what was said …", "Liest das Gespräch und schreibt auf, was gesagt wurde …")));
         let size: f32 = part.clone().map(|i| tokens(&said.turns[i].text)).sum();
         let topics_wanted = format!("{}\n{}", TOPICS.of(german), MOST.of(german).replace("{}", &points(size).to_string()));
-        let what = talk.ask(format!("{}\n\n{topics_wanted}", material(&lines(&said, part), own_notes.as_deref(), german)), 400 + (size * 0.3) as usize, true)?;
+        let what = talk.ask(format!("{}\n\n{topics_wanted}", material(&lines(&said, part), own_notes.as_deref(), german)), longest(size), true)?;
         if of_places {
             let status = format!("{here}{}", t("Looking for promises, decisions and open questions …", "Sucht Zusagen, Entscheidungen und offene Fragen …"));
             talk.ctl.status(&status);
@@ -272,6 +272,12 @@ fn lines(said: &Said, turns: &Range<usize>) -> String {
 /// How many points about a part of the call are enough: half a page about a few minutes, two about an hour and a half.
 fn points(size: f32) -> usize {
     (8.0 + size / 500.0).clamp(12.0, 22.0) as usize
+}
+
+/// How many tokens they may take, so that a model that only repeats itself comes to an end. Two minutes full of figures did
+/// not fit into 533.
+fn longest(size: f32) -> usize {
+    800 + (size * 0.3) as usize
 }
 
 /// The call in parts of about the same length, each cut where nobody spoke for the longest time around that place.
@@ -1218,6 +1224,9 @@ fn tidy_topics(text: &str) -> String {
                 }
                 None => found.push((heading, Vec::new())),
             }
+        } else if line == super::api::CUT_OFF {
+            // No point of its own, and behind the list.
+            found.last_mut().expect("starts with one").1.push(format!("\n{line}"));
         } else {
             let bullet = line.trim_start().strip_prefix(['*', '-', '+']).map(str::trim_start);
             let point = format!("- {}", bullet.unwrap_or(line.trim_start()));
@@ -1593,6 +1602,8 @@ mod tests {
         let text = "#### Preis:\n* Sechs Plätze. [00:54]\n\n### Termine\n- Mittwoch\nDonnerstag\n#### Preis\n- Noch etwas";
         assert_eq!(tidy_topics(text), "#### Termine\n- Mittwoch\n- Donnerstag\n\n#### Preis\n- Sechs Plätze. [00:54]\n- Noch etwas");
         assert_eq!(tidy_topics("#### Rückruf\n- Ben ruft zurück."), "- Ben ruft zurück.", "one small thing needs no heading");
+        let unfinished = format!("#### Preis\n- Sechs Plätze. [00:54]\n- Zwei Tage.\n- Noch\n\n{}", crate::summary::api::CUT_OFF);
+        assert_eq!(tidy_topics(&unfinished), unfinished, "that it was not finished is no point of its own");
     }
 
     #[test]
