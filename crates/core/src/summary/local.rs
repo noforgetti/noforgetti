@@ -9,8 +9,9 @@ use crate::{http, paths};
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
 use std::ffi::OsString;
+use std::ops::Range;
 use std::path::PathBuf;
-use std::sync::{Mutex, Once};
+use std::sync::{Mutex, MutexGuard, Once};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -225,6 +226,9 @@ fn ensure_started(model: &'static Model, cancel: &AtomicBool) -> Result<(String,
     // Summaries need no thinking out loud. Checkpoints are for going back in what was read. Here every question goes on where
     // the last one ended (`prompt`), and making them took a third of the time of a short one.
     args.extend(["-c", &CONTEXT_TOKENS.to_string(), "--reasoning", "off", "--ctx-checkpoints", "0"].map(OsString::from));
+    // It says how far it has read after every 512 tokens, which even a slow processor gets through in a minute or two. And no
+    // sign of life in between: that would come from a server that hangs, too.
+    args.extend(["-b", "512", "--sse-ping-interval", "-1"].map(OsString::from));
     let found = SERVER.ensure_started(model.id, &args, cancel)?;
     watch_idle();
     Ok(found)
@@ -242,9 +246,9 @@ impl std::fmt::Display for TooLong {
 
 impl std::error::Error for TooLong {}
 
-/// One chat request; starts the server first if needed.
-pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
-    let answer = chat_somehow(model, messages, most, cancel, on_text);
+/// One chat request; starts the server first if needed. `on_read` hears which share of the text has been read, 1 at the end.
+pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let answer = chat_somehow(model, messages, most, cancel, on_read, on_text);
     // Stopped to make room for a call it fails as well, and then nobody has the time to read gigabytes.
     let failed = answer.as_ref().is_err_and(|e| !e.is::<Cancelled>() && !e.is::<TooLong>() && !e.is::<http::Offline>());
     if failed && !cancel.load(Ordering::Relaxed) && remove_if_damaged(model) {
@@ -256,27 +260,18 @@ pub fn chat(model: &'static Model, messages: &[Message], most: usize, cancel: &A
     answer
 }
 
-/// A graphics driver can load the model and still fail or say
-/// nothing when it should answer: then the processor does it, now and until the app ends. Not while another answer is
-/// being written, which a restart would cut off.
-fn chat_somehow(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+/// A graphics driver can load the model and then have it say nothing at all: then the processor does it, now and until the
+/// app ends. Not while another answer is being written, which a restart would cut off. (`post` sees to one that fails.)
+fn chat_somehow(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
     let _busy = SERVER.busy();
-    let mut said = false;
-    let first = chat_once(model, messages, most, cancel, &mut |text| {
-        said |= !text.trim().is_empty();
-        on_text(text);
-    });
-    let failed = match &first {
-        Ok(answer) => answer.trim().is_empty(),
-        Err(e) => !e.is::<Cancelled>() && !e.is::<TooLong>(),
-    };
-    if !failed || said || cancel.load(Ordering::Relaxed) || SERVER.cpu_only() || !is_installed(model) || SERVER.users() > 1 {
-        return first;
+    let first = chat_once(model, messages, most, cancel, on_read, on_text)?;
+    if !first.trim().is_empty() || cancel.load(Ordering::Relaxed) || SERVER.cpu_only() || SERVER.users() > 1 {
+        return Ok(first);
     }
-    log::warn!("The local model gave no answer on the graphics chip; trying the processor only. {}", first.err().map(|e| format!("{e:#}")).unwrap_or_default());
+    log::warn!("The local model gave no answer on the graphics chip; trying the processor only.");
     SERVER.use_cpu_only(true);
     stop();
-    let second = chat_once(model, messages, most, cancel, on_text);
+    let second = chat_once(model, messages, most, cancel, on_read, on_text);
     if second.as_ref().map_or(true, |answer| answer.trim().is_empty()) {
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
@@ -319,38 +314,108 @@ fn could_not() -> String {
 /// How long to wait before a question that did not get through is asked again.
 const BREATH: Duration = Duration::from_secs(if cfg!(test) { 0 } else { 1 });
 
-/// How long a question that only goes on where the last one ended may stay without an answer. It takes seconds, a minute on a
-/// slow processor.
+/// How long the server may say nothing while it works for one question only. It tells how far it has read, and a question
+/// that goes on where the last one ended takes seconds, a minute on a slow processor.
 const PATIENCE: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 5 * 60 });
 
-/// The server runs, and says nothing any more.
-#[derive(Debug)]
-struct Hangs;
+/// The server has taken the question, and then no answer came, or not all of it.
+#[derive(Debug, PartialEq)]
+enum Silent {
+    Hangs,
+    BrokeOff,
+}
 
-impl std::fmt::Display for Hangs {
+impl std::fmt::Display for Silent {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        f.write_str("it runs, but says nothing any more")
+        f.write_str(match self {
+            Silent::Hangs => "it runs, but says nothing any more",
+            Silent::BrokeOff => "the answer broke off",
+        })
     }
 }
 
-/// What the server read last, and the key it was started with: after a new start it has read nothing.
-static READ: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
+impl std::error::Error for Silent {}
 
-/// Whether the server knows all of `prompt` but a few lines. Otherwise it reads the whole call first, and that may take many
-/// minutes without a word.
-fn goes_on(read: &(String, String), key: &str, prompt: &str) -> bool {
-    let (started, before) = read;
-    started == key && !before.is_empty() && prompt.strip_prefix(before.as_str()).is_some_and(|more| more.len() <= 1000)
+/// What the server has in its memory: the last question with everything before it, and the answer to it.
+struct Known {
+    /// The key it was started with: after a new start it knows nothing.
+    key: String,
+    text: String,
+    /// The answers in `text`, as the tokens the model wrote them with. Read as text, a word is now and then put together from
+    /// other tokens than it was written with. This kind of model cannot take back anything, so it would read the whole call
+    /// again because of one word.
+    written: Vec<(Range<usize>, Vec<u32>)>,
 }
 
-/// Sends a question. With `soon` it gives up on a server that hangs instead of waiting for half an hour.
+static KNOWN: Mutex<Known> = Mutex::new(Known { key: String::new(), text: String::new(), written: Vec::new() });
+
+fn known() -> MutexGuard<'static, Known> {
+    KNOWN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+impl Known {
+    /// Whether the server knows all of `prompt` but a few lines. Otherwise it reads the whole call first, and that may take
+    /// many minutes without a word.
+    fn goes_on(&self, key: &str, prompt: &str) -> bool {
+        self.key == key && !self.text.is_empty() && prompt.strip_prefix(self.text.as_str()).is_some_and(|more| more.len() <= 2000)
+    }
+
+    /// The answers that `prompt` begins with, too.
+    fn kept(&self, key: &str, prompt: &str) -> &[(Range<usize>, Vec<u32>)] {
+        let same = |(at, _): &&(Range<usize>, Vec<u32>)| self.key == key && prompt.get(..at.end) == self.text.get(..at.end);
+        &self.written[..self.written.iter().take_while(same).count()]
+    }
+
+    /// `prompt` as the server takes it: its own answers as tokens, with the text before, between and behind them.
+    fn as_sent(&self, key: &str, prompt: &str) -> Value {
+        let (mut parts, mut end) = (Vec::new(), 0);
+        for (at, tokens) in self.kept(key, prompt) {
+            parts.push(json!(prompt[end..at.start]));
+            parts.extend(tokens.iter().map(|token| json!(token)));
+            end = at.end;
+        }
+        // A list without a single token would be several questions.
+        if parts.is_empty() {
+            return json!(prompt);
+        }
+        parts.push(json!(prompt[end..]));
+        parts.retain(|part| part != "");
+        Value::Array(parts)
+    }
+
+    fn reads(&mut self, key: &str, prompt: &str) {
+        let kept = self.kept(key, prompt).len();
+        self.written.truncate(kept);
+        (self.key, self.text) = (key.to_string(), prompt.to_string());
+    }
+
+    /// Without the tokens nobody knows whether it will recognise its answer.
+    fn writes(&mut self, prompt: &str, answer: &str, tokens: Option<Vec<u32>>) {
+        if self.text != prompt {
+            return; // somebody else has asked meanwhile
+        }
+        match tokens.filter(|tokens| !tokens.is_empty()) {
+            Some(tokens) => {
+                self.text.push_str(answer);
+                self.written.push((prompt.len()..self.text.len(), tokens));
+            }
+            None => {
+                self.text.clear();
+                self.written.clear();
+            }
+        }
+    }
+}
+
+/// Sends a question. With `soon` it gives up on a server that hangs instead of waiting for half an hour; that holds for the
+/// pieces of its answer, too.
 fn send(endpoint: &str, key: &str, body: &Value, soon: bool) -> Result<http::Response> {
     let (url, headers) = (format!("{endpoint}/completion"), [("Authorization", &*format!("Bearer {key}"))]);
     if !soon {
         return http::post_json(&url, &headers, body);
     }
     let begun = Instant::now();
-    http::post_json_within(&url, &headers, body, PATIENCE).map_err(|e| if begun.elapsed() >= PATIENCE * 9 / 10 { e.context(Hangs) } else { e })
+    http::post_json_within(&url, &headers, body, PATIENCE).map_err(|e| if begun.elapsed() >= PATIENCE * 9 / 10 { e.context(Silent::Hangs) } else { e })
 }
 
 /// Asks up to three times. A long call takes hundreds of short questions, and one of them that does not get through must
@@ -372,8 +437,8 @@ fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut 
         }
         failed += 1;
         log::warn!("The local model could not be asked (try {failed}, {:.1} s): {e:#}", begun.elapsed().as_secs_f32());
-        // One that hangs is started again. That a laptop was closed meanwhile makes the time no longer.
-        if failed == 3 || begun.elapsed() > TOO_LONG && !e.is::<Hangs>() {
+        // One that hangs is started again, and one that was in the middle of its answer.
+        if failed == 3 || begun.elapsed() > TOO_LONG && !e.is::<Silent>() {
             return Err(e);
         }
         std::thread::sleep(BREATH);
@@ -384,34 +449,55 @@ fn persistently<T>(cancel: &AtomicBool, mut ask: impl FnMut() -> Result<T>, mut 
     }
 }
 
-fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http::Response> {
+/// Asks the server and has `read` take in the answer. If the server fails, or hangs, before all of it is there, a new one is
+/// asked again.
+fn post<T>(model: &'static Model, body: &Value, cancel: &AtomicBool, mut read: impl FnMut(http::Response) -> Result<T>) -> Result<T> {
+    let prompt = body["prompt"].as_str().unwrap_or_default();
+    // It answers one after the other: behind somebody else's question this one may have to wait, and a new start would cut
+    // theirs off.
+    let alone = || SERVER.users() <= 1;
     let ask = || {
         let (endpoint, key) = match ensure_started(model, cancel) {
             Ok(found) => found,
             // It has been tried in every way there is.
             Err(e) => return Ok(Err(e)),
         };
-        let prompt = body["prompt"].as_str().unwrap_or_default();
-        let read = || READ.lock().unwrap_or_else(|e| e.into_inner());
-        // It answers one after the other: behind somebody else's question this one may have to wait.
-        let soon = SERVER.users() <= 1 && goes_on(&read(), &key, prompt);
-        let response = send(&endpoint, &key, body, soon).inspect_err(|e| {
-            if e.is::<Hangs>() && SERVER.users() <= 1 {
+        let mut sent = body.clone();
+        sent["prompt"] = known().as_sent(&key, prompt);
+        // A streamed answer begins with how far the server has read.
+        let soon = alone() && (body["stream"] == true || known().goes_on(&key, prompt));
+        let response = send(&endpoint, &key, &sent, soon).inspect_err(|e| {
+            if e.is::<Silent>() && alone() {
                 stop();
             }
         })?;
-        if response.status >= 500 {
-            // A graphics driver that has lost the chip does not find it again in the same process.
-            let (status, words) = (response.status, SERVER.last_words());
-            if SERVER.users() <= 1 {
-                stop();
+        match response.status {
+            200..=299 => {
+                known().reads(&key, prompt);
+                match read(response) {
+                    Err(e) if !e.is::<Cancelled>() && !e.is::<TooLong>() => {
+                        if alone() {
+                            stop();
+                        }
+                        Err(e)
+                    }
+                    answer => Ok(answer),
+                }
             }
-            bail!("the server answered {status}\n{words}");
+            500.. => {
+                // A graphics driver that has lost the chip does not find it again in the same process.
+                let (status, words) = (response.status, SERVER.last_words());
+                if alone() {
+                    stop();
+                }
+                bail!("the server answered {status}\n{words}");
+            }
+            status => {
+                let text = response.text().unwrap_or_default();
+                log::warn!("Local model answered {status}");
+                Ok(Err(if status == 400 && speaks_of_context(&text) { TooLong.into() } else { anyhow!(could_not()) }))
+            }
         }
-        if response.status == 200 {
-            *read() = (key, prompt.to_string());
-        }
-        Ok(Ok(response))
     };
     let (mut ended, mut spared) = (0, false);
     let again = || {
@@ -427,55 +513,84 @@ fn post(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<http
     if spared && !matches!(asked, Ok(Ok(_))) {
         SERVER.use_cpu_only(false); // it was not the graphics chip
     }
-    let response = asked.map_err(|e| unreachable_or(e, could_not()))??;
-    if !(200..300).contains(&response.status) {
-        let status = response.status;
-        let text = response.text().unwrap_or_default();
-        log::warn!("Local model answered {status}");
-        if status == 400 && text.to_ascii_lowercase().contains("context") {
-            return Err(TooLong.into());
-        }
-        bail!(could_not());
-    }
-    Ok(response)
+    asked.map_err(|e| unreachable_or(e, could_not()))?
 }
 
-fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
+fn speaks_of_context(error: &str) -> bool {
+    error.to_ascii_lowercase().contains("context")
+}
+
+fn chat_once(model: &'static Model, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<String> {
+    let prompt = prompt(messages, "");
     // The server's own temperature is 0.8: the same call then got its dates right in one summary and wrong in the next.
-    let body = json!({"prompt": prompt(messages, ""), "temperature": 0.2, "n_predict": most, "stream": true, "response_fields": ["content", "stop", "stop_type"]});
-    let answer = read_answer(http::events(post(model, &body, cancel)?), cancel, on_text)?;
-    trace(&body, &json!(answer));
-    Ok(answer)
+    let body = json!({"prompt": prompt, "temperature": 0.2, "n_predict": most, "stream": true, "return_progress": true, "response_fields": ["content", "stop", "stop_type"]});
+    let mut shown = false;
+    let Written { mut text, tokens, whole } = post(model, &body, cancel, |response| {
+        // What the first try has shown cannot be taken back, and the second must not stand behind it.
+        let first = !shown;
+        read_answer(http::events(response), cancel, on_read, &mut |piece| {
+            shown = true;
+            if first {
+                on_text(piece);
+            }
+        })
+    })?;
+    known().writes(&prompt, &text, tokens);
+    if !whole {
+        super::api::cut_off(&mut text);
+    }
+    trace(&body, &json!(text));
+    Ok(text)
+}
+
+/// An answer as the model wrote it.
+#[derive(Debug, PartialEq)]
+struct Written {
+    text: String,
+    /// What it consists of, if the server has named every one.
+    tokens: Option<Vec<u32>>,
+    /// Whether it ended by itself, and not because it was as long as it may be.
+    whole: bool,
 }
 
 /// The pieces of an answer as they are written; the last one says why it ends there.
-fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<String> {
-    let mut out = String::new();
+fn read_answer(events: impl Iterator<Item = std::io::Result<http::Event>>, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<Written> {
+    let (mut text, mut tokens, mut all, mut end) = (String::new(), Vec::new(), true, 0);
+    let mut heard = Instant::now();
     for event in events {
         if cancel.load(Ordering::Relaxed) {
             return Err(Cancelled.into());
         }
-        let event = event.map_err(|e| {
-            log::warn!("The answer of the local model broke off: {e}");
-            anyhow!(could_not())
-        })?;
-        let v: Value = serde_json::from_str(&event.data).map_err(|_| anyhow!(could_not()))?;
+        let event = event.map_err(|e| anyhow!(e).context(if heard.elapsed() >= PATIENCE * 9 / 10 { Silent::Hangs } else { Silent::BrokeOff }))?;
+        heard = Instant::now();
+        let v: Value = serde_json::from_str(&event.data)?;
         if let Some(error) = v.get("error") {
             log::warn!("Local model: {error}");
-            bail!(could_not());
+            return Err(if speaks_of_context(&error.to_string()) { TooLong.into() } else { Silent::BrokeOff.into() });
         }
+        if let Some(read) = v.get("prompt_progress") {
+            let part = |name: &str| read[name].as_f64().unwrap_or_default();
+            let (new, done) = (part("total") - part("cache"), part("processed") - part("cache"));
+            // A few lines are read before anybody could look.
+            if new > 1000.0 {
+                on_read((done / new).clamp(0.0, 1.0) as f32);
+            }
+            continue;
+        }
+        if v["stop"] == true {
+            tokens.truncate(end); // the sign that it is done is none of its words
+            return Ok(Written { text, tokens: all.then_some(tokens), whole: v["stop_type"] != "limit" });
+        }
+        // Half a character is counted, and never named.
+        tokens.extend(v["tokens"][0].as_u64().and_then(|token| u32::try_from(token).ok()));
+        all &= v["tokens_predicted"] == tokens.len();
         if let Some(piece) = v["content"].as_str().filter(|p| !p.is_empty()) {
-            out.push_str(piece);
+            end = tokens.len();
+            text.push_str(piece);
             on_text(piece);
         }
-        if v["stop"].as_bool() == Some(true) {
-            if v["stop_type"] == "limit" {
-                super::api::cut_off(&mut out);
-            }
-            return Ok(out);
-        }
     }
-    Err(anyhow!(could_not()))
+    Err(Silent::BrokeOff.into())
 }
 
 /// How the model would go on after `begun`, the beginning of an answer that the program has written: the most likely next
@@ -496,7 +611,7 @@ pub fn line(model: &'static Model, messages: &[Message], begun: &str, cancel: &A
 }
 
 fn asked(model: &'static Model, body: &Value, cancel: &AtomicBool) -> Result<Value> {
-    let answer = post(model, body, cancel)?.json::<Value>()?;
+    let answer = post(model, body, cancel, |response| response.json::<Value>())?;
     trace(body, &answer);
     Ok(answer)
 }
@@ -523,7 +638,7 @@ fn ready() -> [Message; 2] {
 
 /// Starts the built-in model and asks it for one word, so a broken download or graphics driver shows up here.
 pub fn test(model: &'static Model, cancel: &AtomicBool) -> Option<String> {
-    match chat(model, &ready(), 20, cancel, &mut |_| {}) {
+    match chat(model, &ready(), 20, cancel, &mut |_| {}, &mut |_| {}) {
         Ok(answer) if !answer.trim().is_empty() => None,
         Ok(_) => Some(t("The built-in model gave no answer.", "Das eingebaute Modell hat nicht geantwortet.").into()),
         Err(e) => Some(e.to_string()),
@@ -557,16 +672,29 @@ mod tests {
 
     #[test]
     fn an_answer_is_read_piece_by_piece() {
-        let read = |data: &[&str]| {
-            let events: Vec<_> = data.iter().map(|d| Ok(http::Event { data: d.to_string(), ..Default::default() })).collect();
-            let mut shown = String::new();
-            (read_answer(events.into_iter(), &AtomicBool::new(false), &mut |piece| shown.push_str(piece)).ok(), shown)
+        let (mut shown, mut reading) = (String::new(), Vec::new());
+        let mut read = |data: &[String]| {
+            let events: Vec<_> = data.iter().map(|d| Ok(http::Event { data: d.clone(), ..Default::default() })).collect();
+            (shown, reading) = Default::default();
+            let answer = read_answer(events.into_iter(), &AtomicBool::new(false), &mut |share| reading.push(share), &mut |piece| shown.push_str(piece));
+            (answer, shown.clone(), reading.clone())
         };
-        let (answer, shown) = read(&[r#"{"content":"Sechs ","stop":false}"#, r#"{"content":"Plätze","stop":false}"#, r#"{"content":"","stop":true,"stop_type":"eos"}"#]);
-        assert_eq!((answer.as_deref(), shown.as_str()), (Some("Sechs Plätze"), "Sechs Plätze"));
-        assert!(read(&[r#"{"content":"Sechs","stop":true,"stop_type":"limit"}"#]).0.unwrap().len() > "Sechs".len(), "it says that something is missing");
-        assert_eq!(read(&[r#"{"content":"Sechs ","stop":false}"#]).0, None, "the server went away");
-        assert_eq!(read(&[r#"{"error":{"message":"no"}}"#]).0, None);
+        let progress = |done: u32| json!({"content": "", "tokens": [0], "stop": false, "tokens_predicted": 0, "prompt_progress": {"total": 4100, "cache": 100, "processed": done}}).to_string();
+        let piece = |text: &str, token: u32, so_far: u32| json!({"content": text, "tokens": [token], "stop": false, "tokens_predicted": so_far}).to_string();
+        let end = |why: &str| json!({"content": "", "stop": true, "stop_type": why}).to_string();
+        let words = [progress(100), progress(3100), progress(4100), piece("Sechs ", 7, 1), piece("Plätze", 8, 2)];
+        let all = |more: &[String]| words.iter().chain(more).cloned().collect::<Vec<_>>();
+
+        let (answer, shown, reading) = read(&all(&[piece("", 99, 3), end("eos")]));
+        assert_eq!(answer.unwrap(), Written { text: "Sechs Plätze".into(), tokens: Some(vec![7, 8]), whole: true });
+        assert_eq!((shown.as_str(), reading), ("Sechs Plätze", vec![0.0, 0.75, 1.0]));
+        assert!(!read(&all(&[end("limit")])).0.unwrap().whole);
+        // The third was half a character, the fourth the other half.
+        assert_eq!(read(&all(&[piece("🎉", 9, 4), end("eos")])).0.unwrap(), Written { text: "Sechs Plätze🎉".into(), tokens: None, whole: true });
+        let why = |answer: Result<Written>| answer.unwrap_err().downcast::<Silent>().unwrap();
+        assert_eq!(why(read(&words).0), Silent::BrokeOff, "the server went away");
+        assert_eq!(why(read(&[r#"{"error":{"message":"no"}}"#.into()]).0), Silent::BrokeOff);
+        assert!(read(&[r#"{"error":{"message":"Context size has been exceeded."}}"#.into()]).0.unwrap_err().is::<TooLong>());
 
         let next = json!({"content": " Z", "completion_probabilities": [{"token": " Z", "logprob": -0.1, "top_logprobs": [{"token": " Z", "logprob": -0.1}, {"token": " STAND", "logprob": -2.4}]}]});
         let found = read_next(&next).unwrap();
@@ -601,22 +729,70 @@ mod tests {
     fn a_server_that_hangs_is_not_waited_for() {
         let call = [Message::system("Write the note."), Message::user("[00:01] Mia: I'll send it.")];
         let asked = prompt(&call, "");
-        let read = ("key".to_string(), asked.clone());
-        assert!(goes_on(&read, "key", &prompt(&call, "[00:01] →")));
+        let known = Known { key: "key".into(), text: asked.clone(), written: Vec::new() };
+        assert!(known.goes_on("key", &prompt(&call, "[00:01] →")));
         let more: Vec<Message> = call.iter().cloned().chain([Message::answer("PROMISE"), Message::user("And the title?")]).collect();
-        assert!(goes_on(&read, "key", &prompt(&more, "")));
-        assert!(!goes_on(&read, "another", &asked), "it has been started again and has to read everything");
-        assert!(!goes_on(&read, "key", &prompt(&call[..1], "")) && !goes_on(&read, "key", &format!("{asked}{}", "word ".repeat(300))));
-        assert!(!goes_on(&Default::default(), "", &asked));
+        assert!(known.goes_on("key", &prompt(&more, "")));
+        assert!(!known.goes_on("another", &asked), "it has been started again and has to read everything");
+        assert!(!known.goes_on("key", &prompt(&call[..1], "")) && !known.goes_on("key", &format!("{asked}{}", "word ".repeat(500))));
+        assert!(!Known { key: String::new(), text: String::new(), written: Vec::new() }.goes_on("", &asked));
 
-        let hangs = |endpoint: &str| send(endpoint, "key", &json!({}), true).err().unwrap().is::<Hangs>();
+        let why = |endpoint: &str| send(endpoint, "key", &json!({}), true).err().unwrap().downcast::<Silent>().ok();
         // It takes the question and never answers.
         let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let endpoint = format!("http://{}", server.local_addr().unwrap());
-        assert!(hangs(&endpoint));
+        assert_eq!(why(&endpoint), Some(Silent::Hangs));
         // Nobody is there, and that is no hanging. Windows knocks for two seconds first, longer than the patience in a test.
         drop(server);
-        assert!(cfg!(windows) || !hangs(&endpoint));
+        assert!(cfg!(windows) || why(&endpoint).is_none());
+    }
+
+    #[test]
+    fn a_server_that_hangs_in_the_middle_of_a_word_is_not_waited_for() {
+        use std::io::{Read, Write};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = server.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\ndata: {\"content\":\"Six\",\"stop\":false}\n\n").unwrap();
+            std::thread::sleep(Duration::from_secs(20));
+        });
+        let mut shown = String::new();
+        let answer = send(&endpoint, "key", &json!({}), true).unwrap();
+        let e = read_answer(http::events(answer), &AtomicBool::new(false), &mut |_| {}, &mut |piece| shown.push_str(piece)).unwrap_err();
+        assert_eq!((e.downcast_ref::<Silent>(), shown.as_str()), (Some(&Silent::Hangs), "Six"));
+    }
+
+    #[test]
+    fn what_the_model_wrote_goes_back_as_it_wrote_it() {
+        let call = vec![Message::system("Be brief."), Message::user("The call")];
+        let with = |more: &[Message]| prompt(&call.iter().chain(more).cloned().collect::<Vec<_>>(), "");
+        let first = with(&[]);
+        let mut known = Known { key: String::new(), text: String::new(), written: Vec::new() };
+        assert_eq!(known.as_sent("key", &first), json!(first));
+        known.reads("key", &first);
+        known.writes(&first, "Wandschaden", Some(vec![5, 6]));
+        let (answer, title) = (Message::answer("Wandschaden"), Message::user("And the title?"));
+        let second = with(&[answer.clone(), title.clone()]);
+        let between = "<|im_end|>\n<|im_start|>user\nAnd the title?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n";
+        assert_eq!(known.as_sent("key", &second), json!([first, 5, 6, between]));
+        assert!(known.goes_on("key", &second));
+
+        known.reads("key", &second);
+        known.writes(&second, "Haus", Some(vec![7]));
+        let third = with(&[answer.clone(), title.clone(), Message::answer("Haus"), Message::user("Names?")]);
+        let last = between.replace("And the title?", "Names?");
+        assert_eq!(known.as_sent("key", &third), json!([first, 5, 6, between, 7, last]));
+        assert_eq!(known.as_sent("another", &third), json!(third), "a new server has written nothing");
+        let other = with(&[answer, title, Message::answer("Another house"), Message::user("Names?")]);
+        assert_eq!(known.as_sent("key", &other), json!([first, 5, 6, other[first.len() + "Wandschaden".len()..]]));
+
+        known.writes("somebody else's question", "Yes", Some(vec![8]));
+        assert_eq!(known.written.len(), 2);
+        known.reads("key", &third);
+        known.writes(&third, "🎉", None);
+        assert!(!known.goes_on("key", &(third.clone() + "🎉")) && known.as_sent("key", &third) == json!(third), "it may have to read everything again");
     }
 
     #[test]
@@ -624,7 +800,7 @@ mod tests {
         let never = AtomicBool::new(false);
         // Not installed in a fresh models folder: asking must say what to do and must not start anything.
         if !is_installed(&MODELS[0]) {
-            let e = chat(&MODELS[0], &ready(), 20, &never, &mut |_| {}).unwrap_err();
+            let e = chat(&MODELS[0], &ready(), 20, &never, &mut |_| {}, &mut |_| {}).unwrap_err();
             assert!(e.to_string().contains("Download the built-in model"), "{e}");
             assert_eq!(SERVER.users(), 0);
         }
@@ -649,7 +825,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let started = std::time::Instant::now();
         let mut pieces = 0;
-        let answer = chat(model, &ready(), 20, &cancel, &mut |_| pieces += 1).unwrap();
+        let answer = chat(model, &ready(), 20, &cancel, &mut |_| {}, &mut |_| pieces += 1).unwrap();
         eprintln!("answer {answer:?} in {:.1} s, {pieces} pieces", started.elapsed().as_secs_f32());
         assert!(!answer.trim().is_empty() && pieces > 0);
         assert!(SERVER.is_running(), "the server stays up for the next request");

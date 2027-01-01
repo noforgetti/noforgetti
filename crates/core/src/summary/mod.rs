@@ -46,13 +46,15 @@ impl std::error::Error for Cancelled {}
 /// What a long job reports to the window: a status line ("Teil 2 von 3 …") and the text as it streams in.
 pub struct Ctl<'a> {
     pub cancel: &'a AtomicBool,
+    /// The last status line.
+    doing: String,
     status: Box<dyn FnMut(&str) + 'a>,
     text: Box<dyn FnMut(&str) + 'a>,
 }
 
 impl<'a> Ctl<'a> {
     pub fn new(cancel: &'a AtomicBool) -> Self {
-        Self { cancel, status: Box::new(|_| {}), text: Box::new(|_| {}) }
+        Self { cancel, doing: String::new(), status: Box::new(|_| {}), text: Box::new(|_| {}) }
     }
 
     pub fn on_status(mut self, f: impl FnMut(&str) + 'a) -> Self {
@@ -67,6 +69,7 @@ impl<'a> Ctl<'a> {
     }
 
     pub fn status(&mut self, s: &str) {
+        self.doing = s.to_string();
         (self.status)(s);
     }
 
@@ -87,8 +90,18 @@ impl<'a> Ctl<'a> {
     /// begins to repeat itself does not stop by itself, and wrote for eight minutes where a line was wanted.
     pub(crate) fn talk(&mut self, config: &Config, messages: &[Message], most: usize, stream: bool) -> Result<Answer> {
         self.check()?;
-        let cancel = self.cancel;
-        if stream { chat(config, messages, most, cancel, &mut |piece| (self.text)(piece)) } else { chat(config, messages, most, cancel, &mut |_| {}) }
+        let Ctl { cancel, doing, status, text } = self;
+        // Without a graphics chip a long call takes minutes to read.
+        let mut reading = |read: f32| {
+            if !doing.is_empty() {
+                status(&if read < 1.0 { format!("{doing} {:.0} %", read * 100.0) } else { doing.clone() });
+            }
+        };
+        chat(config, messages, most, cancel, &mut reading, &mut |piece| {
+            if stream {
+                text(piece);
+            }
+        })
     }
 
     /// How the model would go on after `begun`, see [`local::next`]; `None` where only whole answers can be had.
@@ -300,10 +313,11 @@ pub fn not_set_up() -> anyhow::Error {
     ))
 }
 
-/// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in.
+/// One answer of the chosen model. `on_text` gets the answer piece by piece while it streams in, and `on_read` how much of
+/// the question a model on this computer has read.
 /// Fails with [`Offline`] before any work when offline mode is on and the provider is not on this computer,
 /// and with [`Cancelled`] when `cancel` is set.
-fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
+fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool, on_read: &mut dyn FnMut(f32), on_text: &mut dyn FnMut(&str)) -> Result<Answer> {
     if matches!(destination(config), Destination::Online(_)) && config.privacy.offline {
         return Err(Offline.into());
     }
@@ -314,7 +328,7 @@ fn chat(config: &Config, messages: &[Message], most: usize, cancel: &AtomicBool,
         Provider::NotSet => Err(not_set_up()),
         Provider::Local => {
             let model = local::model(&s.local_model);
-            let text = local::chat(model, messages, most, cancel, on_text)?;
+            let text = local::chat(model, messages, most, cancel, on_read, on_text)?;
             Ok(Answer { text, source: t("{} on this computer", "{} auf diesem Rechner").replace("{}", model.name) })
         }
         Provider::Ollama => {
@@ -403,17 +417,17 @@ mod tests {
         let mut c = config("chatgpt");
         c.privacy.offline = true;
         let never = AtomicBool::new(false);
-        let e = chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}).unwrap_err();
+        let e = chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}, &mut |_| {}).unwrap_err();
         assert!(e.is::<Offline>(), "{e:#}");
         assert!(test_connection(&c, &never).unwrap().contains("Offline"));
         c.summary.provider = "api".into();
-        assert!(chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}).unwrap_err().is::<Offline>());
+        assert!(chat(&c, &[Message::system("s"), Message::user("u")], 9, &never, &mut |_| {}, &mut |_| {}).unwrap_err().is::<Offline>());
     }
 
     #[test]
     fn nothing_is_chosen_nothing_is_sent() {
         let never = AtomicBool::new(false);
-        let e = chat(&config(""), &[Message::user("u")], 9, &never, &mut |_| {}).unwrap_err();
+        let e = chat(&config(""), &[Message::user("u")], 9, &never, &mut |_| {}, &mut |_| {}).unwrap_err();
         assert!(e.to_string().contains("AI model"), "{e}");
     }
 }
