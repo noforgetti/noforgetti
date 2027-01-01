@@ -551,6 +551,29 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_arrives_while_it_is_written() {
+        use std::io::Write;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let (read, wait) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\ndata: one\n\n").unwrap();
+            // The rest comes only once the first word has been read.
+            let in_time = wait.recv_timeout(Duration::from_secs(5)).is_ok();
+            stream.write_all(b"data: two\n\n").unwrap();
+            in_time
+        });
+        let mut answer = events(get(&url, &[]).unwrap());
+        assert_eq!(answer.next().unwrap().unwrap().data, "one");
+        let _ = read.send(());
+        assert_eq!(answer.next().unwrap().unwrap().data, "two");
+        assert!(answer.next().is_none());
+        assert!(server.join().unwrap(), "the first word came only with the last one");
+    }
+
+    #[test]
     fn percent_coding_round_trips() {
         let text = "a b&c=ü/~-_.";
         let encoded = percent_encode(text);

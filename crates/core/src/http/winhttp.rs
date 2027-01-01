@@ -163,7 +163,20 @@ struct Body {
 impl Read for Body {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let mut read = 0u32;
-        let len = buf.len().min(u32::MAX as usize) as u32;
+        let mut len = buf.len().min(u32::MAX as usize) as u32;
+        // WinHttpReadData waits until the buffer is full. An answer that is written word by word would then arrive in lumps
+        // of 8 KB, a short one only when it is finished. So whoever reads in small pieces (`BufReader`) gets what is there.
+        // Downloads read in large ones: asking first made them three times as slow.
+        if len <= 8192 {
+            let mut there = 0u32;
+            if unsafe { WinHttpQueryDataAvailable(self.request.0, &mut there) } == 0 {
+                return Err(last_error());
+            }
+            len = len.min(there);
+            if len == 0 {
+                return Ok(0);
+            }
+        }
         if unsafe { WinHttpReadData(self.request.0, buf.as_mut_ptr().cast(), len, &mut read) } == 0 {
             return Err(last_error());
         }
