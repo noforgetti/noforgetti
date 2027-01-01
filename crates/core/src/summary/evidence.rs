@@ -66,6 +66,13 @@ pub(super) fn alike(a: &str, b: &str) -> f32 {
     if a.is_empty() || b.is_empty() { 0.0 } else { shared as f32 / (a.len() + b.len() - shared) as f32 }
 }
 
+/// How many of the telling words of two points are in both, and how many the shorter one has.
+pub(super) fn in_both(a: &str, b: &str) -> (usize, usize) {
+    let (a, b) = (telling(a), telling(b));
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    (short.iter().filter(|w| long.iter().any(|v| same(w, v))).count(), short.len())
+}
+
 fn seconds(clock: &str) -> Option<u32> {
     clock.split(':').try_fold(0u32, |sum, part| Some(sum * 60 + part.parse::<u32>().ok()?))
 }
